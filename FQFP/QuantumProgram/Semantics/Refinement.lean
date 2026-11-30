@@ -95,10 +95,9 @@ theorem whileDo (b : Store → Bool) (hp : p'.Refines p) :
 theorem forList {ι : Type*} (xs : List ι) {body body' : ι → Command Store Cell H}
     (h : ∀ i ∈ xs, (body' i).Refines (body i)) :
     (Command.forList xs body').Refines (.forList xs body) := by
-  induction xs with
-  | nil => exact .refl _
-  | cons x xs ih =>
-    exact (h x List.mem_cons_self).seq (ih fun i hi => h i (List.mem_cons_of_mem _ hi))
+  unfold Command.forList
+  exact List.foldr_rel (r := Command.Refines) (.refl _)
+    (fun i hi _ _ hrest => (h i hi).seq hrest)
 
 /-- Total specifications pass from the original command to its refinement. -/
 theorem validTot (h : q.Refines p) (hp : QuantumProgram.validTot A p B) :
@@ -163,8 +162,7 @@ private theorem terminalOp_le_of_refines [DecidableEq Store] (h : q.Refines p)
   rw [← hv, map_smul, inner_smul_left, inner_smul_right]
   simp only [Complex.conj_ofReal, Complex.re_ofReal_mul]
   apply mul_nonneg (norm_nonneg x) (mul_nonneg (norm_nonneg x) ?_)
-  rw [LinearMap.sub_apply, inner_sub_right, Complex.sub_re, sub_nonneg]
-  exact he
+  rwa [LinearMap.sub_apply, inner_sub_right, Complex.sub_re, sub_nonneg]
 
 /-- Refinement is exactly the pointwise Löwner order of the terminal-output kernels. -/
 theorem command_refines_iff_outputKernel_le [DecidableEq Store] :

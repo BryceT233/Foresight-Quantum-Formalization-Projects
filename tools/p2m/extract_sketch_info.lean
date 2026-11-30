@@ -1,45 +1,37 @@
 /-
-Stage 2 of the full-project upload pipeline — the sketch oracle.
-See references/upload_full_project.md (Phase 3–4) for the playbook this belongs
-to, and examples/upload_full_project/ for a worked run.
+Stage 2 of the full-project upload extracts source positions inside each declaration.
+Stage 1 (scripts/extract_decl_graph.lean) collects declaration-level facts from the
+environment. See references/upload_full_project.md (Phase 3–4) and the worked run
+in examples/upload_full_project/.
 
-Stage 1 (scripts/extract_decl_graph.lean) answers every declaration-level
-question from the environment. This script answers the questions *inside* a
-declaration that the environment cannot see — the ones agents are tempted to
-answer with regex, and must not:
+To make a sketch stub, cut at the proof boundary and append `:= by sorry`. To apply
+the upload namespace or rename a constant, rewrite the reported reference ranges.
 
-  1. Where does the statement end and the proof begin?
-     → cut there and append `:= by sorry` to make the sketch stub.
-  2. Where exactly is every reference to a project constant?
-     → rewrite those exact ranges to apply the upload namespace and renames.
-
-How to run (from inside the built source project, so imports resolve):
+Run from the built source project so imports resolve.
   lake env lean --run extract_sketch_info.lean <File.lean> [namePrefix] > sketch_info.jsonl
 The optional namePrefix (e.g. `SumSquares`) filters `ref` facts to project
 constants; omit it to emit every reference.
 
-It re-elaborates the one file with InfoTree recording enabled and prints one
-JSON object per line:
+The script re-elaborates the file with InfoTree recording enabled and prints one
+JSON object per line.
 
   {"kind":"decl","nameText":…,"declStart":P,"declEnd":P,"valStart":P|null,"valKind":…}
-     One per top-level declaration command — including `lemma`-style macro
+     One per top-level declaration command, including `lemma`-style macro
      commands and anonymous `instance`s (whose `nameText` is null; join decl
      facts by position, not name). `declStart`/`declEnd` span the whole
      command including modifiers and docstring. `valStart` is the position of
      the `:=` (or `where`/equation block) that begins the value: the sketch stub
      is  text[declStart.offset : valStart.offset] ++ ":= by sorry".
      `docstring` and `privateTok` are the exact ranges (or null) of the
-     docstring and the `private` keyword — use them to strip the docstring from
-     a formal_statement and to drop `private` when promoting a helper to a
-     node; never locate either by searching the text.
+     docstring and the `private` keyword. Use those ranges to strip the docstring
+     from a formal_statement and to drop `private` when promoting a helper to a node.
   {"kind":"ref","const":…,"start":P,"end":P}
-     One per resolved constant reference with an original source position —
-     e.g. every place `SumSquares.sumSq_succ` is *used*. Rename by rewriting
-     these ranges (right-to-left so earlier offsets stay valid); never by
-     pattern-matching source text.
+     One per resolved constant reference with an original source position,
+     such as a use of `SumSquares.sumSq_succ`. Rewrite these ranges right to left
+     so earlier offsets stay valid.
 
-Every position P is {"line":…,"col":…,"offset":…} — 1-based line, 0-based
-column, byte offset into the file.
+Every position P is {"line":…,"col":…,"offset":…}, with a 1-based line number,
+a 0-based column and a byte offset into the file.
 
 Caveats:
   - Only occurrences whose syntax carries an *original* position are emitted;
@@ -50,10 +42,8 @@ Caveats:
     variables, not constants, so they produce no `ref` fact. Wrapping the
     project in an upload namespace does not need them (short names still
     resolve); if you must rename a recursive def itself, rename its binding
-    occurrence and re-elaborate — the stale self-references fail loudly at
-    reported positions.
-  - Elaboration errors in the target file abort with exit code 1 — fix the file
-    first; the oracle is only meaningful on code that compiles.
+    occurrence and re-elaborate to get errors at the stale reference positions.
+  - The script exits with code 1 if the target file fails to elaborate.
 -/
 import Lean
 open Lean Elab Parser

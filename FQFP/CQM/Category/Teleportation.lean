@@ -12,31 +12,27 @@ public import FQFP.CategoryTheory.Monoidal.Scalar
 /-!
 # Teleportation
 
-This file isolates the single-branch identity underlying quantum teleportation (Example 3.17 of
-Reutter–Vicary, *Categorical Quantum Mechanics*). Given an exact pairing `p : ExactPairing R L`
-(i.e. `L ⊣ R` in the book's notation), a resource state `η` on `R ⊗ L` and an effect `x`
-on `L ⊗ R`, the **branch** of the protocol is
+In Example 3.17 of Reutter–Vicary, *Categorical Quantum Mechanics*, a corrected teleportation
+branch uses an exact pairing `p : ExactPairing R L` (written `L ⊣ R` in the book), a resource
+state `η` on `R ⊗ L`, an outcome effect `x` on `L ⊗ R`, and a correction `U`.
 
 `L --ρ⁻¹--> L ⊗ 𝟙 --L◁η--> L ⊗ (R ⊗ L) --α⁻¹--> (L ⊗ R) ⊗ L --x▷L--> 𝟙 ⊗ L --λ--> L --U--> L`,
 
-which is the protocol restricted to the outcome whose effect is `x`, with `U` the correction
-applied to the teleported system. The main theorem is that the branch whose effect is the Bell
-effect `U† ▷ R ≫ ε` and whose correction is `U` is the identity: every branch of the protocol,
-parameterised by the correction `U`, recovers the input state.
+For a unitary correction `U`, the branch with Bell effect `U† ▷ R ≫ ε` is the identity
+and recovers the input state.
 
-The proof does not unfold the snake equations: it uses Mathlib's `tensorRightHomEquiv`, the
-transposition bijection `(L ⊗ R ⟶ 𝟙) ≃ (L ⟶ 𝟙 ⊗ L)` attached to the exact pairing, together with
-the sliding identity `tensorRightHomEquiv (V ▷ R ≫ ε) = V ≫ (λ_ L).inv`, provided by
+The proof uses Mathlib's `tensorRightHomEquiv`, the transposition bijection
+`(L ⊗ R ⟶ 𝟙) ≃ (L ⟶ 𝟙 ⊗ L)` of the exact pairing. The sliding identity
+`tensorRightHomEquiv (V ▷ R ≫ ε) = V ≫ (λ_ L).inv` comes from
 `FQFP.CategoryTheory.Monoidal.Rigid.Basic` for an explicit pairing as
-`tensorRightHomEquiv_whiskerRight_comp_evaluation_pairing`. This is the "effect written on the `L`
-side" form of the protocol; translating it to the transpose form of the printed figure is not done
-here.
+`tensorRightHomEquiv_whiskerRight_comp_evaluation_pairing`. The protocol is expressed with
+the effect written on the `L` side. The printed figure uses the transpose form.
 
-## Single branches are not yet a measurement
+## Measurement conditions
 
-The theorems here are per branch: they say what a given outcome does *if it occurs*.
-Completeness and disjointness of the branch effects are separate requirements, proved in the
-models for `RelCat.bitBellEffects` and the normalized `Qudit.qubitBellEffects`.
+The branch identity describes the effect of a given outcome. A measurement also requires the
+family of branch effects to be complete and disjoint. The model-specific proofs establish these
+properties for `RelCat.bitBellEffects` and the normalized `Qudit.qubitBellEffects`.
 
 ## Scalar normalization
 

@@ -18,25 +18,26 @@ public import FQFP.Analysis.Normed.Algebra.RealScalar
 /-!
 # Analysis of the Banach-algebra logarithm
 
-This file extends Mathlib's `NormedSpace.log` and `NormedSpace.logSeries` with convergence,
-analyticity, remainder bounds, and the identity `exp (log x) = x` on the open unit ball around `1`.
-The definitions and elementary algebraic properties come from Mathlib.
+Mathlib defines `NormedSpace.log` and `NormedSpace.logSeries` and proves their elementary
+algebraic properties. On the open unit ball around `1`, the series converges, the logarithm
+is analytic, and `exp (log x) = x`. The remainder bounds quantify the error of truncating the
+series.
 
 ## Algebraic definitions
 
 Imported from `FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients`.
 
-* `logCoeff n` — the rational coefficient `(-1)^(n+1)/n`.
-* `logPartialSum 𝔸 n x` — the log series summed over degrees strictly smaller than `n`.
+* `logCoeff n` is the rational coefficient `(-1)^(n+1)/n`.
+* `logPartialSum 𝔸 n x` sums the log series over degrees strictly smaller than `n`.
 
 ## Main results
 
-* `logSeries_radius_eq_one` — the series has radius of convergence `1`.
-* `log_hasFPowerSeriesOnBall` — `log` is the sum of its series on the open unit ball around `1`.
-* `hasStrictFDerivAt_log_one` — `log` is strictly differentiable at `1`, derivative the identity.
-* `log_exp_of_norm_lt` — `log (exp a) = a` for `‖a‖ < Real.log 2`.
-* `exp_log_one_add`, `exp_log` — `exp (log (1 + x)) = 1 + x` for `‖x‖ < 1`, and `exp (log y) = y`
-  for `‖y - 1‖ < 1`, by the ODE route.
+* `logSeries_radius_eq_one` gives radius of convergence `1`.
+* `log_hasFPowerSeriesOnBall` identifies `log` with its series on the open unit ball around `1`.
+* `hasStrictFDerivAt_log_one` gives the identity as the strict derivative of `log` at `1`.
+* `log_exp_of_norm_lt` proves `log (exp a) = a` for `‖a‖ < Real.log 2`.
+* `exp_log_one_add` and `exp_log` use an ODE to prove `exp (log (1 + x)) = 1 + x` for `‖x‖ < 1`
+  and `exp (log y) = y` for `‖y - 1‖ < 1`, respectively.
 -/
 
 @[expose] public section
@@ -460,9 +461,8 @@ end PartialSumNorm
 
 /-! ### The derivative at the center
 
-The derivative is read off the power series rather than computed: the differential of a power series
-at its center is its linear coefficient, and the linear coefficient of the log series is the
-identity. -/
+The derivative at the center of a power series is its linear coefficient. For the log series,
+that coefficient is the identity. -/
 
 section Deriv
 
@@ -656,11 +656,10 @@ private lemma hasDerivAt_log_one_add_smul_tsum (x : 𝔸) (t : ℝ) (ht : |t| * 
 
 end ExpLogDerivative
 
-/-- **The chain rule for `exp` along a curve whose increment commutes with the value.**
+/-- The chain rule for `exp` along a curve whose increment commutes with the value.
 
 Writing `exp (f s) = exp (f t) * exp (f s - f t)` reduces the derivative of `exp ∘ f` to the
-derivative of `exp` at `0`, which is the identity — so no general Fréchet derivative of `exp` is
-needed. -/
+Fréchet derivative of `exp` at `0`, which is the identity map. -/
 private lemma hasDerivAt_exp_of_hasDerivAt_commute {f : ℝ → 𝔸} {f' : 𝔸} {t : ℝ}
     (hf : HasDerivAt f f' t) (hcomm : ∀ s : ℝ, Commute (f t) (f s - f t)) :
     HasDerivAt (fun s => exp (f s)) (exp (f t) * f') t := by

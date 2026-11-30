@@ -12,9 +12,9 @@ public import FQFP.Analysis.Normed.Algebra.BinaryWord
 /-!
 # Difference and Taylor bounds for the quintic BCH term
 
-This file estimates changes in the homogeneous quintic BCH polynomial. The first-order
-Lipschitz estimates count occurrences in the four binary word groups. The Taylor remainder
-uses the weighted substitution counts of the quintic coefficient table. Its decomposition is in
+The first-order Lipschitz estimates for the homogeneous quintic BCH polynomial count
+occurrences in four groups of binary words. The Taylor remainder uses weighted substitution
+counts from the quintic coefficient table and the decomposition in
 `FQFP.Algebra.Lie.BCH.Associative.QuinticTaylor`.
 
 ## Main results

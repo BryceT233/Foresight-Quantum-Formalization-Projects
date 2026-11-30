@@ -106,11 +106,9 @@ theorem seq {p q : Command Store Cell H} (hp : Lossless p) (hq : Lossless q) :
 
 /-- Finite iteration preserves the input trace when each listed command does. -/
 theorem forList {ι : Type*} (l : List ι) {body : ι → Command Store Cell H}
-    (h : ∀ i ∈ l, Lossless (body i)) : Lossless (.forList l body) := by
-  induction l with
-  | nil => exact skip
-  | cons i l ih =>
-    exact (h i List.mem_cons_self).seq (ih fun j hj => h j (List.mem_cons_of_mem _ hj))
+    (h : ∀ i ∈ l, Lossless (body i)) : Lossless (.forList l body) :=
+  List.foldrRecOn (motive := Lossless) l (fun i rest => (body i).seq rest) skip
+    (fun _ hrest i hi => (h i hi).seq hrest)
 
 /-- A conditional with two lossless branches is lossless. -/
 theorem ite (b : Store → Bool) {p q : Command Store Cell H} (hp : Lossless p) (hq : Lossless q) :

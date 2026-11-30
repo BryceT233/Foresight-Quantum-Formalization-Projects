@@ -18,8 +18,8 @@ The main theorems of *A Theory of Trotter Error* (arXiv:1912.08854): the norm bo
 additive kernel `𝒯(τ)` and the commutator-scaling bounds for the Trotter error
 `thm:trotter_error_comm_scaling`.
 
-Real scalars are supplied by the canonical extension of the complete normed `ℚ`-algebra
-(`open scoped RealScalar`), rather than a separate real-algebra hypothesis.
+With `open scoped RealScalar`, the complete normed `ℚ`-algebra supplies a canonical
+real-algebra structure.
 
 `CommutatorScaling.lean` supplies `αCommConj_sum_le_αComm`
 (`artifacts/trotter/refs/TrotterError/rep.tex`, lines 129–139), the additive-kernel expansion,
@@ -53,10 +53,28 @@ variable (P : ProductFormulaData Υ Γ)
 
 /-! ### R3: the skew-adjoint norm bound -/
 
-/-- Shared skeleton of the additive-kernel norm bound (`thm:trotter_error_order_cond`): from
-per-remainder bounds `‖remᵢ(−τ)‖ ≤ αᵢ · C` and `‖rem_all(−τ)‖ ≤ α_all · C` with `0 ≤ C`, and the
-coefficient bound `Σᵢ αᵢ + α_all ≤ 2 Υ Σ_γ α_γ`, conclude
-`‖additiveKernel P H τ‖ ≤ 2 Υ (Σ_γ α_γ) · C`. -/
+/-- Bounds for all left-multiplied commutator remainders combine into a bound for the
+left-multiplied additive kernel. -/
+lemma norm_mul_additiveKernel_le_of_rem_bound
+    [NormedAlgebra ℚ 𝔸] [NormOneClass 𝔸] [CompleteSpace 𝔸]
+    (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (τ : ℝ) (M : 𝔸)
+    (C : ℝ) (hC : 0 ≤ C)
+    (hrem_i : ∀ i : Fin Υ × Fin Γ,
+      ‖M * commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖ ≤
+        αCommConj (suffixGenerators P H i) (P.generator H i) p * C)
+    (hrem_all : ‖M * commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖ ≤
+        αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * C)
+    (hcoeff : (∑ i : Fin Υ × Fin Γ, αCommConj (suffixGenerators P H i) (P.generator H i) p)
+        + αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p
+        ≤ 2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p)) :
+    ‖M * additiveKernel P H τ‖ ≤
+      2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) * C := by
+  rw [additiveKernel_eq_commutatorRemainder_sum P H p hp h_order τ, mul_sub, Finset.mul_sum]
+  refine (norm_sub_le_of_le (norm_sum_le_of_le univ fun i _ => hrem_i i) hrem_all).trans ?_
+  rw [← sum_mul, ← add_mul]
+  exact mul_le_mul_of_nonneg_right hcoeff hC
+
+/-- Bounds for the individual commutator remainders give a bound for the additive kernel. -/
 lemma norm_additiveKernel_le_of_rem_bound
     [NormedAlgebra ℚ 𝔸] [NormOneClass 𝔸] [CompleteSpace 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (τ : ℝ) (C : ℝ)
@@ -71,33 +89,8 @@ lemma norm_additiveKernel_le_of_rem_bound
         ≤ 2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p)) :
     ‖additiveKernel P H τ‖ ≤
       2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) * C := by
-  have hR2 := additiveKernel_eq_commutatorRemainder_sum P H p hp h_order τ
-  calc
-    ‖additiveKernel P H τ‖
-        = ‖(∑ i : Fin Υ × Fin Γ,
-              commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ))
-            - commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖ := by
-              rw [hR2]
-    _ ≤ ‖∑ i : Fin Υ × Fin Γ,
-            commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖
-          + ‖commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖ :=
-              norm_sub_le _ _
-    _ ≤ (∑ i : Fin Υ × Fin Γ,
-            ‖commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖)
-          + ‖commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖ := by
-              gcongr
-              exact norm_sum_le univ
-                (fun i => commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ))
-    _ ≤ (∑ i : Fin Υ × Fin Γ,
-            αCommConj (suffixGenerators P H i) (P.generator H i) p * C)
-          + αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * C := by
-              refine add_le_add (sum_le_sum (fun i _ => hrem_i i)) hrem_all
-    _ = ((∑ i : Fin Υ × Fin Γ, αCommConj (suffixGenerators P H i) (P.generator H i) p)
-          + αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p) * C := by
-              rw [← sum_mul, ← add_mul]
-    _ ≤ (2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p)) * C :=
-              mul_le_mul_of_nonneg_right hcoeff hC
-    _ = 2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) * C := by ring
+  simpa only [one_mul] using norm_mul_additiveKernel_le_of_rem_bound P H p hp h_order τ 1 C hC
+    (by simpa only [one_mul] using hrem_i) (by simpa only [one_mul] using hrem_all) hcoeff
 
 /-- `thm:trotter_error_order_cond` (anti-Hermitian branch): the spectral norm of the additive
 kernel is bounded by `2 Υ (Σ_γ α_comm) |τ|^p / p!`. -/
@@ -136,6 +129,15 @@ theorem norm_additiveKernel_le_of_skewAdjoint
 
 /-! ### R3g: the general-operator norm bound -/
 
+private lemma norm_commutatorRemainder_le_of_sum_norm_le {s : ℕ}
+    [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸]
+    (A : Fin s → 𝔸) (B : 𝔸) (p : ℕ) (τ : ℝ) {N : ℝ} (hN : ∑ i, ‖A i‖ ≤ N) :
+    ‖commutatorRemainder A B p τ‖ ≤
+      αCommConj A B p * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * N) := by
+  refine (norm_commutatorRemainder_le A B p τ).trans (mul_le_mul_of_nonneg_left ?_ ?_)
+  · exact Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hN (by positivity))
+  · exact div_nonneg (mul_nonneg (αCommConj_nonneg A B p) (by positivity)) (Nat.cast_nonneg _)
+
 /-- `thm:trotter_error_comm_scaling` (general branch): the spectral norm of the additive kernel is
 bounded by `2 Υ (Σ_γ α_comm) |τ|^p / p! · exp(2|τ| Υ Σ ‖H_γ‖)`. -/
 theorem norm_additiveKernel_le
@@ -151,52 +153,14 @@ theorem norm_additiveKernel_le
       ‖commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖ ≤
         αCommConj (suffixGenerators P H i) (P.generator H i) p * C := by
     intro i
-    have hsum : (∑ k : Fin ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length,
-        ‖suffixGenerators P H i k‖) ≤ N := sum_norm_suffixGenerators_le P H i
-    have hexp : Real.exp (2 * |τ| *
-        ∑ k : Fin ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length,
-          ‖suffixGenerators P H i k‖) ≤ Real.exp (2 * |τ| * N) :=
-      Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hsum (by positivity))
-    calc
-      ‖commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖
-          ≤ αCommConj (suffixGenerators P H i) (P.generator H i) p * |τ| ^ p /
-              (Nat.factorial p : ℝ) * Real.exp (2 * |τ| *
-                ∑ k : Fin ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length,
-                  ‖suffixGenerators P H i k‖) := by
-              simpa [abs_neg] using
-                norm_commutatorRemainder_le (suffixGenerators P H i) (P.generator H i) p (-τ)
-      _ ≤ αCommConj (suffixGenerators P H i) (P.generator H i) p * |τ| ^ p /
-              (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * N) := by
-              exact mul_le_mul_of_nonneg_left hexp
-                (div_nonneg (mul_nonneg
-                  (αCommConj_nonneg (suffixGenerators P H i) (P.generator H i) p)
-                  (pow_nonneg (abs_nonneg τ) p)) (Nat.cast_nonneg _))
-      _ = αCommConj (suffixGenerators P H i) (P.generator H i) p * C := by
-              dsimp [C]
-              ring_nf
+    simpa only [C, N, abs_neg, div_eq_mul_inv, mul_assoc] using
+      norm_commutatorRemainder_le_of_sum_norm_le (suffixGenerators P H i) (P.generator H i)
+        p (-τ) (sum_norm_suffixGenerators_le P H i)
   have hrem_all : ‖commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖ ≤
       αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * C := by
-    have hsum : (∑ k : Fin (evalIndexList Υ Γ).length, ‖orderedGenerators P H k‖) ≤ N :=
-      sum_norm_orderedGenerators_le P H
-    have hexp :
-        Real.exp (2 * |τ| * ∑ k : Fin (evalIndexList Υ Γ).length, ‖orderedGenerators P H k‖) ≤
-        Real.exp (2 * |τ| * N) :=
-      Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hsum (by positivity))
-    calc
-      ‖commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖
-          ≤ αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * |τ| ^ p /
-              (Nat.factorial p : ℝ) * Real.exp (2 * |τ| *
-                ∑ k : Fin (evalIndexList Υ Γ).length, ‖orderedGenerators P H k‖) := by
-              simpa [abs_neg] using
-                norm_commutatorRemainder_le (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)
-      _ ≤ αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * |τ| ^ p /
-              (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * N) := mul_le_mul_of_nonneg_left hexp
-                (div_nonneg (mul_nonneg
-                  (αCommConj_nonneg (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p)
-                  (pow_nonneg (abs_nonneg τ) p)) (Nat.cast_nonneg _))
-      _ = αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * C := by
-              dsimp [C]
-              ring_nf
+    simpa only [C, N, abs_neg, div_eq_mul_inv, mul_assoc] using
+      norm_commutatorRemainder_le_of_sum_norm_le (orderedGenerators P H) (∑ γ : Fin Γ, H γ)
+        p (-τ) (sum_norm_orderedGenerators_le P H)
   have hC : 0 ≤ C := by positivity
   simpa [C, N, div_eq_mul_inv, mul_assoc] using
     norm_additiveKernel_le_of_rem_bound P H p hp h_order τ C hC hrem_i hrem_all
@@ -299,8 +263,8 @@ lemma norm_eval_mul_commutatorRemainderTerm_ordered_le
                   (by nlinarith [mul_le_mul_of_nonneg_left hsum (abs_nonneg τ)])
               · positivity
 
-/-- Shared skeleton of the additive-residual norm bound: from per-remainder bounds of the scaled
-`P.eval H τ · remᵢ(-τ)` terms and the coefficient bound, conclude the telescoped residual bound. -/
+/-- Bounds for the commutator remainders after multiplication by `P.eval H τ`
+give a bound for the additive residual. -/
 lemma norm_additiveResidual_le_of_rem_bound
     [NormedAlgebra ℚ 𝔸] [NormOneClass 𝔸] [CompleteSpace 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (τ : ℝ) (C : ℝ)
@@ -316,34 +280,8 @@ lemma norm_additiveResidual_le_of_rem_bound
     ‖additiveResidual P H τ‖ ≤
       2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) * C := by
   rw [additiveResidual_eq_eval_mul_kernel P H τ]
-  have hR2 := additiveKernel_eq_commutatorRemainder_sum P H p hp h_order τ
-  rw [hR2, mul_sub, Finset.mul_sum]
-  calc
-    ‖(∑ i : Fin Υ × Fin Γ,
-          P.eval H τ * commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ))
-        - P.eval H τ * commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖
-        ≤ ‖∑ i : Fin Υ × Fin Γ,
-              P.eval H τ * commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖
-          + ‖P.eval H τ * commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p
-              (-τ)‖ :=
-              norm_sub_le _ _
-    _ ≤ (∑ i : Fin Υ × Fin Γ,
-            ‖P.eval H τ * commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖)
-          + ‖P.eval H τ * commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p
-              (-τ)‖ := by
-              gcongr
-              exact norm_sum_le univ
-                (fun i => P.eval H τ * commutatorRemainder (suffixGenerators P H i)
-                  (P.generator H i) p (-τ))
-    _ ≤ (∑ i : Fin Υ × Fin Γ, αCommConj (suffixGenerators P H i) (P.generator H i) p * C)
-          + αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * C := by
-              refine add_le_add (sum_le_sum (fun i _ => hrem_i i)) hrem_all
-    _ = ((∑ i : Fin Υ × Fin Γ, αCommConj (suffixGenerators P H i) (P.generator H i) p)
-          + αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p) * C := by
-              rw [← sum_mul, ← add_mul]
-    _ ≤ (2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p)) * C :=
-              mul_le_mul_of_nonneg_right hcoeff hC
-    _ = 2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) * C := by ring
+  exact norm_mul_additiveKernel_le_of_rem_bound P H p hp h_order τ (P.eval H τ) C hC
+    hrem_i hrem_all hcoeff
 
 /-- `thm:trotter_error_comm_scaling` (general branch): the additive residual telescopes to
 `2 Υ (Σ_γ α_comm) |τ|^p / p! · exp(|τ| Υ Σ ‖H_γ‖)` (rep.tex:96–113). -/

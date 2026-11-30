@@ -55,7 +55,7 @@ def IsPositive (Φ : Superoperator H K) : Prop :=
 def IsCompletelyPositive (Φ : Superoperator H K) : Prop :=
   ∀ (R : Qudit), (tensor Φ (LinearMap.id : Superoperator R R)).IsPositive
 
-/-- Preservation of the complex trace on all operators, not only density inputs. -/
+/-- The complex trace is preserved on every operator. -/
 def IsTracePreserving (Φ : Superoperator H K) : Prop :=
   ∀ A, (Φ A).trace = A.trace
 

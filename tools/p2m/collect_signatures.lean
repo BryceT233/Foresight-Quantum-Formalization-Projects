@@ -40,12 +40,10 @@ run_meta do
       lines := lines.push (Json.mkObj [("name", Json.str n.toString),
         ("missing", Json.bool true)]).compress
     | some ci =>
-      -- Rebuild the binder list from the local declarations, not from the printed type.
-      -- `ppExpr` renders a *non-dependent* binder as an anonymous arrow, so a signature
-      -- taken from its output silently drops the hypothesis names — `(hx : P) (hxd : Q) :
-      -- R` prints as `P → Q → R` — and the copied proof body then fails with
-      -- "Unknown identifier `hx`". `forallTelescope` keeps each binder's `userName` and
-      -- `binderInfo`, which is what a re-elaboratable signature needs.
+      -- `ppExpr` prints nondependent binders as anonymous arrows. For example,
+      -- `(hx : P) (hxd : Q) : R` becomes `P → Q → R`, so the copied proof fails with
+      -- "Unknown identifier `hx`". Use `forallTelescope` to recover each local
+      -- declaration's `userName` and `binderInfo`.
       --
       -- `pp.funBinderTypes` is still needed for the types: without it the printer writes
       -- `fun x => …` for `fun _ : ι → 𝟙_ C`, the index type is lost, and instance
@@ -76,7 +74,6 @@ run_meta do
         [("name", Json.str n.toString),
          ("binders", Json.str (String.intercalate " " binds.toList)),
          ("body", Json.str bodyS)]).compress
-  -- Written directly rather than piped through a shell: structured, multi-line-bearing
-  -- output does not survive a line-oriented shell round-trip intact.
+  -- Write the JSONL directly because the shell can alter multiline fields.
   IO.FS.writeFile "artifacts/data/cqm-signatures.jsonl" (String.intercalate "\n" lines.toList ++ "\n")
   IO.println s!"wrote {lines.size} signatures to artifacts/data/cqm-signatures.jsonl"

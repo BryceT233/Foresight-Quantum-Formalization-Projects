@@ -14,8 +14,8 @@ public import FQFP.Analysis.Normed.Algebra.WordTable
 /-!
 # Norm bounds for the homogeneous BCH terms
 
-The algebraic terms and identities are defined in `FQFP.Algebra.Lie.BCH.Associative.Terms`.
-This file bounds their norms and the cubic difference in normed rational algebras.
+The terms in `FQFP.Algebra.Lie.BCH.Associative.Terms` admit norm bounds in normed rational
+algebras, including a bound on the difference of two cubic terms.
 
 ## Main results
 
@@ -41,8 +41,9 @@ variable {𝔸 : Type*} [NormedRing 𝔸]
 lemma norm_mul_sub_mul_le (u v : 𝔸) : ‖u * v - v * u‖ ≤ 2 * ‖u‖ * ‖v‖ :=
   norm_commutator_le u v
 
-/-- `‖a * (a * b - b * a) - (a * b - b * a) * a‖ ≤ 4 ‖a‖² ‖b‖`: the norm of the double bracket
-`[a,[a,b]]`, written out rather than in `⁅·,·⁆` notation. -/
+/-- The expanded bracket `[a,[a,b]]` satisfies
+`‖a * (a * b - b * a) - (a * b - b * a) * a‖ ≤ 4 ‖a‖² ‖b‖`.
+The statement uses multiplication and subtraction to expand `⁅·,·⁆`. -/
 lemma norm_double_commutator_le (a b : 𝔸) :
     ‖a * (a * b - b * a) - (a * b - b * a) * a‖ ≤ 4 * ‖a‖ ^ 2 * ‖b‖ := by
   have h := norm_nestedCommOfList_le b [a, a]

@@ -11,9 +11,9 @@ public import FQFP.Algebra.Word.Basic
 /-!
 # Prefix trees for binary coefficient certificates
 
-Insertion follows a word's letters rather than searching a list of previously seen words.
-The evaluation theorem connects this computational representation to `WordTable.eval`.
-Converting a tree back to its nonzero rows gives a coefficient collection operation.
+Insertion follows the path given by the letters of the word. The evaluation theorem
+relates the resulting tree to `WordTable.eval`. Reading out the nonzero rows collects
+coefficients for equal words.
 
 ## Main results
 

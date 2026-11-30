@@ -15,21 +15,15 @@ public import Mathlib.Tactic.FinCases
 # Relational teleportation: one-time-pad correctness
 
 `FQFP.CQM.Category.Teleportation` proves that each unitary branch of the teleportation protocol
-recovers its input. This file instantiates that theorem in `RelCat`, where the pairing is the
-self-dual diagonal pairing `exactPairingSelf` and corrections are unitaries, i.e. bijections.
+recovers its input. In `RelCat`, the pairing is the self-dual diagonal pairing
+`exactPairingSelf`, and the unitary corrections are bijections.
 
-The instance that matters is the two-element set `RelCat.bit`: the corrections are the identity
-and the boolean negation, both branches are the identity relation (the input–output correctness of
-the one-time pad), and the corresponding family of Bell effects is complete and disjoint
-(`bitBellEffects_complete`, `bitBellEffects_disjoint`). The family is therefore a measurement in
-the sense of Definition 2.51, so one of the two outcomes is guaranteed to occur; together with the
-branch identities this is Example 3.18 — abstract teleportation in `RelCat` is encrypted
-communication whose correction undoes the one-time pad.
-
-Relation semantics expresses *possibility*, not probability: `RelCat` carries no distributions, so
-no Shannon-theoretic statement of perfect secrecy is claimed here — only that the two effects form
-a complete disjoint family, that both branches are possible for every input, and that each branch
-is undone by its correction.
+On the two-element set `RelCat.bit`, the corrections are identity and boolean negation.
+Both corrected branches are the identity relation, giving the input-output correctness of
+the one-time pad in Example 3.18. The corresponding Bell effects form a complete disjoint
+family (`bitBellEffects_complete`, `bitBellEffects_disjoint`), hence a measurement in the sense
+of Definition 2.51. Both outcomes are possible for every input. The semantics is relational
+and supplies no probability distribution for a Shannon-theoretic secrecy claim.
 
 ## Main definitions
 

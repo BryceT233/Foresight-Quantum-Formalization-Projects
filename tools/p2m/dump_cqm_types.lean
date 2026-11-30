@@ -1,14 +1,13 @@
 /-
 Before/after type dump for the `MonoidalCategory` -> `Measurement` merge.
 
-Emits one JSON line per declaration originating in the target modules, with the type split
-into `binders` / `body` exactly the way `collect_signatures.lean` does (same `forallTelescope`
-+ `pp.funBinderTypes` treatment, same reasons). The two runs are then compared by
-`tools/p2m/diff_merge_types.py`: moving a declaration between files must not change its type,
-otherwise the merge silently altered a statement.
+The script emits one JSON line per declaration from the target modules. It splits the
+type into `binders` and `body` using `forallTelescope` and `pp.funBinderTypes`, as in
+`collect_signatures.lean`. Compare the two runs with `tools/p2m/diff_merge_types.py`
+to check that each declaration keeps its type.
 
-Deliberately imports only `FQFP.CQM.Category.Measurement`, not `FQFP` — the BCH subtree is
-unrelated to this merge and importing it would couple the check to its build state.
+Importing `FQFP.CQM.Category.Measurement` directly keeps the check independent of the
+BCH build that importing `FQFP` would require.
 
 Run:  lake env lean --run tools/p2m/dump_cqm_types.lean
       (writes artifacts/data/cqm-merge-types.jsonl; rename per side before the next run)

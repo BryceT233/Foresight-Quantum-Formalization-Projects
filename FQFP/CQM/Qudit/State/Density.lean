@@ -22,8 +22,8 @@ public import FQFP.CQM.Qudit.State.UnitState
 # Density operators on qudits
 
 A density operator is a positive linear endomorphism with trace one, including singular
-operators. This is the coordinate-free counterpart of physlib's `MState`, built directly
-from Mathlib rather than importing a second state representation.
+operators. Mathlib's linear-map API gives a coordinate-free counterpart of physlib's
+`MState`.
 
 Pure states, convex mixtures and expectations are provided here. Positivity retains the
 self-adjointness requirement of `LinearMap.IsPositive`. No inhabitant is chosen for every

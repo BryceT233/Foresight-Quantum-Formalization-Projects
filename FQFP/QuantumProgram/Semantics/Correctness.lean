@@ -299,16 +299,29 @@ theorem Assertion.mask_of_pos (A : Assertion Store H) {φ : Store → Prop} {σ 
 theorem Assertion.mask_of_neg (A : Assertion Store H) {φ : Store → Prop} {σ : Store} (h : ¬ φ σ) :
     (A.mask φ σ : Operator H) = 0 := by simp [mask, h]
 
+/-- Two successive restrictions retain the effect where both predicates hold. -/
+theorem Assertion.mask_mask (A : Assertion Store H) (φ χ : Store → Prop) :
+    (A.mask φ).mask χ = A.mask fun σ => φ σ ∧ χ σ := by
+  funext σ
+  by_cases hφ : φ σ <;> by_cases hχ : χ σ <;> simp [mask, hφ, hχ]
+
+/-- Comparing a masked assertion only requires checking stores on its support. -/
+theorem Assertion.mask_le_iff {A B : Assertion Store H} {φ : Store → Prop} :
+    A.mask φ ≤ B ↔ ∀ σ, φ σ → A σ ≤ B σ := by
+  refine ⟨fun h σ hσ => ?_, fun h σ => ?_⟩
+  · simpa only [A.mask_of_pos hσ] using h σ
+  · by_cases hσ : φ σ
+    · simpa only [A.mask_of_pos hσ] using h σ hσ
+    · change (A.mask φ σ : Operator H) ≤ _
+      rw [A.mask_of_neg hσ]
+      exact (B σ).2.1
+
 /-- Masked order only requires the effect inequality on the antecedent support. -/
 theorem Assertion.mask_mono_on {A B : Assertion Store H} {φ χ : Store → Prop}
     (hφ : ∀ σ, φ σ → χ σ) (hAB : ∀ σ, φ σ → A σ ≤ B σ) : A.mask φ ≤ B.mask χ := by
-  intro σ
-  by_cases h : φ σ
-  · rw [A.mask_of_pos h, B.mask_of_pos (hφ σ h)]
-    exact hAB σ h
-  · change (A.mask φ σ : Operator H) ≤ _
-    rw [A.mask_of_neg h]
-    exact (B.mask χ σ).2.1
+  apply Assertion.mask_le_iff.mpr
+  intro σ hσ
+  simpa only [B.mask_of_pos (hφ σ hσ)] using hAB σ hσ
 
 /-- Masking is monotone both in the effect and in the classical predicate. -/
 theorem Assertion.mask_mono {A B : Assertion Store H} {φ χ : Store → Prop}
@@ -366,9 +379,8 @@ theorem Configuration.PostH_mask_eq_of_mass_le (c : Configuration Store Cell H)
       _ ≤ c.state.mass + (0 : ℝ≥0∞) := by simpa using c.PostH_le_mass (fun σ => (I σ).2.2)
   have heq : c.PostH (fun σ => A.mask ψ σ) = 0 := by
     apply le_antisymm _ zero_le
-    refine (c.PostH_mono (B := fun σ => I.mask ψ σ) ?_).trans hzero
-    intro σ
-    by_cases hp : ψ σ <;> simp [Assertion.mask, hp, I, Assertion.identity, (A σ).2.2]
+    exact (c.PostH_mono (Assertion.mask_mono (B := I) (χ := ψ)
+      (fun σ => (A σ).2.2) (fun _ => id))).trans hzero
   have hsplit := c.PostH_mask_split A φ
   rwa [heq, add_zero] at hsplit
 
@@ -376,6 +388,17 @@ theorem Configuration.PostH_mask_eq_of_mass_le (c : Configuration Store Cell H)
 def validTot (A : Assertion Store H) (p : Command Store Cell H) (B : Assertion Store H) : Prop :=
   ∀ s : CQState Store H, ENNReal.ofReal (s.expectation (A s.store)) ≤
     (Configuration.mk (some p) s).PostH (fun σ => B σ)
+
+/-- A masked total precondition only requires checking inputs whose store satisfies the mask. -/
+theorem validTot_mask_iff {A B : Assertion Store H} {p : Command Store Cell H} {φ : Store → Prop} :
+    validTot (A.mask φ) p B ↔ ∀ s : CQState Store H, φ s.store →
+      ENNReal.ofReal (s.expectation (A s.store)) ≤
+        (Configuration.mk (some p) s).PostH (fun σ => B σ) := by
+  refine ⟨fun h s hs => ?_, fun h s => ?_⟩
+  · simpa only [A.mask_of_pos hs] using h s
+  · by_cases hs : φ s.store
+    · simpa only [A.mask_of_pos hs] using h s hs
+    · simp only [A.mask_of_neg hs, CQState.expectation_zero, ENNReal.ofReal_zero, zero_le]
 
 /-- Partial validity includes the residual mass of the run in the upper bound. -/
 def validPar (A : Assertion Store H) (p : Command Store Cell H) (B : Assertion Store H) : Prop :=

@@ -10,19 +10,14 @@ import Lean.Elab.ParseImportsFast
 /-!
 # `lake exe lint-style`
 
-Runs Mathlib's text-based style linters (line length, trailing whitespace, tabs, unicode,
-adaptation notes, ...) over the modules of this project.
-
-This is the local counterpart of `lake exe runLinter` (which is the declaration linter). The
-linters themselves live in `Mathlib.Tactic.Linter.TextBased`; this file only supplies the
-project's linter options and the list of modules, so that `lake exe lint-style` lints this
-project rather than Mathlib.
-
-`scripts/nolints-style.txt` holds per-file exceptions in Mathlib's format.
+The command runs `Mathlib.Tactic.Linter.TextBased` on the project modules, using the
+project's linter options. It checks source style such as line length, whitespace,
+Unicode and adaptation notes. Per-file exceptions are in `scripts/nolints-style.txt`
+in Mathlib's format. Use `lake exe runLinter` for declaration checks.
 -/
 
--- The `Cli` macro separates the blocks of its `FLAGS:`/`ARGS:` sections by blank lines; that is
--- the macro's layout, not a style slip, so the `emptyLine` linter is off for this file.
+-- The `Cli` macro separates the blocks of its `FLAGS:`/`ARGS:` sections with blank lines.
+-- Disable `emptyLine` here to keep that layout.
 set_option linter.style.emptyLine false
 
 open Cli Lean.Linter Mathlib.Linter.TextBased System.FilePath

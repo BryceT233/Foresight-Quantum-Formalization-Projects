@@ -130,6 +130,45 @@ theorem orderedLift_tensor {n k : ℕ} (D : Fin n → Qudit) (r : Fin (k + 1) �
       (Register.site D (r 0)).liftOperator X * orderedLift D ((Fin.succEmb k).trans r) Y :=
   pairAlg_tensor (Register.site D (r 0)).liftOperator (orderedLiftAux D _).val _ X Y
 
+/-- A site inside an ordered register denotes the corresponding site of the parent memory. -/
+theorem orderedLift_site {n k : ℕ} (D : Fin n → Qudit) (r : Fin k ↪ Fin n)
+    (i : Fin k) (X : Operator (D (r i))) :
+    orderedLift D r ((Register.site (D ∘ r) i).liftOperator X) =
+      (Register.site D (r i)).liftOperator X := by
+  induction k with
+  | zero => exact i.elim0
+  | succ k ih =>
+    cases i using Fin.cases with
+    | zero => exact (orderedLift_tensor D r X 1).trans (by rw [map_one, mul_one])
+    | succ j =>
+      let tail := (Fin.succEmb k).trans r
+      exact (orderedLift_tensor D r 1 ((Register.site (D ∘ tail) j).liftOperator X)).trans
+        (by rw [map_one, one_mul]; exact ih tail j X)
+
+/-- Embedding an operator twice is embedding it along the composite ordered selection. -/
+theorem orderedLift_trans {n k l : ℕ} (D : Fin n → Qudit)
+    (r : Fin k ↪ Fin n) (s : Fin l ↪ Fin k) (X : Operator (tensorMemory (D ∘ (s.trans r)))) :
+    orderedLift D (s.trans r) X = orderedLift D r (orderedLift (D ∘ r) s X) := by
+  induction l with
+  | zero =>
+    calc
+      _ = X.trace • 1 := orderedLift_empty D (s.trans r) X
+      _ = orderedLift D r (X.trace • 1) := by rw [map_smul, map_one]
+      _ = _ := congrArg (orderedLift D r) (orderedLift_empty (D ∘ r) s X).symm
+  | succ l ih =>
+    induction X using Operator.tensor_induction_on with
+    | htensor A B =>
+      calc
+        _ = _ := orderedLift_tensor D (s.trans r) A B
+        _ = _ := congrArg₂ (· * ·) (orderedLift_site D r (s 0) A).symm
+          (ih ((Fin.succEmb l).trans s) B)
+        _ = _ := (map_mul (orderedLift D r) _ _).symm
+        _ = _ := congrArg (orderedLift D r) (orderedLift_tensor (D ∘ r) s A B).symm
+    | hadd A B ha hb =>
+      let F := (orderedLift D r).comp (orderedLift (D ∘ r) s)
+      exact (map_add (orderedLift D (s.trans r)) A B).trans
+        ((congrArg₂ (· + ·) ha hb).trans (map_add F A B).symm)
+
 /-- Disjoint ordered selections commute for arbitrary joint operators on either selection. -/
 theorem commute_orderedLift {n k l : ℕ} (D : Fin n → Qudit) (r : Fin k ↪ Fin n) (s : Fin l ↪ Fin n)
     (h : ∀ i j, r i ≠ s j) (X : Operator (tensorMemory (D ∘ r)))

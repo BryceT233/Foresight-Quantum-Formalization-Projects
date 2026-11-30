@@ -112,9 +112,8 @@ lemma isDegradable_id (H : Qudit) : (id H).IsDegradable :=
 lemma isAntidegradable_replacement (H : Qudit) (σ : Density K) :
     (replacement H σ).IsAntidegradable := isDegradableTo_replacement _ σ
 
-/-- Channels with a fixed input, ordered by quantum postprocessing. The output qudit
-is bundled so the relation compares different output dimensions. This is deliberately
-an explicit preorder rather than a global instance on channels. -/
+/-- The explicit preorder on channels with a fixed input, ordered by quantum postprocessing.
+Bundling the output qudit lets the relation compare channels of different output dimensions. -/
 @[instance_reducible]
 def degradablePreorder (H : Qudit) : Preorder (Σ K : Qudit, QuantumChannel H K) where
   le Φ Ψ := Ψ.2.IsDegradableTo Φ.2

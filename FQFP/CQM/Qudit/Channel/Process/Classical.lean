@@ -139,7 +139,7 @@ lemma dephase_outer (b : OrthonormalBasis ι ℂ H.state) (j : ι) :
   classical
   exact (dephase_basis_outer b j j).trans (ite_eq_left rfl)
 
-/-- Dephasing is idempotent on all operators, not only density states. -/
+/-- Dephasing is idempotent on the entire operator space. -/
 lemma dephase_idempotent (b : OrthonormalBasis ι ℂ H.state) :
     (dephase b).comp (dephase b) = dephase b := by
   simpa only [ofIsometry_basisCopy_comp_fst] using!

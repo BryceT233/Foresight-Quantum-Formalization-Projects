@@ -105,8 +105,8 @@ def program (gs : List (Gate e)) : UnitaryProgram (tensorPower Qubit e) :=
 /-- Later instructions multiply on the left. -/
 theorem toOperator_append (xs ys : List (Gate e)) :
     (program (xs ++ ys)).toOperator =
-      (program ys).toOperator * (program xs).toOperator := by
-  simp [program, UnitaryProgram.toOperator_sequence]
+      (program ys).toOperator * (program xs).toOperator :=
+  StraightLine.denote_append Gate.program xs ys
 
 /-- Interpreting a repeated instruction list raises its operator to the same power. -/
 theorem toOperator_replicate (k : ℕ) (gs : List (Gate e)) :

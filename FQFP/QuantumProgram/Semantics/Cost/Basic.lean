@@ -75,7 +75,7 @@ noncomputable def expectedCost (model : CostModel H) : Command Store Cell H → 
         model.measurementCost (I s.store h) * (s.mass : ℝ≥0∞) else 0
   | .seq p q, s => expectedCost model p s + p.outputWeight (expectedCost model q) s
   | .ite b p q, s => if b s.store then expectedCost model p s else expectedCost model q s
-  | .whileDo b p, s => ∑' n, whileEntryWeight b p (expectedCost model p) n s
+  | .whileDo b p, s => whileTotalEntryWeight b p (expectedCost model p) s
 
 variable (model : CostModel H) (b : Store → Bool) (p : Command Store Cell H) (s : CQState Store H)
 
@@ -129,8 +129,7 @@ theorem expectedCost_whileDo_eq_iSup :
 /-- Unrolling a loop charges the first body invocation and resumes at each of its exits. -/
 theorem expectedCost_whileDo :
     expectedCost model (.whileDo b p) s = if b s.store then
-      expectedCost model p s + p.outputWeight (expectedCost model (.whileDo b p)) s else 0 := by
-  rw [expectedCost_whileDo_eq_tsum, tsum_eq_zero_add' CompleteLattice.summable]
-  cases hb : b s.store <;> simp [whileEntryWeight, hb, expectedCost, Command.outputWeight_tsum]
+      expectedCost model p s + p.outputWeight (expectedCost model (.whileDo b p)) s else 0 :=
+  whileTotalEntryWeight_unroll b p (expectedCost model p) s
 
 end QuantumProgram

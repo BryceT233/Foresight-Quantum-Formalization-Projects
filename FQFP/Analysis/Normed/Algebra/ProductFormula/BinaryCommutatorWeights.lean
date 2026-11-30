@@ -12,8 +12,8 @@ public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator
 
 Normalize the innermost two letters of a binary nested commutator to `[Y,X]`,
 and group the remaining letters by their word. Equal innermost letters vanish.
-The weights are finite sums of absolute scalar factors and multinomial weights;
-they are remainder-bound weights, rather than BCH coefficients.
+The remainder bound uses weights computed by finite sums of absolute scalar factors
+and multinomial weights.
 
 ## Main definitions
 

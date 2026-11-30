@@ -118,7 +118,7 @@ theorem expectedIterations_eq_geometric {q : ℝ≥0∞} {s : CQState Store H}
 theorem expectedIterations_eq_add_geometric {q : ℝ≥0∞} {s : CQState Store H}
     (h : ∀ n, whileActiveMass b p (n + 1 + 1) s = q * whileActiveMass b p (n + 1) s) :
     expectedIterations b p s = whileActiveMass b p 0 s + whileActiveMass b p 1 s / (1 - q) := by
-  rw [expectedIterations, tsum_eq_zero_add' CompleteLattice.summable]
+  rw [expectedIterations, whileTotalEntryWeight, tsum_eq_zero_add' CompleteLattice.summable]
   exact congrArg _ (ENNReal.tsum_eq_mul_inv_of_succ (f := fun n => whileActiveMass b p (n + 1) s) h)
 
 /-- A body returning a fixed fraction of each guarded input gives an exact geometric count. -/

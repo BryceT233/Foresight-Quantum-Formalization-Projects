@@ -8,17 +8,17 @@ module
 public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeQuintic
 
 /-!
-# Degree 6: the cancellation behind `bchSexticTerm`
+# Degree-six BCH coefficient identity
 
-The pure identity of this file is `septic_pure_identity` — the name is the source's, and it is one
-ahead of the degree it settles; see `DynkinReeToolbox.lean` for the family and the naming. It says
-that the degree-6 part of the Dynkin/Ree form vanishes:
+`septic_pure_identity` equates the degree-six Dynkin/Ree logarithm coefficient with
+`bchSexticTerm`. The source names the identity for the next degree. See `DynkinReeToolbox.lean`
+for the family of identities.
 
     ½·W6 + ⅓·(y³)_d6 - ¼·(y⁴)_d6 + ⅕·(y⁵)_d6 - ⅙·z⁶ - bchSexticTerm = 0,
 
 where `z = a + b`, `T_k` is the degree-`k` part of `y = exp a * exp b - 1`, `W6 = 2·y_d6 - (y²)_d6`,
-and `(y^m)_d6` is the degree-6 part of `y^m` — the sum over the positive compositions of `6` into
-`m` parts, in lexicographic order.
+and `(y^m)_d6` is the degree-six part of `y^m`. Its terms are indexed by the positive
+compositions of `6` into `m` parts in lexicographic order.
 
 ## Main results
 

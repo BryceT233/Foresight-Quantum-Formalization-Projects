@@ -10,8 +10,8 @@ public import FQFP.CQM.Qudit.Error.TraceDistance
 /-!
 # Unitary evolution in the Hilbert operator algebra
 
-This module connects unitary elements of `Qudit.Operator` to qudit morphisms
-and density-state evolution. The operator norm is the Hilbert-space operator norm throughout.
+Unitary elements of `Qudit.Operator` give qudit morphisms and act on density states by
+conjugation. The norm is the Hilbert-space operator norm throughout.
 
 ## Main definitions and results
 

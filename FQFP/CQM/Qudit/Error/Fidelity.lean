@@ -344,8 +344,8 @@ theorem exists_purification_norm_inner_eq_fidelity (ρ σ : Density H)
   change ‖LinearMap.trace ℂ K.state (A.adjoint ∘ₗ B ∘ₗ U.toLinearMap)‖ = _
   rwa [← LinearMap.comp_assoc, LinearMap.trace_comp_comm']
 
-/-- **Uhlmann's theorem** with the phase chosen so that the overlap itself is the nonnegative
-real fidelity, rather than only having that modulus. -/
+/-- Uhlmann's theorem with the phase chosen so that the overlap equals the nonnegative
+real fidelity. -/
 theorem exists_purification_inner_eq_fidelity (ρ σ : Density H)
     (ψ : UnitState (H ⊗ K)) (hψ : (pure ψ).partialTraceRight = ρ)
     (hdim : Module.finrank ℂ (LinearMap.range σ.op) ≤ Module.finrank ℂ K.state) :

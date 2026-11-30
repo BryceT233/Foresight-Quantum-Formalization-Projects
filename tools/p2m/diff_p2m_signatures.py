@@ -2,10 +2,9 @@
 """Cross-check that the merged source still reproduces the prove2.me upload's signatures.
 
 D:\\p2m-v4331\\artifacts\\cqm-signatures.jsonl is the frozen record from which the platform's
-`formal_statement` and `preamble` payloads were generated. Re-collecting signatures from the
-post-merge source and requiring exact equality proves the refactor touched no published
-statement — the same guarantee diff_types.py enforces for the transplant, applied here to the
-merge.
+`formal_statement` and `preamble` payloads were generated. Each signature collected from
+the merged source must match the frozen record exactly. The transplant check in diff_types.py
+also checks published statements.
 
 Run:  python tools/p2m/diff_p2m_signatures.py
 """

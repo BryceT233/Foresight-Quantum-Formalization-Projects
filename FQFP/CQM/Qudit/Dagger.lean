@@ -11,17 +11,11 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 /-!
 # Additive and dagger structure on `Qudit`
 
-This file completes the categorical structure of the category `Qudit` of finite-dimensional
-complex inner product spaces that `FQFP.CQM.Qudit.Basic` sets up: the additive structure on
-its hom-sets, the resulting `Preadditive` instance, and the interaction of the dagger with the
-bra and ket morphisms.
-
-`Qudit` is the running example of a monoidal dagger category in the source notes, and both
-of the structures developed here are needed before its dual structure can be discussed. The
-additive structure is what makes the Born-rule sum `∑ i, probability a (x i)` an element of
-`End (𝟙_ Qudit)`, and it is the superposition rule of Chapter 2 in this model. The dagger
-lemmas record that the adjoint of a bra is the corresponding ket and conversely, which is the
-form in which the dagger is used when duals are described concretely.
+`FQFP.CQM.Qudit.Basic` defines the category of finite-dimensional complex inner product
+spaces, the running example of a monoidal dagger category in the source notes. Pointwise
+hom-set addition gives the `Preadditive` instance and realizes the superposition rule of
+Chapter 2. In particular, the Born-rule sum `∑ i, probability a (x i)` belongs to
+`End (𝟙_ Qudit)`. The dagger exchanges bras and kets, as needed to describe duals concretely.
 
 ## Main definitions
 
@@ -41,11 +35,11 @@ form in which the dagger is used when duals are described concretely.
 
 ## Implementation notes
 
-The additive structure is installed by hand rather than derived, because `Qudit` is a
-`LargeCategory` whose hom-sets are *bundled* linear maps: `Function.Injective.addCommGroup`
-transports the group structure along `Hom.hom`, which is injective by `hom_injective`. The
-plain `Add`/`Zero`/`SMul ℕ`/`Neg`/`Sub`/`SMul ℤ` instances are given first so that the
-`addCommGroup` instance's proof obligations are `rfl`, exactly as Mathlib's `ModuleCat` does.
+`Qudit` is a `LargeCategory` whose hom-sets consist of bundled linear maps.
+`Function.Injective.addCommGroup` transports the group structure along `Hom.hom`, which is
+injective by `hom_injective`. As in Mathlib's `ModuleCat`, defining the
+`Add`/`Zero`/`SMul ℕ`/`Neg`/`Sub`/`SMul ℤ` instances first lets `rfl` discharge the
+`addCommGroup` proof obligations.
 `Preadditive` then follows from additivity of composition of linear maps, and every
 `hom_*` lemma is `rfl`, so `simp` can push the forgetful functor through these operations.
 -/

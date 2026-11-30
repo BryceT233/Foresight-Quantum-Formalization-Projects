@@ -94,6 +94,16 @@ theorem gateCountBound_ofList (gs : List Gate) (select : Gate → Bool) :
     simp only [ofList, List.foldr_cons, gateCountBound, List.countP_cons] at *
     cases select g <;> simp [*, Nat.add_comm]
 
+/-- Replacing a block saves the same number of selected gates in every list context. -/
+theorem gateCountBound_replace_ofList (select : Gate → Bool) {xs ys : List Gate} {saved : ℕ}
+    (h : xs.countP select = ys.countP select + saved) (pre post : List Gate) :
+    (ofList (Store := Store) (Measurement := Measurement) (operands := operands)
+      (pre ++ xs ++ post)).gateCountBound select =
+    (ofList (Store := Store) (Measurement := Measurement) (operands := operands)
+      (pre ++ ys ++ post)).gateCountBound select + saved := by
+  simp only [gateCountBound_ofList, List.countP_append, h]
+  lia
+
 variable {D : Fin n → Qudit}
   (localGate : (g : Gate) → UnitaryProgram (tensorMemory (D ∘ (operands g).2)))
   (localMeasure : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → RegisterReadout Store D r m)

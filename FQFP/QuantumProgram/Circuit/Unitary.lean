@@ -141,3 +141,42 @@ theorem op_map_pure (p : UnitaryProgram H) (v : UnitState H) :
   rfl
 
 end QuantumProgram.UnitaryProgram
+
+namespace QuantumProgram.StraightLine
+
+variable {ι κ : Type*} {H K : Qudit}
+
+/-- Execute a list of interpreted instructions in list order. -/
+noncomputable def program (act : ι → UnitaryProgram H) (xs : List ι) : UnitaryProgram H :=
+  .sequence (xs.map act)
+
+/-- Exact whole-memory operator of an instruction list. -/
+noncomputable abbrev denote (act : ι → UnitaryProgram H) (xs : List ι) :=
+  (program act xs).toOperator
+
+theorem denote_nil (act : ι → UnitaryProgram H) : denote act [] = 1 := rfl
+
+theorem denote_cons (act : ι → UnitaryProgram H) (g : ι) (xs : List ι) :
+    denote act (g :: xs) = denote act xs * (act g).toOperator := by
+  simp [denote, program, UnitaryProgram.toOperator_sequence]
+
+theorem denote_append (act : ι → UnitaryProgram H) (xs ys : List ι) :
+    denote act (xs ++ ys) = denote act ys * denote act xs := by
+  simp [denote, program, UnitaryProgram.toOperator_sequence]
+
+/-- Substitute an operator-equal segment between arbitrary surrounding instructions. -/
+theorem denote_replace (act : ι → UnitaryProgram H) {xs ys : List ι}
+    (h : denote act xs = denote act ys) (pre post : List ι) :
+    denote act (pre ++ xs ++ post) = denote act (pre ++ ys ++ post) := by
+  simp only [denote_append, h]
+
+/-- A gate translation respecting an operator embedding respects the whole list. -/
+theorem denote_map (act : ι → UnitaryProgram H) (act' : κ → UnitaryProgram K)
+    (f : ι → κ) (F : Operator H →* Operator K)
+    (hf : ∀ g, (act' (f g)).toOperator = F (act g).toOperator) (xs : List ι) :
+    denote act' (xs.map f) = F (denote act xs) := by
+  induction xs with
+  | nil => exact (map_one F).symm
+  | cons g xs ih => rw [List.map_cons, denote_cons, denote_cons, map_mul, ih, hf]
+
+end QuantumProgram.StraightLine

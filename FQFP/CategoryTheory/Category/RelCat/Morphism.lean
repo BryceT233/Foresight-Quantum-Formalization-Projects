@@ -10,8 +10,8 @@ public import FQFP.CategoryTheory.Category.RelCat.Dagger
 /-!
 # Dagger-derived morphism classes in the category of relations
 
-This file characterizes the morphism classes of `RelCat` defined by the dagger — unitaries,
-isometries, projections and positive morphisms — in terms of the underlying relations.
+The underlying relations characterize the unitaries, isometries, projections and positive
+morphisms of `RelCat`.
 
 ## Main results
 

@@ -18,12 +18,12 @@ leading correction. Both hold for `s = ‖a‖ + ‖b‖ < log 2`, where the log
 
 ## Main results
 
-* `norm_bch_sub_add_le` — **quadratic**: `‖bch a b - (a + b)‖ ≤ 3 s² / (2 - eˢ)`, i.e. the linear
-  part of `bch a b` is `a + b`.
-* `norm_bch_sub_add_sub_bracket_le` — **cubic (commutator extraction)**:
-  `‖bch a b - (a + b) - ½(a * b - b * a)‖ ≤ 10 s³ / (2 - eˢ)`, which identifies the leading
-  non-commutative correction as the Lie bracket `½[a, b]`. Mathlib identifies
-  `⁅a, b⁆ = a * b - b * a` and `norm_bch_sub_add_sub_lie_le` is the same bound in `⁅·,·⁆` notation.
+* `norm_bch_sub_add_le` bounds the remainder after the linear term `a + b` by
+  `‖bch a b - (a + b)‖ ≤ 3 s² / (2 - eˢ)`.
+* `norm_bch_sub_add_sub_bracket_le` gives the cubic bound
+  `‖bch a b - (a + b) - ½(a * b - b * a)‖ ≤ 10 s³ / (2 - eˢ)`. The leading noncommutative
+  correction is `½[a, b]`. Using Mathlib's identity `⁅a, b⁆ = a * b - b * a`,
+  `norm_bch_sub_add_sub_lie_le` gives the same bound in `⁅·,·⁆` notation.
 
 In the symmetric Strang product the leading commutator cancels.
 See `FQFP.Analysis.Normed.Algebra.BCH.Symmetric` for the resulting cubic bound.

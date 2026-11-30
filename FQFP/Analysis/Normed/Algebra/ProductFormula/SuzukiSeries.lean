@@ -391,8 +391,8 @@ private lemma log_coefficient_eq_target (hp : IsSuzukiCubic p) (n : Fin 6) :
 
 end Semantics
 
-/-- The individual formal logarithm coefficients through degree five. This
-statement includes the zero slots, rather than only their finite sum. -/
+/-- The formal logarithm coefficient at each degree through five, including the vanishing
+coefficients. -/
 theorem expListLogCoeff_fiveStageStrang_through_five
     {A : Type*} [Ring A] [Algebra ℚ A] [Algebra ℝ A] (a b : A) (p : ℝ)
     (hp : IsSuzukiCubic p) (n : Fin 6) :

@@ -156,8 +156,8 @@ def split_signature(sig):
         inner = g[1:-1]
         if ":" not in inner:
             # Bare binder: `{s}` (implicit), `[Foo]` (instance), `⦃s⦄`.
-            # Keep implicit binders NAMED — `_` would not bind `s`, and later
-            # occurrences such as `Fin s → 𝔸` would then be unbound.
+            # Keep the names of implicit binders so later types such as
+            # `Fin s → 𝔸` can refer to `s`. The placeholder `_` binds no name.
             if g[0] in "⦃{":
                 lam_args.append(g)
             else:
@@ -166,7 +166,7 @@ def split_signature(sig):
         names, typ = inner.split(":", 1)
         names, typ = names.split(), typ.strip()
         if not names or g[0] == "[":
-            # unnamed binder, or an instance binder — Lean names these itself
+            # Lean supplies names for anonymous and instance binders.
             lam_args.append("_")
         elif g[0] == "{":
             lam_args.append("{" + " ".join(names) + " : " + typ + "}")
@@ -357,14 +357,11 @@ def main():
     # pipeline this becomes a helper node imported as Theorems.Thm_<slug>.)
     # ---- entry point -----------------------------------------------------
     # The platform requires a top-level `theorem solution` whose type is exactly
-    # the target's. The target's own platform statement is stored as `by sorry`,
-    # so it must not be cited — and re-emitting a declaration under the target's
-    # name would collide with that stub. The target is therefore proved here
-    # under a DISTINCT helper name, and `solution` is discharged from it.
+    # the target's. The platform already holds that name as a `by sorry` stub.
+    # Prove the target under a separate helper name and use it for `solution`.
     helper = f"{ns}.solution_helper"
     src = os.environ.get("P2M_SOLUTION_SOURCE") or helper
-    # `∀ …` (not bare binders) so that instance binders are resolved from the
-    # goal type rather than left as metavariables.
+    # With `∀ …` the goal type determines the instance binders.
     body += ("\n-- ===== platform entry point =====\n"
              "open TrotterError\n\n"
              f"theorem solution : ∀ {binders}, {concl} := by\n"

@@ -71,6 +71,7 @@ structure Instruction (n : ℕ) where
   gate : Gate arity
   /-- Local wires in operand order. -/
   wires : Fin arity ↪ Fin n
+  deriving DecidableEq
 
 /-- Operand descriptor consumed by the FQFP compiler and support query. -/
 def Instruction.operands {n : ℕ} (g : Instruction n) : (k : ℕ) × (Fin k ↪ Fin n) :=
@@ -108,9 +109,13 @@ noncomputable def Readout.interpret {n k m : ℕ} {r : Fin k ↪ Fin n} :
 noncomputable def Circuit.compile {n : ℕ} (c : Circuit n) : Command ℤ (Fin n) (qubitMemory n) :=
   DynamicCircuit.compile (fun g => g.gate.program) (fun _ label => label.interpret) c
 
+/-- Match a gate name independently of its placement. -/
+def Instruction.isGate {n k : ℕ} (gate : Gate k) (g : Instruction n) : Bool :=
+  decide ((⟨g.arity, g.gate⟩ : Σ a, Gate a) = ⟨k, gate⟩)
+
 /-- Worst-branch count of a named gate. Measurements are free, sequences add and branches take
 the maximum. -/
 def Circuit.count {n k : ℕ} (c : Circuit n) (gate : Gate k) : ℕ :=
-  c.gateCountBound fun g => decide ((⟨g.arity, g.gate⟩ : Σ a, Gate a) = ⟨k, gate⟩)
+  c.gateCountBound (Instruction.isGate gate)
 
 end QuantumProgram.CliffordT

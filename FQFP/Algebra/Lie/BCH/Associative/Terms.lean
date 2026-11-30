@@ -274,9 +274,9 @@ them cleared by `coefficientScale ^ 6` (`coefficientScale = 210`, so `coefficien
 presentation used to certify the cancellation identities. `WordTable.eval` interprets
 each integer coefficient at its rational scale.
 
-This replaces a `Fin 28 → Fin 6 → Fin 2` word array paired with a `Fin 28 → ℚ` coefficient
-array: the two are one object — an element of the free word algebra — and pairing them by index
-is what a table says directly. -/
+Each row pairs a word with its coefficient to represent an element of the free word algebra.
+The row index pairs the values that would occupy the same index in arrays of types
+`Fin 28 → Fin 6 → Fin 2` and `Fin 28 → ℚ`. -/
 def bchSexticTermTable : WordTable.Table (Fin 2) :=
   [([0, 0, 0, 0, 1, 1], -59559806250),
     ([0, 0, 0, 1, 0, 1], 238239225000),

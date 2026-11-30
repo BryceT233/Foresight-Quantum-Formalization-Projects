@@ -9,17 +9,17 @@ public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeSextic
 public import FQFP.Algebra.Word.BinaryTable
 
 /-!
-# Degree 7: the cancellation behind `bchSepticTerm`
+# Degree-seven BCH coefficient identity
 
-The pure identity of this file is `octic_pure_identity` — the name is the source's, and it is one
-ahead of the degree it settles; see `DynkinReeToolbox.lean` for the family and the naming. It says
-that the degree-7 part of the Dynkin/Ree form vanishes:
+`octic_pure_identity` equates the degree-seven Dynkin/Ree logarithm coefficient with
+`bchSepticTerm`. The source names the identity for the next degree. See `DynkinReeToolbox.lean`
+for the family of identities.
 
     ½·W7 + ⅓·(y³)_d7 - ¼·(y⁴)_d7 + ⅕·(y⁵)_d7 - ⅙·(y⁶)_d7 + (1/7)·z⁷ - bchSepticTerm = 0,
 
 where `z = a + b`, `T_k` is the degree-`k` part of `y = exp a * exp b - 1`,
-`W7 = 2·y_d7 - (y²)_d7`, and each `(y^m)_d7` is the sum over the positive compositions of `7` into
-`m` parts, in lexicographic order — written in that same order at the ring level and as a table.
+`W7 = 2·y_d7 - (y²)_d7`. Each `(y^m)_d7` sums over the positive compositions of `7` into
+`m` parts. The ring expression and the table both use lexicographic order.
 
 ## Main results
 

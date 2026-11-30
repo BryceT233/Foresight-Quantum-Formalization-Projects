@@ -233,9 +233,10 @@ lemma sum_adSequence_norm_le
     _ = (Υ : ℝ) ^ p * (∑ γ' ∈ t, ‖nestedComm (H ∘ γ')‖) := by
             rw [mul_sum]
 
-/-- rep.tex:129-139 (ordering removal): the sum over innermost summands of the conjugation
-`α_comm` is bounded by `p! · Υ^p · α~_comm` — each multinomial coefficient is ≤ `p!`, and each
-nested-commutator pattern recurs in at most `Υ^p` stage placements. -/
+/-- The sum over innermost summands of the conjugation `α_comm` is at most
+`p! · Υ^p · α~_comm`. Each multinomial coefficient is at most `p!`, and each
+nested-commutator pattern occurs in at most `Υ^p` stage placements.
+This is ordering removal in rep.tex:129-139. -/
 theorem αCommConj_sum_le_αComm
     [Algebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) :

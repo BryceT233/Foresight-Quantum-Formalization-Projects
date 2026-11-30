@@ -99,7 +99,7 @@ lemma norm_aeval_sub_carlemanLiftedApproximant_le_gronwallBound
     (fun s hs => (hderiv s hs).continuousAt.continuousWithinAt)
     (fun s hs => (hderiv s ⟨hs.1, hs.2.le⟩).hasDerivWithinAt) hinit hK hr t ht
 
-/-- Equal initial states give the convenient bound `ε t exp(Kt)` on `[0,T]`. -/
+/-- Equal initial states give the bound `ε t exp(Kt)` on `[0,T]`. -/
 lemma norm_aeval_sub_carlemanLiftedApproximant_le_mul_exp
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (x : ℝ → σ → ℝ)
     (N : ℕ) (B : Module.Basis ι ℝ (truncTotal σ ℝ (N + 1)).range)

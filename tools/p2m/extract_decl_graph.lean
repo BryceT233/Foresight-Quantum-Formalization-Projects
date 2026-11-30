@@ -1,22 +1,19 @@
 /-
-Stage 1 of the full-project upload pipeline — the declaration-graph extractor.
-See references/upload_full_project.md (Phase 1) for the playbook this belongs to,
-and examples/upload_full_project/ for a worked run.
+Stage 1 of the full-project upload extracts a declaration graph from the elaborated
+environment in one pass. See references/upload_full_project.md (Phase 1) and the
+worked run in examples/upload_full_project/.
 
-What it does: emits one JSON line per project declaration — name, module, kind,
-privacy, source span, and project-internal dependencies split into
-  typeDeps  (used by the statement → decides what must become importable Definitions)
-  valueDeps (used by the proof     → decides reduction edges / inline helpers)
+Each JSON line records a declaration's name, module, kind, privacy, source span and
+dependencies within the project. Statement dependencies (typeDeps) determine which
+definitions need to be importable. Proof dependencies (valueDeps) determine the
+reduction edges and inline helpers.
 
-How to run: copy this file into the BUILT source project, edit the two EDIT
-lines, then from the project root:
+Copy this file into the built source project and edit the two EDIT lines. From the
+project root, run
   lake env lean extract_decl_graph.lean
-It writes decl_graph.jsonl next to where you ran it.
-
-This file only reads the elaborated environment (stable API, cheap, whole-project
-in one pass). It answers every *declaration-level* question. For positions
-*inside* a declaration (proof boundary, reference occurrences) use Stage 2:
-scripts/extract_sketch_info.lean.
+The command writes decl_graph.jsonl in the current directory. Use the Stage 2
+extractor, scripts/extract_sketch_info.lean, for proof boundaries and positions
+of references inside declarations.
 -/
 -- EDIT: import every root module of the project (transitively covers the rest)
 import FQFP
@@ -51,21 +48,18 @@ run_meta do
       | .ctorInfo _ => "ctor"
       | .recInfo _ => "rec"
       | .quotInfo _ => "quot"
-    -- PITFALL: on Lean ≥ 4.30 `ci.value?` returns none for theorems — match directly.
+    -- On Lean ≥ 4.30, match theorem info directly since `ci.value?` returns none.
     let usedT := ci.type.getUsedConstants
     let usedV := match ci with
       | .thmInfo t => t.value.getUsedConstants
       | .defnInfo d => d.value.getUsedConstants
       | .opaqueInfo o => o.value.getUsedConstants
       | _ => #[]
-    -- PITFALL: some compiler auxiliaries (`foo.proof_1`) are isInternal and thus
-    -- filtered here, yet carry real deps (e.g. a structure-literal def's proof
-    -- field) — traverse THROUGH non-kept project constants instead of dropping
-    -- them. Others (`foo.match_1`, `foo.eq_*`, class internals) are NOT internal
-    -- and DO appear in the output, with startLine 0 (no source span). Consumers
-    -- must drop spanless rows after computing reachability: each is regenerated
-    -- automatically when its parent declaration compiles, so reaching one needs
-    -- no action of its own.
+    -- Traverse filtered auxiliaries such as `foo.proof_1` to collect dependencies
+    -- from proof fields in structure literals. Auxiliaries such as `foo.match_1`,
+    -- `foo.eq_*` and class internals may be exported with startLine 0. Consumers
+    -- drop these spanless rows after computing reachability because the compiler
+    -- regenerates them with their parent declaration.
     let collect (seed : Array Name) : Std.HashSet Name := Id.run do
       let mut acc : Std.HashSet Name := {}
       let mut visited : Std.HashSet Name := {}

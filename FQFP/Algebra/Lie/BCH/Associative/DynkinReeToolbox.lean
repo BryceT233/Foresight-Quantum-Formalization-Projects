@@ -8,7 +8,7 @@ module
 public import FQFP.Algebra.Lie.BCH.Associative.Terms
 
 /-!
-# The Dynkin/Ree toolbox: the graded pieces of `y = exp a * exp b - 1`
+# Homogeneous terms in the Dynkin/Ree formula
 
 Write `z = a + b` and let `T_k` be the degree-`k` part of `y = exp a * exp b - 1`. The Dynkin/Ree
 form of `log (exp a * exp b)` expresses the degree-`k` part of `log (1 + y)` through the `y_j`, and
@@ -17,10 +17,9 @@ the *pure identity* of degree `k` says that this expression agrees with the expl
 
     ½·W_k + ⅓·(y³)_k - ¼·(y⁴)_k + … ± (1/k)·z^k - bch⟨k⟩Term = 0.
 
-This file is the toolbox every degree shares: the `z` and `T₂, …, T₈` of the ring level, their table
-form `bchTTable`, and the bridge saying the table evaluates to the ring expression. The identities
-themselves live one degree to a file (`DynkinReeQuintic.lean` … `DynkinReeOctic.lean`), because
-each is a self-contained computation whose only shared input is what is below.
+The identities in `DynkinReeQuintic.lean` through `DynkinReeOctic.lean` use the same ring
+expressions for `z` and `T₂, …, T₈`. The table `bchTTable` encodes their coefficients.
+Evaluation recovers each ring expression from its table.
 
 ## Main definitions and results
 
@@ -30,22 +29,20 @@ each is a self-contained computation whose only shared input is what is below.
   ring.
 * `FQFP.BCH.quintic_pure_identity` gives the corresponding rationally scaled identity.
 
-## Why the pieces are `def`s and not `let`s
+## Elaboration of the homogeneous pieces
 
-A statement whose type is a `let` chain nested six to nine deep costs superlinearly in
-`isDefEq`/`whnf`, and that cost is paid before a single tactic runs. Naming the pieces makes the
-type cheap, and it also puts each piece in exactly one home: `T₂` is defined once, here, and every
-degree uses that definition.
+With six to nine nested `let` bindings in the statement, the cost of `isDefEq` and `whnf`
+grows superlinearly before tactics run. Each identity uses the same `def` for a given piece,
+such as `T₂`.
 
-## Why the numeric coefficients live in a table
+## Integer coefficient certificates
 
 The Dynkin/Ree expression has rational coefficients `1/2, 1/3, …`, and `ℚ` has no kernel reduction,
 so a coefficient comparison over `ℚ` can only be driven by `norm_num`, one small expression at a
 time. `FQFP.Algebra.Word.Table` uses integer certificates: a degree-`d` table stores
 `coefficientScale ^ d` times its rational coefficients, with `coefficientScale = 210`.
-Integer arithmetic is kernel-reducible.
-`bchTTable` is the degree-`k` part of `y` in that form, and `eval_bchTTable_*` below say what it
-evaluates to.
+The kernel can reduce this integer arithmetic. The lemmas `eval_bchTTable_*` recover the
+degree-`k` part of `y` from the integer coefficients in `bchTTable`.
 
 ## Provenance
 
@@ -68,13 +65,12 @@ variable {𝔸 : Type*}
 
 /-! ### The graded pieces of `y = exp a * exp b - 1`
 
-Each `T_n` is the same object at every degree, so declaring them once — here — means the degree-5
-through degree-8 identities share one definition instead of repeating six `let`-bound expansions
-apiece. -/
+The degree-five through degree-eight identities reuse each `T_n` in place of six local
+`let`-bound expansions per identity. -/
 
 /-- The degree-1 part of `y = exp a * exp b - 1`, i.e. `z = a + b`.
 
-Only addition is used, so this is stated for a bare `Add` — the natural level for a sum. -/
+The definition only requires `Add`. -/
 def bchZ {𝔸 : Type*} [Add 𝔸] (a b : 𝔸) : 𝔸 := a + b
 
 /-- The degree-2 part `T₂` of `y = exp a * exp b - 1`. -/
@@ -237,10 +233,9 @@ lemma eval_bchTTable_eight {𝔸 : Type*} [Semiring 𝔸] [Algebra ℚ 𝔸] (a 
 
 /-! ### Degree 4: the cancellation behind `bchQuarticTerm`
 
-The degree-4 identity is the one member of the family that is **not** proved through a table. It is
-stated over a bare `Ring` — its scalar multipliers are `Nat`-valued after multiplication by `24`, so
-no `ℚ` is needed — while `eval` requires `[Algebra ℚ 𝔸]`. It therefore lives here, next to the
-pieces it is stated in terms of, and is settled by `noncomm_ring`. -/
+Multiplying the degree-four identity by `24` clears its denominators. The resulting
+`Nat` scalars let `noncomm_ring` prove the identity over a `Ring`. The table proofs at
+higher degrees use `eval`, which requires `[Algebra ℚ 𝔸]`. -/
 
 /-- **The degree-4 pure identity, with the denominators cleared**: 24 times
 

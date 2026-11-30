@@ -12,11 +12,10 @@ public import FQFP.CQM.Qudit.Rigid
 /-!
 # Teleportation in the qubit model
 
-`FQFP.CQM.Category.Teleportation` proves the single-branch identity of teleportation for the
-unnormalized Bell data of the source. This file instantiates it on the qubit `Qudit.std 2` with
-the four corrections of Example 3.17 — `I`, `Z`, `X` and `J = [[0, 1], [-1, 0]]` — and the exact
-pairing `exactPairingOfOrthonormalBasis (ZBasis 2)`: for each correction the branch is the
-identity.
+For the unnormalized Bell data of Example 3.17, the four corrections on `Qudit.std 2`
+are `I`, `Z`, `X` and `J = [[0, 1], [-1, 0]]`. With the pairing
+`exactPairingOfOrthonormalBasis (ZBasis 2)`, each corrected branch is the identity by
+the single-branch theorem in `FQFP.CQM.Category.Teleportation`.
 
 The normalization boundary of Example 3.17 is then made explicit. The source's cup `|00⟩ + |11⟩`
 and its four Bell effects each have norm `√2`, so with the *unnormalized* data each branch is

@@ -22,11 +22,10 @@ public import Mathlib.RingTheory.PicardGroup
 /-!
 # The category of qudits
 
-This file defines `Qudit`, the category of qudits: objects are finite-dimensional
-complex Hilbert spaces (the state spaces of qudits) and morphisms are linear maps between
-them. The category is equipped with a dagger structure given by the adjoint. The file also
-sets up Dirac bra-ket notation, the standard `n`-dimensional Hilbert space `ℂⁿ` with its
-computational basis, and the usual single-qubit gates.
+The objects of `Qudit` are finite-dimensional complex Hilbert spaces, and its morphisms
+are linear maps. The dagger is the adjoint. Dirac bra-ket notation describes states and
+their duals. The standard `n`-dimensional space `ℂⁿ` has a chosen computational basis,
+used to define the usual single-qubit gates.
 
 The tensor product of state spaces, and with it the monoidal structure on `Qudit`, lives
 in `FQFP.CQM.Qudit.Monoidal`.

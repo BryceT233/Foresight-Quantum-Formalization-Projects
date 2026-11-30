@@ -12,19 +12,18 @@ A table is a list of `(word, coefficient)` pairs, where a word is a list of lett
 `1` = `b`). Tables multiply by cartesian product: concatenate the words, multiply the coefficients.
 `T_k` is the table of `a^n b^(k-n) / (n! (k-n)!)` over `n = 0..k`.
 
-`DynkinReeToolbox.lean` stores the coefficients as **integers**, cleared by `K ^ 6` with
-`K = 210` (`WordAlgebra.lean`); the tables read out of it are therefore integer-valued, and the
-Dynkin/Ree scalars `1/2 … 1/6` appear there already cleared by `60`.
+`DynkinReeToolbox.lean` stores coefficients scaled by `K ^ 6` with `K = 210` (`WordAlgebra.lean`),
+so the stored coefficients are integers. Multiplying by `60` clears the Dynkin/Ree scalars
+`1/2 … 1/6`.
 
-The check runs twice, from two independent models:
+The first check works over the rationals. For each positive composition of 6 into `p` parts,
+it multiplies the corresponding `T_i` tables and sums the products to get the degree-6 part of
+`y^p`. It divides by `K ^ 6` to recover the rational coefficients of `bchSexticTerm`.
 
-* **compositions** — the mathematics: the degree-6 part of `y^p` is the sum over the positive
-  compositions of 6 into `p` parts of the product of the corresponding `T_i`, and the rational form
-  of `bchSexticTerm` is recovered from the Lean table by dividing out `K ^ 6`.
-* **pieces** — the code: the six degree-6 piece tables `w6Tab`, `y36Tab`, `y46Tab`, `y56Tab`,
-  `z6Tab` are read out of `DynkinReeSextic.lean` (with `bchTTable` read out of
-  `DynkinReeToolbox.lean`) and evaluated with the same `mulKTab`/`powKTab`/`smulKTab` algebra that
-  Lean uses.  A change to the Lean expressions is therefore picked up automatically.
+The second check reads `w6Tab`, `y36Tab`, `y46Tab`, `y56Tab`, and `z6Tab` from
+`DynkinReeSextic.lean` and `bchTTable` from `DynkinReeToolbox.lean`. It evaluates the source
+expressions with the same `mulKTab`/`powKTab`/`smulKTab` algebra that Lean uses, so the check
+picks up any edits to those expressions.
 
 It also prints the 64 coefficients that the identity asserts to vanish, in the word order of
 the `2 ^ 6` six-letter words.
@@ -165,10 +164,9 @@ def strip_comments(text: str) -> str:
 def definition_body(text: str, name: str) -> str:
     """The `def <name> ...` chunk, up to the next top-level declaration.
 
-    The chunk is returned whole (signature included) rather than as the part after `:=`: a
-    definition written with the equation compiler (`def T : (k : Nat) -> Tab` followed by
-    `| 0 => ...` branches) has no `:=` at all, so splitting on `:=` would run past it into the next
-    declaration."""
+    Keep the signature with the body. An equation-compiler definition such as
+    `def T : (k : Nat) -> Tab` followed by `| 0 => ...` branches can omit `:=`, so looking
+    for `:=` can reach the next declaration."""
     m = re.search(rf"^def\s+{name}\b", text, re.MULTILINE)
     if not m:
         raise SystemExit(f"definition `{name}` not found")
@@ -234,10 +232,9 @@ def parse_t_tables() -> dict[int, Tab]:
 def piece_tables() -> dict[str, Map]:
     """Evaluate the six degree-6 piece definitions with the `WordAlgebra` table algebra.
 
-    The bodies are read out of `DynkinReeSextic.lean` and parsed, not rewritten: Lean and Python agree
-    on the syntax of this fragment (`f a b` application, `++`/`+`, `*`, parentheses) except for
-    precedence — Lean's application binds tighter than Python's `-` — so a small recursive-descent
-    parser is used instead of `eval`."""
+    A small recursive-descent parser reads the bodies from `DynkinReeSextic.lean`.
+    It handles application (`f a b`), `++`/`+`, `*`, and parentheses without passing
+    Lean source to Python's `eval`. In Lean, application binds tighter than subtraction (`-`)."""
     text = strip_comments(SEXTIC.read_text(encoding="utf-8"))
     t = parse_t_tables()
     env = {
@@ -309,7 +306,7 @@ def find_matching(text: str, start: int, open_ch: str, close_ch: str) -> int:
 
 
 def parse_sum(t: dict[int, Tab], env: dict[str, object], tokens: list[str], pos: int):
-    """`s ++ t ++ ...` — left-associated table concatenation."""
+    """Parse left-associated concatenation, as in `s ++ t ++ ...`."""
     value, pos = parse_app(t, env, tokens, pos)
     while pos < len(tokens) and tokens[pos] == "++":
         rhs, pos = parse_app(t, env, tokens, pos + 1)
@@ -318,7 +315,7 @@ def parse_sum(t: dict[int, Tab], env: dict[str, object], tokens: list[str], pos:
 
 
 def parse_app(t: dict[int, Tab], env: dict[str, object], tokens: list[str], pos: int):
-    """`f a b ...` — left-associated application of a function to its arguments."""
+    """Parse left-associated function application, as in `f a b ...`."""
     head, pos = parse_atom(t, env, tokens, pos)
     args: list[object] = []
     while pos < len(tokens) and tokens[pos] not in ("++", ")"):

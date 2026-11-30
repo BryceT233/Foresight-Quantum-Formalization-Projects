@@ -14,15 +14,11 @@ public import Mathlib.Logic.Pairwise
 /-!
 # Effect families and the Born rule
 
-This file develops complete and disjoint families of effects and the Born rule in an
-arbitrary monoidal category `C`, using the scalar and state APIs. The measurement theory
-follows §2.4.3 of the source notes.
-
-The scalars of `C` are the endomorphisms of its monoidal unit `𝟙_ C`; they form a commutative
-monoid (by the Eckmann-Hilton argument) and act on every hom-set by scalar multiplication.
-Their basic API lives in `FQFP.CategoryTheory.Monoidal.Scalar` and
-`FQFP.CategoryTheory.Monoidal.State`. Here we define the Born-rule probability
-of an effect in a state and develop complete and disjoint families of effects.
+In a monoidal category `C`, the scalars are the endomorphisms of the unit `𝟙_ C`. They form a
+commutative monoid by the Eckmann-Hilton argument and act by scalar multiplication on each
+hom-set. The Born-rule probability of an effect in a state uses the APIs in
+`FQFP.CategoryTheory.Monoidal.Scalar` and `FQFP.CategoryTheory.Monoidal.State`.
+The measurement theory follows §2.4.3 of the source notes.
 
 A family of effects `A --xᵢ--> I` is *complete* when every nonzero process yields a nonzero
 effect, and *disjoint* when `xᵢ ∘ xᵢ† = id` and `xᵢ ∘ xⱼ† = 0` for `i ≠ j`. The notes
@@ -38,18 +34,18 @@ disjoint family under an invertible superposition rule as a corrected form of Pr
 
 ## Main results
 
-* `Effect.disjoint_iff_isIsometry_dagger`: **Lemma 2.52**, disjointness half — a family is
-  disjoint iff the dagger of its biproduct map is an isometry.
-* `Effect.complete_iff_kernel_iota_eq_zero`: **Lemma 2.52**, completeness half — a family is
-  complete iff its biproduct map has zero kernel.
-* `Effect.isUnitary_lift_of_complete_disjoint`: **Lemma 2.53**.
+* `Effect.disjoint_iff_isIsometry_dagger` characterizes disjointness by isometry of the
+  dagger of the biproduct map (Lemma 2.52).
+* `Effect.complete_iff_kernel_iota_eq_zero` characterizes completeness by vanishing of
+  the kernel map (Lemma 2.52).
+* `Effect.isUnitary_lift_of_complete_disjoint` proves unitarity of the lift (Lemma 2.53).
 * `Effect.disjoint_iff_isIsometry_dagger_lift`,
   `Effect.complete_iff_bicone_kernel_iota_eq_zero`,
   `Effect.isUnitary_bicone_lift_of_complete_disjoint`: the explicit-witness versions of
-  **Lemmas 2.52 and 2.53**. The chosen-biproduct declarations are their specializations.
+  Lemmas 2.52 and 2.53. The chosen-biproduct declarations are their specializations.
 * `Effect.sum_probability_eq_one_of_sum_comp_dagger_eq_id`: the Born rule for effects resolving
   the identity, without an additive-inverse or biproduct assumption.
-* `Effect.sum_probability_eq_one`: a corrected form of **Proposition 2.55** under an invertible
+* `Effect.sum_probability_eq_one`: a corrected form of Proposition 2.55 under an invertible
   superposition rule.
 * `Effect.sum_probability_eq_one_of_complete_disjoint_bicone`: the same corrected Born rule
   for an explicitly supplied dagger-biproduct witness.
@@ -59,19 +55,16 @@ disjoint family under an invertible superposition rule as a corrected form of Pr
 The effects sections preserve the established order of the `MonoidalCategory` and
 `DaggerCategory` instance parameters in the public declarations.
 
-Two points where this formalization deliberately departs from the printed source, both
-recorded here because they are corrections rather than choices:
+### Differences from the source
 
-* Lemma 2.53 is stated **without** the notes' `HasEqualizers` hypothesis. The notes use the
-  equalizer of `x` and `0` to conclude `y = 0` from `x ∘ y = 0`, but completeness alone
-  already gives that, so the hypothesis is unused and dropping it strengthens the result.
+* In Lemma 2.53, completeness gives `y = 0` from `x ∘ y = 0`, so the formal statement
+  drops the notes' `HasEqualizers` hypothesis for the equalizer of `x` and `0`.
 * The printed Proposition 2.55 is false for general complete families: with `A = ℂ²`,
   `x₁ = ⟨e₁|` and `x₂ = ⟨e₁| + ⟨e₂|`, the family is complete but not disjoint, and
   `Σᵢ Prob(xᵢ, |e₁⟩) = 2`. The corrected complete/disjoint theorem also assumes an
   invertible superposition rule (`Preadditive C`), used through Lemma 2.53. Lemma 2.52 alone
   gives the identity on `⨁ᵢ I`, whereas the Born-rule computation needs the identity on `A`.
-  These added hypotheses are sufficient; they are not asserted to be the unique intended
-  correction. The identity-resolution theorem below gives a separate sufficient condition.
+  The identity-resolution theorem gives a separate sufficient condition.
 
 The kernel in Lemma 2.52 is rendered as `kernel.ι X = 0` (the kernel map is the zero
 morphism). This is the `Prop`-valued form that follows directly from `Effect.Complete`;
@@ -345,8 +338,8 @@ section BornRule
 variable [Preadditive C] (x : ι → Effect c) [HasBiproduct (fun _ : ι ↦ 𝟙_ C)]
   [IsDaggerBiproduct (fun _ : ι ↦ 𝟙_ C)]
 
-/-- `x ≫ x†` is the sum of the rank-one pieces `xᵢ ≫ xᵢ†` — the diagonal part of the
-matrix computation in Lemma 2.52. Uses finite bilimit identity resolution and Definition 2.39. -/
+/-- The diagonal computation in Lemma 2.52 writes `x ≫ x†` as the sum of the rank-one pieces
+`xᵢ ≫ xᵢ†`. It uses finite bilimit identity resolution and Definition 2.39. -/
 theorem Effect.lift_comp_dagger_eq_sum :
     biproduct.lift x ≫ (biproduct.lift x)† = ∑ i, x i ≫ (x i)† :=
   Effect.bicone_lift_comp_dagger_eq_sum

@@ -67,8 +67,8 @@ variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpac
 /-! ### The Dyson series -/
 
 /-- The `n`-th term of the Dyson (Neumann/Picard) series for the time-ordered exponential:
-`D₀ = 1` and `D_{n+1}(t) = ∫ τ in t₁..t, H τ * D_n τ`. The interval integral is oriented,
-so this is defined for every `t : ℝ` (not only `t ≥ t₁`). -/
+`D₀ = 1` and `D_{n+1}(t) = ∫ τ in t₁..t, H τ * D_n τ`. The oriented integral runs
+forward for `t ≥ t₁` and defines the term for every `t : ℝ`. -/
 noncomputable def dysonTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
     (H : ℝ → 𝔸) (t₁ : ℝ) : ℕ → ℝ → 𝔸
   | 0 => fun _ => 1

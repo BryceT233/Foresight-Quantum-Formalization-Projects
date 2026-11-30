@@ -140,14 +140,13 @@ def all_subtree_imports():
 
 
 def module_header(path):
-    """The declaration-free prelude of a module: imports, `variable`, `open`,
-    `open scoped`, `local notation`, `set_option`, `attribute`, and the
-    `namespace`/`section` lines — everything up to the first declaration.
-    Extracted declarations are emitted verbatim, so they need exactly this
-    context to elaborate (binders, `open`s and notations in particular).
+    """Read the module context up to its first declaration.
 
-    In this project `open`/`variable` sit *after* `namespace TrotterError`, so
-    the namespace line itself must be kept: loop until a real declaration.
+    Extracted declarations need the original imports, `variable`, `open`,
+    `open scoped`, `local notation`, `set_option`, `attribute`, and
+    `namespace`/`section` lines to elaborate verbatim. In this project,
+    `open` and `variable` can follow `namespace TrotterError`, so keep
+    reading until the first declaration.
     """
     with open(path, encoding="utf-8", newline="") as fh:
         lines = fh.read().replace("\r\n", "\n").split("\n")

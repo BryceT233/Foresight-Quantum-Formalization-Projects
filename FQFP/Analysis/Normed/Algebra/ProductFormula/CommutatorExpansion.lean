@@ -137,9 +137,10 @@ lemma norm_exp_mul_expSMulConj_le {𝔸 : Type*} [NormedRing 𝔸]
               _ = ‖X‖ * Real.exp ((τ + u) * ‖A‖ + (-u) * ‖A‖) := by rw [Real.exp_add]
               _ = ‖X‖ * Real.exp (τ * ‖A‖) := by rw [harg]
 
-/-- The norm of the integral of the *absorbed* conjugation `e^{τA} e^{uA} X e^{-uA}` times the
-scalar `(-τ-u)^(q-1) (-τ)^m / D` is bounded by `‖X‖ |τ|^(q+m)/(q·D) e^{τ‖A‖}` — one factor of
-`τ` instead of the naive `2|τ|`. -/
+/-- The norm of the weighted conjugation integral is at most
+`‖X‖ |τ|^(q+m)/(q·D) e^{τ‖A‖}`. The integrand is `e^{τA} e^{uA} X e^{-uA}` times
+`(-τ-u)^(q-1) (-τ)^m / D`. Absorbing the first exponential gives `τ` in the exponential
+bound, compared with `2|τ|` from bounding the conjugating factors before absorption. -/
 lemma norm_absorbed_conj_smul_integral_le {𝔸 : Type*} [NormedRing 𝔸]
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
     [NormOneClass 𝔸] (A X : 𝔸) (q m : ℕ) (D : ℝ)

@@ -14,14 +14,10 @@ public import Mathlib.CategoryTheory.Preadditive.Biproducts
 /-!
 # Dagger biproducts
 
-This file develops Definition 2.39 of the source notes — dagger biproducts — together with
-the two results the notes draw from it: Lemma 2.41 (the adjoint of a matrix is its conjugate
-transpose) and Corollary 2.42 (daggers distribute over addition).
-
 A biproduct is a *dagger biproduct* when every injection is the dagger of the corresponding
-projection. The core condition is attached to a concrete bicone; the existing conditions on
-Mathlib's chosen biproducts are convenient special cases. Existence of a normalized bicone
-does not imply that an independently chosen ordinary biproduct is normalized.
+projection (Definition 2.39 of the source notes). The condition is stated for a concrete
+bicone and specializes to Mathlib's chosen biproduct. An independently chosen biproduct
+may fail the condition even when a normalized bicone exists.
 
 ## Main definitions
 
@@ -41,12 +37,12 @@ does not imply that an independently chosen ordinary biproduct is normalized.
 * `Limits.Bicone.dagger_desc`, `Limits.Bicone.dagger_matrix`, and
   `Limits.Bicone.isUnitary_iso`: dagger calculus for explicit normalized bicones.
 * `Limits.BinaryBicone.dagger_desc` and `Limits.BinaryBicone.isUnitary_iso`: the binary form.
-* `DaggerCategory.dagger_entry`: **Lemma 2.41** in intrinsic form — transposing a morphism
-  of biproducts daggers every entry.
-* `DaggerCategory.dagger_biproduct_matrix`: **Lemma 2.41** in `biproduct.matrix` form.
+* `DaggerCategory.dagger_entry` gives the conjugate-transpose rule for the entries of a
+  morphism between dagger biproducts (Lemma 2.41).
+* `DaggerCategory.dagger_biproduct_matrix` gives Lemma 2.41 for `biproduct.matrix`.
 * `DaggerCategory.dagger_biproduct_desc`, `DaggerCategory.dagger_biproduct_lift`: dagger
   exchanges row and column maps of a dagger biproduct.
-* `DaggerCategory.dagger_add`: **Corollary 2.42** — `(f + g)† = f† + g†`.
+* `DaggerCategory.dagger_add` gives `(f + g)† = f† + g†` (Corollary 2.42).
 
 -/
 

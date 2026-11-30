@@ -18,12 +18,11 @@ Lemma 3.45 of Reutter–Vicary, *Categorical Quantum Mechanics* (`L ⊣ R ⇔ R 
 object-level statement that a right dual is also a left dual (and conversely) in a monoidal
 dagger category.
 
-The proof is a direct computation. Daggering the two triangle identities of `ExactPairing X Y`
-and pushing the dagger inside with `dagger_comp`, `dagger_whiskerLeft`, `dagger_whiskerRight`
-and the unitarity of `α_`, `λ_` and `ρ_` yields exactly the two triangle identities required of
-`ExactPairing Y X` — note that **the dagger swaps the two identities**: the reversed
-coevaluation/evaluation axiom is the dagger of `ExactPairing.evaluation_coevaluation`, and the
-reversed evaluation/coevaluation axiom is the dagger of `ExactPairing.coevaluation_evaluation`.
+The dagger swaps the two triangle identities when passing from `ExactPairing X Y` to
+`ExactPairing Y X`. The reversed coevaluation/evaluation axiom is the dagger of
+`ExactPairing.evaluation_coevaluation`, and the reversed evaluation/coevaluation axiom
+is the dagger of `ExactPairing.coevaluation_evaluation`. The calculation uses
+`dagger_comp`, `dagger_whiskerLeft`, `dagger_whiskerRight` and the unitarity of `α_`, `λ_` and `ρ_`.
 
 ## Main definitions
 

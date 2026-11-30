@@ -2,14 +2,12 @@
 """Verify that moving declarations from MonoidalCategory.lean into Measurement.lean did not
 change a single declaration type.
 
-Compares artifacts/cqm-merge-types-before.jsonl against -after.jsonl, keyed by each
-declaration's user-facing name. Private constants are renamed by the module move
-(`_private.<module>.<idx>.<user>`), so their mangled name cannot serve as a key; the collector
-already emitted `key` = user name for exactly this reason.
+Compare artifacts/cqm-merge-types-before.jsonl against -after.jsonl using each declaration's
+user-facing name as its `key`. Moving the module changes the internal name of a private
+constant (`_private.<module>.<idx>.<user>`).
 
-Unlike diff_types.py this comparison is STRICT — no universe-name folding. Nothing is
-renumbered here: the same declarations are re-elaborated in a new file, from the same section
-variables, so any textual difference at all is a real difference and must be justified.
+The declarations are re-elaborated with the same section variables. This check requires
+exact textual equality, including universe names, which diff_types.py folds.
 
 Run:  python tools/p2m/diff_merge_types.py
 """

@@ -8,17 +8,17 @@ module
 public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeToolbox
 
 /-!
-# Degree 5: the cancellation behind `bchQuinticTerm`
+# Degree-five BCH coefficient identity
 
-The pure identity of this file is `sextic_pure_identity` — the name is the source's, and it is one
-ahead of the degree it settles; see `DynkinReeToolbox.lean` for the family and the naming. It says
-that the degree-5 part of the Dynkin/Ree form vanishes:
+`sextic_pure_identity` equates the degree-five Dynkin/Ree logarithm coefficient with
+`bchQuinticTerm`. The source names the identity for the next degree. See `DynkinReeToolbox.lean`
+for the family of identities.
 
     ½·W5 + ⅓·(y³)_d5 - ¼·(y⁴)_d5 + ⅕·z⁵ - bchQuinticTerm = 0,
 
 where `z = a + b`, `T_k` is the degree-`k` part of `y = exp a * exp b - 1`,
-`W5 = 2·y_d5 - (y²)_d5`, and `(y^m)_d5` is the degree-5 part of `y^m` — the sum over the positive
-compositions of `5` into `m` parts, in lexicographic order.
+`W5 = 2·y_d5 - (y²)_d5`, and `(y^m)_d5` is the degree-five part of `y^m`. Its terms are indexed
+by the positive compositions of `5` into `m` parts in lexicographic order.
 
 ## Main results
 
@@ -27,14 +27,13 @@ compositions of `5` into `m` parts, in lexicographic order.
 * `FQFP.BCH.sextic_pure_identity` identifies the degree-5 logarithm coefficient with the explicit
   BCH term.
 
-## How it is proved
+## Coefficient check
 
-By computation. Each piece is a *table* (`w5Tab`, `y35Tab`, `y45Tab`, `z5Tab`, and
-`bchQuinticTermTable` from `Terms.lean`), the whole left-hand side multiplied through by
-`lcm(1, …, 5) = 60` is `dynkin5Tab`, and comparing the two sides becomes one `decide` on a `List`
-and `ℤ` computation: 310 raw rows against the 32 words of degree 5. The bridge lemmas
-`eval_*` are the only place the `coefficientScale`-factors are discharged, and
-`eval_dynkin5Tab_eq_zero` carries the table identity back to an arbitrary `ℚ`-algebra.
+The tables `w5Tab`, `y35Tab`, `y45Tab`, `z5Tab`, and `bchQuinticTermTable` (from `Terms.lean`)
+record the individual terms. Multiplying the left-hand side by `lcm(1, …, 5) = 60` gives
+`dynkin5Tab`. A single `decide` checks its 310 rows against the 32 words of degree five using
+`List` and `ℤ` computations. The `eval_*` lemmas account for the `coefficientScale` factors, and
+`eval_dynkin5Tab_eq_zero` transfers the table identity to any `ℚ`-algebra.
 
 ## Provenance
 

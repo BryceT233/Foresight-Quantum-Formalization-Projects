@@ -11,10 +11,8 @@ public import Mathlib
 /-!
 # The category of Hilbert spaces
 
-This file defines `HilbCat`, the category of complex Hilbert spaces: objects are Hilbert
-spaces over `ℂ` (complete inner product spaces) and morphisms are continuous linear maps
-between them. The category is equipped with a dagger structure given by the adjoint of a
-continuous linear map.
+The objects of `HilbCat` are complete inner product spaces over `ℂ`. The morphisms are
+continuous linear maps, and the dagger takes a map to its adjoint.
 
 ## Main definitions
 

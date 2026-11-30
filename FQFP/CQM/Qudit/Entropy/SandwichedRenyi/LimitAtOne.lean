@@ -157,7 +157,7 @@ private lemma tendsto_rpow_slope {ι : Type*} {l : Filter ι} {x a : ι → ℝ}
   · exact hp.mono fun i hi => (rpow_slope_bounds (hn i) hi).1
   · exact hp.mono fun i hi => (rpow_slope_bounds (hn i) hi).2
 
--- Extract convergent eigenframes rather than differentiating individual eigenvectors.
+-- Use convergent eigenframes to pass to the limit in the trace.
 private lemma tendsto_trace_power_correction (ρ σ : Density H) (h : ρ.AbsolutelyContinuous σ) :
     Tendsto (fun a : ℝ => (ρ.sandwichedTraceFunctional σ a -
       (ρ.renyiSandwich σ (1 - a⁻¹)).trace.re) / (a - 1)) (𝓝[>] 1)

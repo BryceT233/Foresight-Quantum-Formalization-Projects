@@ -407,9 +407,13 @@ public import FQFP.LinearAlgebra.Matrix.Dual
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 public import FQFP.QuantumProgram.Circuit.Basic
 public import FQFP.QuantumProgram.Circuit.CliffordT
+public import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
+public import FQFP.QuantumProgram.Circuit.CliffordT.StraightLine
 public import FQFP.QuantumProgram.Circuit.ControlledPhase
 public import FQFP.QuantumProgram.Circuit.Dynamic
 public import FQFP.QuantumProgram.Circuit.FeedForward
+public import FQFP.QuantumProgram.Circuit.Parametric
+public import FQFP.QuantumProgram.Circuit.StraightLine
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter
 public import FQFP.QuantumProgram.Circuit.Unitary

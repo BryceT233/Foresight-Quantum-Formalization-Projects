@@ -19,10 +19,11 @@ structure, and that structure is unique.
 
 ## Main results
 
-* `normedAlgebraReal` — the `NormedAlgebra ℝ 𝔸` structure, obtained by extending the continuous
-  ring homomorphism `algebraMap ℚ 𝔸` along the dense inclusion `ℚ → ℝ`.
-* `NormedAlgebra.ext_real` — any two normed real algebra structures on a normed ring agree.
-* `realNormedAlgebraUnique` — that structure is unique.
+* `normedAlgebraReal` constructs `NormedAlgebra ℝ 𝔸` by extending the continuous ring
+  homomorphism `algebraMap ℚ 𝔸` along the dense inclusion `ℚ → ℝ`.
+* `NormedAlgebra.ext_real` shows that any two normed real algebra structures on a normed ring
+  agree.
+* `realNormedAlgebraUnique` gives the corresponding uniqueness instance.
 
 Use `open scoped RealScalar` to synthesize the canonical real structure from the rational
 structure and completeness. This opt-in instance has low priority, so an existing real

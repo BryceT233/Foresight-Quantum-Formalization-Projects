@@ -41,8 +41,8 @@ variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpac
 /-- For continuous `f`, the iterated-integral identity
 `∫ τ in a..b, f τ * (∫ u in a..τ, f u)^n / n! = (∫ u in a..b, f u)^(n+1) / (n+1)!`
 (valid for all `a b`, with the interval integral carrying the orientation).
-This is the FTC applied to `t ↦ (∫_a^t f)^(n+1)/(n+1)!` and is the key step in bounding the
-Dyson terms by `(∫ ‖H‖)^n/n!`. -/
+Apply the fundamental theorem of calculus to `t ↦ (∫_a^t f)^(n+1)/(n+1)!`.
+This identity gives the factorial in the Dyson-term bound `(∫ ‖H‖)^n/n!`. -/
 lemma integral_mul_integral_pow_div_factorial (f : ℝ → ℝ) (hf : Continuous f) (a b : ℝ) (n : ℕ) :
     (∫ τ in a..b, f τ * (∫ u in a..τ, f u) ^ n / Nat.factorial n) =
       (∫ u in a..b, f u) ^ (n + 1) / Nat.factorial (n + 1) := by

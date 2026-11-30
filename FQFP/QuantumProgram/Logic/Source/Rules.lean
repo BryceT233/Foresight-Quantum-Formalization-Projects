@@ -39,21 +39,6 @@ namespace QuantumProgram
 
 variable {Store Cell : Type*} {H : Qudit}
 
-private theorem mask_le_of {A B : Assertion Store H} {φ : Store → Prop}
-    (h : ∀ σ, φ σ → A σ ≤ B σ) : A.mask φ ≤ B := by
-  intro σ
-  by_cases hc : φ σ
-  · rw [A.mask_of_pos hc]
-    exact h σ hc
-  · change (A.mask φ σ : Operator H) ≤ _
-    rw [A.mask_of_neg hc]
-    exact (B σ).2.1
-
-private theorem mask_and (A : Assertion Store H) (φ χ : Store → Prop) :
-    (A.mask φ).mask χ = A.mask fun σ => φ σ ∧ χ σ := by
-  funext σ
-  by_cases hp : φ σ <;> by_cases hq : χ σ <;> simp [Assertion.mask, hp, hq]
-
 /-- Restrict the classical support to a branch of a conditional, retaining its quantum effect. -/
 def CQAssertion.onBranch (A : CQAssertion Store H) (b : Store → Bool) (v : Bool) :
     CQAssertion Store H := { A with cls := fun σ => A.cls σ ∧ b σ = v }
@@ -61,7 +46,7 @@ def CQAssertion.onBranch (A : CQAssertion Store H) (b : Store → Bool) (v : Boo
 private theorem guard_onBranch (A : CQAssertion Store H) (b : Store → Bool) :
     Assertion.guard b (A.onBranch b true).toAssn (A.onBranch b false).toAssn = A.toAssn := by
   have h (v : Bool) : (A.onBranch b v).toAssn = A.toAssn.mask (fun σ => b σ = v) :=
-    (mask_and A.effect A.cls _).symm
+    (A.effect.mask_mask A.cls _).symm
   rw [h, h]
   funext σ
   cases hb : b σ <;> simp [Assertion.guard, hb, Assertion.mask]
@@ -165,17 +150,17 @@ theorem SourceDerivTot.toDerivTot {P Q : CQAssertion Store H} {p : Command Store
     exact .assign f (A.mask φ)
   | channel f A φ =>
     apply DerivTot.conseq _ (.channel f (A.mask φ)) le_rfl
-    apply mask_le_of (A := A.channelPre f) (φ := φ)
+    apply (Assertion.mask_le_iff (A := A.channelPre f) (φ := φ)).mpr
     intro σ hs
     simp [Assertion.channelPre, A.mask_of_pos hs]
   | unitary r U A φ hr =>
     apply DerivTot.conseq _ (.unitary r U (A.mask φ)) le_rfl
-    apply mask_le_of (A := A.unitaryPre r U) (φ := φ)
+    apply (Assertion.mask_le_iff (A := A.unitaryPre r U) (φ := φ)).mpr
     intro σ hs
     simp [Assertion.unitaryPre, hr σ hs, A.mask_of_pos hs]
   | measureAll r I upd A φ =>
     apply DerivTot.conseq _ (.measure r I upd (A.mask φ)) le_rfl
-    apply mask_le_of
+    apply Assertion.mask_le_iff.mpr
     intro σ ⟨hr, hc⟩
     change A.measurePre r I upd σ ≤ (A.mask φ).measurePre r I upd σ
     simp only [Assertion.measurePre, hr, dite_true]
@@ -184,15 +169,14 @@ theorem SourceDerivTot.toDerivTot {P Q : CQAssertion Store H} {p : Command Store
   | @mask _ _ A φ χ _ ih =>
     change DerivTot _ _ (A.mask fun σ => φ σ ∧ χ σ)
     change DerivTot _ _ ((A.mask χ).mask φ) at ih
-    simpa only [mask_and, and_comm] using ih
+    simpa only [Assertion.mask_mask, and_comm] using ih
   | seq _ _ ih₁ ih₂ => exact .seq ih₁ ih₂
   | @whileLoop b p A φ t hb _ _ ihInv ihRank =>
     have hi : DerivTot ((A.mask φ).mand b) p (A.mask φ) := by
-      rw [Assertion.mand, mask_and]
-      exact ihInv
+      rwa [Assertion.mand, Assertion.mask_mask]
     have hl := DerivTot.whileLoopSource t hb hi (fun z => ihRank z)
     change DerivTot (A.mask φ) _ (A.mask fun σ => φ σ ∧ b σ = false)
-    simpa only [Assertion.mandNot, mask_and] using hl
+    simpa only [Assertion.mandNot, Assertion.mask_mask] using hl
   | convex1 φ χ A B w hw p hx _ ih =>
     exact .conseq (SourceEffect.convex_pre_le w hw A φ) (.convex w hw ih)
       (SourceEffect.convex1_post_le w hw B χ hx)
@@ -358,14 +342,13 @@ theorem SourceDerivPar.sound {P Q : CQAssertion Store H} {p : Command Store Cell
   | @mask _ _ A φ χ _ ih =>
     change validPar _ _ (A.mask fun σ => φ σ ∧ χ σ)
     change validPar _ _ ((A.mask χ).mask φ) at ih
-    simpa only [mask_and, and_comm] using ih
+    simpa only [Assertion.mask_mask, and_comm] using ih
   | seq _ _ ih₁ ih₂ => exact validPar_seq ih₁ ih₂
   | @whileLoop b p A φ _ ih =>
     have hi : validPar ((A.mask φ).mand b) p (A.mask φ) := by
-      rw [Assertion.mand, mask_and]
-      exact ih
+      rwa [Assertion.mand, Assertion.mask_mask]
     change validPar (A.mask φ) _ (A.mask fun σ => φ σ ∧ b σ = false)
-    simpa only [Assertion.mandNot, mask_and] using validPar_while hi
+    simpa only [Assertion.mandNot, Assertion.mask_mask] using validPar_while hi
   | convex1 φ χ A B w hw p hx _ ih =>
     exact SourceEffect.validPar_convex1 φ χ A B w hw p hx ih
   | convex2 φ χ A B w hw p hd _ ih =>

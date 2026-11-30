@@ -95,8 +95,8 @@ theorem validTot_while {b : Store → Bool} {J : Assertion Store H} {p : Command
       rw [Configuration.PostH_whileDo_of_false p hb, J.mandNot_of_false hb]
     | true =>
       rw [Configuration.PostH_whileDo_of_true p hb (J.mandNot b).isPositive]
-      have prem := h n s
-      rw [(J.mand b).mask_of_pos (φ := fun σ => t σ = n) hn, J.mand_of_true hb] at prem
+      have prem := (validTot_mask_iff.mp (h n)) s hn
+      rw [J.mand_of_true hb] at prem
       apply prem.trans
       change _ ≤ p.outputWeight _ s
       rw [← p.outputWeight_expectation s (J.mask fun σ => t σ < n).isPositive]
@@ -115,39 +115,22 @@ theorem validTot_while_source {b : Store → Bool} {A : Assertion Store H} {φ :
       p (Assertion.identity.mask fun σ => t σ < z)) :
     validTot (A.mask φ) (.whileDo b p) ((A.mask φ).mandNot b) := by
   apply validTot_while (fun σ => (t σ).toNat)
-  intro n s
-  let J := A.mask φ
-  by_cases hn : (t s.store).toNat = n
-  case neg =>
-    simp [Assertion.mask_of_neg _ (φ := fun σ => (t σ).toNat = n) hn, CQState.expectation_zero]
-  rw [(J.mand b).mask_of_pos (φ := fun σ => (t σ).toNat = n) hn]
-  cases hb : b s.store with
-  | false => simp [J.mand_of_false hb, CQState.expectation_zero]
-  | true =>
-    rw [J.mand_of_true hb]
-    by_cases hs : φ s.store
-    case neg => simp [J, A.mask_of_neg hs, CQState.expectation_zero]
-    let c := Configuration.mk (some p) s
-    have hr := hRank (t s.store) s
-    rw [Assertion.mask_of_pos _ (φ := fun σ => φ σ ∧ b σ = true ∧ t σ = t s.store)
-      ⟨hs, hb, rfl⟩] at hr
-    change ENNReal.ofReal (s.expectation 1) ≤ _ at hr
-    rw [CQState.expectation_one, ENNReal.ofReal_coe_nnreal] at hr
-    have hi := hInv s
-    rw [J.mand_of_true hb, ← c.PostH_mask_eq_of_mass_le J hr] at hi
-    apply hi.trans
-    apply c.PostH_mono
-    intro σ
-    by_cases hd : t σ < t s.store
-    case neg =>
-      simpa only [J.mask_of_neg (φ := fun τ => t τ < t s.store) hd] using
-        ((J.mask fun τ => (t τ).toNat < n) σ).2.1
-    simp only [J.mask_of_pos (φ := fun τ => t τ < t s.store) hd]
-    by_cases hp : φ σ
-    · have hnat : (t σ).toNat < n := by
-        have := hbound σ hp
-        lia
-      rw [J.mask_of_pos (φ := fun τ => (t τ).toNat < n) hnat]
-    · simpa only [J, A.mask_of_neg hp] using ((J.mask fun τ => (t τ).toNat < n) σ).2.1
+  intro n
+  simp only [Assertion.mand, Assertion.mask_mask, and_assoc, validTot_mask_iff]
+  intro s ⟨hs, hb, hn⟩
+  let c := Configuration.mk (some p) s
+  have hr := (validTot_mask_iff.mp (hRank (t s.store))) s ⟨hs, hb, rfl⟩
+  change ENNReal.ofReal (s.expectation 1) ≤ _ at hr
+  rw [CQState.expectation_one, ENNReal.ofReal_coe_nnreal] at hr
+  have hi := hInv s
+  rw [(A.mask φ).mand_of_true hb, A.mask_of_pos hs,
+    ← c.PostH_mask_eq_of_mass_le (A.mask φ) hr] at hi
+  refine hi.trans (c.PostH_mono ?_)
+  change (A.mask φ).mask (fun σ => t σ < t s.store) ≤
+    A.mask (fun σ => φ σ ∧ (t σ).toNat < n)
+  rw [Assertion.mask_mask]
+  refine Assertion.mask_mono le_rfl (fun σ ⟨hp, hd⟩ => ⟨hp, ?_⟩)
+  have := hbound σ hp
+  lia
 
 end QuantumProgram

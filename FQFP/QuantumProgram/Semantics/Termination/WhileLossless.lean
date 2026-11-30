@@ -73,7 +73,7 @@ theorem whileActiveMass_succ (n : ℕ) (s : CQState Store H) :
 
 /-- Sum of body-entry masses, equal to the expected iteration count on a unit-trace input. -/
 noncomputable def expectedIterations (s : CQState Store H) : ℝ≥0∞ :=
-  ∑' n, whileActiveMass b p n s
+  whileTotalEntryWeight b p (fun t => t.mass) s
 
 /-- The effect testing entry into iteration `n + 1`, pulled back to the initial store. -/
 noncomputable def whileActivePre : ℕ → Assertion Store H
@@ -131,14 +131,10 @@ theorem validTot_mand_identity_iff :
     validTot (Assertion.identity.mand b) p Assertion.identity ↔
       ∀ s : CQState Store H, b s.store = true →
         (Configuration.mk (some p) s).terminatingMass = s.mass := by
-  refine ⟨fun h s hb => le_antisymm (Configuration.terminatingMass_le _) ?_, fun h s => ?_⟩
-  · simpa only [Assertion.mand_of_true _ hb, Assertion.identity, CQState.expectation_one,
-      ENNReal.ofReal_coe_nnreal, Configuration.PostH_one] using h s
-  · cases hb : b s.store with
-    | false => simp [Assertion.mand_of_false _ hb, CQState.expectation_zero]
-    | true =>
-      simpa only [Assertion.mand_of_true _ hb, Assertion.identity, CQState.expectation_one,
-        ENNReal.ofReal_coe_nnreal, Configuration.PostH_one] using (h s hb).ge
+  simp only [Assertion.mand, validTot_mask_iff, Assertion.identity, CQState.expectation_one,
+    ENNReal.ofReal_coe_nnreal, Configuration.PostH_one]
+  exact forall_congr' fun s => forall_congr' fun _ =>
+    ⟨fun h => le_antisymm (Configuration.terminatingMass_le _) h, fun h => h.ge⟩
 
 variable {b p}
 
@@ -209,16 +205,11 @@ theorem lossless_whileDo_iff :
     have hw := lossless_iff_wp_identity.mp h
     have hbody : validTot (Assertion.identity.mand b) p Assertion.identity := by
       apply validTot_iff_le_wp.mpr
-      intro σ
-      cases hb : b σ with
-      | false =>
-        change ((Assertion.identity (H := H)).mand b σ : Operator H) ≤ _
-        rw [Assertion.mand_of_false _ hb]
-        exact (wp p Assertion.identity σ).2.1
-      | true =>
-        have hs := congrFun hw σ
-        rw [wp_whileDo, ite_eq_left hb, hw] at hs
-        simpa only [Assertion.mand_of_true _ hb] using hs.ge
+      apply Assertion.mask_le_iff.mpr
+      intro σ hb
+      have hs := congrFun hw σ
+      rw [wp_whileDo, ite_eq_left hb, hw] at hs
+      exact hs.ge
     exact ⟨hbody, fun s => (terminatingMass_whileDo_eq_iff hbody s).mp (h s)⟩
   · exact fun ⟨hbody, ht⟩ s => (terminatingMass_whileDo_eq_iff hbody s).mpr (ht s)
 

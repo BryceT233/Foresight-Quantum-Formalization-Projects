@@ -10,9 +10,9 @@ public import FQFP.QuantumProgram.Semantics.Cost.Bounds
 /-!
 # Comparing prices and computing exact sequential costs
 
-Pointwise comparison of primitive prices passes to expected costs on every execution.
-For exact costs, the trace reaching the second command determines how much of its price
-is charged. Lossless finite sequences therefore add their exact prices with multiplicity.
+Raising primitive prices pointwise can only raise the expected cost. In a sequence, the
+exact price of the second command is weighted by the trace that reaches it. For a lossless
+finite sequence, the exact prices add, counting each occurrence.
 -/
 
 @[expose] public section
@@ -71,8 +71,7 @@ theorem expectedCost_mono {x y : CostModel H} (h : x ≤ y) (p : Command Store C
   | ite b p q hp hq =>
     intro s
     cases hb : b s.store <;> simp [expectedCost_ite, hb, hp s, hq s]
-  | whileDo b p hp =>
-    exact fun s => tsum_le_tsum fun n => whileEntryWeight_mono b p (fun t _ => hp t) n s
+  | whileDo b p hp => exact whileTotalEntryWeight_mono b p (fun t _ => hp t)
 
 /-- A budget remains valid if the prices charged to the same program are reduced. -/
 theorem CostBound.of_model_le {x y : CostModel H} {p : Command Store Cell H} {a : ℝ≥0}
@@ -94,13 +93,12 @@ theorem expectedCost_forList_eq_sum {ι : Type*} (model : CostModel H) (l : List
     (hc : ∀ i ∈ l, ∀ t : CQState Store H, expectedCost model (body i) t = price i * t.mass)
     (s : CQState Store H) :
     expectedCost model (.forList l body) s = (l.map price).sum * s.mass := by
-  induction l generalizing s with
-  | nil => simp [expectedCost]
-  | cons i l ih =>
-    have htail := ih (fun j hj => hl j (List.mem_cons_of_mem _ hj))
-      (fun j hj => hc j (List.mem_cons_of_mem _ hj))
-    rw [Command.forList_cons, expectedCost_seq_of_eq_mul_mass model _ htail,
-      hl i List.mem_cons_self s, hc i List.mem_cons_self s, List.map_cons, List.sum_cons, add_mul]
+  rw [Command.forList, List.sum_eq_foldr, List.foldr_map]
+  refine List.foldr_rel (r := fun p a => ∀ t, expectedCost model p t = a * t.mass) ?_ ?_ s
+  · intro t
+    simp [expectedCost]
+  · intro i hi _ _ hrest t
+    rw [expectedCost_seq_of_eq_mul_mass model _ hrest, hl i hi t, hc i hi t, add_mul]
 
 /-- A lossless finite iteration charges a fixed price once per list occurrence. -/
 theorem expectedCost_forList_eq_length_mul {ι : Type*} (model : CostModel H) (l : List ι)

@@ -12,6 +12,7 @@ public import FQFP.QuantumProgram.Semantics.Execution.Seq
 
 Each entry is reached after a sequence of terminating body executions and a true guard test.
 The weight can measure the entering trace or the cost of running the body from that state.
+Summing over entry depths gives the corresponding total weight of the loop.
 -/
 
 @[expose] public section
@@ -68,5 +69,33 @@ theorem whileEntryWeight_succ_shift (w : CQState Store H → ℝ≥0∞) (n : �
   | succ n ih =>
     funext s
     rw [whileEntryWeight, whileEntryWeight, ih]
+
+/-- Sum a per-entry weight over all visits to the body of a while loop. -/
+noncomputable def whileTotalEntryWeight (w : CQState Store H → ℝ≥0∞)
+    (s : CQState Store H) : ℝ≥0∞ :=
+  ∑' n, whileEntryWeight b p w n s
+
+/-- Comparing weights on guarded inputs suffices to compare their totals over the loop. -/
+theorem whileTotalEntryWeight_mono {v w : CQState Store H → ℝ≥0∞}
+    (h : ∀ t, b t.store = true → v t ≤ w t) :
+    whileTotalEntryWeight b p v ≤ whileTotalEntryWeight b p w :=
+  fun s => tsum_le_tsum fun n => whileEntryWeight_mono b p h n s
+
+/-- A constant factor in the per-entry weight factors out of the total loop weight. -/
+theorem whileTotalEntryWeight_const_mul (a : ℝ≥0∞) (w : CQState Store H → ℝ≥0∞)
+    (s : CQState Store H) :
+    whileTotalEntryWeight b p (fun t => a * w t) s = a * whileTotalEntryWeight b p w s := by
+  simp only [whileTotalEntryWeight, whileEntryWeight_const_mul, ENNReal.tsum_mul_left]
+
+/-- When the guard is true, count the first entry and resume at each body exit. -/
+theorem whileTotalEntryWeight_unroll (w : CQState Store H → ℝ≥0∞) (s : CQState Store H) :
+    whileTotalEntryWeight b p w s =
+      if b s.store then w s + p.outputWeight (whileTotalEntryWeight b p w) s else 0 := by
+  rw [whileTotalEntryWeight, tsum_eq_zero_add' CompleteLattice.summable]
+  cases hb : b s.store with
+  | false => simp [whileEntryWeight, hb]
+  | true =>
+    simp only [whileEntryWeight, hb, ite_true]
+    exact congrArg (w s + ·) (p.outputWeight_tsum (whileEntryWeight b p w) s).symm
 
 end QuantumProgram

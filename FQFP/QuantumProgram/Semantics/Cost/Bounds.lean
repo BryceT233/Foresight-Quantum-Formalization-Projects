@@ -35,9 +35,9 @@ public import FQFP.QuantumProgram.Semantics.Termination.ExpectedIterations
 /-!
 # Compositional bounds on expected cost
 
-Uniform bounds scale with the input trace. Sequential bounds add and a conditional takes
-the larger branch bound. A bound per loop entry combines with the expected iteration count,
-including when the body can lose mass.
+A uniform bound scales with the input trace. Add the bounds for sequential commands and
+take the larger branch bound for a conditional. A loop bound multiplies the bound per entry
+by the expected iteration count, even when the body can lose mass.
 -/
 
 @[expose] public section
@@ -116,10 +116,9 @@ theorem seq {a d : ℝ≥0} (hp : CostBound model p a) (hq : CostBound model q d
 theorem forList {ι : Type*} (l : List ι) {body : ι → Command Store Cell H} {price : ι → ℝ≥0}
     (h : ∀ i ∈ l, CostBound model (body i) (price i)) :
     CostBound model (.forList l body) (l.map price).sum := by
-  induction l with
-  | nil => exact skip model
-  | cons i l ih =>
-    exact (h i List.mem_cons_self).seq (ih fun j hj => h j (List.mem_cons_of_mem _ hj))
+  rw [Command.forList, List.sum_eq_foldr, List.foldr_map]
+  exact List.foldr_rel (r := CostBound model) (skip model)
+    (fun i hi _ _ hrest => (h i hi).seq hrest)
 
 /-- A uniform per-entry price bounds a finite iteration by its length times that price. -/
 theorem forList_const {ι : Type*} (l : List ι) {body : ι → Command Store Cell H} {a : ℝ≥0}
@@ -152,27 +151,24 @@ theorem expectedCost_whileDo_le {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → expectedCost model p t ≤ a * t.mass)
     (s : CQState Store H) :
     expectedCost model (.whileDo b p) s ≤ a * expectedIterations b p s := by
-  rw [expectedIterations, ← ENNReal.tsum_mul_left]
-  exact tsum_le_tsum fun n => (whileEntryWeight_mono b p h n s).trans_eq
-    (whileEntryWeight_const_mul_mass b p a n s)
+  rw [expectedIterations, ← whileTotalEntryWeight_const_mul]
+  exact whileTotalEntryWeight_mono b p h s
 
 /-- A lower price per unit of entering trace also propagates through the entire loop. -/
 theorem mul_expectedIterations_le_expectedCost {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → a * t.mass ≤ expectedCost model p t)
     (s : CQState Store H) :
     a * expectedIterations b p s ≤ expectedCost model (.whileDo b p) s := by
-  rw [expectedIterations, ← ENNReal.tsum_mul_left]
-  exact tsum_le_tsum fun n => (whileEntryWeight_const_mul_mass b p a n s).symm.le.trans
-    (whileEntryWeight_mono b p h n s)
+  rw [expectedIterations, ← whileTotalEntryWeight_const_mul]
+  exact whileTotalEntryWeight_mono b p h s
 
 /-- An exact body price on guarded inputs gives an exact expected loop cost. -/
 theorem expectedCost_whileDo_eq_mul {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → expectedCost model p t = a * t.mass)
     (s : CQState Store H) :
-    expectedCost model (.whileDo b p) s = a * expectedIterations b p s := by
-  rw [expectedCost_whileDo_eq_tsum, expectedIterations, ← ENNReal.tsum_mul_left]
-  exact tsum_congr fun n => (congrFun (whileEntryWeight_congr b p h n) s).trans
-    (whileEntryWeight_const_mul_mass b p a n s)
+    expectedCost model (.whileDo b p) s = a * expectedIterations b p s :=
+  le_antisymm (expectedCost_whileDo_le (fun t ht => (h t ht).le) s)
+    (mul_expectedIterations_le_expectedCost (fun t ht => (h t ht).ge) s)
 
 /-- A per-entry price bound and an expected entry bound multiply to give a loop budget. -/
 theorem expectedCost_whileDo_le_of_expectedIterations_le {a k : ℝ≥0}

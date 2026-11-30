@@ -41,7 +41,7 @@ namespace POVM
 
 variable {H : Qudit} {ι : Type*} [Fintype ι]
 
-/-- A POVM outcome as a CP effect, rather than an amplitude bra. -/
+/-- The completely positive effect of a POVM outcome. -/
 def effect (M : POVM H ι) (i : ι) : (⟨H⟩ : CPQudit) ⟶ 𝟙_ CPQudit :=
   CPQudit.effectOfPositive (M.op i) (M.positive i)
 

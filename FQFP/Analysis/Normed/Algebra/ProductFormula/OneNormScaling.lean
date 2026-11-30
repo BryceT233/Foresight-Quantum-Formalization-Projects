@@ -14,10 +14,9 @@ import FQFP.Analysis.Normed.Algebra.Power
 /-!
 # Trotter error with `1`-norm scaling
 
-This file states `lem:trotter_error_one_norm_scaling` and
-`cor:trotter_number_one_norm_scaling` of arXiv:1912.08854 (§2.3): the Trotter
-error of a `p`-th order product formula is bounded by a `1`-norm scaling, and the
-corresponding Trotter number.
+The `1`-norm bound controls the error of a `p`-th order product formula and gives
+the corresponding step count. These are `lem:trotter_error_one_norm_scaling` and
+`cor:trotter_number_one_norm_scaling` of arXiv:1912.08854 (§2.3).
 
 Bounds assuming a complete normed `ℚ`-algebra use its canonical real scalar structure
 through `open scoped RealScalar`.
@@ -87,6 +86,16 @@ lemma norm_iteratedDeriv_exp_sum_le_of_nonneg
     exact mul_le_mul_of_nonneg_right habs hS
   exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr harg) (pow_nonneg hS (p + 1))
 
+private lemma norm_iteratedDeriv_eval_sub_exp_le [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+    (H : Fin Γ → 𝔸) (k : ℕ) (s : ℝ) {D E : ℝ}
+    (hEval : ‖iteratedDeriv k (P.eval H) s‖ ≤ D)
+    (hExp : ‖iteratedDeriv k (fun t : ℝ => exp (t • ∑ γ, H γ)) s‖ ≤ E) :
+    ‖iteratedDeriv k (fun t : ℝ => P.eval H t - exp (t • ∑ γ, H γ)) s‖ ≤ D + E := by
+  change ‖iteratedDeriv k (P.eval H - fun t : ℝ => exp (t • ∑ γ, H γ)) s‖ ≤ _
+  rw [iteratedDeriv_sub ((contDiff_eval P H).of_le (mod_cast le_top)).contDiffAt
+    ((contDiff_exp_smul_const (∑ γ, H γ)).of_le (mod_cast le_top)).contDiffAt]
+  exact norm_sub_le_of_le hEval hExp
+
 /-- The `(p+1)`-st derivative of the error `F = eval − exp` is bounded by the paper's
 two-term bound (prelim.tex:186–187), valid for `0 ≤ u ≤ 1`, `0 ≤ t`. -/
 lemma norm_iteratedDeriv_F_le
@@ -94,25 +103,10 @@ lemma norm_iteratedDeriv_F_le
     (H : Fin Γ → 𝔸) (p : ℕ) (u t : ℝ) (ht : 0 ≤ t) (hu0 : 0 ≤ u) (hu1 : u ≤ 1) :
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s - exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖ ≤
       ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)
-        + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * ∑ γ : Fin Γ, ‖H γ‖) := by
-  have hsub : iteratedDeriv (p + 1)
-      (fun s : ℝ => P.eval H s - exp (s • ∑ γ : Fin Γ, H γ)) (u * t) =
-      iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t) -
-        iteratedDeriv (p + 1) (fun s : ℝ => exp (s • ∑ γ : Fin Γ, H γ)) (u * t) :=
-        iteratedDeriv_sub ((contDiff_eval P H).of_le (mod_cast le_top)).contDiffAt
-          ((contDiff_exp_smul_const (∑ i, H i)).of_le (mod_cast le_top)).contDiffAt
-  rw [hsub]
-  calc
-    ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t) -
-        iteratedDeriv (p + 1) (fun s : ℝ => exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖
-        ≤ ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t)‖ +
-            ‖iteratedDeriv (p + 1) (fun s : ℝ => exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖ :=
-              norm_sub_le _ _
-    _ ≤ ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
-        Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)
-          + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * ∑ γ : Fin Γ, ‖H γ‖) := add_le_add
-          (P.eval_iteratedDeriv_norm_le H p u t ht hu0 hu1)
-          (norm_iteratedDeriv_exp_sum_le_of_nonneg H p u t ht hu0 hu1)
+        + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * ∑ γ : Fin Γ, ‖H γ‖) :=
+  norm_iteratedDeriv_eval_sub_exp_le P H (p + 1) (u * t)
+    (P.eval_iteratedDeriv_norm_le H p u t ht hu0 hu1)
+    (norm_iteratedDeriv_exp_sum_le_of_nonneg H p u t ht hu0 hu1)
 
 /-- If the first `p` iterated derivatives of `F` vanish at `0` and `F⁽ᵖ⁺¹⁾` is bounded by `D`
 on `u·t` for `u ∈ [0,1]`, then `‖F t‖ ≤ t^(p+1)/(p+1)! · D` for `t ≥ 0`
@@ -241,6 +235,16 @@ lemma paper_bound_le_target (Υ : ℕ) (S : ℝ) (p : ℕ) (t : ℝ) (hS : 0 ≤
                     Real.exp S) / (Nat.factorial (p + 1) : ℝ)) by ring]
             simpa using (mul_le_mul_of_nonneg_left h_exp_ge_one hA)
 
+private theorem norm_eval_sub_exp_le_of_deriv_bound [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+    (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) (t : ℝ) (ht : 0 ≤ t) {D : ℝ}
+    (hD : ∀ u ∈ Set.Icc (0 : ℝ) 1,
+      ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s - exp (s • ∑ γ, H γ)) (u * t)‖ ≤ D) :
+    ‖P.eval H t - exp (t • ∑ γ, H γ)‖ ≤ t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) * D := by
+  let F : ℝ → 𝔸 := fun s => P.eval H s - exp (s • ∑ γ, H γ)
+  have hF : ContDiff ℝ ∞ F := (contDiff_eval P H).sub (contDiff_exp_smul_const (∑ γ, H γ))
+  exact norm_taylor_le_of_deriv_bound F p (hF.of_le (mod_cast le_top))
+    ((isBigO_norm_iff_iteratedDeriv_eq_zero F p hF).mp h_order) t ht hD
+
 /-- `eq:trotter_error_one_norm_scaling_bound`: the explicit pointwise Trotter-error bound,
 valid for all `t ≥ 0`. -/
 theorem trotter_error_bound_one_norm_scaling
@@ -252,82 +256,36 @@ theorem trotter_error_bound_one_norm_scaling
           (((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
               Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) +
             (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * ∑ γ : Fin Γ, ‖H γ‖)) := by
-  let F : ℝ → 𝔸 := fun t => P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)
-  have hF_smooth : ContDiff ℝ ∞ F :=
-    (contDiff_eval P H).sub (contDiff_exp_smul_const (∑ i, H i))
-  have h0 : ∀ j : ℕ, j ≤ p → iteratedDeriv j F 0 = 0 :=
-    (isBigO_norm_iff_iteratedDeriv_eq_zero F p hF_smooth).1 h_order
-  have hF_p1 : ContDiff ℝ (p + 1) F := hF_smooth.of_le (mod_cast le_top)
   intro t ht
-  refine norm_taylor_le_of_deriv_bound F p hF_p1 h0 t ht ?_
-  intro u hu
-  exact norm_iteratedDeriv_F_le P H p u t ht hu.1 hu.2
+  exact norm_eval_sub_exp_le_of_deriv_bound P H p h_order t ht fun u hu =>
+    norm_iteratedDeriv_F_le P H p u t ht hu.1 hu.2
+
+private theorem isBigO_eval_sub_exp_scaled_pow [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+    (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) :
+    (fun t : ℝ => ‖P.eval H t - exp (t • ∑ γ, H γ)‖) =O[𝓝 (0 : ℝ)]
+      (fun t : ℝ => ((∑ γ, ‖H γ‖) * t) ^ (p + 1)) := by
+  by_cases hS : (∑ γ, ‖H γ‖) = 0
+  · have hnorm := (Finset.sum_eq_zero_iff_of_nonneg (fun γ _ => norm_nonneg (H γ))).mp hS
+    have hH (γ : Fin Γ) : H γ = 0 := norm_eq_zero.mp (hnorm γ (Finset.mem_univ γ))
+    exact isBigO_of_le _ fun t => by
+      simp [ProductFormulaData.eval, ProductFormulaData.evalFactor, ProductFormulaData.generator,
+        hH]
+  · simpa only [mul_pow] using h_order.const_mul_right (pow_ne_zero (p + 1) hS)
 
 /-- `lem:trotter_error_one_norm_scaling` (general branch): for a `p`-th order product
 formula, `‖𝒮(t) − e^{tH}‖ = 𝒪((Σ_γ ‖H_γ‖ t)^{p+1} e^{tΥ Σ_γ ‖H_γ‖})` as `t → 0`. -/
 theorem trotter_error_one_norm_scaling
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) :
     (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[𝓝 (0 : ℝ)]
       (fun t : ℝ ↦ ((∑ γ : Fin Γ, ‖H γ‖) * t) ^ (p + 1) *
         exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) := by
-  let S : ℝ := ∑ γ : Fin Γ, ‖H γ‖
-  let F : ℝ → 𝔸 := fun t => P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)
-  let g : ℝ → ℝ := fun t => (S * t) ^ (p + 1) * Real.exp (t * (Υ : ℝ) * S)
-  by_cases hS : S = 0
-  · have hH_zero : ∀ γ : Fin Γ, H γ = 0 := by
-      intro γ
-      have hle : ‖H γ‖ ≤ S := Finset.single_le_sum (fun _ _ => norm_nonneg _) (Finset.mem_univ γ)
-      have hnorm : ‖H γ‖ = 0 := by
-        have : ‖H γ‖ ≤ 0 := by simpa [hS] using hle
-        exact le_antisymm this (norm_nonneg _)
-      exact norm_eq_zero.mp hnorm
-    have hF_zero : ∀ t : ℝ, F t = 0 := by
-      intro t
-      simp [F, ProductFormulaData.eval, ProductFormulaData.evalFactor,
-        ProductFormulaData.generator, hH_zero]
-    refine IsBigO.of_bound 1 ?_
-    filter_upwards with t
-    rw [Real.norm_of_nonneg (norm_nonneg (F t)), hF_zero t]
-    simpa using (norm_nonneg (((∑ γ : Fin Γ, ‖H γ‖) * t) ^ (p + 1) *
-      exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)))
-  · have hS_nonneg : 0 ≤ S := Finset.sum_nonneg (fun γ _ => norm_nonneg _)
-    let C₁ : ℝ := ((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + Real.exp S) /
-      (Nat.factorial (p + 1) : ℝ)
-    have hO_ge : (fun t : ℝ => ‖F t‖) =O[𝓝[≥] (0 : ℝ)] g := by
-      refine IsBigO.of_bound C₁ ?_
-      have ht_le_one : ∀ᶠ t in 𝓝[≥] (0 : ℝ), t ≤ 1 :=
-        ((eventually_lt_nhds (show (0 : ℝ) < 1 by norm_num)).filter_mono nhdsWithin_le_nhds).mono
-          (fun t ht => le_of_lt ht)
-      have ht_nonneg : ∀ᶠ t in 𝓝[≥] (0 : ℝ), 0 ≤ t := self_mem_nhdsWithin
-      filter_upwards [ht_nonneg, ht_le_one] with t ht0 ht1
-      rw [Real.norm_of_nonneg (norm_nonneg (F t))]
-      calc
-        ‖F t‖ ≤ t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
-            (((Υ : ℝ) * S) ^ (p + 1) * Real.exp (t * (Υ : ℝ) * S) +
-              S ^ (p + 1) * Real.exp (t * S)) :=
-              trotter_error_bound_one_norm_scaling P H p h_order t ht0
-        _ ≤ (S * t) ^ (p + 1) * C₁ * Real.exp (t * (Υ : ℝ) * S) :=
-              paper_bound_le_target Υ S p t hS_nonneg ht0 ht1
-        _ = C₁ * ‖g t‖ := by
-              change (S * t) ^ (p + 1) * C₁ * Real.exp (t * (Υ : ℝ) * S) =
-                C₁ * ‖(S * t) ^ (p + 1) * Real.exp (t * (Υ : ℝ) * S)‖
-              rw [Real.norm_of_nonneg (by positivity)]
-              ring
-    have hO_le : (fun t : ℝ => ‖F t‖) =O[𝓝[≤] (0 : ℝ)] g := by
-      have h1 : (fun t : ℝ => t ^ (p + 1)) =O[𝓝[≤] (0 : ℝ)] g := by
-        refine (isBigO_pow_le_target_left p (lt_of_le_of_ne hS_nonneg (Ne.symm hS))
-          (mul_nonneg (Nat.cast_nonneg Υ) hS_nonneg)).trans_eventuallyEq ?_
-        filter_upwards with t
-        dsimp [g]
-        rw [show t * ((Υ : ℝ) * S) = t * (Υ : ℝ) * S by ring]
-      exact (h_order.mono nhdsWithin_le_nhds).trans h1
-    have hO_sup : (fun t : ℝ => ‖F t‖) =O[𝓝[≥] (0 : ℝ) ⊔ 𝓝[≤] (0 : ℝ)] g :=
-      IsBigO.sup hO_ge hO_le
-    have hsup_eq : 𝓝[≥] (0 : ℝ) ⊔ 𝓝[≤] (0 : ℝ) = 𝓝 (0 : ℝ) := by
-      rw [sup_comm]
-      simpa using (nhdsWithinLE_sup_nhdsWithinGE (a := (0 : ℝ)) (s := Set.univ))
-    simpa [hsup_eq, F, g, S, Real.exp_eq_exp_ℝ] using hO_sup
+  have h := isTheta_mul_left_of_continuousAt_isUnit (x := (0 : ℝ))
+    (U := fun t => exp (t * (Υ : ℝ) * ∑ γ, ‖H γ‖))
+    (fun t => ((∑ γ, ‖H γ‖) * t) ^ (p + 1)) (by fun_prop)
+    (by simp only [zero_mul, exp_zero, isUnit_one])
+  exact (isBigO_eval_sub_exp_scaled_pow P H p h_order).trans
+    (h.symm.isBigO.congr_right fun _ => mul_comm _ _)
 
 end
 
@@ -450,25 +408,10 @@ lemma norm_iteratedDeriv_F_le_skew
     (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (p : ℕ) (u t : ℝ) :
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s - exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖ ≤
-      ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) := by
-  have h_skew_sum : star (∑ γ : Fin Γ, H γ) = -(∑ γ : Fin Γ, H γ) :=
-    sum_skewAdjoint H h_skew
-  have hsub : iteratedDeriv (p + 1)
-      (fun s : ℝ => P.eval H s - exp (s • ∑ γ : Fin Γ, H γ)) (u * t) =
-      iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t) -
-        iteratedDeriv (p + 1) (fun s : ℝ => exp (s • ∑ γ : Fin Γ, H γ)) (u * t) :=
-    iteratedDeriv_sub ((contDiff_eval P H).of_le (mod_cast le_top)).contDiffAt
-      ((contDiff_exp_smul_const (∑ i, H i)).of_le (mod_cast le_top)).contDiffAt
-  rw [hsub]
-  calc
-    ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t) -
-        iteratedDeriv (p + 1) (fun s : ℝ => exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖
-        ≤ ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t)‖ +
-            ‖iteratedDeriv (p + 1) (fun s : ℝ => exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖ :=
-              norm_sub_le _ _
-    _ ≤ ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) :=
-        add_le_add (eval_iteratedDeriv_norm_le_skew P H h_skew p u t)
-          (norm_iteratedDeriv_exp_sum_le_skew H p h_skew_sum (u * t))
+      ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) :=
+  norm_iteratedDeriv_eval_sub_exp_le P H (p + 1) (u * t)
+    (eval_iteratedDeriv_norm_le_skew P H h_skew p u t)
+    (norm_iteratedDeriv_exp_sum_le_skew H p (sum_skewAdjoint H h_skew) (u * t))
 
 /-- `eq:trotter_error_one_norm_scaling_bound` in the anti-Hermitian case: the explicit pointwise
 bound, valid for all `t ≥ 0`. -/
@@ -482,16 +425,9 @@ theorem trotter_error_bound_one_norm_scaling_of_skew_adjoint
         t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
           (((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) +
             (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1)) := by
-  let F : ℝ → 𝔸 := fun t => P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)
-  have hF_smooth : ContDiff ℝ ∞ F :=
-    (contDiff_eval P H).sub (contDiff_exp_smul_const (∑ i, H i))
-  have h0 : ∀ j : ℕ, j ≤ p → iteratedDeriv j F 0 = 0 :=
-    (isBigO_norm_iff_iteratedDeriv_eq_zero F p hF_smooth).1 h_order
-  have hF_p1 : ContDiff ℝ (p + 1) F := hF_smooth.of_le (mod_cast le_top)
   intro t ht
-  refine norm_taylor_le_of_deriv_bound F p hF_p1 h0 t ht ?_
-  intro u hu
-  exact norm_iteratedDeriv_F_le_skew P H h_skew p u t
+  exact norm_eval_sub_exp_le_of_deriv_bound P H p h_order t ht fun u _ =>
+    norm_iteratedDeriv_F_le_skew P H h_skew p u t
 
 /-- `lem:trotter_error_one_norm_scaling` (anti-Hermitian branch): the exponential
 factor drops out when the `H_γ` are anti-Hermitian. -/
@@ -505,56 +441,22 @@ theorem trotter_error_one_norm_scaling_of_skew_adjoint
   let S : ℝ := ∑ γ : Fin Γ, ‖H γ‖
   let F : ℝ → 𝔸 := fun t => P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)
   let g : ℝ → ℝ := fun t => (S * t) ^ (p + 1)
-  by_cases hS : S = 0
-  · have hH_zero : ∀ γ : Fin Γ, H γ = 0 := by
-      intro γ
-      have hle : ‖H γ‖ ≤ S := Finset.single_le_sum (fun _ _ => norm_nonneg _) (Finset.mem_univ γ)
-      have hnorm : ‖H γ‖ = 0 := by
-        have : ‖H γ‖ ≤ 0 := by simpa [hS] using hle
-        exact le_antisymm this (norm_nonneg _)
-      exact norm_eq_zero.mp hnorm
-    have hF_zero : ∀ t : ℝ, F t = 0 := by
-      intro t
-      dsimp [F]
-      simp [ProductFormulaData.eval, ProductFormulaData.evalFactor,
-        ProductFormulaData.generator, hH_zero]
-    refine IsBigO.of_bound 1 ?_
-    filter_upwards with t
-    rw [Real.norm_of_nonneg (norm_nonneg (F t)), hF_zero t]
-    simpa using (norm_nonneg (((∑ γ : Fin Γ, ‖H γ‖) * t) ^ (p + 1)))
-  · have hS_nonneg : 0 ≤ S := Finset.sum_nonneg (fun γ _ => norm_nonneg _)
-    let C₁ : ℝ := ((Υ : ℝ) ^ (p + 1) + 1) / (Nat.factorial (p + 1) : ℝ)
-    have hO_ge : (fun t : ℝ => ‖F t‖) =O[𝓝[≥] (0 : ℝ)] g := by
-      refine IsBigO.of_bound C₁ ?_
-      have ht_nonneg : ∀ᶠ t in 𝓝[≥] (0 : ℝ), 0 ≤ t := self_mem_nhdsWithin
-      filter_upwards [ht_nonneg] with t ht0
-      rw [Real.norm_of_nonneg (norm_nonneg (F t))]
-      calc
-        ‖F t‖ ≤ t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
-            (((Υ : ℝ) * S) ^ (p + 1) + S ^ (p + 1)) :=
-              trotter_error_bound_one_norm_scaling_of_skew_adjoint P H p h_skew h_order t ht0
-        _ = (S * t) ^ (p + 1) * C₁ := by
-              simp_rw [mul_pow]
-              dsimp [C₁]
-              field_simp
-        _ = C₁ * ‖g t‖ := by
-              change (S * t) ^ (p + 1) * C₁ = C₁ * ‖(S * t) ^ (p + 1)‖
-              rw [Real.norm_of_nonneg (by positivity : 0 ≤ (S * t) ^ (p + 1))]
-              ring
-    have hO_le : (fun t : ℝ => ‖F t‖) =O[𝓝[≤] (0 : ℝ)] g := by
-      have h1 : (fun t : ℝ => t ^ (p + 1)) =O[𝓝[≤] (0 : ℝ)] g := by
-        refine (isBigO_pow_le_target_left p (lt_of_le_of_ne hS_nonneg (Ne.symm hS))
-          (le_refl 0)).trans_eventuallyEq ?_
-        filter_upwards with t
-        dsimp [g]
-        rw [mul_zero, Real.exp_zero, mul_one]
-      exact (h_order.mono nhdsWithin_le_nhds).trans h1
-    have hO_sup : (fun t : ℝ => ‖F t‖) =O[𝓝[≥] (0 : ℝ) ⊔ 𝓝[≤] (0 : ℝ)] g :=
-      IsBigO.sup hO_ge hO_le
-    have hsup_eq : 𝓝[≥] (0 : ℝ) ⊔ 𝓝[≤] (0 : ℝ) = 𝓝 (0 : ℝ) := by
-      rw [sup_comm]
-      simpa using (nhdsWithinLE_sup_nhdsWithinGE (a := (0 : ℝ)) (s := Set.univ))
-    simpa [hsup_eq, F, g, S] using hO_sup
+  let C : ℝ := ((Υ : ℝ) ^ (p + 1) + 1) / (Nat.factorial (p + 1) : ℝ)
+  have hge : (fun t => ‖F t‖) =O[𝓝[≥] (0 : ℝ)] g := by
+    refine IsBigO.of_bound C ?_
+    filter_upwards [show ∀ᶠ t in 𝓝[≥] (0 : ℝ), 0 ≤ t from self_mem_nhdsWithin] with t ht
+    have hS : 0 ≤ S := Finset.sum_nonneg fun γ _ => norm_nonneg (H γ)
+    rw [Real.norm_of_nonneg (norm_nonneg (F t)),
+      Real.norm_of_nonneg (show 0 ≤ g t from pow_nonneg (mul_nonneg hS ht) _)]
+    have hbound := trotter_error_bound_one_norm_scaling_of_skew_adjoint P H p h_skew h_order t ht
+    refine hbound.trans_eq ?_
+    simp only [C, g, S, mul_pow]
+    ring
+  have hle : (fun t => ‖F t‖) =O[𝓝[≤] (0 : ℝ)] g :=
+    (isBigO_eval_sub_exp_scaled_pow P H p h_order).mono nhdsWithin_le_nhds
+  have hsup : 𝓝[≤] (0 : ℝ) ⊔ 𝓝[≥] (0 : ℝ) = 𝓝 (0 : ℝ) := by
+    simpa using nhdsWithinLE_sup_nhdsWithinGE (a := (0 : ℝ)) (s := Set.univ)
+  simpa only [hsup] using hle.sup hge
 
 end
 
