@@ -11,7 +11,8 @@ public import FQFP.QuantumProgram.IsingChain.StrangError
 # Choosing the cheaper certified Ising splitting
 
 Each orientation receives its own step count from the same tolerance. The selector compares
-the CNOT counts of the two emitted instruction lists and breaks ties in favor of the field.
+the emitted instruction lists using a supplied objective, breaking ties in favor of the field.
+The default objective is the CNOT count.
 -/
 
 @[expose] public section
@@ -49,10 +50,26 @@ theorem strangCandidate_error_le (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin 
   exact (div_le_iff₀ (sq_pos_of_pos hr)).mpr
     (((div_le_iff₀ hε).mp (Real.sqrt_le_iff.mp hceil).2).trans_eq (mul_comm ..))
 
+/-- Choose between the two certified splittings using an objective on their emitted circuits.
+On a tie the field layer is outermost. -/
+def selectedLayerBy {R : Type*} [LinearOrder R] (cost : List (Gate e) → R)
+    (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t ε : ℝ) : Layer :=
+  minOn (fun L => cost (strangCandidate L h J t ε)) .field .interaction
+
+/-- The chosen circuit satisfies the tolerance and minimizes the objective over both candidates. -/
+theorem selectedCircuitBy_spec {R : Type*} [LinearOrder R] (cost : List (Gate e) → R)
+    (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    let gs := strangCandidate (selectedLayerBy cost h J t ε) h J t ε
+    ‖(program gs).toOperator -
+      exp (((-Complex.I) * (t : ℂ)) • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤ ε ∧
+      cost gs = min (cost (strangCandidate .field h J t ε))
+        (cost (strangCandidate .interaction h J t ε)) :=
+  ⟨strangCandidate_error_le _ h J t hε,
+    (min_apply (f := fun L => cost (strangCandidate L h J t ε))).symm⟩
+
 /-- Select the outer layer by the CNOT costs of the two certified candidates. -/
 def selectedLayer (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t ε : ℝ) : Layer :=
-  if cnotCount (strangCandidate .field h J t ε) ≤ cnotCount (strangCandidate .interaction h J t ε)
-  then .field else .interaction
+  selectedLayerBy cnotCount h J t ε
 
 /-- The selected list meets the operator tolerance and attains the smaller certified CNOT cost. -/
 theorem selectedCircuit_spec (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) {ε : ℝ}
@@ -61,12 +78,8 @@ theorem selectedCircuit_spec (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : 
     ‖(program gs).toOperator -
       exp (((-Complex.I) * (t : ℂ)) • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤ ε ∧
       cnotCount gs = min (cnotCount (strangCandidate .field h J t ε))
-        (cnotCount (strangCandidate .interaction h J t ε)) := by
-  refine ⟨strangCandidate_error_le _ h J t hε, ?_⟩
-  unfold selectedLayer
-  split <;> rename_i hc
-  · exact (min_eq_left hc).symm
-  · exact (min_eq_right (le_of_not_ge hc)).symm
+        (cnotCount (strangCandidate .interaction h J t ε)) :=
+  selectedCircuitBy_spec cnotCount h J t hε
 
 /-- Every finite POVM outcome on any input density state has probability error at most `ε`. -/
 theorem selectedCircuit_probability_error_le {ι : Type*} [Fintype ι]

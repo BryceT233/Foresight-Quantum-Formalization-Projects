@@ -150,23 +150,8 @@ theorem derivTot_command (gs : List (Gate e)) (A : Assertion Store (tensorPower 
       DerivTot (pre g B) g.command B := by
     simpa only [CQAssertion.toAssn_ofEffect_true] using
       (g.sourceDeriv_command B (fun _ => True)).toDerivTot
-  have hpre : gs.foldr pre A = A.channelPre fun _ => (program gs).toChannel := by
-    induction gs with
-    | nil =>
-      funext σ
-      apply Subtype.ext
-      change _ = (CPQudit.pure.map (𝟙 _))†.toSuperoperator _
-      rw [CategoryTheory.Functor.map_id, dagger_id]
-      rfl
-    | cons g gs ih =>
-      rw [List.foldr_cons, ih]
-      funext σ
-      apply Subtype.ext
-      have hc : (program (g :: gs)).denoteHom = g.program.denoteHom ≫ (program gs).denoteHom := by
-        simp only [program, List.map_cons, UnitaryProgram.denoteHom_sequence, List.foldr_cons]
-      change _ = (CPQudit.pure.map (program (g :: gs)).denoteHom)†.toSuperoperator _
-      rw [hc, CategoryTheory.Functor.map_comp, dagger_comp]
-      rfl
+  have hpre : gs.foldr pre A = A.channelPre fun _ => (program gs).toChannel :=
+    StraightLine.foldr_channelPre Gate.program gs A
   rw [← hpre]
   exact DerivTot.forList hgate gs A
 

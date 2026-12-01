@@ -81,6 +81,12 @@ theorem whileTotalEntryWeight_mono {v w : CQState Store H → ℝ≥0∞}
     whileTotalEntryWeight b p v ≤ whileTotalEntryWeight b p w :=
   fun s => tsum_le_tsum fun n => whileEntryWeight_mono b p h n s
 
+/-- Weights that agree on guarded inputs give the same total over all loop entries. -/
+theorem whileTotalEntryWeight_congr {v w : CQState Store H → ℝ≥0∞}
+    (h : ∀ t, b t.store = true → v t = w t) :
+    whileTotalEntryWeight b p v = whileTotalEntryWeight b p w :=
+  funext fun s => tsum_congr fun n => congrFun (whileEntryWeight_congr b p h n) s
+
 /-- A constant factor in the per-entry weight factors out of the total loop weight. -/
 theorem whileTotalEntryWeight_const_mul (a : ℝ≥0∞) (w : CQState Store H → ℝ≥0∞)
     (s : CQState Store H) :

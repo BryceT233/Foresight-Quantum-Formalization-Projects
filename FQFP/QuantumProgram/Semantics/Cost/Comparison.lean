@@ -55,18 +55,18 @@ theorem expectedCost_mono {x y : CostModel H} (h : x ≤ y) (p : Command Store C
   | channel f => exact fun s => mul_le_mul_left (Nat.cast_le.mpr (hc (f s.store))) _
   | unitary r U =>
     intro s
-    classical
-    by_cases hr : Function.Injective (r s.store)
-    · simp only [expectedCost, dite_eq_left hr]
-      exact mul_le_mul_left (Nat.cast_le.mpr (hu (U s.store hr))) _
-    · simp [expectedCost, hr]
+    simp only [expectedCost_unitary]
+    refine mul_le_mul_left ?_ _
+    split
+    · exact Nat.cast_le.mpr (hu _)
+    · exact le_rfl
   | measure r I upd =>
     intro s
-    classical
-    by_cases hr : Function.Injective (r s.store)
-    · simp only [expectedCost, dite_eq_left hr]
-      exact mul_le_mul_left (Nat.cast_le.mpr (hm _ (I s.store hr))) _
-    · simp [expectedCost, hr]
+    simp only [expectedCost_measure]
+    refine mul_le_mul_left ?_ _
+    split
+    · exact Nat.cast_le.mpr (hm _ _)
+    · exact le_rfl
   | seq p q hp hq => exact fun s => add_le_add (hp s) (p.outputWeight_mono hq s)
   | ite b p q hp hq =>
     intro s
@@ -93,8 +93,8 @@ theorem expectedCost_forList_eq_sum {ι : Type*} (model : CostModel H) (l : List
     (hc : ∀ i ∈ l, ∀ t : CQState Store H, expectedCost model (body i) t = price i * t.mass)
     (s : CQState Store H) :
     expectedCost model (.forList l body) s = (l.map price).sum * s.mass := by
-  rw [Command.forList, List.sum_eq_foldr, List.foldr_map]
-  refine List.foldr_rel (r := fun p a => ∀ t, expectedCost model p t = a * t.mass) ?_ ?_ s
+  refine Command.forList_sum_rel (r := fun p a => ∀ t, expectedCost model p t = a * t.mass)
+    l ?_ ?_ s
   · intro t
     simp [expectedCost]
   · intro i hi _ _ hrest t

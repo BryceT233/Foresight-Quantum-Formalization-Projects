@@ -41,4 +41,21 @@ def Command.forList (l : List ι) (body : ι → Command Store Cell H) : Command
 @[simp] theorem Command.forList_cons (i : ι) (l : List ι) (body : ι → Command Store Cell H) :
     forList (i :: l) body = (body i).seq (forList l body) := rfl
 
+/-- Relate a command sequence to a right fold over the same list by checking each entry. -/
+theorem Command.forList_foldr_rel {β : Type*} (l : List ι) {body : ι → Command Store Cell H}
+    {step : ι → β → β} {init : β} {r : Command Store Cell H → β → Prop}
+    (hnil : r .skip init)
+    (hcons : ∀ i ∈ l, ∀ p a, r p a → r ((body i).seq p) (step i a)) :
+    r (.forList l body) (l.foldr step init) :=
+  List.foldr_rel (r := r) hnil hcons
+
+/-- A specification that adds the price of each command uses their sum for the whole list. -/
+theorem Command.forList_sum_rel {β : Type*} [Add β] [Zero β] (l : List ι)
+    {body : ι → Command Store Cell H} {price : ι → β} {r : Command Store Cell H → β → Prop}
+    (hnil : r .skip 0)
+    (hcons : ∀ i ∈ l, ∀ p a, r p a → r ((body i).seq p) (price i + a)) :
+    r (.forList l body) (l.map price).sum := by
+  rw [List.sum_eq_foldr, List.foldr_map]
+  exact forList_foldr_rel l hnil hcons
+
 end QuantumProgram

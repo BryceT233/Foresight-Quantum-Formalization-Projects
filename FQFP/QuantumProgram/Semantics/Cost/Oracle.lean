@@ -30,6 +30,8 @@ module
 public import FQFP.QuantumProgram.Register.OrderedChannel
 public import FQFP.QuantumProgram.Semantics.Cost.Comparison
 
+import FQFP.QuantumProgram.Circuit.StraightLine.Cost
+
 /-!
 # Counting queries to unitary oracles
 
@@ -107,8 +109,8 @@ theorem expectedCost_countUnitaries_unitary (targets : Set (Operator H)) {k : �
   classical
   by_cases hi : Function.Injective (cells s.store)
   · by_cases hU : (U s.store hi).toOperator ∈ targets <;>
-      simp [expectedCost, CostModel.countUnitaries, hi, hU]
-  · simp [expectedCost, hi]
+      simp [expectedCost_unitary, CostModel.countUnitaries, hi, hU]
+  · simp [expectedCost_unitary, hi]
 
 /-- A statically placed instruction is tested against the targets after register lifting. -/
 theorem expectedCost_countUnitaries_unitaryOnRegister {n k : ℕ} (D : Fin n → Qudit)
@@ -138,10 +140,8 @@ theorem expectedCost_countUnitaries_forList {ι : Type*} {n : ℕ} (D : Fin n �
   rw [expectedCost_forList_eq_sum (price := price)]
   · apply congrArg (· * (s.mass : ℝ≥0∞))
     change (l.map price).sum = (l.countP fun i => decide (selected i) : ℕ)
-    induction l with
-    | nil => simp
-    | cons i l ih =>
-      by_cases hi : selected i <;> simp [ih, price, hi, add_comm]
+    simpa only [StraightLine.weightedCost, price, decide_eq_true_eq, nsmul_eq_mul, mul_one] using
+      StraightLine.weightedCost_indicator (fun i => decide (selected i)) (1 : ℝ≥0∞) l
   · intro i _
     exact Lossless.unitary _ (fun _ => (r i).injective)
   · intro i _ t
@@ -158,8 +158,9 @@ theorem expectedCost_ofEmbeddedOracle_unitaryOn (cells : Store → Fin k → Fin
       (.unitaryOn (fun _ => S) cells (fun _ _ => oracle.denoteEnd)) s = open Classical in
         if Function.Injective (cells s.store) then (s.mass : ℝ≥0∞) else 0 := by
   classical
+  rw [Command.unitaryOn, expectedCost_unitary]
   by_cases hi : Function.Injective (cells s.store) <;>
-    simp [Command.unitaryOn, expectedCost, hi, CostModel.ofEmbeddedOracle_unitaryCost_liftGate]
+    simp [hi, CostModel.ofEmbeddedOracle_unitaryCost_liftGate]
 
 /-- A finite sequence of valid, possibly store-dependent placements makes one oracle call per
 list occurrence, including repeated placements. -/

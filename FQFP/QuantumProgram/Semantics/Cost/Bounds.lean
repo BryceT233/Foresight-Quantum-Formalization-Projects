@@ -91,9 +91,10 @@ theorem unitary {k : ℕ} (r : Store → Fin k → Cell)
     (h : ∀ σ hr, (model.unitaryCost (U σ hr) : ℝ≥0) ≤ a) :
     CostBound model (.unitary r U) a := by
   intro s
-  unfold expectedCost
+  rw [expectedCost_unitary]
+  refine mul_le_mul_left ?_ _
   split
-  · exact mul_le_mul_left (ENNReal.coe_le_coe.mpr (h _ _)) _
+  · exact ENNReal.coe_le_coe.mpr (h _ _)
   · exact zero_le
 
 /-- Bound the full instrument price once on each valid register selection. -/
@@ -102,9 +103,10 @@ theorem measure {k m : ℕ} (r : Store → Fin k → Cell)
     {a : ℝ≥0} (h : ∀ σ hr, (model.measurementCost (I σ hr) : ℝ≥0) ≤ a) :
     CostBound model (.measure r I upd) a := by
   intro s
-  unfold expectedCost
+  rw [expectedCost_measure]
+  refine mul_le_mul_left ?_ _
   split
-  · exact mul_le_mul_left (ENNReal.coe_le_coe.mpr (h _ _)) _
+  · exact ENNReal.coe_le_coe.mpr (h _ _)
   · exact zero_le
 
 /-- Sequential bounds add because at most the input trace can reach the second command. -/
@@ -115,9 +117,8 @@ theorem seq {a d : ℝ≥0} (hp : CostBound model p a) (hq : CostBound model q d
 /-- Sum the bounds for the executed list entries, counting repeated indices with multiplicity. -/
 theorem forList {ι : Type*} (l : List ι) {body : ι → Command Store Cell H} {price : ι → ℝ≥0}
     (h : ∀ i ∈ l, CostBound model (body i) (price i)) :
-    CostBound model (.forList l body) (l.map price).sum := by
-  rw [Command.forList, List.sum_eq_foldr, List.foldr_map]
-  exact List.foldr_rel (r := CostBound model) (skip model)
+    CostBound model (.forList l body) (l.map price).sum :=
+  Command.forList_sum_rel (r := CostBound model) l (skip model)
     (fun i hi _ _ hrest => (h i hi).seq hrest)
 
 /-- A uniform per-entry price bounds a finite iteration by its length times that price. -/
@@ -166,9 +167,9 @@ theorem mul_expectedIterations_le_expectedCost {a : ℝ≥0∞}
 theorem expectedCost_whileDo_eq_mul {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → expectedCost model p t = a * t.mass)
     (s : CQState Store H) :
-    expectedCost model (.whileDo b p) s = a * expectedIterations b p s :=
-  le_antisymm (expectedCost_whileDo_le (fun t ht => (h t ht).le) s)
-    (mul_expectedIterations_le_expectedCost (fun t ht => (h t ht).ge) s)
+    expectedCost model (.whileDo b p) s = a * expectedIterations b p s := by
+  rw [expectedIterations, ← whileTotalEntryWeight_const_mul]
+  exact congrFun (whileTotalEntryWeight_congr b p h) s
 
 /-- A per-entry price bound and an expected entry bound multiply to give a loop budget. -/
 theorem expectedCost_whileDo_le_of_expectedIterations_le {a k : ℝ≥0}
@@ -199,8 +200,8 @@ loop cost bound of `a / e` per unit of input trace. -/
 theorem CostBound.whileDo_of_exit_probability {a e : ℝ≥0} (hp : CostBound model p a)
     (he : 0 < e) {he₁ : e ≤ 1}
     (hexit : validTot (((Assertion.identity (H := H)).scaled e he₁).mand b) p
-      (Assertion.identity.mandNot b)) : CostBound model (.whileDo b p) (a / e) := by
-  simpa only [div_eq_mul_inv] using hp.whileDo (fun s =>
-    expectedIterations_le_inv_mul_of_exit_probability he hexit (whileActiveMass_le_mass b p 0 s))
+      (Assertion.identity.mandNot b)) : CostBound model (.whileDo b p) (a / e) :=
+  fun s => (expectedCost_whileDo_le_of_exit_probability (fun t _ => hp t) he hexit s).trans
+    (mul_le_mul_right (whileActiveMass_le_mass b p 0 s) _)
 
 end QuantumProgram

@@ -94,9 +94,9 @@ theorem whileDo (b : Store → Bool) (hp : p'.Refines p) :
 /-- Refine each command in a finite sequence of indexed calls. -/
 theorem forList {ι : Type*} (xs : List ι) {body body' : ι → Command Store Cell H}
     (h : ∀ i ∈ xs, (body' i).Refines (body i)) :
-    (Command.forList xs body').Refines (.forList xs body) := by
-  unfold Command.forList
-  exact List.foldr_rel (r := Command.Refines) (.refl _)
+    (Command.forList xs body').Refines (.forList xs body) :=
+  Command.forList_foldr_rel (r := Command.Refines) (step := fun i rest => (body i).seq rest)
+    (init := .skip) xs (.refl _)
     (fun i hi _ _ hrest => (h i hi).seq hrest)
 
 /-- Total specifications pass from the original command to its refinement. -/

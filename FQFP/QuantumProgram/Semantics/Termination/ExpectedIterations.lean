@@ -57,15 +57,21 @@ theorem whileActiveMass_one_of_guard (p : Command Store Cell H) {s : CQState Sto
   rw [← expectation_whileActivePre, whileActivePre, Assertion.mand_of_true _ hb, expectation_wp]
   rfl
 
+/-- Weighting each entry by the body's guarded output trace gives the next entry's trace. -/
+theorem whileActiveMass_succ_eq_whileEntryWeight (n : ℕ) :
+    whileActiveMass b p (n + 1) = whileEntryWeight b p
+      (fun t => (Configuration.mk (some p) t).PostH
+        (fun σ => (Assertion.identity (H := H)).mand b σ)) n := by
+  unfold whileActiveMass
+  rw [whileEntryWeight_succ_shift]
+  exact whileEntryWeight_congr b p (fun _ ht => whileActiveMass_one_of_guard p ht) n
+
 /-- A contraction of the body's guarded output bounds the ratio at every iteration. -/
 theorem LoopBodyContraction.whileActiveMass_succ_le {q : ℝ≥0}
     (hc : LoopBodyContraction b p Assertion.identity q) (n : ℕ) (s : CQState Store H) :
     whileActiveMass b p (n + 1) s ≤ q * whileActiveMass b p n s := by
-  unfold whileActiveMass
-  rw [whileEntryWeight_succ_shift, ← whileEntryWeight_const_mul]
+  rw [whileActiveMass_succ_eq_whileEntryWeight, whileActiveMass, ← whileEntryWeight_const_mul]
   refine whileEntryWeight_mono b p (fun t ht => ?_) n s
-  change whileActiveMass b p 1 t ≤ (q : ℝ≥0∞) * t.mass
-  rw [whileActiveMass_one_of_guard p ht]
   simpa only [Assertion.identity, CQState.expectation_one, ENNReal.ofReal_coe_nnreal] using hc t ht
 
 /-- A fixed return ratio for one body invocation gives the same ratio at every iteration. -/
@@ -74,10 +80,8 @@ theorem whileActiveMass_succ_eq_of_return {q : ℝ≥0∞}
       (Configuration.mk (some p) t).PostH (fun σ => (Assertion.identity (H := H)).mand b σ) =
         q * t.mass) (n : ℕ) (s : CQState Store H) :
     whileActiveMass b p (n + 1) s = q * whileActiveMass b p n s := by
-  unfold whileActiveMass
-  rw [whileEntryWeight_succ_shift, ← whileEntryWeight_const_mul]
-  exact congrFun (whileEntryWeight_congr b p
-    (fun t ht => (whileActiveMass_one_of_guard p ht).trans (h t ht)) n) s
+  rw [whileActiveMass_succ_eq_whileEntryWeight, whileActiveMass, ← whileEntryWeight_const_mul]
+  exact congrFun (whileEntryWeight_congr b p h n) s
 
 /-- Uniform contraction geometrically bounds the mass entering the `(n + 1)`st iteration. -/
 theorem LoopBodyContraction.whileActiveMass_le {q : ℝ≥0}

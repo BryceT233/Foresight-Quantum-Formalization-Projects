@@ -5,15 +5,15 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.QuantumProgram.Circuit.CliffordT.StraightLine
-public import FQFP.QuantumProgram.Circuit.Parametric
+public import FQFP.QuantumProgram.Circuit.CliffordT.Relations
+public import FQFP.QuantumProgram.Circuit.StraightLine.Fusion
+public import FQFP.QuantumProgram.Circuit.StraightLine.GateAlgebra
 
 /-!
 # Exact Clifford+T gate cancellation and fusion
 
-The pass scans the circuit from right to left. It can fuse two identical instructions when
-every intervening instruction acts on disjoint wires. The search stops at the first overlap
-with another instruction and keeps the suffix in its original order if no fusion is possible.
+The first pass contracts adjacent Hadamard conjugations of X and Z. The next pass fuses
+identical instructions across disjoint gates and across commuting Z, S and T on the same wire.
 The pass preserves the whole-memory operator. The instruction and T counts are at most
 their original values.
 -/
@@ -26,136 +26,169 @@ namespace QuantumProgram.CliffordT
 
 variable {n : ℕ}
 
-/-- Shorter exact implementations of the square of a native instruction. -/
-def Instruction.square? : Instruction n → Option (List (Instruction n))
-  | ⟨.h, _⟩ => some []
-  | ⟨.t, r⟩ => some [⟨.s, r⟩]
-  | ⟨.s, r⟩ => some [⟨.z, r⟩]
-  | _ => none
+local notation "siteLift" => StraightLine.singleSiteLift (fun _ => Qubit)
+
+/-- Certify a native square using its multiplication law on its ordered operands. -/
+def Instruction.reduceSquare? (g : Instruction n) :
+    Option (StraightLine.PairReduction Instruction.program (Instruction.isGate .t) g g) :=
+  match g with
+  | ⟨.x, r⟩ => some (.cancel (map_mul_eq_one (siteLift r) Qubit.pauliX_mul_self))
+  | ⟨.y, r⟩ => some (.cancel (map_mul_eq_one (siteLift r) Qubit.pauliY_mul_self))
+  | ⟨.z, r⟩ => some (.cancel (map_mul_eq_one (siteLift r) Qubit.pauliZ_mul_self))
+  | ⟨.h, r⟩ => some (.cancel (map_mul_eq_one (siteLift r) Qubit.H_mul_self))
+  | ⟨.s, r⟩ => some (.fuse ⟨.z, r⟩ ((map_mul (siteLift r) _ _).symm.trans
+      (congrArg (siteLift r) Qubit.S_mul_self)) (fun h => by contradiction))
+  | ⟨.t, r⟩ => some (.fuse ⟨.s, r⟩ ((map_mul (siteLift r) _ _).symm.trans
+      (congrArg (siteLift r) Qubit.T_mul_self)) (fun _ => Or.inl rfl))
+  | ⟨.cnot, r⟩ => some (.cancel (cnot_mul_self r))
+  | ⟨.swap, r⟩ => some (.cancel (swap_mul_self r))
+  | ⟨.toffoli, r⟩ => some (.cancel (toffoli_mul_self r))
+
+/-- Shorter exact implementations of native squares. -/
+def Instruction.square? (g : Instruction n) : Option (List (Instruction n)) :=
+  g.reduceSquare?.map Subtype.val
+
+private theorem square?_spec {g : Instruction n} {ys : List (Instruction n)}
+    (hs : g.square? = some ys) :
+    StraightLine.RefinesCost Instruction.program (Instruction.isGate .t) ys [g, g] :=
+  StraightLine.PairReduction.refinesCost (result := g.reduceSquare?) hs
 
 /-- Every replacement in the square table denotes two applications of the instruction. -/
 theorem Instruction.denote_square? {g : Instruction n} {ys : List (Instruction n)}
     (h : g.square? = some ys) : denote ys = g.program.toOperator * g.program.toOperator := by
-  obtain ⟨gate, r⟩ := g
-  cases gate <;> simp only [square?, Option.some.injEq, reduceCtorEq] at h
-  all_goals subst ys
-  case h =>
-    let F := StraightLine.singleSiteLift (fun _ => Qubit) r
-    change 1 = F Qubit.H * F Qubit.H
-    rw [← map_mul, Qubit.H_mul_self, map_one]
-  case s =>
-    rw [denote_cons, denote_nil, one_mul]
-    exact (congrArg (StraightLine.singleSiteLift (fun _ => Qubit) r) Qubit.S_mul_self.symm).trans
-      (map_mul ..)
-  case t =>
-    have ht := Parametric.denote_phase_pair r (Real.pi / 4) (Real.pi / 4)
-    rw [show Real.pi / 4 + Real.pi / 4 = Real.pi / 2 by ring] at ht
-    simp only [Parametric.denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul] at ht
-    rw [denote_cons, denote_nil, one_mul]
-    exact ht.symm
+  have he : denote ys = denote [g, g] := (square?_spec h).denote_eq
+  simpa only [denote_cons, denote_nil, one_mul] using he
 
 /-- Search for the second copy, retaining the relative order of all intervening gates. -/
 def fuseAcross? (g : Instruction n) (replacement : List (Instruction n)) :
-    List (Instruction n) → Option (List (Instruction n))
-  | [] => none
-  | h :: tail =>
-    if h = g then some (replacement ++ tail)
-    else if g.Disjoint h then (fuseAcross? g replacement tail).map (h :: ·)
-    else none
+    List (Instruction n) → Option (List (Instruction n)) :=
+  StraightLine.fuseFirst? (fun h => if h = g then some replacement else none)
+    g.canPass
 
-private theorem fuseAcross?_split {g : Instruction n} {replacement xs ys : List (Instruction n)}
-    (hit : fuseAcross? g replacement xs = some ys) :
-    ∃ mid tail, xs = mid ++ g :: tail ∧ ys = mid ++ replacement ++ tail ∧
-      ∀ h ∈ mid, g.Disjoint h := by
-  induction xs generalizing ys with
-  | nil => contradiction
-  | cons h xs ih =>
-    unfold fuseAcross? at hit
-    split at hit
-    · subst h
-      exact ⟨[], xs, rfl, (Option.some.inj hit).symm, by simp⟩
-    · split at hit
-      · obtain ⟨rest, hrest, rfl⟩ := Option.map_eq_some_iff.mp hit
-        obtain ⟨mid, tail, rfl, rfl, hd⟩ := ih hrest
-        exact ⟨h :: mid, tail, rfl, rfl, List.forall_mem_cons.mpr ⟨by assumption, hd⟩⟩
-      · contradiction
+/-- Try a square rewrite only when the gate has an entry in the native square table. -/
+def fuseSquare? : StraightLine.RewriteRule (Instruction n) := fun g xs =>
+  g.square?.bind (fun replacement => fuseAcross? g replacement xs)
 
 /-- Include the next instruction, fusing its square if the suffix permits it. -/
 def insertGate (g : Instruction n) (xs : List (Instruction n)) : List (Instruction n) :=
-  ((g.square?).bind (fun replacement => fuseAcross? g replacement xs)).getD (g :: xs)
+  StraightLine.RewriteRule.step fuseSquare? g xs
 
-/-- Cancel Hadamard pairs and fuse equal T or S gates, including across disjoint instructions. -/
-def optimize (gs : List (Instruction n)) : List (Instruction n) := gs.foldr insertGate []
+/-- For X and Z, return the surrounding Hadamard and the conjugated Pauli on the same wire. -/
+def Instruction.hadamardConjugate? : Instruction n → Option (Instruction n × Instruction n)
+  | ⟨.x, r⟩ => some (⟨.h, r⟩, ⟨.z, r⟩)
+  | ⟨.z, r⟩ => some (⟨.h, r⟩, ⟨.x, r⟩)
+  | _ => none
 
-private theorem commute_denote {g : Instruction n} {mid : List (Instruction n)}
-    (hd : ∀ h ∈ mid, g.Disjoint h) : Commute g.program.toOperator (denote mid) := by
-  induction mid with
-  | nil => exact Commute.one_right _
-  | cons h mid ih =>
-    obtain ⟨hh, ht⟩ := List.forall_mem_cons.mp hd
-    rw [denote_cons]
-    exact (ih ht).mul_right hh.commute
+/-- Contract a same-wire H-X-H or H-Z-H at the head of the list. -/
+def contractHadamard? (g : Instruction n) : List (Instruction n) → Option (List (Instruction n))
+  | m :: last :: tail => do
+    let (h, k) ← m.hadamardConjugate?
+    if g = h ∧ last = h then some (k :: tail) else none
+  | _ => none
+
+private theorem contractHadamard?_split {g : Instruction n} {xs ys : List (Instruction n)}
+    (hit : contractHadamard? g xs = some ys) :
+    ∃ m k tail, xs = m :: g :: tail ∧ ys = k :: tail ∧ m.hadamardConjugate? = some (g, k) := by
+  match xs with
+  | [] | [_] => contradiction
+  | m :: last :: tail =>
+    obtain ⟨⟨h, k⟩, hm, hk⟩ := Option.bind_eq_some_iff.mp hit
+    change (if g = h ∧ last = h then some (k :: tail) else none) = some ys at hk
+    split at hk
+    · obtain ⟨rfl, rfl⟩ := ‹g = h ∧ last = h›
+      exact ⟨m, k, tail, rfl, (Option.some.inj hk).symm, hm⟩
+    · contradiction
+
+private theorem conjugate_spec {m h k : Instruction n} (hm : m.hadamardConjugate? = some (h, k)) :
+    denote [k] = denote [h, m, h] ∧ k.isGate .t = false := by
+  obtain ⟨gate, r⟩ := m
+  cases gate <;> simp only [Instruction.hadamardConjugate?, Option.some.injEq, Prod.mk.injEq,
+    reduceCtorEq] at hm
+  all_goals
+    obtain ⟨rfl, rfl⟩ := hm
+    refine ⟨?_, rfl⟩
+    simp only [denote_cons, denote_nil, one_mul]
+  · change siteLift r Qubit.pauliZ =
+      siteLift r Qubit.H * siteLift r Qubit.pauliX * siteLift r Qubit.H
+    rw [← map_mul, ← map_mul, Qubit.H_mul_pauliX, mul_assoc, Qubit.H_mul_self, mul_one]
+  · change siteLift r Qubit.pauliX =
+      siteLift r Qubit.H * siteLift r Qubit.pauliZ * siteLift r Qubit.H
+    rw [← map_mul, ← map_mul, Qubit.H_mul_pauliZ, mul_assoc, Qubit.H_mul_self, mul_one]
+
+private theorem contractHadamard?_spec (g : Instruction n) (xs ys : List (Instruction n))
+    (hit : contractHadamard? g xs = some ys) :
+    StraightLine.RefinesCost Instruction.program (Instruction.isGate .t) ys (g :: xs) := by
+  obtain ⟨m, k, tail, rfl, rfl, hm⟩ := contractHadamard?_split hit
+  obtain ⟨he, hc⟩ := conjugate_spec hm
+  refine ⟨denote_replace he [] tail, by simp, ?_⟩
+  simp only [List.countP_cons, hc, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
+  lia
+
+/-- Contract Hadamard conjugations, then fuse squares across commuting gates. -/
+def optimize (gs : List (Instruction n)) : List (Instruction n) :=
+  StraightLine.RewriteRule.optimize fuseSquare?
+    (StraightLine.RewriteRule.optimize contractHadamard? gs)
 
 /-- Each local hit is exact, including the gates skipped on disjoint wires. -/
 theorem denote_fuse_square {g : Instruction n} {replacement : List (Instruction n)}
     (hs : g.square? = some replacement) (mid tail : List (Instruction n))
     (hd : ∀ h ∈ mid, g.Disjoint h) :
-    denote (mid ++ replacement ++ tail) = denote (g :: (mid ++ g :: tail)) := by
-  simp only [denote_append, denote_cons, g.denote_square? hs, mul_assoc]
-  rw [(commute_denote hd).eq]
+    denote (mid ++ replacement ++ tail) = denote (g :: (mid ++ g :: tail)) :=
+  StraightLine.denote_fuse_pair (square?_spec hs).denote_eq (fun h hh => (hd h hh).commute)
 
-private theorem insertGate_spec (g : Instruction n) (xs : List (Instruction n)) :
-    denote (insertGate g xs) = denote (g :: xs) ∧
-    (insertGate g xs).length ≤ (g :: xs).length ∧
-    (insertGate g xs).countP (Instruction.isGate .t) ≤
-      (g :: xs).countP (Instruction.isGate .t) := by
-  unfold insertGate
-  cases hs : g.square? with
-  | none => exact ⟨rfl, le_rfl, le_rfl⟩
-  | some repl =>
-    cases hf : fuseAcross? g repl xs with
-    | none => simp [hf]
-    | some ys =>
-      simp only [Option.bind_some, hf, Option.getD_some]
-      obtain ⟨mid, tail, rfl, rfl, hd⟩ := fuseAcross?_split hf
-      have hcost : repl.length ≤ 2 ∧
-          repl.countP (Instruction.isGate .t) ≤ [g, g].countP (Instruction.isGate .t) := by
-        obtain ⟨gate, r⟩ := g
-        cases gate <;> simp only [Instruction.square?, Option.some.injEq, reduceCtorEq] at hs
-        all_goals
-          subst repl
-          exact ⟨by simp, Nat.zero_le _⟩
-      refine ⟨denote_fuse_square hs mid tail hd, ?_, ?_⟩
-      · simp only [List.length_append, List.length_cons]
-        lia
-      · simp only [List.countP_append, List.countP_cons, List.countP_nil] at *
-        lia
+private theorem squareMatch {g h : Instruction n} {repl ys : List (Instruction n)}
+    (hit : (if h = g then some repl else none) = some ys) : h = g ∧ repl = ys := by
+  split at hit <;> simp_all
 
-private theorem optimize_spec (gs : List (Instruction n)) :
-    denote (optimize gs) = denote gs ∧ (optimize gs).length ≤ gs.length ∧
-    (optimize gs).countP (Instruction.isGate .t) ≤ gs.countP (Instruction.isGate .t) := by
-  induction gs with
-  | nil => exact ⟨rfl, le_rfl, le_rfl⟩
-  | cons g gs ih =>
-    obtain ⟨he, hl, ht⟩ := insertGate_spec g (optimize gs)
-    refine ⟨he.trans ?_, hl.trans ?_, ht.trans ?_⟩
-    · simp only [denote_cons, ih.1]
-    · exact Nat.succ_le_succ ih.2.1
-    · simp only [List.countP_cons]
-      exact Nat.add_le_add_right ih.2.2 _
+/-- Both passes preserve the operator and bound total length and T count together. -/
+theorem optimize_spec (gs : List (Instruction n)) :
+    StraightLine.RefinesCost Instruction.program (Instruction.isGate .t) (optimize gs) gs := by
+  refine (StraightLine.RewriteRule.refinesCost_optimize fuseSquare? ?_ _).trans
+    (StraightLine.RewriteRule.refinesCost_optimize contractHadamard? contractHadamard?_spec gs)
+  intro g xs ys hit
+  obtain ⟨repl, hs, hf⟩ := Option.bind_eq_some_iff.mp hit
+  apply StraightLine.RefinesCost.of_fuseFirst? (hit := hf)
+  · intro h zs hm
+    obtain ⟨rfl, rfl⟩ := squareMatch hm
+    exact square?_spec hs
+  · intro h hskip
+    exact Instruction.commute_of_canPass hskip
 
 /-- Optimization preserves the whole-memory operator exactly. -/
 theorem denote_optimize (gs : List (Instruction n)) : denote (optimize gs) = denote gs :=
-  (optimize_spec gs).1
+  (optimize_spec gs).denote_eq
 
 /-- Optimization never increases the total number of instructions. -/
 theorem length_optimize_le (gs : List (Instruction n)) : (optimize gs).length ≤ gs.length :=
-  (optimize_spec gs).2.1
+  (optimize_spec gs).length_le
+
+/-- Location-dependent gate prices decrease weakly over the whole pass whenever every native
+square or Hadamard conjugate costs at most the subcircuit it replaces. -/
+theorem weightedCost_optimize_le (price : Instruction n → ℕ)
+    (hsq : ∀ g repl, Instruction.square? g = some repl →
+      StraightLine.weightedCost price repl ≤ price g + price g)
+    (hconj : ∀ m h k, Instruction.hadamardConjugate? m = some (h, k) →
+      price k ≤ price h + price m + price h) (gs : List (Instruction n)) :
+    StraightLine.weightedCost price (optimize gs) ≤ StraightLine.weightedCost price gs := by
+  apply Nat.le_trans (StraightLine.RewriteRule.weightedCost_optimize_le fuseSquare? price ?_ _)
+  · apply StraightLine.RewriteRule.weightedCost_optimize_le
+    intro g xs ys hit
+    obtain ⟨m, k, tail, rfl, rfl, hm⟩ := contractHadamard?_split hit
+    have bound := hconj m g k hm
+    simp only [StraightLine.weightedCost_cons]
+    lia
+  intro g xs ys hit
+  obtain ⟨repl, hs, hf⟩ := Option.bind_eq_some_iff.mp hit
+  apply StraightLine.weightedCost_fuseFirst?_le price (hit := hf)
+  intro h zs hm
+  obtain ⟨rfl, rfl⟩ := squareMatch hm
+  exact hsq _ _ hs
 
 /-- The T count of the optimized circuit is bounded by the original T count. -/
 theorem count_t_optimize_le (gs : List (Instruction n)) :
     Circuit.count (.ofList (optimize gs)) .t ≤ Circuit.count (.ofList gs) .t := by
-  simpa only [Circuit.count, DynamicCircuit.gateCountBound_ofList] using (optimize_spec gs).2.2
+  simpa only [Circuit.count, DynamicCircuit.gateCountBound_ofList] using
+    (optimize_spec gs).countP_le
 
 /-- Compiling after optimization preserves all terminal classical-quantum outputs. -/
 theorem outputKernel_compile_optimize (gs : List (Instruction n)) :
@@ -174,7 +207,36 @@ theorem outputKernel_compile_optimize_reindex {k : ℕ} (r : Fin k ↪ Fin n)
 /-- The scan implements each table entry on an adjacent pair. -/
 theorem optimize_pair {g : Instruction n} {ys : List (Instruction n)} (hs : g.square? = some ys) :
     optimize [g, g] = ys := by
-  simp [optimize, insertGate, hs, fuseAcross?]
+  simp [optimize, contractHadamard?, StraightLine.RewriteRule.optimize,
+    StraightLine.RewriteRule.step, fuseSquare?, hs, fuseAcross?, StraightLine.fuseFirst?]
+
+-- Each Pauli cancellation exposes the next pair on the same wire.
+example : optimize ([.x, .y, .z, .z, .y, .x].map
+    (fun g => Instruction.onWire g (0 : Fin 1))) = [] := rfl
+
+-- On one wire T commutes past Z, but the intervening X blocks the search.
+example :
+    let wire := fun g => Instruction.onWire g (0 : Fin 1)
+    optimize [wire .t, wire .z, wire .t] = [wire .z, wire .s] ∧
+      optimize [wire .t, wire .x, wire .t] = [wire .t, wire .x, wire .t] := ⟨rfl, rfl⟩
+
+-- Contract both Pauli conjugations. Y would introduce a global minus sign.
+example :
+    let wire := fun g => Instruction.onWire g (0 : Fin 2)
+    let other := Instruction.onWire .x (1 : Fin 2)
+    optimize [wire .h, wire .x, wire .h] = [wire .z] ∧
+      optimize [wire .h, wire .z, wire .h] = [wire .x] ∧
+      optimize [wire .h, wire .y, wire .h] = [wire .h, wire .y, wire .h] ∧
+      optimize [wire .h, other, wire .h] = [other] := ⟨rfl, rfl, rfl, rfl⟩
+
+-- All three multi-wire squares cancel, while opposite CNOT directions remain distinct.
+example :
+    let pair : Fin 2 ↪ Fin 3 := Fin.castSuccEmb
+    let cx : Instruction 3 := ⟨.cnot, pair⟩
+    let rev : Instruction 3 := ⟨.cnot, (Equiv.swap 0 1).toEmbedding.trans pair⟩
+    let sw : Instruction 3 := ⟨.swap, pair⟩
+    let ccx : Instruction 3 := ⟨.toffoli, Function.Embedding.refl _⟩
+    optimize [cx, cx, sw, sw, ccx, ccx] = [] ∧ optimize [cx, rev] = [cx, rev] := ⟨rfl, rfl⟩
 
 /-- Fusing two T gates produces one S and saves exactly two T gates in any context. -/
 theorem fuse_t_pair (i : Fin n) (pre post : List (Instruction n)) :
@@ -200,7 +262,11 @@ theorem optimize_hadamard_disjoint (a b : Fin n) (hab : a ≠ b) :
   have hd : (Instruction.onWire .h a).Disjoint (.onWire .h b) := fun _ _ => hab
   have hd' : (Instruction.onWire .h b).Disjoint (.onWire .h a) := fun _ _ => hab.symm
   have hs (i : Fin n) : (Instruction.onWire .h i).square? = some [] := rfl
-  simp [optimize, insertGate, fuseAcross?, hs, hne, Ne.symm hne, hd, hd']
+  change StraightLine.RewriteRule.optimize fuseSquare?
+    [.onWire .h a, .onWire .h b, .onWire .h a] = _
+  simp [StraightLine.RewriteRule.optimize, StraightLine.RewriteRule.step, fuseSquare?,
+    Instruction.canPass,
+    fuseAcross?, StraightLine.fuseFirst?, hs, hne, Ne.symm hne, hd, hd']
 
 /-- Replacing this Hadamard triple in any context preserves its operator and saves two gates. -/
 theorem cancel_hadamard_disjoint (a b : Fin n) (hab : a ≠ b) (pre post : List (Instruction n)) :

@@ -129,6 +129,11 @@ theorem toChannel_seq (p q : UnitaryProgram H) :
     (p.seq q).toChannel = q.toChannel.comp p.toChannel :=
   QuantumChannel.ofIsometry_comp p.denoteHom q.denoteHom
 
+/-- Operator equality implies equality of the induced channels. -/
+theorem toChannel_eq_of_toOperator_eq {p q : UnitaryProgram H}
+    (h : p.toOperator = q.toOperator) : p.toChannel = q.toChannel :=
+  QuantumChannel.ext (congrArg Superoperator.conjugate h)
+
 /-- The channel acts on every operator by conjugation with the program's denotation. -/
 theorem toSuperoperator_toChannel_apply (p : UnitaryProgram H) (A : End H) :
     p.toChannel.toSuperoperator (endAlgEquiv H A) =
@@ -153,6 +158,20 @@ noncomputable def program (act : ι → UnitaryProgram H) (xs : List ι) : Unita
 /-- Exact whole-memory operator of an instruction list. -/
 noncomputable abbrev denote (act : ι → UnitaryProgram H) (xs : List ι) :=
   (program act xs).toOperator
+
+/-- The empty instruction list induces the identity channel. -/
+theorem toChannel_program_nil (act : ι → UnitaryProgram H) :
+    (program act []).toChannel = QuantumChannel.id H :=
+  QuantumChannel.ofIsometry_id H
+
+/-- The tail's channel acts after the first instruction's channel. -/
+theorem toChannel_program_cons (act : ι → UnitaryProgram H) (g : ι) (xs : List ι) :
+    (program act (g :: xs)).toChannel = (program act xs).toChannel.comp (act g).toChannel := by
+  have he : (program act (g :: xs)).denoteHom =
+      (act g).denoteHom ≫ (program act xs).denoteHom := by
+    simp only [program, List.map_cons, UnitaryProgram.denoteHom_sequence, List.foldr_cons]
+  simpa only [UnitaryProgram.toChannel, he] using
+    QuantumChannel.ofIsometry_comp (act g).denoteHom (program act xs).denoteHom
 
 theorem denote_nil (act : ι → UnitaryProgram H) : denote act [] = 1 := rfl
 

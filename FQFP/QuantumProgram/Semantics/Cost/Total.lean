@@ -103,8 +103,9 @@ theorem seq {a d : ℝ≥0} (hp : TotalExpectedCostLe model p s a)
 theorem forList {ι : Type*} (l : List ι) {body : ι → Command Store Cell H} {price : ι → ℝ≥0}
     (h : ∀ i ∈ l, ∀ t, TotalExpectedCostLe model (body i) t (price i)) :
     TotalExpectedCostLe model (.forList l body) s (l.map price).sum :=
-  ⟨Lossless.forList l (fun i hi t => (h i hi t).terminatingMass_eq) s,
-    CostBound.forList l (fun i hi t => (h i hi t).expectedCost_le) s⟩
+  Command.forList_sum_rel (r := fun p a => ∀ t, TotalExpectedCostLe model p t a) l
+    (fun t => ⟨Lossless.skip t, CostBound.skip model t⟩)
+    (fun i hi _ _ hrest t => (h i hi t).seq (fun _ u _ => hrest u)) s
 
 /-- A conditional has a total resource specification exactly when its selected branch does. -/
 theorem ite_iff (b : Store → Bool) (a : ℝ≥0) :

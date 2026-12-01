@@ -67,24 +67,13 @@ theorem Register.initializeTo_right_pullbackEffect {H R : Qudit} (v : UnitState 
 /-- An empty block preserves the source assertion, including its original domain. -/
 theorem SourceAssertion.initializePre_empty (A : SourceAssertion S (tensorMemory D)) :
     A.initializePre τ (fun _ => ∅) = A := by
-  have he : A.quantum.effect.channelPre (fun _ => initializeCells D τ ∅) = A.quantum.effect :=
-    funext fun σ => (congrArg (fun f : QuantumChannel _ _ => f.pullbackEffect (A.quantum.effect σ))
-      (initializeCells_empty D τ)).trans (QuantumChannel.pullbackEffect_id _ _)
-  simp only [initializePre, he]
+  simp only [initializePre, initializeCells_empty, Assertion.channelPre_id]
 
 /-- Composing two backward transformers collects their selected sites into a union. -/
 theorem SourceAssertion.initializePre_union (A : SourceAssertion S (tensorMemory D))
     (s t : S → Finset (Fin n)) :
     (A.initializePre τ t).initializePre τ s = A.initializePre τ (fun σ => s σ ∪ t σ) := by
-  suffices (A.quantum.effect.channelPre (fun σ => initializeCells D τ (t σ))).channelPre
-      (fun σ => initializeCells D τ (s σ)) =
-      A.quantum.effect.channelPre (fun σ => initializeCells D τ (s σ ∪ t σ)) by
-    simp only [initializePre, this]
-  funext σ
-  change (initializeCells D τ (s σ)).pullbackEffect
-    ((initializeCells D τ (t σ)).pullbackEffect _) =
-      (initializeCells D τ (s σ ∪ t σ)).pullbackEffect _
-  rw [Finset.union_comm (s σ) (t σ), initializeCells_union, QuantumChannel.pullbackEffect_comp]
+  simp only [initializePre, Assertion.channelPre_comp, ← initializeCells_union, Finset.union_comm]
 
 /-- Both source calculi admit the exact finite-block precondition for the atomic reset. -/
 theorem initializeCells_derivations (A : SourceAssertion S (tensorMemory D))

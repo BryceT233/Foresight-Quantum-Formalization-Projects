@@ -218,10 +218,9 @@ private theorem wp_eq_stepPre (p : Command Store Cell H) (B : Assertion Store H)
 
 /-- The weakest precondition of a finite iteration pulls its postcondition back through the list. -/
 theorem wp_forList {ι : Type*} (l : List ι) (body : ι → Command Store Cell H)
-    (B : Assertion Store H) : wp (.forList l body) B = l.foldr (fun i => wp (body i)) B := by
-  induction l with
-  | nil => exact wp_skip B
-  | cons i l ih => simp only [Command.forList_cons, wp_seq, List.foldr_cons, ih]
+    (B : Assertion Store H) : wp (.forList l body) B = l.foldr (fun i => wp (body i)) B :=
+  Command.forList_foldr_rel (r := fun p A => wp p B = A) l (wp_skip B)
+    (fun _ _ _ _ h => by rw [wp_seq, h])
 
 /-- Assignment substitutes into the classical argument of the postcondition. -/
 @[simp] theorem wp_assign (f : Store → Store) (B : Assertion Store H) :

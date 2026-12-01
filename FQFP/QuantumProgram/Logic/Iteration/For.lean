@@ -36,10 +36,9 @@ variable {ι Store Cell : Type*} {H : Qudit} {body : ι → Command Store Cell H
 /-- Fold the certified precondition transformers back from the final assertion. -/
 theorem DerivTot.forList {pre : ι → Assertion Store H → Assertion Store H}
     (h : ∀ i B, DerivTot (pre i B) (body i) B) (l : List ι) (A : Assertion Store H) :
-    DerivTot (l.foldr pre A) (.forList l body) A := by
-  induction l with
-  | nil => exact .skip A
-  | cons i l ih => exact .seq (h i _) ih
+    DerivTot (l.foldr pre A) (.forList l body) A :=
+  Command.forList_foldr_rel (r := fun p B => DerivTot B p A) l (.skip A)
+    (fun i _ _ _ hrest => .seq (h i _) hrest)
 
 /-- Compose a chain of assertions indexed by list position, allowing repeated indices. -/
 theorem DerivTot.forList_chain (l : List ι) (J : ℕ → Assertion Store H)

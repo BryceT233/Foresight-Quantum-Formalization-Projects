@@ -43,6 +43,26 @@ noncomputable def channelEffect (Φ : QuantumChannel H H) (E : Set.Icc (0 : Oper
 noncomputable def Assertion.channelPre (A : Assertion Store H) (f : Store → QuantumChannel H H) :
     Assertion Store H := fun σ => channelEffect (f σ) (A σ)
 
+/-- The identity channel leaves a backward assertion unchanged. -/
+theorem Assertion.channelPre_id (A : Assertion Store H) :
+    A.channelPre (fun _ => QuantumChannel.id H) = A :=
+  funext fun σ => QuantumChannel.pullbackEffect_id H (A σ)
+
+/-- Compose store-dependent channel preconditions in reverse execution order. -/
+theorem Assertion.channelPre_comp (A : Assertion Store H) (f g : Store → QuantumChannel H H) :
+    (A.channelPre g).channelPre f = A.channelPre (fun σ => (g σ).comp (f σ)) :=
+  funext fun σ => (QuantumChannel.pullbackEffect_comp (g σ) (f σ) (A σ)).symm
+
+/-- Pulling an assertion back through a gate list folds the per-gate preconditions. -/
+theorem StraightLine.foldr_channelPre {ι : Type*} (act : ι → UnitaryProgram H)
+    (xs : List ι) (A : Assertion Store H) :
+    xs.foldr (fun g B => B.channelPre fun _ => (act g).toChannel) A =
+      A.channelPre (fun _ => (program act xs).toChannel) := by
+  induction xs with
+  | nil => rw [List.foldr_nil, toChannel_program_nil, Assertion.channelPre_id]
+  | cons g xs ih =>
+    rw [List.foldr_cons, ih, toChannel_program_cons, Assertion.channelPre_comp]
+
 /-- Pull the assertion through the evaluated unitary, with zero effect on a blocked register. -/
 noncomputable def Assertion.unitaryPre (A : Assertion Store H) {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) : Assertion Store H :=

@@ -79,6 +79,24 @@ noncomputable def expectedCost (model : CostModel H) : Command Store Cell H → 
 
 variable (model : CostModel H) (b : Store → Bool) (p : Command Store Cell H) (s : CQState Store H)
 
+/-- The unitary price is zero on blocked addresses and scales with the input trace. -/
+theorem expectedCost_unitary {k : ℕ} (r : Store → Fin k → Cell)
+    (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) :
+    expectedCost model (.unitary r U) s = (open Classical in
+      if hr : Function.Injective (r s.store) then (model.unitaryCost (U s.store hr) : ℝ≥0∞)
+      else 0) * s.mass := by
+  classical
+  by_cases hr : Function.Injective (r s.store) <;> simp [expectedCost, hr]
+
+/-- The measurement price is charged once on valid addresses, before branching on the outcome. -/
+theorem expectedCost_measure {k m : ℕ} (r : Store → Fin k → Cell)
+    (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store) :
+    expectedCost model (.measure r I upd) s = (open Classical in
+      if hr : Function.Injective (r s.store) then (model.measurementCost (I s.store hr) : ℝ≥0∞)
+      else 0) * s.mass := by
+  classical
+  by_cases hr : Function.Injective (r s.store) <;> simp [expectedCost, hr]
+
 /-- A sequence charges its first command and continues charging at each terminal occurrence. -/
 theorem expectedCost_seq (q : Command Store Cell H) :
     expectedCost model (p.seq q) s = expectedCost model p s +

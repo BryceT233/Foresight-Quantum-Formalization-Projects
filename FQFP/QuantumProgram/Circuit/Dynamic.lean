@@ -5,6 +5,7 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.QuantumProgram.Circuit.StraightLine.Cost
 public import FQFP.QuantumProgram.Semantics.Cost.Bounds
 public import FQFP.QuantumProgram.Semantics.Frame.Register
 
@@ -77,22 +78,36 @@ theorem mem_support_ofList (gs : List Gate) (i : Fin n) :
     change i ∈ Finset.univ.map (operands g).2 ∪ (ofList gs).support ↔ _
     simp [ih, Set.mem_range, eq_comm]
 
+/-- Static budget for an execution. Gates and readouts carry prices, sequences add, and a
+conditional reserves the larger branch budget. -/
+def resourceBound (price : Gate → ℕ)
+    (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ) :
+    DynamicCircuit Store Measurement operands → ℕ
+  | .skip => 0
+  | .gate g => price g
+  | .measure r label => readout r label
+  | .seq p q => p.resourceBound price readout + q.resourceBound price readout
+  | .ite _ p q => max (p.resourceBound price readout) (q.resourceBound price readout)
+
+/-- A gate list has exactly its additive instruction cost under any readout pricing. -/
+theorem resourceBound_ofList (gs : List Gate) (price : Gate → ℕ)
+    (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ) :
+    (ofList (Store := Store) (Measurement := Measurement) (operands := operands) gs).resourceBound
+      price readout = StraightLine.weightedCost price gs := by
+  induction gs with
+  | nil => rfl
+  | cons g gs ih => exact congrArg (price g + ·) ih
+
 /-- A static upper bound on the number of selected native gates along any one execution. -/
-def gateCountBound (select : Gate → Bool) : DynamicCircuit Store Measurement operands → ℕ
-  | .skip | .measure .. => 0
-  | .gate g => if select g then 1 else 0
-  | .seq p q => p.gateCountBound select + q.gateCountBound select
-  | .ite _ p q => max (p.gateCountBound select) (q.gateCountBound select)
+def gateCountBound (select : Gate → Bool) (c : DynamicCircuit Store Measurement operands) : ℕ :=
+  c.resourceBound (fun g => if select g then 1 else 0) (fun _ _ => 0)
 
 /-- On a straight-line gate list the bound counts exactly the selected instructions. -/
 theorem gateCountBound_ofList (gs : List Gate) (select : Gate → Bool) :
     (ofList (Store := Store) (Measurement := Measurement) (operands := operands) gs).gateCountBound
       select = gs.countP select := by
-  induction gs with
-  | nil => rfl
-  | cons g gs ih =>
-    simp only [ofList, List.foldr_cons, gateCountBound, List.countP_cons] at *
-    cases select g <;> simp [*, Nat.add_comm]
+  rw [gateCountBound, resourceBound_ofList]
+  simpa using StraightLine.weightedCost_indicator select (1 : ℕ) gs
 
 /-- Replacing a block saves the same number of selected gates in every list context. -/
 theorem gateCountBound_replace_ofList (select : Gate → Bool) {xs ys : List Gate} {saved : ℕ}
@@ -119,6 +134,36 @@ noncomputable def compile :
   | .seq p q => .seq (compile p) (compile q)
   | .ite b p q => .ite b (compile p) (compile q)
 
+/-- Compiling a gate list sequences the individual compiled gates in the same order. -/
+theorem compile_ofList (gs : List Gate) :
+    (ofList gs).compile localGate localMeasure =
+      .forList gs (fun g => (gate g).compile localGate localMeasure) :=
+  (List.foldr_hom (compile localGate localMeasure) (fun _ _ => rfl)).symm
+
+/-- A circuit's static resource budget bounds the expected cost per unit of input trace when
+its instruction and readout prices cover the corresponding compiled primitives. -/
+theorem costBound_compile_of_prices (c : DynamicCircuit Store Measurement operands)
+    (price : Gate → ℕ) (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ)
+    (model : CostModel (tensorMemory D))
+    (hg : ∀ g, model.unitaryCost (.liftGate (orderedLift D (operands g).2) (localGate g).denoteEnd)
+      ≤ price g)
+    (hm : ∀ {k m} (r : Fin k ↪ Fin n) (label : Measurement r m),
+      model.measurementCost (orderedInstrument D r (localMeasure r label).instrument) ≤
+        readout r label) :
+    CostBound model (c.compile localGate localMeasure) (c.resourceBound price readout) := by
+  induction c with
+  | skip => simpa only [compile, resourceBound, Nat.cast_zero] using CostBound.skip model
+  | gate g =>
+    apply CostBound.unitary
+    intro σ hi
+    exact_mod_cast hg g
+  | measure r label =>
+    apply CostBound.measure
+    intro σ hi
+    exact_mod_cast hm r label
+  | seq p q hp hq => simpa only [compile, resourceBound, Nat.cast_add] using hp.seq hq
+  | ite b p q hp hq => simpa only [compile, resourceBound, Nat.cast_max] using hp.ite b hq
+
 /-- The compiled command obeys the static count whenever its primitive prices do. -/
 theorem costBound_compile (c : DynamicCircuit Store Measurement operands)
     (select : Gate → Bool) (model : CostModel (tensorMemory D))
@@ -127,18 +172,8 @@ theorem costBound_compile (c : DynamicCircuit Store Measurement operands)
     (hm : ∀ {m} (I : Instrument (tensorMemory D) (tensorMemory D) (Fin m)),
       model.measurementCost I = 0) :
     CostBound model (c.compile localGate localMeasure) (c.gateCountBound select) := by
-  induction c with
-  | skip => simpa only [compile, gateCountBound, Nat.cast_zero] using CostBound.skip model
-  | gate g =>
-    apply CostBound.unitary
-    intro σ hi
-    exact_mod_cast hg g
-  | measure r label =>
-    apply CostBound.measure
-    intro σ hi
-    simp [hm, gateCountBound]
-  | seq p q hp hq => simpa only [compile, gateCountBound, Nat.cast_add] using hp.seq hq
-  | ite b p q hp hq => simpa only [compile, gateCountBound, Nat.cast_max] using hp.ite b hq
+  exact costBound_compile_of_prices localGate localMeasure c _ (fun _ _ => 0) model hg
+    (fun r label => (hm (orderedInstrument D r (localMeasure r label).instrument)).le)
 
 /-- Compiling a circuit preserves any register disjoint from its syntactic support. -/
 theorem avoidsRegister_compile (c : DynamicCircuit Store Measurement operands)
