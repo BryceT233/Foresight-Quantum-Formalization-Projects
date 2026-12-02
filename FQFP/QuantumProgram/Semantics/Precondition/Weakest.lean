@@ -56,8 +56,8 @@ private noncomputable def stepPre (p : Command Store Cell H)
   | .skip => K none
   | .assign f => K none ∘ f
   | .channel f => (K none).channelPre f
-  | .unitary r U => (K none).unitaryPre r U
-  | .measure r I upd => (K none).measurePre r I upd
+  | .checkedGlobalUnitary r U => (K none).unitaryPre r U
+  | .checkedGlobalMeasure r I upd => (K none).measurePre r I upd
   | .seq p q => stepPre p (fun c => K (some (c.elim q (·.seq q))))
   | .ite b p q => fun σ => K (some (if b σ then p else q)) σ
   | .whileDo b p => fun σ => if b σ then K (some (p.seq (.whileDo b p))) σ else K none σ
@@ -67,24 +67,24 @@ private theorem expectation_stepPre (p : Command Store Cell H)
     s.expectation (stepPre p K s.store) =
       ((p.step s).map fun c => c.state.expectation (K c.control c.state.store)).sum := by
   induction p generalizing K with
-  | skip => simp [stepPre, Command.step]
-  | assign f => simp [stepPre, Command.step, CQState.expectation]
+  | skip => simp [stepPre]
+  | assign f => simp [stepPre, CQState.expectation]
   | channel f =>
-    simpa [stepPre, Command.step, Assertion.channelPre, channelEffect, CQState.map] using
+    simpa [stepPre, Assertion.channelPre, channelEffect, CQState.map] using
       s.expectation_pullbackEffect (f s.store) (K none s.store)
-  | unitary r U =>
+  | checkedGlobalUnitary r U =>
     by_cases h : Function.Injective (r s.store)
-    · simpa [stepPre, Command.step, Assertion.unitaryPre, h, channelEffect, CQState.map] using
+    · simpa [stepPre, Assertion.unitaryPre, h, channelEffect, CQState.map] using
         s.expectation_pullbackEffect (U s.store h).toChannel (K none s.store)
-    · simp [stepPre, Command.step, Assertion.unitaryPre, h, CQState.expectation_zero]
-  | measure r I upd =>
-    simpa [stepPre, Command.step, List.map_map, Function.comp_def] using
+    · simp [stepPre, Assertion.unitaryPre, h, CQState.expectation_zero]
+  | checkedGlobalMeasure r I upd =>
+    simpa [stepPre, List.map_map, Function.comp_def] using
       s.expectation_measurePre r I upd (K none)
   | seq p q ih _ =>
-    simpa [stepPre, Command.step, Configuration.seqWith, List.map_map, Function.comp_def] using
+    simpa [stepPre, Configuration.seqWith, List.map_map, Function.comp_def] using
       ih (fun c => K (some (c.elim q (·.seq q))))
-  | ite => simp [stepPre, Command.step]
-  | whileDo b p _ => cases h : b s.store <;> simp [stepPre, Command.step, h]
+  | ite => simp [stepPre]
+  | whileDo b p _ => cases h : b s.store <;> simp [stepPre, h]
 
 /-- Backward evaluation of terminal effects at depths strictly below a finite horizon. -/
 private noncomputable def preUpTo (B : Assertion Store H) :
@@ -116,7 +116,7 @@ private theorem expectation_preUpTo (B : Assertion Store H) (n : ℕ)
 private theorem exists_wp_effect (p : Command Store Cell H) (B : Assertion Store H) (σ : Store) :
     ∃ E : Set.Icc (0 : Operator H) 1, ∀ (ρ : Operator H) (hρ : ρ.IsPositive),
       let s : CQState Store H := ⟨σ, ρ, hρ⟩
-      ENNReal.ofReal (s.expectation E) = (Configuration.mk (some p) s).PostH (fun τ => B τ) := by
+      ENNReal.ofReal (s.expectation E) = (Configuration.mk (some p) s).PostH B.toPositive := by
   have : ProperSpace (Operator H) := FiniteDimensional.proper ℂ _
   have hc : IsCompact (Set.Icc (0 : Operator H) 1) :=
     Metric.isCompact_of_isClosed_isBounded isClosed_Icc
@@ -141,7 +141,7 @@ private theorem exists_wp_effect (p : Command Store Cell H) (B : Assertion Store
 /-- Backward evaluation agrees with the sum over all terminal execution histories. -/
 theorem expectation_wp (p : Command Store Cell H) (B : Assertion Store H) (s : CQState Store H) :
     ENNReal.ofReal (s.expectation (wp p B s.store)) =
-      (Configuration.mk (some p) s).PostH (fun σ => B σ) :=
+      (Configuration.mk (some p) s).PostH B.toPositive :=
   (exists_wp_effect p B s.store).choose_spec s.op s.positive
 
 /-- Expectations on positive inputs detect pointwise order on effects. -/
@@ -164,7 +164,7 @@ theorem validTot_iff_le_wp {A B : Assertion Store H} {p : Command Store Cell H} 
 
 /-- A precondition representing all terminal post-expectations is the weakest precondition. -/
 theorem wp_eq_of_expectation {p : Command Store Cell H} {A B : Assertion Store H}
-    (h : ∀ s : CQState Store H, (Configuration.mk (some p) s).PostH (fun σ => B σ) =
+    (h : ∀ s : CQState Store H, (Configuration.mk (some p) s).PostH B.toPositive =
       ENNReal.ofReal (s.expectation (A s.store))) : wp p B = A := by
   apply le_antisymm
   · apply Assertion.le_iff_expectation.mpr
@@ -189,7 +189,7 @@ theorem wp_mono (p : Command Store Cell H) : Monotone (wp p) := by
 
 /-- Pulling back through the continuation gives its post-expectation at every handover. -/
 theorem Configuration.PostH_seqWith_wp (c : Configuration Store Cell H) (q : Command Store Cell H)
-    (B : Assertion Store H) : (c.seqWith q).PostH (fun σ => B σ) = c.PostH (fun σ => wp q B σ) := by
+    (B : Assertion Store H) : (c.seqWith q).PostH B.toPositive = c.PostH (wp q B).toPositive := by
   rw [c.PostH_seqWith q B.isPositive, c.PostH_eq_tsum_terminalWeightAt (wp q B).isPositive]
   simp only [expectation_wp]
 
@@ -233,13 +233,13 @@ theorem wp_forList {ι : Type*} (l : List ι) (body : ι → Command Store Cell 
 /-- A local unitary uses the existing register-aware backward assertion. -/
 @[simp] theorem wp_unitary {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (B : Assertion Store H) :
-    wp (.unitary r U) B = B.unitaryPre r U := wp_eq_stepPre _ _
+    wp (.checkedGlobalUnitary r U) B = B.unitaryPre r U := wp_eq_stepPre _ _
 
 /-- Measurement pulls each updated postcondition through its instrument branch. -/
 @[simp] theorem wp_measure {k m : ℕ} (r : Store → Fin k → Cell)
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
     (upd : Fin m → Store → Store) (B : Assertion Store H) :
-    wp (.measure r I upd) B = B.measurePre r I upd := wp_eq_stepPre _ _
+    wp (.checkedGlobalMeasure r I upd) B = B.measurePre r I upd := wp_eq_stepPre _ _
 
 /-- On a valid register, the WP of a classical event after measurement is the sum of
 the POVM effects for outcomes whose write-back satisfies the event. -/
@@ -247,7 +247,7 @@ theorem wp_measure_mask_identity {k m : ℕ} (r : Store → Fin k → Cell)
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
     (upd : Fin m → Store → Store) (φ : Store → Prop) [DecidablePred φ] {σ : Store}
     (hr : Function.Injective (r σ)) :
-    (wp (.measure r I upd) (Assertion.identity.mask φ) σ).val =
+    (wp (.checkedGlobalMeasure r I upd) (Assertion.identity.mask φ) σ).val =
       ∑ i ∈ Finset.univ.filter (fun i => φ (upd i σ)), (I σ hr).toPOVM.op i := by
   rw [wp_measure, Finset.sum_filter]
   simp only [Assertion.measurePre, dite_eq_left hr, instrumentEffect]

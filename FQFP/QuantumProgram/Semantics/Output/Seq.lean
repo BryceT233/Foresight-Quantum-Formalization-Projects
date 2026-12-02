@@ -30,10 +30,10 @@ variable (c : Configuration Store Cell H) (q : Command Store Cell H)
 
 /-- Run the continuation on the aggregated input from each store and sum its post-expectations. -/
 theorem PostH_seqWith_eq_tsum_terminalState (B : Assertion Store H) :
-    (c.seqWith q).PostH (fun τ => B τ) =
-      ∑' σ, (Configuration.mk (some q) (c.terminalState σ)).PostH (fun τ => B τ) := by
+    (c.seqWith q).PostH B.toPositive =
+      ∑' σ, (Configuration.mk (some q) (c.terminalState σ)).PostH B.toPositive := by
   calc
-    (c.seqWith q).PostH (fun τ => B τ) = c.PostH (fun σ => wp q B σ) :=
+    (c.seqWith q).PostH B.toPositive = c.PostH (wp q B).toPositive :=
       c.PostH_seqWith_wp q B
     _ = _ := by
       rw [c.PostH_eq_tsum_trace_mul_terminalOp (wp q B).isPositive]

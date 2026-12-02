@@ -229,6 +229,7 @@ def AchievesEntanglementRate (Φ : QuantumChannel H K) (R : ℝ) : Prop :=
 strictly smaller rate. Expurgation costs at most one logical qubit per block. -/
 theorem AchievesEntanglementRate.achievesRate {Φ : QuantumChannel H K} {R r : ℝ}
     (hc : Φ.AchievesEntanglementRate R) (hr : r < R) : Φ.AchievesRate r := by
+  rw [achievesRate_iff_tensorPower]
   intro ε hε
   obtain ⟨N, hN⟩ := exists_nat_gt (1 / (R - r))
   obtain ⟨n, d, Ψ, hn, he, hR, hf⟩ := hc (ε / 2) (by positivity) N

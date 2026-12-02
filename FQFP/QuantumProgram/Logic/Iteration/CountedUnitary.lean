@@ -41,9 +41,9 @@ theorem SourceDerivTot.countedGateFamily {Store Cell : Type*} {arity : ℕ} (c :
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H)
     (hr : ∀ σ, P σ → c.get σ < bound σ → Function.Injective (r σ))
     (step : let active := fun σ => P σ ∧ c.get σ < bound σ
-      SourceDerivTot (.ofEffect (fun σ => J (c.get σ) σ) active) (.unitary r U)
+      SourceDerivTot (.ofEffect (fun σ => J (c.get σ) σ) active) (.checkedGlobalUnitary r U)
         (.ofEffect (fun σ => J (c.get σ + 1) σ) active)) :
-    SourceDerivTot (.ofEffect (J 0) P) (.counted c bound (.unitary r U))
+    SourceDerivTot (.ofEffect (J 0) P) (.counted c bound (.checkedGlobalUnitary r U))
       (.ofEffect (fun σ => J (bound σ) σ) fun σ => P σ ∧ c.get σ = bound σ) :=
   countedFamily c bound P hP hb J hJ _ step fun _ =>
     unitary_identity _ _ _ (fun σ h => hr σ h.1 h.2.1)

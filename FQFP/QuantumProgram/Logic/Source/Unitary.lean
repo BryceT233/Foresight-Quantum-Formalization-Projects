@@ -36,7 +36,7 @@ variable (r : Store → Fin k → Cell) (U : ∀ σ, Function.Injective (r σ) �
 theorem unitary_of_le {A B : Assertion Store H} {φ χ : Store → Prop}
     (hc : ∀ σ, φ σ → χ σ) (hr : ∀ σ, φ σ → Function.Injective (r σ))
     (hq : ∀ σ, φ σ → A σ ≤ B.unitaryPre r U σ) :
-    SourceDerivTot (.ofEffect A φ) (.unitary r U) (.ofEffect B χ) := by
+    SourceDerivTot (.ofEffect A φ) (.checkedGlobalUnitary r U) (.ofEffect B χ) := by
   apply SourceDerivTot.conseq _ (.unitary r U B φ hr) _
   · exact fun σ h => ⟨h, hq σ h⟩
   · exact fun σ h => ⟨hc σ h, le_rfl⟩
@@ -45,7 +45,7 @@ theorem unitary_of_le {A B : Assertion Store H} {φ χ : Store → Prop}
 theorem unitary_pure {φ : Store → Prop} (v w : Store → UnitState H)
     (hr : ∀ σ, φ σ → Function.Injective (r σ))
     (hU : ∀ σ (h : φ σ), (U σ (hr σ h)).toOperator (v σ) = w σ) :
-    SourceDerivTot (.ofEffect (fun σ => Assertion.pure (v σ) σ) φ) (.unitary r U)
+    SourceDerivTot (.ofEffect (fun σ => Assertion.pure (v σ) σ) φ) (.checkedGlobalUnitary r U)
       (.ofEffect (fun σ => Assertion.pure (w σ) σ) φ) := by
   apply unitary_of_le r U (fun _ h => h) hr
   intro σ h
@@ -63,7 +63,7 @@ theorem unitary_pure {φ : Store → Prop} (v w : Store → UnitState H)
 
 /-- On a defined register a unitary preserves the identity and the classical condition. -/
 theorem unitary_identity (φ : Store → Prop) (hr : ∀ σ, φ σ → Function.Injective (r σ)) :
-    SourceDerivTot (.ofEffect Assertion.identity φ) (.unitary r U)
+    SourceDerivTot (.ofEffect Assertion.identity φ) (.checkedGlobalUnitary r U)
       (.ofEffect Assertion.identity φ) := by
   apply unitary_of_le r U (fun _ h => h) hr
   intro σ h

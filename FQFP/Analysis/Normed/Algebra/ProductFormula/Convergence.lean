@@ -72,9 +72,11 @@ theorem ProductFormulaData.IsOrderOf.isBigO_eval_pow_sub_exp {Υ Γ p : ℕ}
     (fun r : ℕ ↦ P.eval H (t / r) ^ r - exp (t • ∑ i, H i)) =O[atTop]
       (fun r : ℕ ↦ ((r : ℝ)⁻¹) ^ p) := by
   let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
-  apply isBigO_pow_sub_exp_of_local_error (P.eval H) (∑ i, H i) (K := Υ * ∑ i, ‖H i‖)
+  let l := (ProductFormulaData.evalIndexList Υ Γ).map (P.generator H)
+  apply isBigO_pow_sub_exp_of_local_error (P.eval H) (∑ i, H i) (K := (l.map norm).sum)
   · intro h
-    simpa only [Real.norm_eq_abs, mul_assoc] using norm_eval_le P H h
+    rw [P.eval_eq_expListProduct]
+    exact FQFP.norm_expListProduct_le l h
   · exact isBigO_norm_left.mp hP
 
 /-- Positive approximation order implies convergence to the exact exponential at fixed time. -/

@@ -77,14 +77,15 @@ private theorem sum_abs_tripleValue_le :
         _ ≤ _ := hcast
         _ = _ := by ring
 
-section RationalAlgebra
+section LocalError
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A]
 
 /-- The seventh logarithm coefficient at the standard Suzuki parameter has
 absolute word-coefficient budget at most `0.01951`. -/
 theorem norm_suzukiBchSepticTerm_suzukiP_le (a b : A) :
     ‖suzukiBchSepticTerm a b suzukiP‖ ≤ (0.01951 : ℝ) * max ‖a‖ ‖b‖ ^ 7 := by
+  cases ‹NormedAlgebra ℝ A› using NormedAlgebra.real_induction
   let M := max ‖a‖ ‖b‖
   have hletters (i : Fin 2) : ‖![a, b] i‖ ≤ M := by
     fin_cases i
@@ -117,6 +118,7 @@ theorem norm_fiveStageStrangLog_sub_quintic_sub_septic_le (a b : A) (p t : ℝ)
     (hp : IsSuzukiCubic p) (ht : fiveStageStrangArgNormBound a b p t < 1 / 4) :
     ‖fiveStageStrangLog a b p t - t • (a + b) - t ^ 5 • suzukiQuinticTerm a b p -
       t ^ 7 • suzukiBchSepticTerm a b p‖ ≤ 1536 * fiveStageStrangArgNormBound a b p t ^ 8 := by
+  cases ‹NormedAlgebra ℝ A› using NormedAlgebra.real_induction
   let half := List.ofFn (fiveStageStrangHalfGenerator a b p)
   let args := (half ++ half.reverse).map (fun x ↦ t • x)
   have hsum : (args.map norm).sum = fiveStageStrangArgNormBound a b p t := by
@@ -143,7 +145,7 @@ theorem norm_fiveStageStrangLog_sub_quintic_sub_septic_le (a b : A) (p t : ℝ)
   norm_num only [Nat.cast_ofNat, Nat.reduceSub, Nat.reduceAdd, Nat.reducePow] at h
   simpa only [fiveStageStrangLog, sub_add_eq_sub_sub] using h
 
-end RationalAlgebra
+end LocalError
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A] [NormOneClass A]
 
@@ -154,11 +156,8 @@ theorem norm_fiveStageStrangLog_sub_smul_le_septic_at_suzukiP (a b : A) :
       ‖fiveStageStrangLog a b suzukiP t - t • (a + b)‖ ≤
         t ^ 5 * (∑ i : Fin 8, suzukiQuinticCoeffUpperBound i * ‖binaryQuinticCommutator a b i‖) +
         t ^ 7 * (0.01951 * max ‖a‖ ‖b‖ ^ 7) + K * t ^ 8 := by
-  let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
-  have hreal : normedAlgebraReal A = ‹NormedAlgebra ℝ A› := Subsingleton.elim _ _
   have hlocal := norm_fiveStageStrangLog_sub_quintic_sub_septic_le a b suzukiP
   have hseptic := norm_suzukiBchSepticTerm_suzukiP_le a b
-  rw [hreal] at hlocal hseptic
   let C := fiveStageStrangArgNormBound a b suzukiP 1
   have hC : 0 ≤ C := fiveStageStrangArgNormBound_nonneg a b suzukiP 1
   refine ⟨1 / (4 * (C + 1)), by positivity, 1536 * C ^ 8, by positivity, ?_⟩

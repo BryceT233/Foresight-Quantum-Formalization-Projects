@@ -52,8 +52,8 @@ theorem Command.KrausFrame.slice {K : S × R → Operator H} {p : Command (S × 
     apply Eq.trans _ (hf (σ, z))
     exact congrArg K (Prod.ext rfl (hp (σ, z)).symm)
   | channel f => exact fun σ => hf (σ, z)
-  | unitary r U => exact fun σ => hf (σ, z)
-  | measure r I upd =>
+  | checkedGlobalUnitary r U => exact fun σ => hf (σ, z)
+  | checkedGlobalMeasure r I upd =>
     refine ⟨fun σ => hf.1 (σ, z), fun i σ => Eq.trans ?_ (hf.2 i (σ, z))⟩
     exact congrArg K (Prod.ext rfl (hp i (σ, z)).symm)
   | seq _ _ ih₁ ih₂ | ite _ _ _ ih₁ ih₂ => exact ⟨ih₁ hf.1 hp.1, ih₂ hf.2 hp.2⟩
@@ -95,7 +95,7 @@ theorem SourceDerivTot.ghostSlice {A B : CQAssertion (S × R) H} {p : Command (S
     have he (i) (σ : S) : atZ (write i σ) = upd i (atZ σ) := Prod.ext rfl (hp i (atZ σ)).symm
     change SourceDerivTot (.ofEffect (A.measurePre r I upd ∘ atZ)
       (fun σ => Function.Injective (r (atZ σ)) ∧ ∀ i, φ (upd i (atZ σ))))
-        (.measure (r ∘ atZ) (fun σ => I (atZ σ)) write)
+        (.checkedGlobalMeasure (r ∘ atZ) (fun σ => I (atZ σ)) write)
         (.ofEffect (A ∘ atZ) (φ ∘ atZ))
     have hpre : Assertion.measurePre (A ∘ atZ) (r ∘ atZ) (fun σ => I (atZ σ)) write =
         A.measurePre r I upd ∘ atZ := by

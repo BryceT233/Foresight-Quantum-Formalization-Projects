@@ -58,18 +58,21 @@ theorem sum_mass_measurementSuccessors {m k : ℕ} (r : Store → Fin k → Cell
 theorem Command.sum_mass_step_le (p : Command Store Cell H) (s : CQState Store H) :
     ((p.step s).map (fun c => c.state.mass)).sum ≤ s.mass := by
   induction p with
-  | skip | assign => simp only [step, List.map_cons, List.map_nil, List.sum_singleton]; rfl
-  | channel => simp [step, CQState.mass_map]
-  | unitary r gate =>
-    by_cases h : Function.Injective (r s.store) <;> simp [step, h, CQState.mass_map]
-  | measure r inst upd =>
+  | skip => simp
+  | assign =>
+    simp only [step_assign, List.map_cons, List.map_nil, List.sum_singleton]
+    rfl
+  | channel => simp [CQState.mass_map]
+  | checkedGlobalUnitary r gate =>
+    by_cases h : Function.Injective (r s.store) <;> simp [h, CQState.mass_map]
+  | checkedGlobalMeasure r inst upd =>
     by_cases h : Function.Injective (r s.store)
-    · simpa [step, List.map_map, Function.comp_def] using
+    · simpa [List.map_map, Function.comp_def] using
         (sum_mass_measurementSuccessors r inst upd s h).le
-    · simp [step, measurementSuccessors_of_not_injective r inst upd s h]
-  | seq p q ih _ => simpa [step, List.map_map, Function.comp_def, Configuration.seqWith] using ih
-  | ite => simp [step]
-  | whileDo b body _ => cases h : b s.store <;> simp [step, h]
+    · simp [measurementSuccessors_of_not_injective r inst upd s h]
+  | seq p q ih _ => simpa [List.map_map, Function.comp_def, Configuration.seqWith] using ih
+  | ite => simp
+  | whileDo b body _ => cases h : b s.store <;> simp [h]
 
 /-- Including terminal configurations, one step never increases the total branch mass. -/
 theorem Configuration.sum_mass_next_le (c : Configuration Store Cell H) :
@@ -84,25 +87,39 @@ namespace Configuration
 noncomputable def terminalMassAt (c : Configuration Store Cell H) (n : ℕ) : ℝ≥0 :=
   (((c.frontier n).filter (·.control.isNone)).map (·.state.mass)).sum
 
-/-- Branches that have already terminated and the current frontier together fit within the
-initial mass. In particular, a terminal branch is counted at only one depth. -/
-theorem sum_terminalMassAt_add_frontier_le (c : Configuration Store Cell H) (n : ℕ) :
-    ∑ k ∈ Finset.range n, c.terminalMassAt k + ((c.frontier n).map (·.state.mass)).sum ≤
-      c.state.mass := by
+/-- Mass of branches whose address check first fails at depth `n`. -/
+noncomputable def addressFaultMassAt (c : Configuration Store Cell H) (n : ℕ) : ℝ≥0 :=
+  (((c.frontier n).filter (fun d => d.exitReason == some .addressFault)).map (·.state.mass)).sum
+
+private theorem sum_exits_add_frontier_le (c : Configuration Store Cell H)
+    (exit : Configuration Store Cell H → Bool) (hExit : ∀ d, exit d → d.next = []) (n : ℕ) :
+    (∑ k ∈ Finset.range n, (((c.frontier k).filter exit).map (·.state.mass)).sum) +
+      ((c.frontier n).map (·.state.mass)).sum ≤ c.state.mass := by
   induction n with
   | zero => simp [frontier]
   | succ n ih =>
     rw [Finset.sum_range_succ, add_assoc]
-    apply le_trans _ ih
-    apply add_le_add_right
-    rw [terminalMassAt, frontier, List.map_flatMap, List.flatMap_def, List.sum_flatten,
+    refine (add_le_add le_rfl ?_).trans ih
+    rw [frontier, List.map_flatMap, List.flatMap_def, List.sum_flatten,
       List.map_map]
     induction c.frontier n with
     | nil => simp
     | cons d ds hd =>
-      obtain ⟨_ | p, s⟩ := d
-      · simpa [next, add_assoc] using add_le_add_right hd s.mass
-      · simpa [next, add_left_comm, add_assoc] using add_le_add (p.sum_mass_step_le s) hd
+      cases hb : exit d
+      · simpa [hb, add_left_comm, add_assoc, Function.comp_def] using
+          add_le_add d.sum_mass_next_le hd
+      · simpa [hb, hExit d (by simp [hb]), add_assoc, Function.comp_def] using
+          add_le_add (b := d.state.mass) le_rfl hd
+
+/-- Branches that have already terminated and the current frontier together fit within the
+initial mass. A successfully terminated branch is counted at only one depth. -/
+theorem sum_terminalMassAt_add_frontier_le (c : Configuration Store Cell H) (n : ℕ) :
+    ∑ k ∈ Finset.range n, c.terminalMassAt k + ((c.frontier n).map (·.state.mass)).sum ≤
+      c.state.mass :=
+  c.sum_exits_add_frontier_le (·.control.isNone) (fun d h => by
+    obtain ⟨_ | _, _⟩ := d
+    · rfl
+    · contradiction) n
 
 /-- At every depth, the sum over all branch occurrences is bounded by the root's mass. -/
 theorem sum_mass_frontier_le (c : Configuration Store Cell H) (n : ℕ) :
@@ -129,6 +146,52 @@ noncomputable def nonterminatingMass (c : Configuration Store Cell H) : ℝ≥0�
 theorem terminatingMass_add_nonterminatingMass (c : Configuration Store Cell H) :
     c.terminatingMass + c.nonterminatingMass = c.state.mass :=
   add_tsub_cancel_of_le c.terminatingMass_le
+
+/-- Total trace of branches stopped by a duplicate address. -/
+noncomputable def addressFaultMass (c : Configuration Store Cell H) : ℝ≥0∞ :=
+  ∑' n, (c.addressFaultMassAt n : ℝ≥0∞)
+
+/-- An immediately faulting branch contributes its entire input trace to the fault mass. -/
+theorem addressFaultMass_eq_of_exitReason {c : Configuration Store Cell H}
+    (h : c.exitReason = some .addressFault) : c.addressFaultMass = c.state.mass := by
+  have hstep := c.next_eq_nil_of_exitReason (by simp [h])
+  rw [addressFaultMass, tsum_eq_single 0]
+  · simp [addressFaultMassAt, frontier, h]
+  · intro n hn
+    cases n with
+    | zero => exact (hn rfl).elim
+    | succ n => simp [addressFaultMassAt, frontier_succ, hstep]
+
+private theorem sum_exitMassAt (c : Configuration Store Cell H) (n : ℕ) :
+    c.terminalMassAt n + c.addressFaultMassAt n =
+      (((c.frontier n).filter (·.exitReason.isSome)).map (·.state.mass)).sum := by
+  simp only [terminalMassAt, addressFaultMassAt, ← exitReason_eq_success]
+  induction c.frontier n with
+  | nil => simp
+  | cons d ds ih =>
+    cases h : d.exitReason with
+    | none => simpa [h] using ih
+    | some reason => cases reason <;> simp [h, ← ih, add_left_comm, add_assoc]
+
+/-- Successful exits and address faults together consume at most the initial mass. -/
+theorem terminatingMass_add_addressFaultMass_le (c : Configuration Store Cell H) :
+    c.terminatingMass + c.addressFaultMass ≤ c.state.mass := by
+  rw [terminatingMass, addressFaultMass, ← tsum_add]
+  apply ENNReal.tsum_le_of_sum_range_le
+  intro n
+  simp_rw [← ENNReal.coe_add, c.sum_exitMassAt]
+  rw [← ENNReal.ofNNReal_finsetSum, ENNReal.coe_le_coe]
+  exact (le_add_of_nonneg_right zero_le).trans
+    (c.sum_exits_add_frontier_le (·.exitReason.isSome) (fun _ => next_eq_nil_of_exitReason) n)
+
+/-- Mass that remains after accounting for both successful exits and address faults. -/
+noncomputable def divergingMass (c : Configuration Store Cell H) : ℝ≥0∞ :=
+  (c.state.mass : ℝ≥0∞) - (c.terminatingMass + c.addressFaultMass)
+
+/-- Successful exit, an address fault, and divergence partition the initial mass. -/
+theorem terminatingMass_add_addressFaultMass_add_divergingMass (c : Configuration Store Cell H) :
+    c.terminatingMass + c.addressFaultMass + c.divergingMass = c.state.mass :=
+  add_tsub_cancel_of_le c.terminatingMass_add_addressFaultMass_le
 
 /-- A single terminal frontier carrying the whole input mass accounts for all terminating mass. -/
 theorem terminatingMass_eq_of_frontier {c : Configuration Store Cell H} {n : ℕ}

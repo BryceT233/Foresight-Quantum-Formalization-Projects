@@ -21,18 +21,16 @@ public section
 namespace TrotterError
 
 open NormedSpace LieAlgebra Asymptotics Filter
-open scoped RealScalar
 
 attribute [local instance] LieRing.ofAssociativeRing
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A] {Γ : ℕ}
 
 /-- For arbitrary generators the repeated Lie–Trotter error is first order at fixed time. -/
-theorem isBigO_lieTrotter_pow_sub_exp [NormedAlgebra ℚ A] [NormOneClass A]
+theorem isBigO_lieTrotter_pow_sub_exp [NormOneClass A]
     (H : Fin Γ → A) (t : ℝ) :
     (fun r : ℕ ↦ lieTrotter H (t / r) ^ r - exp (t • ∑ i, H i)) =O[atTop]
       (fun r : ℕ ↦ (r : ℝ)⁻¹) := by
-  obtain rfl : normedAlgebraReal A = ‹NormedAlgebra ℝ A› := Subsingleton.elim _ _
   simpa only [lieTrotter_eq_eval, pow_one] using
     (isOrderOf_lieTrotterData H).isBigO_eval_pow_sub_exp t
 
@@ -45,12 +43,11 @@ theorem isBigO_suzuki2_pow_sub_exp [NormOneClass A] (H : Fin Γ → A) (t : ℝ)
 variable [StarRing A] [CStarRing A] [Nontrivial A] [StarModule ℝ A]
 
 /-- The first-order commutator bound after any positive number of equal Lie–Trotter steps. -/
-theorem norm_lieTrotter_pow_sub_exp_le [NormedAlgebra ℚ A] (K : Fin Γ → A)
+theorem norm_lieTrotter_pow_sub_exp_le (K : Fin Γ → A)
     (hK : ∀ i, star (K i) = -K i)
     {t : ℝ} (ht : 0 ≤ t) {r : ℕ} (hr : 0 < r) :
     ‖lieTrotter K (t / r) ^ r - exp (t • ∑ i, K i)‖ ≤
       (t ^ 2 / 2) * (∑ i, ‖⁅upperSum K i, K i⁆‖) / r := by
-  obtain rfl : normedAlgebraReal A = ‹NormedAlgebra ℝ A› := Subsingleton.elim _ _
   calc
     _ ≤ (r : ℝ) * ‖lieTrotter K (t / r) - exp ((t / r) • ∑ i, K i)‖ := by
       simpa only [lieTrotter_eq_eval] using
@@ -60,11 +57,10 @@ theorem norm_lieTrotter_pow_sub_exp_le [NormedAlgebra ℚ A] (K : Fin Γ → A)
       (Nat.cast_nonneg r)).trans_eq (by field_simp)
 
 /-- The ordered exponential product satisfies the first-order bound for either sign of time. -/
-theorem norm_ordered_exp_pow_sub_exp_le [NormedAlgebra ℚ A] (K : Fin Γ → A)
+theorem norm_ordered_exp_pow_sub_exp_le (K : Fin Γ → A)
     (hK : ∀ i, star (K i) = -K i) (t : ℝ) {r : ℕ} (hr : 0 < r) :
     ‖((List.finRange Γ).reverse.map fun i => exp ((t / r) • K i)).prod ^ r -
       exp (t • ∑ i, K i)‖ ≤ (t ^ 2 / 2) * (∑ i, ‖⁅upperSum K i, K i⁆‖) / r := by
-  obtain rfl : normedAlgebraReal A = ‹NormedAlgebra ℝ A› := Subsingleton.elim _ _
   by_cases ht : 0 ≤ t
   · simpa only [← lieTrotter_eq_prod] using norm_lieTrotter_pow_sub_exp_le K hK ht hr
   · have hneg (i : Fin Γ) : star (-K i) = -(-K i) := by rw [star_neg, hK]
@@ -79,11 +75,7 @@ theorem norm_suzuki2_pow_sub_exp_le (K : Fin Γ → A) (hK : ∀ i, star (K i) =
     ‖suzuki2 K (t / r) ^ r - exp (t • ∑ i, K i)‖ ≤
       ((t ^ 3 / 12) * (∑ i, ‖adPow (upperSum K i) 2 (K i)‖) +
         (t ^ 3 / 24) * (∑ i, ‖adPow (K i) 2 (upperSum K i)‖)) / (r : ℝ) ^ 2 := by
-  let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
-  have hreal : normedAlgebraReal A = ‹NormedAlgebra ℝ A› := Subsingleton.elim _ _
-  have : letI := normedAlgebraReal A; StarModule ℝ A := by rw [hreal]; infer_instance
   have hstep := secondOrder_bound Γ K hK
-  rw [hreal] at hstep
   calc
     _ ≤ (r : ℝ) * ‖suzuki2 K (t / r) - exp ((t / r) • ∑ i, K i)‖ := by
       simpa only [suzuki2_eq_eval] using

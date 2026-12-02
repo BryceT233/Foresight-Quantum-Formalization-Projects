@@ -19,15 +19,6 @@ namespace QuantumProgram.CliffordT
 
 variable {n : ℕ}
 
-private theorem cnot_comp_self : Qubit.CNOT ≫ Qubit.CNOT = 𝟙 _ := by
-  apply hom_ext
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨a, b⟩
-  simp only [hom_comp, LinearMap.comp_apply, hom_id, LinearMap.id_apply,
-    OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
-  rw [Qubit.CNOT_basis, Qubit.CNOT_basis]
-  fin_cases a <;> fin_cases b <;> rfl
-
 private theorem swap_local_mul_self :
     (Gate.swap.program.toOperator * Gate.swap.program.toOperator) = 1 := by
   apply (registerBasis (ZBasis 2) 2).toBasis.ext
@@ -42,7 +33,7 @@ private theorem swap_local_mul_self :
 theorem cnot_mul_self (r : Fin 2 ↪ Fin n) :
     (Instruction.mk .cnot r).program.toOperator * (Instruction.mk .cnot r).program.toOperator = 1 :=
   map_mul_eq_one (orderedLift (fun _ => Qubit) r)
-    (map_mul_eq_one (tensorPowerMemoryEquiv Qubit 1) (congrArg Hom.hom cnot_comp_self))
+    (map_mul_eq_one (tensorPowerMemoryEquiv Qubit 1) Qubit.CNOT_mul_self)
 
 /-- SWAP cancels on the same ordered pair of wires. -/
 theorem swap_mul_self (r : Fin 2 ↪ Fin n) :
@@ -54,7 +45,7 @@ theorem toffoli_mul_self (r : Fin 3 ↪ Fin n) :
     (Instruction.mk .toffoli r).program.toOperator *
       (Instruction.mk .toffoli r).program.toOperator = 1 := by
   have hc : Qubit.controlled Qubit.CNOT ≫ Qubit.controlled Qubit.CNOT = 𝟙 _ := by
-    rw [Qubit.controlled_comp, cnot_comp_self, Qubit.controlled_id]
+    rw [Qubit.controlled_comp, Qubit.CNOT_comp_self, Qubit.controlled_id]
   exact map_mul_eq_one (orderedLift (fun _ => Qubit) r)
     (map_mul_eq_one (tensorPowerMemoryEquiv Qubit 2) (congrArg Hom.hom hc))
 

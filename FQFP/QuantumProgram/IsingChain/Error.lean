@@ -188,7 +188,8 @@ theorem abs_postH_circuit_sub_probability_le {Store ι : Type*} [Fintype ι]
     (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) {r : ℕ} (hr : 0 < r)
     (M : POVM (tensorPower Qubit e) ι) (ρ : Density (tensorPower Qubit e)) (i : ι) (σ : Store) :
     let c := Configuration.mk (some (command (circuit h J t r))) ⟨σ, ρ.op, ρ.positive⟩
-    |(c.PostH (fun _ => M.op i)).toReal - M.probability (ρ.map (exactEvolution h J t).denoteHom) i|
+    |(c.PostH ⟨fun _ => M.op i, fun _ => M.positive i⟩).toReal -
+      M.probability (ρ.map (exactEvolution h J t).denoteHom) i|
       ≤ t ^ 2 / r * couplingBound h J := by
   dsimp only
   rw [postH_command_probability _ M ρ i σ]

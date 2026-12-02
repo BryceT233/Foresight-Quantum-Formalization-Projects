@@ -40,7 +40,7 @@ theorem PairReduction.refinesCost {result : Option (PairReduction act counted g 
     PairReduction act counted g h :=
   ⟨[], by
     refine ⟨?_, by simp, Nat.zero_le _⟩
-    simpa only [denote_cons, denote_nil, one_mul] using law.symm⟩
+    simpa only [denote_nil, denote_pair] using law.symm⟩
 
 /-- Fuse a pair into a native product. If the product is counted, some input must be counted. -/
 @[macro_inline] def PairReduction.fuse (k : Gate)
@@ -49,7 +49,7 @@ theorem PairReduction.refinesCost {result : Option (PairReduction act counted g 
     PairReduction act counted g h :=
   ⟨[k], by
     refine ⟨?_, by simp, ?_⟩
-    · simpa only [denote_cons, denote_nil, one_mul] using law.symm
+    · simpa only [denote_singleton, denote_pair] using law.symm
     · simp only [List.countP_cons, List.countP_nil]
       cases hk : counted k <;> cases hg : counted g <;> cases hh : counted h <;> simp_all⟩
 
@@ -97,6 +97,10 @@ abbrev GateFamily.Product (family : GateFamily Gate Key Param) (act : Gate → U
 abbrev PairRule (act : Gate → UnitaryProgram H) (counted : Gate → Bool) :=
   (g h : Gate) → Option (PairReduction act counted g h)
 
+/-- Each replacement returned by a pair rule costs at most its two input gates. -/
+def PairRule.RespectsCost (rule : PairRule act counted) (price : Gate → ℕ) : Prop :=
+  ∀ g h repl, rule g h = some repl → weightedCost price repl.val ≤ price g + price h
+
 /-- Recognize both inputs of a family product and check their operand keys. -/
 @[macro_inline] def GateFamily.pairRule [DecidableEq Key] (family : GateFamily Gate Key Param)
     (product : family.Product act counted) : PairRule act counted := fun g h =>
@@ -123,6 +127,18 @@ theorem PairRule.refinesCost_rewrite (rules : List (PairRule act counted))
     RefinesCost act counted ys (g :: xs) :=
   RefinesCost.of_fuseFirst? (fun h _ => PairReduction.refinesCost (result := first? rules g h))
     (comm g) hit
+
+/-- Whichever rule supplies the first match, its price bound holds after the fusion search. -/
+theorem PairRule.weightedCost_rewrite_le (rules : List (PairRule act counted))
+    (price : Gate → ℕ) (bound : ∀ rule ∈ rules, rule.RespectsCost price)
+    {canPass : Gate → Gate → Bool} {g : Gate} {xs ys : List Gate}
+    (hit : rewrite rules canPass g xs = some ys) :
+    weightedCost price ys ≤ weightedCost price (g :: xs) := by
+  apply weightedCost_fuseFirst?_le price (hit := hit)
+  intro h repl hmatch
+  obtain ⟨result, hresult, rfl⟩ := Option.map_eq_some_iff.mp hmatch
+  obtain ⟨rule, hmem, hrule⟩ := List.exists_of_findSome?_eq_some hresult
+  exact bound rule hmem g h result hrule
 
 /-- Generate cancellation on matching operands from the square law of a gate family. -/
 @[macro_inline] def GateFamily.cancelInvolution [DecidableEq Key]

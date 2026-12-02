@@ -132,7 +132,7 @@ theorem validTot_mand_identity_iff :
       ∀ s : CQState Store H, b s.store = true →
         (Configuration.mk (some p) s).terminatingMass = s.mass := by
   simp only [Assertion.mand, validTot_mask_iff, Assertion.identity, CQState.expectation_one,
-    ENNReal.ofReal_coe_nnreal, Configuration.PostH_one]
+    ENNReal.ofReal_coe_nnreal, Assertion.toPositive, Configuration.PostH_one]
   exact forall_congr' fun s => forall_congr' fun _ =>
     ⟨fun h => le_antisymm (Configuration.terminatingMass_le _) h, fun h => h.ge⟩
 
@@ -179,7 +179,8 @@ theorem tendsto_whileActiveMass (hbody : validTot (Assertion.identity.mand b) p 
     (tendsto_add_atTop_nat 1)
   have he (n : ℕ) := ENNReal.sub_eq_of_eq_add_rev ENNReal.ofReal_ne_top
     (expectation_whileWpApprox_add_whileActiveMass hbody n s).symm
-  simpa only [Function.comp_def, he, Assertion.identity, Configuration.PostH_one,
+  simpa only [Function.comp_def, he, Assertion.toPositive, Assertion.identity,
+    Configuration.PostH_one,
     Configuration.nonterminatingMass] using
     ENNReal.Tendsto.sub (tendsto_const_nhds (x := (s.mass : ℝ≥0∞))) ht (Or.inl ENNReal.coe_ne_top)
 

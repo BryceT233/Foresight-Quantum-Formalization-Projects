@@ -67,10 +67,10 @@ noncomputable def expectedCost (model : CostModel H) : Command Store Cell H → 
   | .skip, _ => 0
   | .assign _, s => model.assignmentCost * (s.mass : ℝ≥0∞)
   | .channel f, s => model.channelCost (f s.store) * (s.mass : ℝ≥0∞)
-  | .unitary r U, s => open Classical in
+  | .checkedGlobalUnitary r U, s => open Classical in
       if h : Function.Injective (r s.store) then model.unitaryCost (U s.store h) * (s.mass : ℝ≥0∞)
       else 0
-  | .measure r I _, s => open Classical in
+  | .checkedGlobalMeasure r I _, s => open Classical in
       if h : Function.Injective (r s.store) then
         model.measurementCost (I s.store h) * (s.mass : ℝ≥0∞) else 0
   | .seq p q, s => expectedCost model p s + p.outputWeight (expectedCost model q) s
@@ -82,7 +82,7 @@ variable (model : CostModel H) (b : Store → Bool) (p : Command Store Cell H) (
 /-- The unitary price is zero on blocked addresses and scales with the input trace. -/
 theorem expectedCost_unitary {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) :
-    expectedCost model (.unitary r U) s = (open Classical in
+    expectedCost model (.checkedGlobalUnitary r U) s = (open Classical in
       if hr : Function.Injective (r s.store) then (model.unitaryCost (U s.store hr) : ℝ≥0∞)
       else 0) * s.mass := by
   classical
@@ -91,7 +91,7 @@ theorem expectedCost_unitary {k : ℕ} (r : Store → Fin k → Cell)
 /-- The measurement price is charged once on valid addresses, before branching on the outcome. -/
 theorem expectedCost_measure {k m : ℕ} (r : Store → Fin k → Cell)
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store) :
-    expectedCost model (.measure r I upd) s = (open Classical in
+    expectedCost model (.checkedGlobalMeasure r I upd) s = (open Classical in
       if hr : Function.Injective (r s.store) then (model.measurementCost (I s.store hr) : ℝ≥0∞)
       else 0) * s.mass := by
   classical

@@ -43,9 +43,7 @@ theorem isBigO_fiveStageStrangProduct_pow_sub_exp (a b : A) (p : ℝ)
       apply IsBigO.of_bound ‖L‖
       filter_upwards with h
       rw [norm_smul, mul_comm]
-    let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
     have hlocal := isLittleO_fiveStageStrangProduct_sub_exp_sub_quintic a b p hp
-    rw [show normedAlgebraReal A = ‹NormedAlgebra ℝ A› from Subsingleton.elim _ _] at hlocal
     simpa only [Pi.add_apply, L, sub_add_cancel] using hlocal.isBigO.add hterm
 
 /-- Repeating the five-stage Suzuki formula at step size `t / r`

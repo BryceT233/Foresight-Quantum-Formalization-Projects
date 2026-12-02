@@ -97,7 +97,8 @@ theorem AchievesRate.le_log_finrank_input {Φ : QuantumChannel H K} {R : ℝ}
   let q : ℝ := (2 : ℝ) ^ (-t)
   have hq : 0 < q := Real.rpow_pos_of_pos (by norm_num) _
   have hq' : q < 1 := Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (neg_lt_zero.mpr ht)
-  obtain ⟨n, d, Ψ, ⟨E, D, rfl⟩, hr, ha⟩ := h (1 - q) (sub_pos.mpr hq')
+  obtain ⟨n, d, Ψ, ⟨E, D, rfl⟩, hr, ha⟩ :=
+    (achievesRate_iff_tensorPower _ _).mp h (1 - q) (sub_pos.mpr hq')
   rw [← comp_assoc] at ha
   have hc := ha.finrank_mul_sq_le (by linarith : 1 - q ≤ 1)
   rw [finrank_std, finrank_tensorPower, Nat.cast_pow, sub_sub_cancel] at hc
@@ -137,8 +138,8 @@ theorem isLUB_insert_zero_achievesRate (Φ : QuantumChannel H K) :
   · obtain ⟨R, hR⟩ := hn
     have h₀ : Φ.AchievesRate 0 := by
       intro ε hε
-      obtain ⟨n, d, Ψ, he, _, ha⟩ := hR ε hε
-      exact ⟨n, d, Ψ, he, by simpa only [zero_mul] using logb_two_natCast_nonneg d, ha⟩
+      obtain ⟨n, d, Ψ, hn, he, _, ha⟩ := hR ε hε
+      exact ⟨n, d, Ψ, hn, he, by simpa only [zero_mul] using logb_two_natCast_nonneg d, ha⟩
     rw [Set.insert_eq_of_mem (s := {R | Φ.AchievesRate R}) h₀]
     exact isLUB_csSup ⟨R, hR⟩ Φ.bddAbove_achievesRate
 

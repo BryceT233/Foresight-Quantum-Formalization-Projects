@@ -38,7 +38,7 @@ variable {Store Cell : Type*} {H : Qudit}
 /-- A body returns at most a fixed fraction of the input invariant expectation to the guard. -/
 def LoopBodyContraction (b : Store → Bool) (p : Command Store Cell H) (J : Assertion Store H)
     (a : ℝ≥0) : Prop := ∀ s : CQState Store H, b s.store = true →
-  (Configuration.mk (some p) s).PostH (fun σ => J.mand b σ) ≤
+  (Configuration.mk (some p) s).PostH (J.mand b).toPositive ≤
     (a : ℝ≥0∞) * ENNReal.ofReal (s.expectation (J s.store))
 
 /-- A lower bound on the complementary post-expectation bounds the mass returning to the guard. -/
@@ -53,7 +53,7 @@ theorem LoopBodyContraction.of_complement {b : Store → Bool} {p : Command Stor
   have hfin : (s.mass : ℝ≥0∞) - bound ≠ ∞ := ne_top_of_le_ne_top ENNReal.coe_ne_top tsub_le_self
   apply ENNReal.le_of_add_le_add_right hfin
   calc c.PostH _ + ((s.mass : ℝ≥0∞) - bound)
-      ≤ c.PostH _ + c.PostH (fun σ => (J.mand b).compl σ) :=
+      ≤ c.PostH _ + c.PostH ((J.mand b).compl).toPositive :=
         add_le_add le_rfl ((hA s hb).trans (h s))
     _ = c.terminatingMass := c.PostH_add_PostH_compl (J.mand b)
     _ ≤ s.mass := c.terminatingMass_le
@@ -66,7 +66,7 @@ theorem validTot_while_of_contraction {b : Store → Bool} {p : Command Store Ce
     (hcontract : LoopBodyContraction b p J a) : validTot J (.whileDo b p) (J.mandNot b) := by
   let retry (s : CQState Store H) := ENNReal.ofReal (s.expectation (J.mand b s.store))
   let exitWeight (s : CQState Store H) :=
-    (Configuration.mk (some (.whileDo b p)) s).PostH (fun σ => J.mandNot b σ)
+    (Configuration.mk (some (.whileDo b p)) s).PostH (J.mandNot b).toPositive
   have exitBound (s : CQState Store H) (hb : b s.store = false) :
       ENNReal.ofReal (s.expectation (J s.store)) ≤ exitWeight s := by
     simp only [exitWeight, Configuration.PostH_whileDo_of_false p hb, J.mandNot_of_false hb,
@@ -91,7 +91,7 @@ theorem validTot_while_of_contraction {b : Store → Bool} {p : Command Store Ce
             ≤ p.outputWeight (fun t => exitWeight t + (a : ℝ≥0∞) ^ n * retry t) s :=
               p.outputWeight_mono ih s
           _ = exitWeight s + (a : ℝ≥0∞) ^ n *
-              (Configuration.mk (some p) s).PostH (fun σ => J.mand b σ) := by
+              (Configuration.mk (some p) s).PostH (J.mand b).toPositive := by
               rw [p.outputWeight_add, p.outputWeight_const_mul, ← step,
                 p.outputWeight_expectation s (J.mand b).isPositive]
           _ ≤ exitWeight s + (a : ℝ≥0∞) ^ n *

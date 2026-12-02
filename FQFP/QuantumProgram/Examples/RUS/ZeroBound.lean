@@ -45,15 +45,15 @@ theorem frontier_of_zero_budget (W : UnitaryProgram Memory) (cap : ℕ → ℕ) 
     (h : cap s.store.bound = 0) :
     (Configuration.mk (some (program W cap)) s).frontier 3 =
       [⟨none, { s with store := { s.store with retry := true, attempts := 0 } }⟩] := by
-  simp [program, Command.counted, Configuration.frontier, Configuration.next, Command.step,
+  simp [program, Command.counted, Configuration.frontier, Configuration.next,
     Configuration.seqWith, arm, counter, bound, h]
 
 /-- Every terminal observation at zero budget is evaluated on the unchanged quantum operator
 at the armed store. -/
 theorem postH_of_zero_budget (W : UnitaryProgram Memory) (cap : ℕ → ℕ) (s : CQState Store Memory)
-    (h : cap s.store.bound = 0) (A : Store → Operator Memory) :
+    (h : cap s.store.bound = 0) (A : PositiveObservable Store Memory) :
     (Configuration.mk (some (program W cap)) s).PostH A =
-      ENNReal.ofReal (s.expectation (A { s.store with retry := true, attempts := 0 })) := by
+      ENNReal.ofReal (s.expectation (A.val { s.store with retry := true, attempts := 0 })) := by
   let t := { s with store := counter.set (arm s.store) 0 }
   let b := fun σ => decide (σ.attempts < bound cap σ)
   let body := (attempt W).seq (.assign BoundedRepeatUntilSuccess.inc)
@@ -70,7 +70,7 @@ theorem postH_of_zero_budget (W : UnitaryProgram Memory) (cap : ℕ → ℕ) (s 
 theorem successMass_of_zero_budget (W : UnitaryProgram Memory) (cap : ℕ → ℕ)
     (s : CQState Store Memory) (h : cap s.store.bound = 0) :
     (Configuration.mk (some (program W cap)) s).PostH
-      (fun σ => ((Assertion.identity (H := Memory)).mask (fun τ => τ.retry = false) σ).val) =
+      ((Assertion.identity (H := Memory)).mask (fun τ => τ.retry = false)).toPositive =
       0 := by
   rw [postH_of_zero_budget W cap s h]
   simp [Assertion.mask, CQState.expectation]

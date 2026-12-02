@@ -36,7 +36,7 @@ variable {Store : Type*} {n : ℕ} {D : Fin n → Qudit}
 /-- Apply a unitary to a single site of a heterogeneous tensor register. -/
 noncomputable def Command.unitaryAt (i : Fin n) (U : End (D i)) [IsUnitary U.asHom] :
     Command Store (Fin n) (tensorMemory D) :=
-  .unitary (fun _ (_ : Fin 1) => i) (fun _ _ => .gate (Register.site D i) U)
+  .checkedGlobalUnitary (fun _ (_ : Fin 1) => i) (fun _ _ => .gate (Register.site D i) U)
 
 /-- A gate at one site maps the corresponding factor of a product-state assertion. -/
 theorem DerivTot.unitaryAt_productState (i : Fin n) (U : End (D i)) [IsUnitary U.asHom]

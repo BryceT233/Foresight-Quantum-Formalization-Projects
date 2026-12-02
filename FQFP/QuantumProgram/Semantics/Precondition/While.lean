@@ -104,7 +104,7 @@ theorem postUpTo_le_expectation_whileWpApprox (n : ℕ) (s : CQState Store H) :
 /-- The expectations of the guard-bounded approximants converge to the terminal expectation. -/
 theorem tendsto_expectation_whileWpApprox (s : CQState Store H) :
     Tendsto (fun n => ENNReal.ofReal (s.expectation (whileWpApprox b p B n s.store))) atTop
-      (𝓝 ((Configuration.mk (some (.whileDo b p)) s).PostH (fun σ => B σ))) := by
+      (𝓝 ((Configuration.mk (some (.whileDo b p)) s).PostH B.toPositive)) := by
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le
     (Configuration.tendsto_postUpTo _ B.isPositive) tendsto_const_nhds
     (fun n => postUpTo_le_expectation_whileWpApprox b p B n s)

@@ -66,8 +66,8 @@ private theorem selector_frame (d : S → Prop) {p : Command S Cell H} (hp : p.P
   | skip => trivial
   | assign f => exact fun σ => congrArg (fun v : Prop => selector id v b) (hp σ)
   | channel f => exact fun σ => selector_commutes d σ b _
-  | unitary r U => exact fun σ _ => selector_commutes d σ b _
-  | measure r I upd =>
+  | checkedGlobalUnitary r U => exact fun σ _ => selector_commutes d σ b _
+  | checkedGlobalMeasure r I upd =>
     exact ⟨fun σ _ _ => selector_commutes d σ b _,
       fun i σ => congrArg (fun v : Prop => selector id v b) (hp i σ)⟩
   | seq _ _ ih₁ ih₂ | ite _ _ _ ih₁ ih₂ => exact ⟨ih₁ hp.1, ih₂ hp.2⟩

@@ -74,18 +74,21 @@ theorem CQState.ofReal_expectation_sum (s : CQState S H) (t : Finset ι) (A : ι
 
 /-- Positive observables can be summed before or after taking the full post-expectation. -/
 theorem Configuration.PostH_sum (c : Configuration S Cell H) (t : Finset ι)
-    (A : ι → S → Operator H) (hA : ∀ i ∈ t, ∀ σ, (A i σ).IsPositive) :
-    c.PostH (fun σ => ∑ i ∈ t, A i σ) = ∑ i ∈ t, c.PostH (A i) := by
+    (A : ι → S → Operator H) (hA : ∀ i, ∀ σ, (A i σ).IsPositive) :
+    c.PostH ⟨fun σ => ∑ i ∈ t, A i σ, fun σ => LinearMap.isPositive_sum t (fun i _ => hA i σ)⟩ =
+      ∑ i ∈ t, c.PostH ⟨A i, hA i⟩ := by
   rw [c.PostH_eq_tsum_terminalWeightAt
-    (fun σ => LinearMap.isPositive_sum t (fun i hi => hA i hi σ))]
-  simp_rw [CQState.ofReal_expectation_sum _ t _ (fun i hi => hA i hi _),
+    (fun σ => LinearMap.isPositive_sum t (fun i _ => hA i σ))]
+  simp_rw [CQState.ofReal_expectation_sum _ t _ (fun i _ => hA i _),
     c.terminalWeightAt_finsetSum, Summable.tsum_finsetSum (fun _ _ => CompleteLattice.summable)]
-  exact sum_congr rfl fun i hi => (c.PostH_eq_tsum_terminalWeightAt (hA i hi)).symm
+  exact sum_congr rfl fun i _ => (c.PostH_eq_tsum_terminalWeightAt (hA i)).symm
 
 /-- Move one framed conjugation from the input to an arbitrary positive terminal observable. -/
 theorem Configuration.KrausFrame.PostH_map {c : Configuration S Cell H} {K : S → Operator H}
     (hc : c.KrausFrame K) (A : S → Operator H) (hA : ∀ σ, (A σ).IsPositive) :
-    (c.krausMap K).PostH A = c.PostH (fun σ => Superoperator.conjugate (K σ).adjoint (A σ)) := by
+    (c.krausMap K).PostH ⟨A, hA⟩ =
+      c.PostH ⟨fun σ => Superoperator.conjugate (K σ).adjoint (A σ),
+        fun σ => (Superoperator.isCompletelyPositive_conjugate _).isPositive _ (hA σ)⟩ := by
   rw [PostH_eq_tsum_terminalWeightAt _ hA, c.PostH_eq_tsum_terminalWeightAt
     (fun σ => (Superoperator.isCompletelyPositive_conjugate _).isPositive _ (hA σ))]
   simp only [hc.terminalWeightAt_map, CQState.expectation_krausMap]
@@ -106,10 +109,10 @@ theorem CQState.ofReal_expectation_kraus (s : CQState S H) (K : S → ι → Ope
 theorem Configuration.PostH_kraus (c : Configuration S Cell H) (K : S → ι → Operator H)
     (hK : ∀ σ, ∑ i, (K σ i).adjoint ∘ₗ K σ i ≤ 1) (hc : ∀ i, c.KrausFrame (fun σ => K σ i))
     (A : ι → Assertion S H) :
-    c.PostH (fun σ => Assertion.kraus K hK A σ) =
-      ∑ i, (c.krausMap (fun σ => K σ i)).PostH (fun σ => A i σ) := by
+    c.PostH (Assertion.kraus K hK A).toPositive =
+      ∑ i, (c.krausMap (fun σ => K σ i)).PostH (A i).toPositive := by
   simp_rw [(hc _).PostH_map _ (A _).isPositive]
-  exact c.PostH_sum univ _ fun i _ σ =>
+  exact c.PostH_sum univ _ fun i σ =>
     (Superoperator.isCompletelyPositive_conjugate _).isPositive _ ((A i).isPositive σ)
 
 /-- Normalization accounts for all input mass, including zero-weight branches. -/
@@ -125,7 +128,8 @@ theorem Configuration.sum_terminatingMass_krausMap (c : Configuration S Cell H)
     (K : S → ι → Operator H) (hK : ∀ σ, ∑ i, (K σ i).adjoint ∘ₗ K σ i = 1)
     (hc : ∀ i, c.KrausFrame (fun σ => K σ i)) :
     ∑ i, (c.krausMap (fun σ => K σ i)).terminatingMass = c.terminatingMass := by
-  simpa only [Assertion.kraus_identity K hK, Assertion.identity, PostH_one] using
+  simpa only [Assertion.kraus_identity K hK, Assertion.toPositive, Assertion.identity,
+    PostH_one] using
     (c.PostH_kraus K (fun σ => (hK σ).le) hc (fun _ => Assertion.identity)).symm
 
 /-- Residual mass splits over the same family even in the presence of blocking or divergence. -/

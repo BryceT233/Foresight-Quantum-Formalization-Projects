@@ -22,6 +22,7 @@ public import FQFP.QuantumProgram.Logic.Assertion.ExactExpectation
 public import FQFP.QuantumProgram.Logic.Iteration.For
 public import FQFP.QuantumProgram.Logic.Source.Unitary
 public import FQFP.QuantumProgram.Circuit.Trotter
+public import FQFP.QuantumProgram.Register.TensorPower
 
 /-!
 # Physical gates of the open transverse-field Ising chain
@@ -72,11 +73,58 @@ inductive Gate (e : ℕ) where
   /-- Add the left endpoint bit to the right endpoint modulo two. -/
   | cnot (edge : Fin e)
 
-/-- Interpret an instruction using the single-site and adjacent-pair operator embeddings. -/
-def Gate.program : Gate e → UnitaryProgram (tensorPower Qubit e)
-  | .rx i θ => .liftGate (siteOp Qubit e i) (QuantumProgram.rx θ)
-  | .rz i θ => .liftGate (siteOp Qubit e i) (QuantumProgram.rz θ)
-  | .cnot j => .liftGateHom (adjacentOp Qubit e j) Qubit.CNOT
+/-- Ordered physical operands: a rotation site, or the control and target of a CNOT. -/
+def Gate.operands : Gate e → (k : ℕ) × (Fin k ↪ Fin (e + 1))
+  | .rx i _ | .rz i _ => ⟨1, ⟨fun _ => i, Function.injective_of_subsingleton _⟩⟩
+  | .cnot j => ⟨2, ⟨fun k => ⟨j.val + k.val, by lia⟩, fun a b h =>
+      Fin.ext (Nat.add_left_cancel (congrArg Fin.val h))⟩⟩
+
+/-- The native semantics of each instruction on its ordered operand register. -/
+def Gate.localProgram (g : Gate e) :
+    UnitaryProgram (tensorMemory (fun _ : Fin g.operands.1 => Qubit)) :=
+  match g with
+  | .rx _ θ => .liftGate (S := Qubit) (tensorPowerMemoryEquiv Qubit 0).toStarAlgHom
+      (QuantumProgram.rx θ)
+  | .rz _ θ => .liftGate (S := Qubit) (tensorPowerMemoryEquiv Qubit 0).toStarAlgHom
+      (QuantumProgram.rz θ)
+  | .cnot _ => .liftGateHom (S := Qubit ⊗ Qubit) (tensorPowerMemoryEquiv Qubit 1).toStarAlgHom
+      Qubit.CNOT
+
+/-- Lift the native operation to the chain's tensor-power coordinates. -/
+def Gate.program (g : Gate e) : UnitaryProgram (tensorPower Qubit e) :=
+  .liftGate ((tensorPowerMemoryEquiv Qubit e).symm.toStarAlgHom.comp
+    (orderedLift (fun _ => Qubit) g.operands.2)) g.localProgram.denoteEnd
+
+/-- Changing the memory coordinates commutes with the instruction's ordered lift. -/
+theorem Gate.orderedLift_localProgram (g : Gate e) :
+    orderedLift (fun _ => Qubit) g.operands.2 g.localProgram.toOperator =
+      tensorPowerMemoryEquiv Qubit e g.program.toOperator := by
+  rw [Gate.program, UnitaryProgram.toOperator_liftGate, StarAlgHom.comp_apply]
+  exact ((tensorPowerMemoryEquiv Qubit e).apply_symm_apply _).symm
+
+/-- The X rotation acts by the physical single-site operator. -/
+theorem Gate.toOperator_rx (i : Fin (e + 1)) (θ : ℝ) :
+    (Gate.rx i θ).program.toOperator = siteOp Qubit e i (endAlgEquiv _ (QuantumProgram.rx θ)) := by
+  apply (tensorPowerMemoryEquiv Qubit e).injective
+  exact (Gate.orderedLift_localProgram (.rx i θ)).symm.trans
+    (orderedLift_tensorPowerMemoryEquiv_single (Gate.rx i θ).operands.2
+      (endAlgEquiv Qubit (QuantumProgram.rx θ)))
+
+/-- The Z rotation acts by the physical single-site operator. -/
+theorem Gate.toOperator_rz (i : Fin (e + 1)) (θ : ℝ) :
+    (Gate.rz i θ).program.toOperator = siteOp Qubit e i (endAlgEquiv _ (QuantumProgram.rz θ)) := by
+  apply (tensorPowerMemoryEquiv Qubit e).injective
+  exact (Gate.orderedLift_localProgram (.rz i θ)).symm.trans
+    (orderedLift_tensorPowerMemoryEquiv_single (Gate.rz i θ).operands.2
+      (endAlgEquiv Qubit (QuantumProgram.rz θ)))
+
+/-- CNOT acts by the adjacent-pair operator, with the control on the left. -/
+theorem Gate.toOperator_cnot (j : Fin e) :
+    (Gate.cnot j).program.toOperator = adjacentOp Qubit e j Qubit.CNOT.hom := by
+  apply (tensorPowerMemoryEquiv Qubit e).injective
+  exact (Gate.orderedLift_localProgram (.cnot j)).symm.trans
+    (orderedLift_tensorPowerMemoryEquiv_pair (Gate.cnot j).operands.2 j
+      (Fin.ext (Nat.add_zero _)) rfl Qubit.CNOT.hom)
 
 /-- Emit the compute-rotate-uncompute implementation of an edge rotation. -/
 def edgeGates (j : Fin e) (θ : ℝ) : List (Gate e) :=
@@ -115,17 +163,11 @@ theorem toOperator_replicate (k : ℕ) (gs : List (Gate e)) :
   | zero => rfl
   | succ k ih => rw [List.replicate_succ, List.flatten_cons, toOperator_append, ih, pow_succ]
 
-/-- Ordered physical operands: a rotation site, or the control and target of a CNOT. -/
-def Gate.operands : Gate e → (k : ℕ) × (Fin k ↪ Fin (e + 1))
-  | .rx i _ | .rz i _ => ⟨1, ⟨fun _ => i, Function.injective_of_subsingleton _⟩⟩
-  | .cnot j => ⟨2, ⟨fun k => ⟨j.val + k.val, by lia⟩, fun a b h =>
-      Fin.ext (Nat.add_left_cancel (congrArg Fin.val h))⟩⟩
-
 variable {Store : Type*}
 
 /-- Execute the instruction with its physical operand register in the command language. -/
 def Gate.command (g : Gate e) : Command Store (Fin (e + 1)) (tensorPower Qubit e) :=
-  .unitary (fun _ => g.operands.2) (fun _ _ => g.program)
+  .checkedGlobalUnitary (fun _ => g.operands.2) (fun _ _ => g.program)
 
 /-- A native gate preserves the classical condition and pulls back the final effect. -/
 theorem Gate.sourceDeriv_command (g : Gate e) (A : Assertion Store (tensorPower Qubit e))
@@ -158,7 +200,7 @@ theorem derivTot_command (gs : List (Gate e)) (A : Assertion Store (tensorPower 
 /-- For every weighted input the command has exactly the native circuit's post-expectation. -/
 theorem postH_command (gs : List (Gate e)) (A : Assertion Store (tensorPower Qubit e))
     (s : CQState Store (tensorPower Qubit e)) :
-    (Configuration.mk (some (command gs)) s).PostH (fun σ => A σ) =
+    (Configuration.mk (some (command gs)) s).PostH A.toPositive =
       ENNReal.ofReal ((s.map (program gs).toChannel).expectation (A s.store)) := by
   rw [PostH_eq_of_complement (derivTot_command gs A).sound
     (by rw [← Assertion.channelPre_compl]; exact (derivTot_command gs A.compl).sound)]
@@ -169,10 +211,11 @@ theorem postH_command (gs : List (Gate e)) (A : Assertion Store (tensorPower Qub
 theorem postH_command_probability {ι : Type*} [Fintype ι] (gs : List (Gate e))
     (M : POVM (tensorPower Qubit e) ι) (ρ : Density (tensorPower Qubit e)) (i : ι) (σ : Store) :
     let c := Configuration.mk (some (command gs)) ⟨σ, ρ.op, ρ.positive⟩
-    (c.PostH (fun _ => M.op i)).toReal = M.probability (ρ.map (program gs).denoteHom) i := by
+    (c.PostH ⟨fun _ => M.op i, fun _ => M.positive i⟩).toReal =
+      M.probability (ρ.map (program gs).denoteHom) i := by
   intro c
   let A : Assertion Store (tensorPower Qubit e) := fun _ => ⟨M.op i, M.op_nonneg i, M.op_le_one i⟩
-  have he : c.PostH (fun _ => M.op i) =
+  have he : c.PostH ⟨fun _ => M.op i, fun _ => M.positive i⟩ =
       ENNReal.ofReal (M.probability (ρ.map (program gs).denoteHom) i) :=
     postH_command gs A ⟨σ, ρ.op, ρ.positive⟩
   exact (congrArg ENNReal.toReal he).trans (ENNReal.toReal_ofReal (M.probability_nonneg _ _))

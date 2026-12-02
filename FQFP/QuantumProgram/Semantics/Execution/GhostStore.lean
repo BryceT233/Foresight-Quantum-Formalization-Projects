@@ -45,24 +45,24 @@ theorem Command.step_mapStore_fst (p : Command S Cell H) (s : CQState S H) (z : 
     (p.mapStore StoreLens.fst).step (s.withGhost z) = (p.step s).map (·.withGhost z) := by
   induction p with
   | skip | assign | channel => rfl
-  | unitary r U =>
+  | checkedGlobalUnitary r U =>
     by_cases hr : Function.Injective (r s.store) <;>
-      simp [mapStore, step, StoreLens.fst, CQState.withGhost, Configuration.withGhost, hr,
+      simp [mapStore, StoreLens.fst, CQState.withGhost, Configuration.withGhost, hr,
         CQState.map]
-  | measure r I upd =>
+  | checkedGlobalMeasure r I upd =>
     by_cases hr : Function.Injective (r s.store) <;>
-      simp [mapStore, step, measurementSuccessors, StoreLens.fst, CQState.withGhost,
+      simp [mapStore, measurementSuccessors, StoreLens.fst, CQState.withGhost,
         Configuration.withGhost, hr, List.map_ofFn, Function.comp_def, measurementBranch]
   | seq p q ih _ =>
-    simp only [mapStore, step, ih, List.map_map]
+    simp only [mapStore, step_seq, ih, List.map_map]
     apply List.map_congr_left
     rintro ⟨_ | p', s'⟩ _ <;> rfl
   | ite b p q _ _ =>
     cases hb : b s.store <;>
-      simp [mapStore, step, StoreLens.fst, CQState.withGhost, Configuration.withGhost, hb]
+      simp [mapStore, StoreLens.fst, CQState.withGhost, Configuration.withGhost, hb]
   | whileDo b p _ =>
     cases hb : b s.store <;>
-      simp [mapStore, step, StoreLens.fst, CQState.withGhost, Configuration.withGhost, hb]
+      simp [mapStore, StoreLens.fst, CQState.withGhost, Configuration.withGhost, hb]
 
 namespace Configuration
 
@@ -99,8 +99,8 @@ theorem postAt_withGhost (n : ℕ) (A : S × R → Operator H) :
   rfl
 
 /-- Terminal post-expectation is evaluated on the same ghost slice at every depth. -/
-theorem PostH_withGhost (A : S × R → Operator H) :
-    (c.withGhost z).PostH A = c.PostH (fun σ => A (σ, z)) := by
+theorem PostH_withGhost (A : PositiveObservable (S × R) H) :
+    (c.withGhost z).PostH A = c.PostH ⟨fun σ => A.val (σ, z), fun σ => A.property (σ, z)⟩ := by
   simp only [PostH, postAt_withGhost]
 
 /-- Total terminating mass is invariant under a read-only store extension. -/
@@ -120,7 +120,7 @@ theorem validTot_mapStore_fst_iff (A B : Assertion (S × R) H) (p : Command S Ce
     validTot A (p.mapStore StoreLens.fst) B ↔
       ∀ z, validTot (fun σ => A (σ, z)) p (fun σ => B (σ, z)) := by
   have slice (s : CQState S H) (z : R) :=
-    (Configuration.mk (some p) s).PostH_withGhost z (fun σ => (B σ : Operator H))
+    (Configuration.mk (some p) s).PostH_withGhost z B.toPositive
   constructor
   · intro h z s
     exact (h (s.withGhost z)).trans_eq (slice s z)
@@ -132,7 +132,7 @@ theorem validPar_mapStore_fst_iff (A B : Assertion (S × R) H) (p : Command S Ce
     validPar A (p.mapStore StoreLens.fst) B ↔
       ∀ z, validPar (fun σ => A (σ, z)) p (fun σ => B (σ, z)) := by
   have slice (s : CQState S H) (z : R) := congrArg₂ (· + ·)
-    ((Configuration.mk (some p) s).PostH_withGhost z (fun σ => (B σ : Operator H)))
+    ((Configuration.mk (some p) s).PostH_withGhost z B.toPositive)
     ((Configuration.mk (some p) s).nonterminatingMass_withGhost z)
   constructor
   · intro h z s

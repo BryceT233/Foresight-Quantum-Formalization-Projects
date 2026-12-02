@@ -176,8 +176,8 @@ def setSuccess (σ : Store) : Store := (!σ.2, σ.2)
 /-- Reset the ancilla, execute the block, measure the ancilla and update the flag. -/
 def body (V : Qubit ⟶ Qubit) [IsUnitary V] : Command Store (Fin 2) Memory :=
   .seq (.channel fun _ => reset)
-    (.seq (.unitary (fun _ => id) (fun _ _ => block V))
-      (.seq (.measure (fun _ (_ : Fin 1) => 0) (fun _ _ => measurement) record)
+    (.seq (.checkedGlobalUnitary (fun _ => id) (fun _ _ => block V))
+      (.seq (.checkedGlobalMeasure (fun _ (_ : Fin 1) => 0) (fun _ _ => measurement) record)
         (.assign setSuccess)))
 
 /-- Clear the success flag before entering the probabilistic loop. -/

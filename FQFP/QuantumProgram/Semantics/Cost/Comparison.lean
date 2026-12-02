@@ -53,14 +53,14 @@ theorem expectedCost_mono {x y : CostModel H} (h : x ≤ y) (p : Command Store C
   | skip => exact le_rfl
   | assign f => exact fun _ => mul_le_mul_left (Nat.cast_le.mpr ha) _
   | channel f => exact fun s => mul_le_mul_left (Nat.cast_le.mpr (hc (f s.store))) _
-  | unitary r U =>
+  | checkedGlobalUnitary r U =>
     intro s
     simp only [expectedCost_unitary]
     refine mul_le_mul_left ?_ _
     split
     · exact Nat.cast_le.mpr (hu _)
     · exact le_rfl
-  | measure r I upd =>
+  | checkedGlobalMeasure r I upd =>
     intro s
     simp only [expectedCost_measure]
     refine mul_le_mul_left ?_ _

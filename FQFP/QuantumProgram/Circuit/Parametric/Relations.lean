@@ -41,23 +41,22 @@ theorem globalPhase_mul (a b : ℝ) :
 theorem denote_globalPhase_pair (a b : ℝ) :
     denote [Instruction.globalPhase (n := n) a, .globalPhase b] =
       denote [.globalPhase (a + b)] := by
-  simpa only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul]
+  simpa only [StraightLine.denote_pair, StraightLine.denote_singleton]
     using globalPhase_mul (n := n) a b
 
-/-- Hadamard is an involution on every selected wire (H²). -/
+/-- The operator of Hadamard on a selected wire squares to the identity. -/
+theorem hadamard_mul_self (r : Fin 1 ↪ Fin n) :
+    (Instruction.h r).program.toOperator * (Instruction.h r).program.toOperator = 1 :=
+  map_mul_eq_one (StraightLine.singleSiteLift (fun _ => Qubit) r) Qubit.H_mul_self
+
+/-- Two Hadamards on the same wire cancel (H²). -/
 theorem denote_h_pair (r : Fin 1 ↪ Fin n) : denote [.h r, .h r] = denote [] := by
-  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul]
-  let F := StraightLine.singleSiteLift (fun _ => Qubit) r
-  change F Qubit.H * F Qubit.H = 1
-  rw [← map_mul, Qubit.H_mul_self, map_one]
+  simpa only [StraightLine.denote_pair, StraightLine.denote_nil] using hadamard_mul_self r
 
 /-- A zero-angle phase shift is the empty circuit (P₀). -/
 theorem denote_phase_zero (r : Fin 1 ↪ Fin n) : denote [.phase 0 r] = denote [] := by
-  have hz : Qubit.phaseShift 0 = 1 := by
-    apply (endToMatrix 2).injective
-    simp [Qubit.phaseShift, endToMatrix_matrixToEnd, Matrix.one_fin_two]
-  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul]
-  exact (congrArg (StraightLine.singleSiteLift (fun _ => Qubit) r) hz).trans (map_one _)
+  change StraightLine.singleSiteLift (fun _ => Qubit) r (Qubit.phaseShift 0) = 1
+  simp only [Qubit.phaseShift_zero, map_one]
 
 /-- The first wire of an ordered CNOT pair, as a one-wire operand. -/
 def controlWire (r : Fin 2 ↪ Fin n) : Fin 1 ↪ Fin n := Fin.castSuccEmb.trans r
@@ -115,22 +114,23 @@ theorem denote_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
     map_smul, Qubit.CNOT_basis]
   fin_cases i <;> fin_cases j <;> rfl
 
-/-- The zero-angle instance of (C) cancels adjacent CNOTs on the same ordered pair. -/
+/-- The placed CNOT operator squares to the identity on the whole memory. -/
+theorem cnot_mul_self (r : Fin 2 ↪ Fin n) :
+    (Instruction.cnot r).program.toOperator * (Instruction.cnot r).program.toOperator = 1 :=
+  map_mul_eq_one (pairLift r) Qubit.CNOT_mul_self
+
+/-- Two adjacent CNOTs on the same ordered pair cancel. -/
 theorem denote_cnot_pair (r : Fin 2 ↪ Fin n) : denote [.cnot r, .cnot r] = denote [] := by
-  have h := denote_cnot_control_phase_cnot r 0
-  have hz := denote_phase_zero (controlWire r)
-  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul] at hz h ⊢
-  simpa only [hz, mul_one] using h
+  simpa only [StraightLine.denote_pair, StraightLine.denote_nil] using cnot_mul_self r
 
 /-- A CNOT commutes with every phase shift on its control, by relation (C). -/
 theorem commute_cnot_control_phase (r : Fin 2 ↪ Fin n) (a : ℝ) :
     Commute (Instruction.cnot r).program.toOperator
       (Instruction.phase a (controlWire r)).program.toOperator := by
-  have h := denote_cnot_control_phase_cnot r a
-  have hh := denote_cnot_pair r
-  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul] at h hh
-  simpa only [Commute, SemiconjBy, mul_assoc, hh, mul_one] using
-    congrArg (· * (Instruction.cnot r).program.toOperator) h
+  have h := congrArg (· * (Instruction.cnot r).program.toOperator)
+    (denote_cnot_control_phase_cnot r a)
+  simpa only [StraightLine.denote_cons, StraightLine.denote_nil, one_mul, Commute, SemiconjBy,
+    mul_assoc, cnot_mul_self, mul_one] using h
 
 private theorem hadamard_cnot_hadamard_basis (i j : Fin 2) :
     let H := Operator.tensor (1 : Operator Qubit) Qubit.H.asHom.hom
@@ -217,8 +217,7 @@ theorem denote_h_eq_phase_rotationX_phase (r : Fin 1 ↪ Fin n) :
   rw [mul_smul_comm, mul_one, smul_mul_assoc, ← map_mul, ← map_mul, ← map_mul, ← map_mul,
     phase_h_phase_h_phase, map_smul, smul_smul, ← exp_add]
   push_cast
-  rw [← add_mul]
-  rw [show -((Real.pi : ℂ) / 2) / 2 + Real.pi / 4 = 0 by ring]
+  rw [← add_mul, show -((Real.pi : ℂ) / 2) / 2 + Real.pi / 4 = 0 by ring]
   simp
 
 /-- Reverse the control and target order of an operand pair. -/

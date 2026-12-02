@@ -13,9 +13,9 @@ import Mathlib.Topology.Order.MonotoneConvergence
 /-!
 # The least fixed point of loop output unfolding
 
-Output kernels are ordered pointwise in the Löwner order. Their total trace bound guarantees
-summability when the loop body hands its outputs to a candidate continuation. Iterating the
-guard step from zero gives the finite guard unrollings.
+Output bounds are ordered pointwise in the Löwner order. A bound can be any positive family
+with bounded total trace. This larger domain supports loop invariants and upper bounds.
+Iterating the guard step from zero gives the finite guard unrollings.
 -/
 
 @[expose] public section
@@ -26,28 +26,28 @@ open scoped ENNReal ComplexOrder
 namespace QuantumProgram
 
 /-- A positive output at each final store, with total output trace bounded by the input mass. -/
-abbrev OutputKernel (Store : Type*) (H : Qudit) :=
+abbrev OutputBound (Store : Type*) (H : Qudit) :=
   {F : CQState Store H → Store → Operator H // ∀ s, (∀ τ, 0 ≤ F s τ) ∧
     (∑' τ, ENNReal.ofReal (F s τ).trace.re) ≤ s.mass}
 
 variable {Store Cell : Type*} {H : Qudit}
 
-instance : OrderBot (OutputKernel Store H) where
+instance : OrderBot (OutputBound Store H) where
   bot := ⟨0, fun s => by simp [Operator.trace]⟩
   bot_le F s := (F.property s).1
 
 variable [DecidableEq Store]
 
-/-- The terminal output of a command as a kernel on all inputs. -/
-noncomputable def Command.outputKernel (p : Command Store Cell H) : OutputKernel Store H :=
+/-- The pointwise positive-input view of a command, in the order used for loop bounds. -/
+noncomputable def Command.outputBound (p : Command Store Cell H) : OutputBound Store H :=
   ⟨fun s => (Configuration.mk (some p) s).terminalOp, fun s =>
     let c := Configuration.mk (some p) s
     ⟨fun τ => LinearMap.nonneg_iff_isPositive.mpr (c.isPositive_terminalOp τ),
       c.terminatingMass_eq_tsum_trace_terminalOp ▸ c.terminatingMass_le⟩⟩
 
-namespace OutputKernel
+namespace OutputBound
 
-variable (F : OutputKernel Store H) (c : Configuration Store Cell H)
+variable (F : OutputBound Store H) (c : Configuration Store Cell H)
 
 private theorem sum_trace_le :
     (∑' σ, ∑' τ, ENNReal.ofReal (F.val (c.terminalState σ) τ).trace.re) ≤ c.state.mass := by
@@ -83,12 +83,12 @@ private theorem trace_tsum_terminalState (τ : Store) :
   exact fun σ => (Complex.nonneg_iff.mp
     (LinearMap.nonneg_iff_isPositive.mp ((F.property (c.terminalState σ)).1 τ)).trace_nonneg).1
 
-end OutputKernel
+end OutputBound
 
 variable (b : Store → Bool) (p : Command Store Cell H)
 
 /-- One guard test, running the body and then the given continuation when the guard holds. -/
-noncomputable def whileOpStep : OutputKernel Store H →o OutputKernel Store H where
+noncomputable def whileOpStep : OutputBound Store H →o OutputBound Store H where
   toFun F := ⟨fun s τ => if b s.store then
       ∑' σ, F.val ((Configuration.mk (some p) s).terminalState σ) τ
     else if s.store = τ then s.op else 0, by
@@ -121,7 +121,7 @@ noncomputable def whileOpStep : OutputKernel Store H →o OutputKernel Store H w
         (G.summable_terminalState _ τ)
 
 /-- Evaluating one unfolding either sums the continuation or returns the initial state. -/
-theorem whileOpStep_apply (F : OutputKernel Store H) (s : CQState Store H) (τ : Store) :
+theorem whileOpStep_apply (F : OutputBound Store H) (s : CQState Store H) (τ : Store) :
     (whileOpStep b p F).val s τ = if b s.store then
       ∑' σ, F.val ((Configuration.mk (some p) s).terminalState σ) τ
     else if s.store = τ then s.op else 0 := rfl
@@ -152,18 +152,18 @@ theorem isLUB_whileOpApprox_apply (s : CQState Store H) (τ : Store) :
 /-- In the pointwise order on output families, the unrollings have the loop kernel as their
 least upper bound. -/
 theorem isLUB_whileOpApprox :
-    IsLUB (Set.range (whileOpApprox b p)) (Command.whileDo b p).outputKernel.val :=
+    IsLUB (Set.range (whileOpApprox b p)) (Command.whileDo b p).outputBound.val :=
   isLUB_of_tendsto_atTop (monotone_whileOpApprox b p) <| tendsto_pi_nhds.mpr fun s =>
     tendsto_pi_nhds.mpr fun τ => tendsto_whileOpApprox b p s τ
 
 /-- The terminal-output kernel of a loop is fixed by one guard unfolding. -/
 theorem isFixedPt_whileOpStep :
-    Function.IsFixedPt (whileOpStep b p) (Command.whileDo b p).outputKernel :=
+    Function.IsFixedPt (whileOpStep b p) (Command.whileDo b p).outputBound :=
   Subtype.ext (funext fun s => funext fun τ => (Configuration.terminalOp_whileDo b p s τ).symm)
 
 /-- Any output kernel closed under one unfolding bounds the operational loop output. -/
-theorem outputKernel_whileDo_le {F : OutputKernel Store H} (hF : whileOpStep b p F ≤ F) :
-    (Command.whileDo b p).outputKernel ≤ F := by
+theorem outputBound_whileDo_le {F : OutputBound Store H} (hF : whileOpStep b p F ≤ F) :
+    (Command.whileDo b p).outputBound ≤ F := by
   apply (isLUB_whileOpApprox b p).2
   rintro _ ⟨n, rfl⟩
   rw [← iterate_whileOpStep_bot]
@@ -176,7 +176,7 @@ theorem outputKernel_whileDo_le {F : OutputKernel Store H} (hF : whileOpStep b p
 
 /-- The operational loop output is the least fixed point of the monotone guard step. -/
 theorem isLeast_fixedPoints_whileOpStep :
-    IsLeast (Function.fixedPoints (whileOpStep b p)) (Command.whileDo b p).outputKernel :=
-  ⟨isFixedPt_whileOpStep b p, fun _ h => outputKernel_whileDo_le b p h.le⟩
+    IsLeast (Function.fixedPoints (whileOpStep b p)) (Command.whileDo b p).outputBound :=
+  ⟨isFixedPt_whileOpStep b p, fun _ h => outputBound_whileDo_le b p h.le⟩
 
 end QuantumProgram

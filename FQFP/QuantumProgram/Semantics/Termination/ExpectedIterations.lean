@@ -53,7 +53,7 @@ variable {Store Cell : Type*} {H : Qudit} {b : Store → Bool} {p : Command Stor
 theorem whileActiveMass_one_of_guard (p : Command Store Cell H) {s : CQState Store H}
     (hb : b s.store = true) :
     whileActiveMass b p 1 s =
-      (Configuration.mk (some p) s).PostH (fun σ => (Assertion.identity (H := H)).mand b σ) := by
+      (Configuration.mk (some p) s).PostH ((Assertion.identity (H := H)).mand b).toPositive := by
   rw [← expectation_whileActivePre, whileActivePre, Assertion.mand_of_true _ hb, expectation_wp]
   rfl
 
@@ -61,7 +61,7 @@ theorem whileActiveMass_one_of_guard (p : Command Store Cell H) {s : CQState Sto
 theorem whileActiveMass_succ_eq_whileEntryWeight (n : ℕ) :
     whileActiveMass b p (n + 1) = whileEntryWeight b p
       (fun t => (Configuration.mk (some p) t).PostH
-        (fun σ => (Assertion.identity (H := H)).mand b σ)) n := by
+        ((Assertion.identity (H := H)).mand b).toPositive) n := by
   unfold whileActiveMass
   rw [whileEntryWeight_succ_shift]
   exact whileEntryWeight_congr b p (fun _ ht => whileActiveMass_one_of_guard p ht) n
@@ -77,7 +77,7 @@ theorem LoopBodyContraction.whileActiveMass_succ_le {q : ℝ≥0}
 /-- A fixed return ratio for one body invocation gives the same ratio at every iteration. -/
 theorem whileActiveMass_succ_eq_of_return {q : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true →
-      (Configuration.mk (some p) t).PostH (fun σ => (Assertion.identity (H := H)).mand b σ) =
+      (Configuration.mk (some p) t).PostH ((Assertion.identity (H := H)).mand b).toPositive =
         q * t.mass) (n : ℕ) (s : CQState Store H) :
     whileActiveMass b p (n + 1) s = q * whileActiveMass b p n s := by
   rw [whileActiveMass_succ_eq_whileEntryWeight, whileActiveMass, ← whileEntryWeight_const_mul]
@@ -128,7 +128,7 @@ theorem expectedIterations_eq_add_geometric {q : ℝ≥0∞} {s : CQState Store 
 /-- A body returning a fixed fraction of each guarded input gives an exact geometric count. -/
 theorem expectedIterations_eq_of_return {q : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true →
-      (Configuration.mk (some p) t).PostH (fun σ => (Assertion.identity (H := H)).mand b σ) =
+      (Configuration.mk (some p) t).PostH ((Assertion.identity (H := H)).mand b).toPositive =
         q * t.mass) (s : CQState Store H) :
     expectedIterations b p s = whileActiveMass b p 0 s / (1 - q) :=
   expectedIterations_eq_geometric fun n => whileActiveMass_succ_eq_of_return h n s
@@ -136,11 +136,12 @@ theorem expectedIterations_eq_of_return {q : ℝ≥0∞}
 /-- Returning to the guard collects the terminating trace left after counting all exits. -/
 theorem Configuration.PostH_mand_identity_eq_sub (c : Configuration Store Cell H)
     (b : Store → Bool) :
-    c.PostH (fun σ => (Assertion.identity (H := H)).mand b σ) = c.terminatingMass -
-      c.PostH (fun σ => (Assertion.identity (H := H)).mandNot b σ) := by
+    c.PostH ((Assertion.identity (H := H)).mand b).toPositive = c.terminatingMass -
+      c.PostH ((Assertion.identity (H := H)).mandNot b).toPositive := by
   apply ENNReal.eq_sub_of_add_eq' (c.terminatingMass_le.trans_lt ENNReal.coe_lt_top).ne
-  simpa only [Assertion.mand, Assertion.mandNot, Bool.not_eq_true, Assertion.identity,
-    c.PostH_one] using c.PostH_mask_split Assertion.identity (fun σ => b σ = true)
+  simpa only [Assertion.mand, Assertion.mandNot, Bool.not_eq_true, Assertion.toPositive,
+    Assertion.identity, c.PostH_one] using
+    c.PostH_mask_split Assertion.identity (fun σ => b σ = true)
 
 private theorem coe_one_sub_mul (e m : ℝ≥0) :
     ((1 - e : ℝ≥0) : ℝ≥0∞) * m = m - (e : ℝ≥0∞) * m := by
@@ -192,7 +193,7 @@ theorem expectedIterations_eq_of_wp_exit {e : ℝ≥0} (he : e ≤ 1)
       wp p (Assertion.identity.mandNot b) σ = (Assertion.identity.scaled e he) σ)
     (s : CQState Store H) : expectedIterations b p s = whileActiveMass b p 0 s / e := by
   have hret (t : CQState Store H) (hb : b t.store = true) :
-      (Configuration.mk (some p) t).PostH (fun σ => (Assertion.identity (H := H)).mand b σ) =
+      (Configuration.mk (some p) t).PostH ((Assertion.identity (H := H)).mand b).toPositive =
         ((1 - e : ℝ≥0) : ℝ≥0∞) * t.mass := by
     rw [Configuration.PostH_mand_identity_eq_sub, (validTot_mand_identity_iff b p).mp hbody t hb,
       ← expectation_wp p (Assertion.identity.mandNot b), hexit t.store hb,

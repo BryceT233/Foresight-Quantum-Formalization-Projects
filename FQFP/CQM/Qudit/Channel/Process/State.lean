@@ -231,6 +231,22 @@ lemma toState_tensor (ρ : Density H) (σ : Density K) :
   rw [IsUnitary.dagger_hom_eq_inv]
   exact (Superoperator.tensor_prepare ρ.op σ.op).symm
 
+/-- Product preparations in the deterministic process category correspond to product densities. -/
+theorem isProduct_toState_iff (ρ : Density (H ⊗ K)) :
+    JointState.IsProduct (C := CausalQudit) (X := ⟨H⟩) (Y := ⟨K⟩) ρ.toState ↔
+      ∃ (a : Density H) (b : Density K), ρ = a.tensor b := by
+  constructor
+  · rintro ⟨a, b, hab⟩
+    let da := (causalStateEquiv H).symm a
+    let db := (causalStateEquiv K).symm b
+    have ha : da.toState = a := (causalStateEquiv H).apply_symm_apply a
+    have hb : db.toState = b := (causalStateEquiv K).apply_symm_apply b
+    refine ⟨da, db, toState_injective ?_⟩
+    rw [toState_tensor, ha, hb]
+    exact hab
+  · rintro ⟨a, b, rfl⟩
+    exact ⟨a.toState, b.toState, toState_tensor a b⟩
+
 /-- Independent CP preparations give the existing tensor density. -/
 lemma toCPState_tensor (ρ : Density H) (σ : Density K) :
     (ρ.tensor σ).toCPState =

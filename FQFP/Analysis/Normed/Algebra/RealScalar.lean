@@ -27,9 +27,8 @@ structure, and that structure is unique.
 
 Use `open scoped RealScalar` to synthesize the canonical real structure from the rational
 structure and completeness. This opt-in instance has low priority, so an existing real
-structure is preferred. Statements elaborated with the canonical structure use its scalar
-action; when applying them with another real structure, use `Subsingleton.elim` to identify
-the two structures first.
+structure is preferred. State real-time bounds with the ambient real algebra.
+`NormedAlgebra.real_induction` lets their proofs use a construction over rational scalars.
 
 -/
 
@@ -100,3 +99,13 @@ noncomputable instance realNormedAlgebraUnique [CompleteSpace 𝔸] :
     Unique (NormedAlgebra ℝ 𝔸) where
   default := normedAlgebraReal 𝔸
   uniq h := h.ext_real (normedAlgebraReal 𝔸)
+
+/-- To prove a property of a real Banach algebra structure, it suffices to prove it for
+the unique real structure extending each rational Banach algebra structure. -/
+@[elab_as_elim]
+theorem NormedAlgebra.real_induction {A : Type*} [NormedRing A] [CompleteSpace A]
+    (N : NormedAlgebra ℝ A) {motive : NormedAlgebra ℝ A → Prop}
+    (rat : ∀ [NormedAlgebra ℚ A], motive (normedAlgebraReal A)) : motive N := by
+  let := N
+  let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
+  exact NormedAlgebra.ext_real _ N ▸ rat

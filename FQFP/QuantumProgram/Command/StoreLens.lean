@@ -47,8 +47,8 @@ def Command.mapStore (l : StoreLens T S) : Command S Cell H → Command T Cell H
   | .skip => .skip
   | .assign f => .assign fun σ => l.put σ (f (l.get σ))
   | .channel f => .channel (f ∘ l.get)
-  | .unitary r U => .unitary (r ∘ l.get) fun σ => U (l.get σ)
-  | .measure r I upd => .measure (r ∘ l.get) (fun σ => I (l.get σ))
+  | .checkedGlobalUnitary r U => .checkedGlobalUnitary (r ∘ l.get) fun σ => U (l.get σ)
+  | .checkedGlobalMeasure r I upd => .checkedGlobalMeasure (r ∘ l.get) (fun σ => I (l.get σ))
       fun i σ => l.put σ (upd i (l.get σ))
   | .seq p q => (p.mapStore l).seq (q.mapStore l)
   | .ite b p q => .ite (b ∘ l.get) (p.mapStore l) (q.mapStore l)

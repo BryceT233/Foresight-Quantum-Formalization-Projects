@@ -8,6 +8,7 @@ module
 public import FQFP.QuantumProgram.Circuit.StraightLine.Cost
 public import FQFP.QuantumProgram.Semantics.Cost.Bounds
 public import FQFP.QuantumProgram.Semantics.Frame.Register
+public import FQFP.QuantumProgram.Logic.StoreLens
 
 /-!
 # Finite dynamic circuits on ordered registers
@@ -56,6 +57,14 @@ namespace DynamicCircuit
 
 variable {Store Gate : Type*} {n : ℕ} {Measurement : {k : ℕ} → (Fin k ↪ Fin n) → ℕ → Type*}
   {operands : Gate → (k : ℕ) × (Fin k ↪ Fin n)}
+
+/-- Observable native instructions in a circuit execution. -/
+inductive Event (Gate : Type*) {n : ℕ}
+    (Measurement : {k : ℕ} → (Fin k ↪ Fin n) → ℕ → Type*) where
+  /-- The native gate label, including its declared operands. -/
+  | gate (label : Gate)
+  /-- The selected operands and native label of an executed readout. -/
+  | readout {k m : ℕ} (r : Fin k ↪ Fin n) (label : Measurement r m)
 
 /-- Execute a list of native gates in order. -/
 def ofList (gs : List Gate) : DynamicCircuit Store Measurement operands :=
@@ -139,6 +148,104 @@ theorem compile_ofList (gs : List Gate) :
     (ofList gs).compile localGate localMeasure =
       .forList gs (fun g => (gate g).compile localGate localMeasure) :=
   (List.foldr_hom (compile localGate localMeasure) (fun _ _ => rfl)).symm
+
+/-- Gates and readouts use injective placements, and both conditional branches are finite. -/
+theorem lossless_compile (c : DynamicCircuit Store Measurement operands) :
+    Lossless (c.compile localGate localMeasure) := by
+  induction c with
+  | skip => exact Lossless.skip
+  | gate g => exact Lossless.unitary _ (fun _ => (operands g).2.injective)
+  | measure r _ => exact Lossless.measure _ _ (fun _ => r.injective)
+  | seq _ _ hp hq => exact hp.seq hq
+  | ite b _ _ hp hq => exact Lossless.ite b hp hq
+
+/-- Compiled circuits satisfy safe partial correctness for the identity observation. -/
+theorem validSafePar_compile (c : DynamicCircuit Store Measurement operands) :
+    validSafePar Assertion.identity (c.compile localGate localMeasure) Assertion.identity :=
+  (validSafePar_identity_iff _).mpr
+    (c.lossless_compile localGate localMeasure).addressFaultMass_eq_zero
+
+/-- Compile while retaining each executed native event in an accumulator. The accumulator
+can store the event trace itself or fold each event into a resource count. -/
+noncomputable def compileWithAccounting {R : Type*}
+    (record : Event Gate Measurement → R → R) :
+    DynamicCircuit Store Measurement operands → Command (Store × R) (Fin n) (tensorMemory D)
+  | .skip => .skip
+  | .gate g =>
+    (Command.assign fun σ : Store × R => (σ.1, record (.gate g) σ.2)).seq
+      ((.gate g : DynamicCircuit Store Measurement operands).compile localGate localMeasure
+        |>.mapStore StoreLens.fst)
+  | .measure r label =>
+    (Command.assign fun σ : Store × R => (σ.1, record (.readout r label) σ.2)).seq
+      ((.measure r label : DynamicCircuit Store Measurement operands)
+        |>.compile localGate localMeasure
+        |>.mapStore StoreLens.fst)
+  | .seq p q => .seq (compileWithAccounting record p) (compileWithAccounting record q)
+  | .ite b p q =>
+    .ite (b ∘ Prod.fst) (compileWithAccounting record p) (compileWithAccounting record q)
+
+/-- Accounting preserves the weakest precondition of every effect on the original store. -/
+theorem wp_compileWithAccounting {R : Type*} (record : Event Gate Measurement → R → R)
+    (c : DynamicCircuit Store Measurement operands) (B : Assertion Store (tensorMemory D)) :
+    wp (c.compileWithAccounting localGate localMeasure record) (B ∘ Prod.fst) =
+      wp (c.compile localGate localMeasure) B ∘ Prod.fst := by
+  induction c generalizing B with
+  | skip => simp only [compileWithAccounting, compile, wp_skip]
+  | gate | measure =>
+    simp only [compileWithAccounting, wp_seq, wp_assign, wp_mapStore_fst]
+    rfl
+  | seq p q hp hq => simp only [compileWithAccounting, compile, wp_seq, hp, hq]
+  | ite b p q hp hq =>
+    funext σ
+    simp only [compileWithAccounting, compile, wp_ite, hp, hq, Function.comp_apply]
+
+/-- A gate list records its native labels exactly once in execution order. This applies to
+arbitrary effects that can inspect the resulting accumulator. -/
+theorem wp_compileWithAccounting_ofList {R : Type*} (record : Event Gate Measurement → R → R)
+    (gs : List Gate) (B : Assertion (Store × R) (tensorMemory D)) (σ : Store) (r : R) :
+    wp ((ofList gs).compileWithAccounting localGate localMeasure record) B (σ, r) =
+      wp ((ofList gs).compile localGate localMeasure)
+        (fun τ => B (τ, gs.foldl (fun acc g => record (.gate g) acc) r)) σ := by
+  induction gs generalizing r with
+  | nil =>
+    simp only [ofList, List.foldr_nil, compileWithAccounting, compile, wp_skip, List.foldl_nil]
+  | cons g gs ih =>
+    simp only [ofList, List.foldr_cons, compileWithAccounting, compile, wp_seq, wp_assign,
+      Function.comp_apply, List.foldl_cons]
+    rw [Command.unitaryOnRegister, Command.unitaryOnEmbedding, Command.unitaryOn, Command.mapStore,
+      wp_unitary, wp_unitary]
+    simp only [Assertion.unitaryPre, Function.comp_apply, dite_eq_left (operands g).2.injective]
+    exact congrArg (channelEffect _) (ih _)
+
+/-- Realized resource cost of a native event, before its label is interpreted as an operator. -/
+def Event.cost (price : Gate → ℕ)
+    (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ) :
+    Event Gate Measurement → ℕ
+  | .gate g => price g
+  | .readout r label => readout r label
+
+/-- Compile a circuit with a counter for its realized native resource cost. -/
+noncomputable def compileWithCost (price : Gate → ℕ)
+    (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ)
+    (c : DynamicCircuit Store Measurement operands) :
+    Command (Store × ℕ) (Fin n) (tensorMemory D) :=
+  c.compileWithAccounting localGate localMeasure
+    (fun event cost => cost + event.cost price readout)
+
+/-- On a straight-line circuit the compiled counter increases by the exact static gate cost. -/
+theorem wp_compileWithCost_ofList (price : Gate → ℕ)
+    (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ)
+    (gs : List Gate) (B : Assertion (Store × ℕ) (tensorMemory D)) (σ : Store) (cost : ℕ) :
+    wp ((ofList gs).compileWithCost localGate localMeasure price readout) B (σ, cost) =
+      wp ((ofList gs).compile localGate localMeasure)
+        (fun τ => B (τ, cost + StraightLine.weightedCost price gs)) σ := by
+  rw [compileWithCost, wp_compileWithAccounting_ofList]
+  have h (initial : ℕ) : gs.foldl (fun acc g => acc + price g) initial =
+      initial + StraightLine.weightedCost price gs := by
+    induction gs generalizing initial with
+    | nil => simp [StraightLine.weightedCost]
+    | cons g gs ih => simp only [List.foldl_cons, StraightLine.weightedCost_cons, ih, add_assoc]
+  simp only [Event.cost, h]
 
 /-- A circuit's static resource budget bounds the expected cost per unit of input trace when
 its instruction and readout prices cover the corresponding compiled primitives. -/

@@ -96,8 +96,8 @@ theorem Configuration.terminalWeightAt_sum (c : Configuration Store Cell H) (n :
 /-- Terminal history expectations distribute over finite subprobability combinations. -/
 theorem Configuration.PostH_convex (c : Configuration Store Cell H) (w : ι → ℝ≥0)
     (hw : ∑ i, w i ≤ 1) (A : ι → Assertion Store H) :
-    c.PostH (fun σ => Assertion.convex w hw A σ) =
-      ∑ i, (w i : ℝ≥0∞) * c.PostH (fun σ => A i σ) := by
+    c.PostH (Assertion.convex w hw A).toPositive =
+      ∑ i, (w i : ℝ≥0∞) * c.PostH (A i).toPositive := by
   rw [← c.terminalWeight_expectation (Assertion.convex w hw A).isPositive]
   simp_rw [CQState.ofReal_expectation_convex, c.terminalWeight_finsetSum,
     c.terminalWeight_const_mul, c.terminalWeight_expectation ((A _).isPositive)]
@@ -118,7 +118,7 @@ theorem validPar_convex (w : ι → ℝ≥0) (hw : ∑ i, w i ≤ 1) {A B : ι �
   rw [s.ofReal_expectation_convex, Configuration.PostH_convex]
   let c := Configuration.mk (some P) s
   have hi (i : ι) : (w i : ℝ≥0∞) * ENNReal.ofReal (s.expectation (A i s.store)) ≤
-      (w i : ℝ≥0∞) * (c.PostH (fun σ => B i σ) + c.nonterminatingMass) :=
+      (w i : ℝ≥0∞) * (c.PostH (B i).toPositive + c.nonterminatingMass) :=
     mul_le_mul le_rfl (h i s) bot_le bot_le
   apply (sum_le_sum fun i _ => hi i).trans
   simp only [mul_add, sum_add_distrib]

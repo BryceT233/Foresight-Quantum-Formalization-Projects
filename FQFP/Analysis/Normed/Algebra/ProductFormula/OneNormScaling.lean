@@ -100,12 +100,13 @@ private lemma norm_iteratedDeriv_eval_sub_exp_le [NormedAlgebra ℚ 𝔸] [Compl
 two-term bound (prelim.tex:186–187), valid for `0 ≤ u ≤ 1`, `0 ≤ t`. -/
 lemma norm_iteratedDeriv_F_le
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    (hCoeff : P.CoeffAbsLeOne)
     (H : Fin Γ → 𝔸) (p : ℕ) (u t : ℝ) (ht : 0 ≤ t) (hu0 : 0 ≤ u) (hu1 : u ≤ 1) :
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s - exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖ ≤
       ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)
         + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * ∑ γ : Fin Γ, ‖H γ‖) :=
   norm_iteratedDeriv_eval_sub_exp_le P H (p + 1) (u * t)
-    (P.eval_iteratedDeriv_norm_le H p u t ht hu0 hu1)
+    (P.eval_iteratedDeriv_norm_le hCoeff H p u t ht hu0 hu1)
     (norm_iteratedDeriv_exp_sum_le_of_nonneg H p u t ht hu0 hu1)
 
 /-- If the first `p` iterated derivatives of `F` vanish at `0` and `F⁽ᵖ⁺¹⁾` is bounded by `D`
@@ -248,19 +249,20 @@ private theorem norm_eval_sub_exp_le_of_deriv_bound [NormedAlgebra ℚ 𝔸] [Co
 /-- `eq:trotter_error_one_norm_scaling_bound`: the explicit pointwise Trotter-error bound,
 valid for all `t ≥ 0`. -/
 theorem trotter_error_bound_one_norm_scaling
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
-    (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) :
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) :
     ∀ t : ℝ, 0 ≤ t →
       ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖ ≤
         t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
           (((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
               Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) +
             (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) * Real.exp (t * ∑ γ : Fin Γ, ‖H γ‖)) := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   intro t ht
   exact norm_eval_sub_exp_le_of_deriv_bound P H p h_order t ht fun u hu =>
-    norm_iteratedDeriv_F_le P H p u t ht hu.1 hu.2
+    norm_iteratedDeriv_F_le P hCoeff H p u t ht hu.1 hu.2
 
-private theorem isBigO_eval_sub_exp_scaled_pow [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+private theorem isBigO_eval_sub_exp_scaled_pow [NormedSpace ℝ 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) :
     (fun t : ℝ => ‖P.eval H t - exp (t • ∑ γ, H γ)‖) =O[𝓝 (0 : ℝ)]
       (fun t : ℝ => ((∑ γ, ‖H γ‖) * t) ^ (p + 1)) := by
@@ -275,7 +277,7 @@ private theorem isBigO_eval_sub_exp_scaled_pow [NormedAlgebra ℚ 𝔸] [Complet
 /-- `lem:trotter_error_one_norm_scaling` (general branch): for a `p`-th order product
 formula, `‖𝒮(t) − e^{tH}‖ = 𝒪((Σ_γ ‖H_γ‖ t)^{p+1} e^{tΥ Σ_γ ‖H_γ‖})` as `t → 0`. -/
 theorem trotter_error_one_norm_scaling
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+    [NormedSpace ℝ 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) :
     (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[𝓝 (0 : ℝ)]
       (fun t : ℝ ↦ ((∑ γ : Fin Γ, ‖H γ‖) * t) ^ (p + 1) *
@@ -293,7 +295,7 @@ end
 lemma norm_factor_le_skew
     [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (i : Fin Υ × Fin Γ) (q : ℕ) (u t : ℝ) :
     ‖(P.generator H i) ^ q *
         exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
@@ -303,7 +305,7 @@ lemma norm_factor_le_skew
     star_smul_of_skew (h_skew (P.perm i.1 i.2))
   have hnorm_exp : ‖exp ((u * t) • (P.generator H i))‖ = 1 :=
     norm_exp_smul_of_skewAdjoint hA_skew (u * t)
-  have hA_le := P.norm_generator_le H i
+  have hA_le := P.norm_generator_le hCoeff H i
   have harg : (u * t * P.coeff i) • H (P.perm i.1 i.2) =
       (u * t) • (P.generator H i) := by
     rw [mul_smul, ProductFormulaData.generator]
@@ -325,7 +327,7 @@ per-factor norms, in the anti-Hermitian case (no exponential factor). -/
 lemma norm_derivProd_le_skew
     [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (q : Fin Υ × Fin Γ → ℕ) (u t : ℝ) :
     ‖P.derivProd H q (u * t)‖ ≤
       ∏ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖ ^ q i := by
@@ -338,7 +340,7 @@ lemma norm_derivProd_le_skew
     ‖P.derivProd H q (u * t)‖ = ‖((evalIndexList Υ Γ).map g).prod‖ := by rw [hflat]
     _ ≤ ∏ i : Fin Υ × Fin Γ, ‖g i‖ := ProductFormulaData.norm_evalIndexList_prod_le g
     _ ≤ ∏ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖ ^ q i := Finset.prod_le_prod₀
-      (fun i _ => norm_nonneg _) (fun i _ => norm_factor_le_skew P H h_skew i (q i) u t)
+      (fun i _ => norm_nonneg _) (fun i _ => norm_factor_le_skew P hCoeff H h_skew i (q i) u t)
 
 section
 
@@ -349,7 +351,7 @@ anti-Hermitian case. -/
 lemma eval_iteratedDeriv_norm_le_skew
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (p : ℕ) (u t : ℝ) :
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t)‖ ≤
       ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) := by
@@ -375,7 +377,7 @@ lemma eval_iteratedDeriv_norm_le_skew
               (∏ i : Fin Υ × Fin Γ, B i ^ q i) := by
             apply Finset.sum_le_sum
             intro q hq
-            exact mul_le_mul_of_nonneg_left (norm_derivProd_le_skew P H h_skew q u t)
+            exact mul_le_mul_of_nonneg_left (norm_derivProd_le_skew P hCoeff H h_skew q u t)
               (Nat.cast_nonneg _)
     _ = ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) := by
         rw [← Finset.sum_pow_eq_sum_piAntidiag
@@ -405,36 +407,37 @@ anti-Hermitian case, for all `u`, `t`. -/
 lemma norm_iteratedDeriv_F_le_skew
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (p : ℕ) (u t : ℝ) :
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s - exp (s • ∑ γ : Fin Γ, H γ)) (u * t)‖ ≤
       ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) + (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) :=
   norm_iteratedDeriv_eval_sub_exp_le P H (p + 1) (u * t)
-    (eval_iteratedDeriv_norm_le_skew P H h_skew p u t)
+    (eval_iteratedDeriv_norm_le_skew P hCoeff H h_skew p u t)
     (norm_iteratedDeriv_exp_sum_le_skew H p (sum_skewAdjoint H h_skew) (u * t))
 
 /-- `eq:trotter_error_one_norm_scaling_bound` in the anti-Hermitian case: the explicit pointwise
 bound, valid for all `t ≥ 0`. -/
 theorem trotter_error_bound_one_norm_scaling_of_skew_adjoint
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (p : ℕ) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (h_order : P.IsOrderOf p H) :
     ∀ t : ℝ, 0 ≤ t →
       ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖ ≤
         t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
           (((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) +
             (∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1)) := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   intro t ht
   exact norm_eval_sub_exp_le_of_deriv_bound P H p h_order t ht fun u _ =>
-    norm_iteratedDeriv_F_le_skew P H h_skew p u t
+    norm_iteratedDeriv_F_le_skew P hCoeff H h_skew p u t
 
 /-- `lem:trotter_error_one_norm_scaling` (anti-Hermitian branch): the exponential
 factor drops out when the `H_γ` are anti-Hermitian. -/
 theorem trotter_error_one_norm_scaling_of_skew_adjoint
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (p : ℕ) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (h_order : P.IsOrderOf p H) :
     (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[𝓝 (0 : ℝ)]
       (fun t : ℝ ↦ ((∑ γ : Fin Γ, ‖H γ‖) * t) ^ (p + 1)) := by
@@ -448,7 +451,8 @@ theorem trotter_error_one_norm_scaling_of_skew_adjoint
     have hS : 0 ≤ S := Finset.sum_nonneg fun γ _ => norm_nonneg (H γ)
     rw [Real.norm_of_nonneg (norm_nonneg (F t)),
       Real.norm_of_nonneg (show 0 ≤ g t from pow_nonneg (mul_nonneg hS ht) _)]
-    have hbound := trotter_error_bound_one_norm_scaling_of_skew_adjoint P H p h_skew h_order t ht
+    have hbound :=
+      trotter_error_bound_one_norm_scaling_of_skew_adjoint P hCoeff H p h_skew h_order t ht
     refine hbound.trans_eq ?_
     simp only [C, g, S, mul_pow]
     ring
@@ -480,12 +484,13 @@ lemma exp_smul_eq_pow_of_div [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
 /-- For anti-Hermitian summands, the error after `r > 0` equal steps is at most
 `r` times the single-step error. No order condition or restriction on `t` is needed. -/
 lemma norm_eval_pow_sub_exp_le_of_skewAdjoint
-    [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
     (H : Fin Γ → 𝔸) (h_skew : ∀ γ, star (H γ) = -(H γ)) (t : ℝ)
     {r : ℕ} (hr : 0 < r) :
     ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ, H γ)‖ ≤
       (r : ℝ) * ‖P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • ∑ γ, H γ)‖ := by
+  let : NormedAlgebra ℚ 𝔸 := .restrictScalars ℚ ℝ 𝔸
   rw [exp_smul_eq_pow_of_div (∑ γ, H γ) t hr]
   exact norm_pow_sub_pow_le_of_norm_le_one _ _ r
     (P.norm_eval_eq_one_of_skewAdjoint H h_skew _).le
@@ -507,9 +512,9 @@ is `O(r^{-p})` as `r → ∞`. This is the fixed-parameter version of
 `cor:trotter_number_one_norm_scaling`; the implicit constant may depend on `H` and `t`.
 The usual step-count consequence as `ε → 0` additionally requires `p > 0`. -/
 theorem trotter_number_one_norm_scaling
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
     [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (p : ℕ) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
     (h_order : P.IsOrderOf p H) (t : ℝ) (ht : 0 ≤ t) :
     (fun r : ℕ => ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[Filter.atTop]
       (fun r : ℕ => ((r : ℝ) ^ p)⁻¹) := by
@@ -518,7 +523,8 @@ theorem trotter_number_one_norm_scaling
   have hSnorm : 0 ≤ Snorm := Finset.sum_nonneg (fun γ _ => norm_nonneg _)
   have hO : (fun s : ℝ => ‖P.eval H s - exp (s • S)‖) =O[𝓝 (0 : ℝ)]
       (fun s : ℝ => (Snorm * s) ^ (p + 1)) := by
-    simpa [S, Snorm] using trotter_error_one_norm_scaling_of_skew_adjoint P H p h_skew h_order
+    simpa [S, Snorm] using
+      trotter_error_one_norm_scaling_of_skew_adjoint P hCoeff H p h_skew h_order
   have htend : Filter.Tendsto (fun r : ℕ => t / (r : ℝ)) Filter.atTop (𝓝 (0 : ℝ)) :=
     tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop
   have hO' : (fun r : ℕ => ‖P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • S)‖) =O[Filter.atTop]

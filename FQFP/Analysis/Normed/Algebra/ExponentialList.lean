@@ -28,7 +28,32 @@ open NormedSpace
 
 namespace FQFP
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
+/-- Evaluate an ordered list of generators at a common time. -/
+def expListProduct {A : Type*} [NormedRing A] [NormedSpace ℝ A]
+    (l : List A) (t : ℝ) : A :=
+  (l.map fun a ↦ exp (t • a)).prod
+
+/-- Scaling all the generators is equivalent to scaling the common time. -/
+theorem expListProduct_map_smul {A : Type*} [NormedRing A] [NormedSpace ℝ A]
+    (l : List A) (c t : ℝ) :
+    expListProduct (l.map (c • ·)) t = expListProduct l (c * t) := by
+  simp only [expListProduct, List.map_map, Function.comp_def, smul_smul, mul_comm t c]
+
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]
+
+/-- The norm of the ordered product is bounded in terms of its actual generators. -/
+theorem norm_expListProduct_le [NormedSpace ℝ A] [NormOneClass A] (l : List A) (t : ℝ) :
+    ‖expListProduct l t‖ ≤ Real.exp (‖t‖ * (l.map norm).sum) := by
+  induction l with
+  | nil => simp [expListProduct]
+  | cons a l ih =>
+    simp only [expListProduct, List.map_cons, List.prod_cons, List.sum_cons] at ih ⊢
+    rw [mul_add, Real.exp_add]
+    exact (norm_mul_le _ _).trans (mul_le_mul
+      ((norm_exp_le (t • a)).trans_eq (congrArg Real.exp (norm_smul t a))) ih
+      (norm_nonneg _) (Real.exp_pos _).le)
+
+variable [CompleteSpace A]
 
 /-- Negating the arguments and reversing their order gives a right inverse. -/
 lemma prod_exp_mul_reverse_neg_eq_one (l : List A) :

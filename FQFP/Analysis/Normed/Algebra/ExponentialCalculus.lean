@@ -48,14 +48,15 @@ section
 open scoped RealScalar
 
 /-- Exponentials of real multiples of one generator form an additive one-parameter group. -/
-lemma exp_smul_mul_exp_smul {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]
+lemma exp_smul_mul_exp_smul {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
     [CompleteSpace A] (G : A) (x y : ℝ) :
     exp (x • G) * exp (y • G) = exp ((x + y) • G) := by
+  let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
   rw [← exp_add_of_commute (((Commute.refl G).smul_left x).smul_right y), ← add_smul]
 
 /-- The `q`-th iterated derivative of `u ↦ exp (u • A)` is `u ↦ A^q * exp (u • A)`. -/
 theorem iteratedDeriv_exp_smul_const {𝔸 : Type*} [NormedRing 𝔸]
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] (A : 𝔸) (q : ℕ) :
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] (A : 𝔸) (q : ℕ) :
     iteratedDeriv q (fun u : ℝ => exp (u • A)) = fun u : ℝ => A ^ q * exp (u • A) := by
   induction q with
   | zero =>
@@ -68,14 +69,14 @@ theorem iteratedDeriv_exp_smul_const {𝔸 : Type*} [NormedRing 𝔸]
 
 /-- `u ↦ exp (u • A)` is `C^m` at every point. -/
 lemma contDiffAt_exp_smul_const {𝔸 : Type*} [NormedRing 𝔸]
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] (A : 𝔸) (m : ℕ) (t : ℝ) :
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] (A : 𝔸) (m : ℕ) (t : ℝ) :
     ContDiffAt ℝ m (fun u : ℝ => exp (u • A)) t :=
   (NormedSpace.exp_analytic (t • A)).contDiffAt.comp t
     (ContDiffAt.smul (f := fun u : ℝ => u) (g := fun _ : ℝ => A) contDiffAt_id contDiffAt_const)
 
 /-- `u ↦ exp (u • A)` is smooth. -/
 lemma contDiff_exp_smul_const {𝔸 : Type*} [NormedRing 𝔸]
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] (A : 𝔸) :
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] (A : 𝔸) :
     ContDiff ℝ ∞ (fun t : ℝ => exp (t • A)) := by
   rw [contDiff_iff_contDiffAt]
   intro t

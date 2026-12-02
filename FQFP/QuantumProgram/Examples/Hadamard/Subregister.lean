@@ -89,7 +89,7 @@ variable [NeZero n] (c : CounterLens Store)
 /-- Apply one Hadamard to the selected site indexed by the current counter. -/
 def hadamardBodyOn : Command Store (Fin (m + 1)) (tensorPower Qubit m) :=
   let site := fun σ => r (Fin.ofNat n (c.get σ))
-  .unitary (fun σ (_ : Fin 1) => site σ)
+  .checkedGlobalUnitary (fun σ (_ : Fin 1) => site σ)
     (fun σ _ => .liftGate (siteOp Qubit m (site σ)) Qubit.H)
 
 /-- Traverse the selected register in its given order, starting at counter zero. -/

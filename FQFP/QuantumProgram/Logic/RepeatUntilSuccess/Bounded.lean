@@ -130,8 +130,8 @@ variable (W : UnitaryProgram Memory) (V : Qubit ⟶ Qubit) [IsUnitary V] {α β 
 /-- Reset the ancilla, execute the heralded block and measure the ancilla into the flag. -/
 def attempt : Command Store (Fin 2) Memory :=
   .seq (.channel fun _ => reset)
-    (.seq (.unitary (fun _ => id) (fun _ _ => W))
-      (.measure (fun _ (_ : Fin 1) => 0) (fun _ _ => measurement) record))
+    (.seq (.checkedGlobalUnitary (fun _ => id) (fun _ _ => W))
+      (.checkedGlobalMeasure (fun _ (_ : Fin 1) => 0) (fun _ _ => measurement) record))
 
 /-- Use a constant cap for a fixed budget, or `id` to read the budget from the input store. -/
 def program (cap : ℕ → ℕ) : Command Store (Fin 2) Memory :=
@@ -362,17 +362,17 @@ theorem outcomeProbabilities (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) 
     let c := Configuration.mk (some (program W cap)) (inputState σ ρ ψ)
     let N := cap σ.bound
     let I : Assertion Store Memory := Assertion.identity
-    c.PostH (fun τ => I.mask (fun s => s.retry = false) τ) =
+    c.PostH (I.mask (fun s => s.retry = false)).toPositive =
         ENNReal.ofReal (1 - (‖β‖ ^ 2) ^ N) ∧
-      c.PostH (fun τ => I.mask (fun s => s.retry = true ∧ s.attempts = cap s.bound) τ) =
+      c.PostH (I.mask (fun s => s.retry = true ∧ s.attempts = cap s.bound)).toPositive =
         ENNReal.ofReal ((‖β‖ ^ 2) ^ N) := by
   let c := Configuration.mk (some (program W cap)) (inputState σ ρ ψ)
   let N := cap σ.bound
   let I : Assertion Store Memory := Assertion.identity
   let won := fun s : Store => s.retry = false
   let spent := fun s : Store => s.retry = true ∧ s.attempts = cap s.bound
-  let S := c.PostH (fun τ => I.mask won τ)
-  let F := c.PostH (fun τ => I.mask spent τ)
+  let S := c.PostH (I.mask won).toPositive
+  let F := c.PostH (I.mask spent).toPositive
   let a := ENNReal.ofReal (successFloor hB.retryProb N).val
   let b := ENNReal.ofReal (failureWeight hB.retryProb N).val
   change S = a ∧ F = b
@@ -387,12 +387,12 @@ theorem outcomeProbabilities (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) 
       (validTot_conseq le_rfl (boundedRusFailureDeriv hB cap ψ).sound ?_ (inputState σ ρ ψ))
     exact Assertion.mask_mono (fun τ => (pre ψ τ).2.2) (fun _ h => h)
   have hsum : S + F ≤ 1 := by
-    have hf : F ≤ c.PostH (fun τ => I.mask (fun s => ¬ won s) τ) := by
+    have hf : F ≤ c.PostH (I.mask (fun s => ¬ won s)).toPositive := by
       apply c.PostH_mono
       exact Assertion.mask_mono (A := I) le_rfl (fun τ (h : spent τ) => by simp [won, h.1])
     refine (add_le_add le_rfl hf).trans ?_
-    rw [show S = c.PostH (fun τ => I.mask won τ) by rfl, c.PostH_mask_split]
-    apply (c.PostH_le_mass (fun τ => (I τ).2.2)).trans_eq
+    rw [show S = c.PostH (I.mask won).toPositive by rfl, c.PostH_mask_split]
+    apply (c.PostH_le_mass I).trans_eq
     suffices (inputState σ ρ ψ).mass = 1 by exact_mod_cast this
     apply NNReal.eq
     change (ρ.tensor (Density.pure ψ)).op.trace.re = 1

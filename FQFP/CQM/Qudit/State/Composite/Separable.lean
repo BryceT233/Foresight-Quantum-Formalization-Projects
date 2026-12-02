@@ -40,6 +40,7 @@ either marginal, extending `MState.pure_separable_iff_traceLeft_pure` to both fa
 ## Main definitions and results
 
 * `Qudit.Density.IsSeparable`: membership in the convex hull of product densities.
+* `Qudit.Density.IsEntangled`: failure of separability.
 * `Qudit.Density.isSeparable_iff_exists_mixture`: separability as a finite mixture of products.
 * `Qudit.Density.isSeparable_iff_exists_pure_ensemble`: separability as an ensemble of pure
   products.
@@ -60,6 +61,9 @@ variable {H K : Qudit}
 /-- A mixed state is separable if it is a finite convex combination of product states. -/
 def IsSeparable (ρ : Density (H ⊗ K)) : Prop :=
   ρ.op ∈ convexHull ℝ (Set.range fun p : Density H × Density K => (p.1.tensor p.2).op)
+
+/-- A bipartite density operator is entangled if it is not separable. -/
+def IsEntangled (ρ : Density (H ⊗ K)) : Prop := ¬ ρ.IsSeparable
 
 /-- Every product density state is separable. -/
 lemma isSeparable_tensor (ρ : Density H) (σ : Density K) : (ρ.tensor σ).IsSeparable :=
@@ -177,6 +181,11 @@ lemma isSeparable_pure_iff (ψ : UnitState (H ⊗ K)) :
   · rintro ⟨v, u, rfl⟩
     rw [← tensor_pure]
     exact isSeparable_tensor _ _
+
+/-- A pure density operator is entangled exactly when its vector is not a product. -/
+theorem isEntangled_pure_iff (ψ : UnitState (H ⊗ K)) :
+    (pure ψ).IsEntangled ↔ ¬ ψ.IsProduct := by
+  rw [IsEntangled, isSeparable_pure_iff]
 
 /-- A pure bipartite state is separable exactly when its left marginal is pure. -/
 lemma isSeparable_pure_iff_isPure_partialTraceRight (ψ : UnitState (H ⊗ K)) :

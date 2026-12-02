@@ -61,17 +61,17 @@ private theorem Layer.hamiltonian_add_other (L : Layer) (h : Fin (e + 1) → ℝ
   · rfl
   · exact add_comm ..
 
-/-- Nested-commutator error of a fused physical circuit at either sign of time. -/
-theorem strangCircuit_error_le_commutators (L : Layer) (h : Fin (e + 1) → ℝ)
+/-- Nested-commutator error of a structured fused plan at either sign of time. -/
+theorem strangPlan_error_le_commutators (L : Layer) (h : Fin (e + 1) → ℝ)
     (J : Fin e → ℝ) (t : ℝ) {r : ℕ} (hr : 0 < r) :
     let A := L.hamiltonian h J
     let B := L.other.hamiltonian h J
-    ‖(program (strangCircuit L h J t r)).toOperator -
+    ‖(strangPlan L t r).toOperator h J -
       exp (phase t • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤
       |t| ^ 3 * (‖⁅B, ⁅B, A⁆⁆‖ / 12 + ‖⁅A, ⁅A, B⁆⁆‖ / 24) / (r : ℝ) ^ 2 := by
   dsimp only
   rcases subsingleton_or_nontrivial (tensorPower Qubit e).state with hS | hS
-  · rw [Subsingleton.elim (program _).toOperator (exp _), sub_self, norm_zero]
+  · rw [Subsingleton.elim ((strangPlan L t r).toOperator h J) (exp _), sub_self, norm_zero]
     positivity
   let A := L.hamiltonian h J
   let B := L.other.hamiltonian h J
@@ -87,7 +87,7 @@ theorem strangCircuit_error_le_commutators (L : Layer) (h : Fin (e + 1) → ℝ)
   rw [← smul_add, L.hamiltonian_add_other] at bd
   simp only [scale, smul_lie, lie_smul, norm_smul, norm_mul, norm_neg, Complex.norm_I,
     Complex.norm_real, Real.norm_eq_abs, one_mul] at bd
-  rw [toOperator_strangCircuit]
+  rw [toOperator_strangPlan]
   unfold strangStep Layer.evolution
   rw [show t / (r : ℝ) = t * (1 / r) by ring,
     show t * (1 / (r : ℝ)) / 2 = t * (1 / r / 2) by ring]
@@ -127,18 +127,38 @@ private theorem nested_layer_le (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e
 def strangConstant (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) : ℝ :=
   4 * L.other.weight h J * couplingBound h J / 12 + 4 * L.weight h J * couplingBound h J / 24
 
-/-- Coefficient-only operator error for the actual fused native instruction list. -/
-theorem strangCircuit_error_le (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ)
+/-- Coefficient-only operator error, proved without expanding the structured plan. -/
+theorem strangPlan_error_le (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ)
     (t : ℝ) {r : ℕ} (hr : 0 < r) :
-    ‖(program (strangCircuit L h J t r)).toOperator -
+    ‖(strangPlan L t r).toOperator h J -
       exp (phase t • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤
       |t| ^ 3 * strangConstant L h J / (r : ℝ) ^ 2 := by
-  apply (strangCircuit_error_le_commutators L h J t hr).trans
+  apply (strangPlan_error_le_commutators L h J t hr).trans
   unfold strangConstant
   have hL : L.other.other = L := by cases L <;> rfl
   gcongr
   · simpa only [hL] using nested_layer_le L.other h J
   · exact nested_layer_le L h J
+
+/-- Nested-commutator error of the emitted native circuit at either sign of time. -/
+theorem strangCircuit_error_le_commutators (L : Layer) (h : Fin (e + 1) → ℝ)
+    (J : Fin e → ℝ) (t : ℝ) {r : ℕ} (hr : 0 < r) :
+    let A := L.hamiltonian h J
+    let B := L.other.hamiltonian h J
+    ‖(program (strangCircuit L h J t r)).toOperator -
+      exp (phase t • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤
+      |t| ^ 3 * (‖⁅B, ⁅B, A⁆⁆‖ / 12 + ‖⁅A, ⁅A, B⁆⁆‖ / 24) / (r : ℝ) ^ 2 := by
+  rw [← emit_strangPlan, LayerCircuit.toOperator_emit]
+  exact strangPlan_error_le_commutators L h J t hr
+
+/-- Coefficient-only operator error for the emitted fused native instruction list. -/
+theorem strangCircuit_error_le (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ)
+    (t : ℝ) {r : ℕ} (hr : 0 < r) :
+    ‖(program (strangCircuit L h J t r)).toOperator -
+      exp (phase t • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤
+      |t| ^ 3 * strangConstant L h J / (r : ℝ) ^ 2 := by
+  rw [← emit_strangPlan, LayerCircuit.toOperator_emit]
+  exact strangPlan_error_le L h J t hr
 
 end
 

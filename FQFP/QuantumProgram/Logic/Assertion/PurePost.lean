@@ -43,12 +43,12 @@ variable [DecidableEq Store] (c : Configuration Store Cell H)
 /-- An effect collects all terminating trace exactly when its complement has zero expectation
 at every final classical store. -/
 theorem PostH_eq_terminatingMass_iff (A : Assertion Store H) :
-    c.PostH (fun σ => A σ) = c.terminatingMass ↔
+    c.PostH A.toPositive = c.terminatingMass ↔
       ∀ σ, (c.terminalState σ).expectation (A.compl σ) = 0 := by
   have h := c.PostH_add_PostH_compl A
   have hfin := (c.terminatingMass_le.trans_lt ENNReal.coe_lt_top).ne
-  have hz : c.PostH (fun σ => A σ) = c.terminatingMass ↔
-      c.PostH (fun σ => A.compl σ) = 0 := by
+  have hz : c.PostH A.toPositive = c.terminatingMass ↔
+      c.PostH A.compl.toPositive = 0 := by
     constructor
     · intro he
       rw [he] at h
@@ -63,7 +63,8 @@ theorem PostH_eq_terminatingMass_iff (A : Assertion Store H) :
 /-- A sharp postcondition of full terminating expectation fixes the quantum output separately
 at every classical store, including stores reached with zero trace. -/
 theorem terminalOp_eq_trace_smul_pure (v : Store → UnitState H)
-    (h : c.PostH (fun σ => Assertion.pure (v σ) σ) = c.terminatingMass) (σ : Store) :
+    (h : c.PostH (Assertion.toPositive (fun σ => Assertion.pure (v σ) σ)) = c.terminatingMass)
+    (σ : Store) :
     c.terminalOp σ = (c.terminalOp σ).trace • (Density.pure (v σ)).op := by
   have hX := c.isPositive_terminalOp σ
   by_cases ht : (c.terminalOp σ).trace = 0
@@ -95,7 +96,7 @@ theorem terminalOp_eq_trace_smul_pure (v : Store → UnitState H)
 /-- Testing a pure projector collects all terminal trace exactly when every output is its
 trace times that projector. -/
 theorem PostH_pure_eq_terminatingMass_iff (v : Store → UnitState H) :
-    c.PostH (fun σ => Assertion.pure (v σ) σ) = c.terminatingMass ↔
+    c.PostH (Assertion.toPositive (fun σ => Assertion.pure (v σ) σ)) = c.terminatingMass ↔
       ∀ σ, c.terminalOp σ = (c.terminalOp σ).trace • (Density.pure (v σ)).op := by
   refine ⟨c.terminalOp_eq_trace_smul_pure v, fun h => ?_⟩
   apply (c.PostH_eq_terminatingMass_iff _).mpr
@@ -108,8 +109,8 @@ omit [DecidableEq Store] in
 /-- With positive terminating trace, two sharp postconditions of full expectation describe the
 same pure density. The input may be mixed and some of its trace may diverge. -/
 theorem pure_post_unique (hm : c.terminatingMass ≠ 0) {u v : UnitState H}
-    (hu : c.PostH (fun σ => Assertion.pure u σ) = c.terminatingMass)
-    (hv : c.PostH (fun σ => Assertion.pure v σ) = c.terminatingMass) :
+    (hu : c.PostH (Assertion.pure u).toPositive = c.terminatingMass)
+    (hv : c.PostH (Assertion.pure v).toPositive = c.terminatingMass) :
     Density.pure u = Density.pure v := by
   classical
   obtain ⟨σ, hσ⟩ : ∃ σ, (c.terminalOp σ).trace ≠ 0 := by
@@ -136,9 +137,9 @@ theorem validTot_pure_post_unique (σ : Store) {p : Command Store Cell H} {w u v
     change ENNReal.ofReal (((Density.pure w).op * (Density.pure w).op).trace.re) = 1
     simp
   have full (u : UnitState H) (h : validTot (Assertion.pure w) p (Assertion.pure u)) :
-      1 ≤ c.PostH (fun τ => Assertion.pure u τ) := hw ▸ h s
-  have upper (u : UnitState H) : c.PostH (fun τ => Assertion.pure u τ) ≤ c.terminatingMass :=
-    c.PostH_le_terminatingMass fun τ => (Assertion.pure u τ).2.2
+      1 ≤ c.PostH (Assertion.pure u).toPositive := hw ▸ h s
+  have upper (u : UnitState H) : c.PostH (Assertion.pure u).toPositive ≤ c.terminatingMass :=
+    c.PostH_le_terminatingMass (Assertion.pure u)
   have hc := c.terminatingMass_le.trans_eq hm
   exact c.pure_post_unique (ne_of_gt (zero_lt_one.trans_le ((full u hu).trans (upper u))))
     (le_antisymm (upper u) (hc.trans (full u hu))) (le_antisymm (upper v) (hc.trans (full v hv)))

@@ -101,6 +101,11 @@ theorem phaseShift_mul (a b : ℝ) : phaseShift a * phaseShift b = phaseShift (a
   apply (endToMatrix 2).injective
   simp [phaseShift, endToMatrix_matrixToEnd, add_mul, exp_add]
 
+/-- A zero-angle phase shift is the identity. -/
+@[simp] theorem phaseShift_zero : phaseShift 0 = 1 := by
+  apply (endToMatrix 2).injective
+  simp [phaseShift, endToMatrix_matrixToEnd, Matrix.one_fin_two]
+
 theorem phaseShift_pi : phaseShift Real.pi = pauliZ := by
   simp [phaseShift, pauliZ]
 
@@ -277,6 +282,15 @@ theorem CNOT_eq_controlled_pauliX : CNOT = controlled pauliX.asHom := by
   change CNOT.hom (ZBasis 2 a ⊗ₜ[ℂ] ZBasis 2 b) = controlled pauliX.asHom _
   rw [CNOT_basis, controlled_basis]
   fin_cases a <;> simp [pauliX_basis]
+
+/-- Applying controlled NOT twice gives the identity morphism. -/
+theorem CNOT_comp_self : CNOT ≫ CNOT = 𝟙 _ := by
+  have hx : pauliX.asHom ≫ pauliX.asHom = 𝟙 Qubit := congrArg End.asHom pauliX_mul_self
+  rw [CNOT_eq_controlled_pauliX, controlled_comp, hx, controlled_id]
+
+/-- The operator of controlled NOT squares to the identity. -/
+theorem CNOT_mul_self : CNOT.hom * CNOT.hom = 1 :=
+  congrArg Hom.hom CNOT_comp_self
 
 /-- Matrix in computational basis order 00, 01, 10, 11, with the first qubit controlling. -/
 theorem CNOT_matrix :

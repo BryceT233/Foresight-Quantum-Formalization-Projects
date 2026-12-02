@@ -140,37 +140,11 @@ theorem phaseGate_mul (a b : PhaseAngle) (r : Fin 1 ↪ Fin n) :
 /-- Fusing exact phase expressions preserves the single-wire action. -/
 theorem denote_phaseGate_pair (r : Fin 1 ↪ Fin n) (a b : PhaseAngle) :
     denote [.phaseGate a r, .phaseGate b r] = denote [.phaseGate (a.fuse b) r] := by
-  simpa only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul]
-    using phaseGate_mul a b r
+  simpa only [StraightLine.denote_pair, StraightLine.denote_singleton] using phaseGate_mul a b r
 
 /-- Fuse two rotations of the same ordered wire, in execution order. -/
 theorem denote_phase_pair (r : Fin 1 ↪ Fin n) (a b : ℝ) :
     denote [.phase a r, .phase b r] = denote [.phase (a + b) r] :=
   denote_phaseGate_pair r (.radians a) (.radians b)
-
-/-- Compile a parameterized gate list while threading any classical store. -/
-noncomputable def compile {Store : Type*} (xs : List (Instruction n)) :
-    Command Store (Fin n) (qubitMemory n) :=
-  (DynamicCircuit.ofList (Measurement := RegisterReadout Store (fun _ => Qubit))
-    (operands := Instruction.operands) xs).compile Instruction.localProgram (fun _ I => I)
-
-/-- Exact parameterized rewrites preserve compiled terminal outputs at every input. -/
-theorem outputKernel_compile_eq_of_denote_eq {Store : Type*} [DecidableEq Store]
-    {xs ys : List (Instruction n)} (h : denote xs = denote ys) :
-    (compile (Store := Store) xs).outputKernel = (compile (Store := Store) ys).outputKernel :=
-  StraightLine.outputKernel_compile_eq_of_denote_eq (D := fun _ => Qubit)
-    (operands := Instruction.operands) Instruction.localProgram (fun _ I => I) h
-
-/-- Removing a global phase gate anywhere in the list preserves the compiled output kernel. -/
-theorem outputKernel_compile_remove_globalPhase {Store : Type*} [DecidableEq Store]
-    (θ : ℝ) (pre post : List (Instruction n)) :
-    (compile (Store := Store) (pre ++ [.globalPhase θ] ++ post)).outputKernel =
-      (compile (Store := Store) (pre ++ post)).outputKernel := by
-  refine StraightLine.outputKernel_compile_eq_of_denote_eq_smul (D := fun _ => Qubit)
-    (operands := Instruction.operands) Instruction.localProgram (fun _ I => I)
-    (Complex.norm_exp_ofReal_mul_I θ) ?_
-  change denote (pre ++ [.globalPhase θ] ++ post) = _ • denote (pre ++ post)
-  simp only [denote, StraightLine.denote_append, StraightLine.denote_cons,
-    StraightLine.denote_nil, one_mul, toOperator_globalPhase, smul_mul_assoc, mul_smul_comm]
 
 end QuantumProgram.Parametric

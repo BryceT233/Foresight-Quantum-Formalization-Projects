@@ -39,14 +39,15 @@ variable (P : ProductFormulaData Υ Γ)
 
 /-- Per-factor norm bound `‖e^{s a_{(υ,γ)} H_{π_υ(γ)}}‖ ≤ Real.exp (|s| * ‖H_{π_υ(γ)}‖)`. -/
 lemma norm_evalFactor_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOneClass 𝔸]
-    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (s : ℝ) :
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (s : ℝ) :
     ‖P.evalFactor H i s‖ ≤ Real.exp (|s| * ‖H (P.perm i.1 i.2)‖) := by
   calc
     ‖P.evalFactor H i s‖ = ‖exp (s • P.generator H i)‖ := rfl
     _ ≤ Real.exp (‖s • P.generator H i‖) := FQFP.norm_exp_le _
     _ = Real.exp (|s| * ‖P.generator H i‖) := by rw [norm_smul, Real.norm_eq_abs]
     _ ≤ Real.exp (|s| * ‖H (P.perm i.1 i.2)‖) :=
-        Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left (P.norm_generator_le H i) (abs_nonneg s))
+        Real.exp_le_exp.mpr
+          (mul_le_mul_of_nonneg_left (P.norm_generator_le hCoeff H i) (abs_nonneg s))
 
 /-- Each factor of a product formula with skew-adjoint summands is unitary. -/
 lemma evalFactor_mem_unitary_of_skewAdjoint
@@ -107,15 +108,15 @@ theorem eval_iteratedDeriv_succ [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
 /-- Per-factor norm bound: `‖(a • H)^q * exp (u t a • H)‖ ≤ ‖H‖^q * Real.exp (t * ‖H‖)`
 (prelim.tex:183–184). -/
 lemma norm_factor_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOneClass 𝔸]
-    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (q : ℕ) (u t : ℝ)
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (q : ℕ) (u t : ℝ)
     (ht : 0 ≤ t) (hu0 : 0 ≤ u) (hu1 : u ≤ 1) :
     ‖(P.generator H i) ^ q *
         exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
       ≤ ‖H (P.perm i.1 i.2)‖ ^ q * Real.exp (t * ‖H (P.perm i.1 i.2)‖) := by
   have hA := norm_smul_le_of_abs_le_one (P.coeff i) (H (P.perm i.1 i.2))
-    (P.coeff_abs_le_one i)
+    (hCoeff i)
   have harg := norm_smul_exp_arg_le (P.coeff i) (H (P.perm i.1 i.2))
-    (P.coeff_abs_le_one i) u t ht hu1
+    (hCoeff i) u t ht hu1
   calc
     ‖(P.generator H i) ^ q *
         exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
@@ -162,7 +163,7 @@ lemma norm_evalIndexList_prod_le {A : Type*} [NormedRing A] [NormOneClass A]
 /-- The norm of the product over the `(υ, γ)`-factors is bounded by the product of the per-factor
 bounds `‖H_π‖^q * Real.exp (t * ‖H_π‖)`. -/
 lemma norm_derivProd_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOneClass 𝔸]
-    (H : Fin Γ → 𝔸) (q : Fin Υ × Fin Γ → ℕ) (u t : ℝ)
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (q : Fin Υ × Fin Γ → ℕ) (u t : ℝ)
     (ht : 0 ≤ t) (hu0 : 0 ≤ u) (hu1 : u ≤ 1) :
     ‖P.derivProd H q (u * t)‖ ≤
       ∏ i : Fin Υ × Fin Γ,
@@ -178,7 +179,7 @@ lemma norm_derivProd_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOne
     _ ≤ ∏ i : Fin Υ × Fin Γ,
           ‖H (P.perm i.1 i.2)‖ ^ q i * Real.exp (t * ‖H (P.perm i.1 i.2)‖) :=
         prod_le_prod₀ (fun i _ => norm_nonneg _)
-          (fun i _ => norm_factor_le P H i (q i) u t ht hu0 hu1)
+          (fun i _ => norm_factor_le P hCoeff H i (q i) u t ht hu0 hu1)
 
 /-- `∑_{i : Fin Υ × Fin Γ} ‖H_{π_{i.1}(i.2)}‖ = Υ * ∑_γ ‖H_γ‖`. -/
 lemma sum_norm_prod (H : Fin Γ → 𝔸) :
@@ -189,7 +190,7 @@ lemma sum_norm_prod (H : Fin Γ → 𝔸) :
 `‖𝒮^{(p+1)}(ut)‖ ≤ (Υ · Σ_γ ‖H_γ‖)^{p+1} · Real.exp (t · Υ · Σ_γ ‖H_γ‖)`. -/
 theorem eval_iteratedDeriv_norm_le
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
-    (H : Fin Γ → 𝔸) (p : ℕ) (u t : ℝ)
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (u t : ℝ)
     (ht : 0 ≤ t) (hu0 : 0 ≤ u) (hu1 : u ≤ 1) :
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t)‖ ≤
       ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
@@ -217,7 +218,7 @@ theorem eval_iteratedDeriv_norm_le
               (∏ i : Fin Υ × Fin Γ, B i ^ q i * Real.exp (t * B i)) := by
             apply sum_le_sum
             intro q hq
-            exact mul_le_mul_of_nonneg_left (norm_derivProd_le P H q u t ht hu0 hu1)
+            exact mul_le_mul_of_nonneg_left (norm_derivProd_le P hCoeff H q u t ht hu0 hu1)
               (Nat.cast_nonneg _)
     _ = ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
           Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
@@ -260,7 +261,8 @@ lemma sum_norm_fullGenerators_eq (H : Fin Γ → 𝔸) :
   simpa only [nsmul_eq_mul] using sum_fullGenerators P H (norm : 𝔸 → ℝ)
 
 /-- `Σ_k ‖orderedGenerators P H k‖ ≤ Υ · Σ_γ ‖H γ‖` (the coefficients `|a| ≤ 1` drop out). -/
-lemma sum_norm_orderedGenerators_le [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) :
+lemma sum_norm_orderedGenerators_le [NormedAlgebra ℝ 𝔸] (hCoeff : P.CoeffAbsLeOne)
+    (H : Fin Γ → 𝔸) :
     (∑ k : Fin (evalIndexList Υ Γ).length, ‖orderedGenerators P H k‖) ≤
       (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := by
   have hle : ∀ k : Fin (evalIndexList Υ Γ).length,
@@ -268,7 +270,7 @@ lemma sum_norm_orderedGenerators_le [NormedAlgebra ℝ 𝔸] (H : Fin Γ → �
     intro k
     unfold orderedGenerators fullGenerators ProductFormulaData.generator
     rw [norm_smul, Real.norm_eq_abs]
-    exact mul_le_of_le_one_left (norm_nonneg _) (P.coeff_abs_le_one ((evalIndexList Υ Γ).get k))
+    exact mul_le_of_le_one_left (norm_nonneg _) (hCoeff ((evalIndexList Υ Γ).get k))
   calc
     (∑ k : Fin (evalIndexList Υ Γ).length, ‖orderedGenerators P H k‖)
         ≤ ∑ k : Fin (evalIndexList Υ Γ).length, ‖fullGenerators P H k‖ :=
@@ -277,7 +279,7 @@ lemma sum_norm_orderedGenerators_le [NormedAlgebra ℝ 𝔸] (H : Fin Γ → �
 
 /-- The norm sum of suffix generators is bounded by the coefficient-free suffix sum. -/
 lemma sum_norm_suffixGenerators_le_sum [NormedAlgebra ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
     (∑ k, ‖suffixGenerators P H i k‖) ≤
       (((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).map
         (fun j => ‖H (P.perm j.1 j.2)‖)).sum := by
@@ -285,7 +287,7 @@ lemma sum_norm_suffixGenerators_le_sum [NormedAlgebra ℝ 𝔸]
   calc
     (∑ k, ‖suffixGenerators P H i k‖)
         ≤ ∑ k : Fin l.length, ‖H (P.perm (l.get k).1 (l.get k).2)‖ :=
-            sum_le_sum (fun k _ => P.norm_generator_le H (l.get k))
+            sum_le_sum (fun k _ => P.norm_generator_le hCoeff H (l.get k))
     _ = (l.map (fun j => ‖H (P.perm j.1 j.2)‖)).sum := by
       rw [← List.sum_ofFn]
       simpa using congrArg List.sum
@@ -293,13 +295,14 @@ lemma sum_norm_suffixGenerators_le_sum [NormedAlgebra ℝ 𝔸]
 
 /-- `Σ_k ‖suffixGenerators P H i k‖ ≤ Υ · Σ_γ ‖H γ‖` (a suffix of the generators, with
 coefficients dropped). -/
-lemma sum_norm_suffixGenerators_le [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
+lemma sum_norm_suffixGenerators_le [NormedAlgebra ℝ 𝔸] (hCoeff : P.CoeffAbsLeOne)
+    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
     (∑ k : Fin ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length,
         ‖suffixGenerators P H i k‖) ≤ (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := by
   calc
     (∑ k, ‖suffixGenerators P H i k‖)
         ≤ (((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).map
-            (fun j => ‖H (P.perm j.1 j.2)‖)).sum := sum_norm_suffixGenerators_le_sum P H i
+            (fun j => ‖H (P.perm j.1 j.2)‖)).sum := sum_norm_suffixGenerators_le_sum P hCoeff H i
     _ ≤ ((evalIndexList Υ Γ).map (fun j => ‖H (P.perm j.1 j.2)‖)).sum := by
       refine ((List.drop_sublist _ (evalIndexList Υ Γ)).map
         (fun j => ‖H (P.perm j.1 j.2)‖)).sum_le_sum ?_
@@ -311,7 +314,7 @@ lemma sum_norm_suffixGenerators_le [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸
 /-- The norm of the product formula is bounded by `exp (|s| · Υ · Σ ‖H γ‖)`: each factor
 `e^{s a H}` has norm at most `exp (|s| ‖H‖)`, and the coefficient `|a| ≤ 1` drops out. -/
 lemma norm_eval_le [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸]
-    (H : Fin Γ → 𝔸) (s : ℝ) :
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (s : ℝ) :
     ‖P.eval H s‖ ≤ Real.exp (|s| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
   calc
     ‖P.eval H s‖ = ‖((evalIndexList Υ Γ).map (fun i => P.evalFactor H i s)).prod‖ := rfl
@@ -324,7 +327,7 @@ lemma norm_eval_le [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸] [NormOneCla
             · intro i _
               exact norm_nonneg _
             · intro i _
-              exact P.norm_evalFactor_le H i s
+              exact P.norm_evalFactor_le hCoeff H i s
     _ = ∏ i : Fin Υ × Fin Γ, Real.exp (|s| * ‖H (P.perm i.1 i.2)‖) := by
             rw [evalIndexList_map_prod (fun i => Real.exp (|s| * ‖H (P.perm i.1 i.2)‖)),
               ProductFormulaData.nested_prod_eq_finset_prod
@@ -367,7 +370,7 @@ lemma αCommConj_fullGenerators_eq [Algebra ℝ 𝔸] (H : Fin Γ → 𝔸) (B :
 
 /-- Dropping the coefficients of `orderedGenerators` does not increase `αCommConj`. -/
 lemma αCommConj_orderedGenerators_le [NormedAlgebra ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (B : 𝔸) (p : ℕ) :
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (B : 𝔸) (p : ℕ) :
     αCommConj (orderedGenerators P H) B p ≤ αCommConj (fullGenerators P H) B p := by
   have hord : orderedGenerators P H =
       fun k : Fin (evalIndexList Υ Γ).length =>
@@ -377,12 +380,12 @@ lemma αCommConj_orderedGenerators_le [NormedAlgebra ℝ 𝔸]
   rw [hord]
   exact αCommConj_smul_fun_le
     (fun k : Fin (evalIndexList Υ Γ).length => P.coeff ((evalIndexList Υ Γ).get k))
-    (fullGenerators P H) (fun k => P.coeff_abs_le_one ((evalIndexList Υ Γ).get k)) B p
+    (fullGenerators P H) (fun k => hCoeff ((evalIndexList Υ Γ).get k)) B p
 
 /-- Dropping the coefficients and extending the suffix to the full list does not increase
 `αCommConj` of the suffix generators. -/
 lemma αCommConj_suffixGenerators_le [NormedAlgebra ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (p : ℕ) :
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (p : ℕ) :
     αCommConj (suffixGenerators P H i) (P.generator H i) p
       ≤ αCommConj (fullGenerators P H) (H (P.perm i.1 i.2)) p := by
   let drop := (evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)
@@ -395,7 +398,7 @@ lemma αCommConj_suffixGenerators_le [NormedAlgebra ℝ 𝔸]
       simp [suffixGenerators, suffixFull, drop, ProductFormulaData.generator]
     rw [hsuffix]
     exact αCommConj_smul_fun_le (fun k : Fin drop.length => P.coeff (drop.get k)) suffixFull
-      (fun k => P.coeff_abs_le_one (drop.get k)) (P.generator H i) p
+      (fun k => hCoeff (drop.get k)) (P.generator H i) p
   have h2 : αCommConj suffixFull (P.generator H i) p
       ≤ αCommConj (fullGenerators P H) (P.generator H i) p :=
     αCommConj_get_drop_le (evalIndexList Υ Γ) (fun j => H (P.perm j.1 j.2))
@@ -403,7 +406,7 @@ lemma αCommConj_suffixGenerators_le [NormedAlgebra ℝ 𝔸]
   have h3 : αCommConj (fullGenerators P H) (P.generator H i) p
       ≤ αCommConj (fullGenerators P H) (H (P.perm i.1 i.2)) p := by
     simpa [ProductFormulaData.generator] using
-      (αCommConj_smul_le (fullGenerators P H) (P.coeff i) (P.coeff_abs_le_one i)
+      (αCommConj_smul_le (fullGenerators P H) (P.coeff i) (hCoeff i)
         (H (P.perm i.1 i.2)) p)
   calc
     αCommConj (suffixGenerators P H i) (P.generator H i) p
@@ -416,7 +419,7 @@ generators is bounded by `2 · Υ · Σ_γ α_comm(H, H_γ)`: the coefficient-dr
 permutation-reindexing, and `ΣH`-splitting steps shared by both branches of the additive-kernel
 norm bound. -/
 lemma sum_αCommConj_suffix_add_ordered_le [NormedAlgebra ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (p : ℕ) (hΥ : 0 < Υ) :
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (hΥ : 0 < Υ) :
     (∑ i : Fin Υ × Fin Γ, αCommConj (suffixGenerators P H i) (P.generator H i) p)
       + αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p
       ≤ 2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) := by
@@ -428,7 +431,7 @@ lemma sum_αCommConj_suffix_add_ordered_le [NormedAlgebra ℝ 𝔸]
           ≤ ∑ i : Fin Υ × Fin Γ,
               αCommConj (fullGenerators P H) (H (P.perm i.1 i.2)) p := by
               gcongr with i
-              exact αCommConj_suffixGenerators_le P H i p
+              exact αCommConj_suffixGenerators_le P hCoeff H i p
       _ = ∑ i : Fin Υ × Fin Γ,
             αCommConj (orderedSummandsEval P H) (H (P.perm i.1 i.2)) p := by
               apply sum_congr rfl
@@ -441,7 +444,7 @@ lemma sum_αCommConj_suffix_add_ordered_le [NormedAlgebra ℝ 𝔸]
     calc
       αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p
           ≤ αCommConj (fullGenerators P H) (∑ γ : Fin Γ, H γ) p :=
-              αCommConj_orderedGenerators_le P H (∑ γ : Fin Γ, H γ) p
+              αCommConj_orderedGenerators_le P hCoeff H (∑ γ : Fin Γ, H γ) p
       _ = αCommConj (orderedSummandsEval P H) (∑ γ : Fin Γ, H γ) p :=
               αCommConj_fullGenerators_eq P H (∑ γ : Fin Γ, H γ) p
       _ ≤ ∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p :=

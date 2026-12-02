@@ -136,7 +136,8 @@ theorem postAtE_eq_ofReal_postAt (n : ℕ) {A : Store → Operator H}
 
 /-- Accumulate a positive observable by summing its nonnegative branch weights at each depth. -/
 theorem PostH_eq_tsum_terminalWeightAt {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    c.PostH A = ∑' n, c.terminalWeightAt n (fun s => ENNReal.ofReal (s.expectation (A s.store))) :=
+    c.PostH ⟨A, hA⟩ =
+      ∑' n, c.terminalWeightAt n (fun s => ENNReal.ofReal (s.expectation (A s.store))) :=
   tsum_congr fun n => (c.postAtE_eq_ofReal_postAt n hA).symm
 
 /-- Sum a continuation weight over all terminal occurrences of the configuration. -/
@@ -207,7 +208,7 @@ theorem terminalWeight_mass : c.terminalWeight (fun t => t.mass) = c.terminating
 /-- Weighting terminal occurrences by expectations of a positive observable gives its
 post-expectation. -/
 theorem terminalWeight_expectation {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    c.terminalWeight (fun t => ENNReal.ofReal (t.expectation (A t.store))) = c.PostH A :=
+    c.terminalWeight (fun t => ENNReal.ofReal (t.expectation (A t.store))) = c.PostH ⟨A, hA⟩ :=
   (c.PostH_eq_tsum_terminalWeightAt hA).symm
 
 /-- The post-weight at each depth is at most the trace terminating there for tests below one. -/
@@ -281,36 +282,36 @@ theorem antitone_Val {A : Store → Operator H} (hA : ∀ σ, A σ ≤ 1) :
 
 /-- Terminal post-expectations accumulated before a finite horizon converge to the full sum. -/
 theorem tendsto_postUpTo {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    Tendsto (fun N => c.postUpTo N A) atTop (𝓝 (c.PostH A)) := by
+    Tendsto (fun N => c.postUpTo N A) atTop (𝓝 (c.PostH ⟨A, hA⟩)) := by
   simpa only [postUpTo, PostH, c.postAtE_eq_ofReal_postAt _ hA] using
     ENNReal.tendsto_nat_tsum (fun n => c.postAtE n A)
 
 /-- A finite horizon collects at most the full terminal expectation of a positive observable. -/
 theorem postUpTo_le_PostH (N : ℕ) {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    c.postUpTo N A ≤ c.PostH A := by
+    c.postUpTo N A ≤ c.PostH ⟨A, hA⟩ := by
   simp only [postUpTo, PostH, c.postAtE_eq_ofReal_postAt _ hA]
   exact sum_le_tsum _
 
 /-- The finite-depth values converge to the post-expectation plus residual trace. -/
 theorem tendsto_Val {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    Tendsto (fun N => c.Val N A) atTop (𝓝 (c.PostH A + c.nonterminatingMass)) :=
+    Tendsto (fun N => c.Val N A) atTop (𝓝 (c.PostH ⟨A, hA⟩ + c.nonterminatingMass)) :=
   (c.tendsto_postUpTo hA).add (ENNReal.Tendsto.sub tendsto_const_nhds
     (ENNReal.tendsto_nat_tsum (fun n => (c.terminalMassAt n : ℝ≥0∞))) (Or.inl ENNReal.coe_ne_top))
 
 /-- Every finite horizon bounds the limiting yield for an assertion. -/
 theorem PostH_add_nonterminatingMass_le_Val (B : Assertion Store H) (N : ℕ) :
-    c.PostH (fun σ => B σ) + c.nonterminatingMass ≤ c.Val N (fun σ => B σ) :=
+    c.PostH B.toPositive + c.nonterminatingMass ≤ c.Val N (fun σ => B σ) :=
   (c.antitone_Val (fun σ => (B σ).2.2)).le_of_tendsto
     (c.tendsto_Val (fun σ => LinearMap.nonneg_iff_isPositive.mp (B σ).2.1)) N
 
 /-- A lower bound at every horizon passes to the limit for any positive post-observable. -/
 theorem le_PostH_add_nonterminatingMass_of_forall_le_Val {A : Store → Operator H}
     (hA : ∀ σ, (A σ).IsPositive) {x : ℝ≥0∞} (h : ∀ N, x ≤ c.Val N A) :
-    x ≤ c.PostH A + c.nonterminatingMass := ge_of_tendsto' (c.tendsto_Val hA) h
+    x ≤ c.PostH ⟨A, hA⟩ + c.nonterminatingMass := ge_of_tendsto' (c.tendsto_Val hA) h
 
 /-- For an assertion, the infimum over finite horizons equals the partial-correctness yield. -/
 theorem iInf_Val (B : Assertion Store H) :
-    (⨅ N, c.Val N (fun σ => B σ)) = c.PostH (fun σ => B σ) + c.nonterminatingMass :=
+    (⨅ N, c.Val N (fun σ => B σ)) = c.PostH B.toPositive + c.nonterminatingMass :=
   le_antisymm (c.le_PostH_add_nonterminatingMass_of_forall_le_Val
     (fun σ => LinearMap.nonneg_iff_isPositive.mp (B σ).2.1) (iInf_le _))
     (le_iInf (c.PostH_add_nonterminatingMass_le_Val B))

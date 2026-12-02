@@ -106,7 +106,7 @@ theorem frontier_hadamardLoop (n : ℕ) (input : CQState ℕ (tensorPower Qubit 
     let gate := UnitaryProgram.liftGate (siteOp Qubit n ⟨k, hk⟩) Qubit.H
     refine ⟨(s k hk.le).map gate.toChannel, ?_, ?_⟩
     · simp only [hadamardBody, hadamardBodyOn, CounterLens.nat, id_eq,
-        Function.Embedding.refl_apply, Command.step, s,
+        Function.Embedding.refl_apply, Command.step_checkedGlobalUnitary, s,
         dite_eq_left (Function.injective_of_subsingleton _), hi, gate]
     · simp only [s, hadamardPrefix, UnitaryProgram.toChannel_seq]
       rfl

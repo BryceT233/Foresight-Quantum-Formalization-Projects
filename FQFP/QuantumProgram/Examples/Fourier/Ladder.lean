@@ -154,7 +154,7 @@ theorem phaseGate_productState_of_control_zero (i j : Fin n) (hij : i < j) (θ :
 /-- Controlled phase between wire zero and the indicated wire of the tail. -/
 def rung (j : Fin n) (θ : ℝ) : Command Store (Fin (n + 1))
     (tensorMemory (fun _ : Fin (n + 1) => Qubit)) :=
-  .unitary (fun _ => ![0, j.succ]) (fun _ _ => headPhaseGate j θ)
+  .checkedGlobalUnitary (fun _ => ![0, j.succ]) (fun _ _ => headPhaseGate j θ)
 
 /-- The one-rung source derivation retains any classical predicate and the entire basis word. -/
 theorem sourceDeriv_rung (j : Fin n) (θ φ : ℝ) (x : Fin n → Fin 2) (P : Store → Prop) :

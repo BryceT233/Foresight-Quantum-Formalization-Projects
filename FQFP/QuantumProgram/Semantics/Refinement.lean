@@ -31,7 +31,9 @@ Copyright 2026 Qedia contributors.
 module
 
 public import FQFP.QuantumProgram.Semantics.Output.WhileFixedPoint
+public import FQFP.QuantumProgram.Semantics.Output.Process
 public import FQFP.QuantumProgram.Semantics.Precondition.Liberal
+import Mathlib.Analysis.CStarAlgebra.SpecialFunctions.PosPart
 import Mathlib.Analysis.Normed.Module.Normalize
 
 /-!
@@ -39,7 +41,8 @@ import Mathlib.Analysis.Normed.Module.Normalize
 
 A refinement increases the terminal output in Löwner order at each store. Equivalently it
 increases every total weakest precondition and decreases every liberal weakest precondition.
-Refinement composes through the command language, including unbounded loops.
+Refinement on a fixed memory composes through the command language, including unbounded
+loops. Complete refinement also requires the output order after every reference extension.
 -/
 
 @[expose] public section
@@ -115,6 +118,32 @@ theorem validPar (h : q.Refines p) (hq : QuantumProgram.validPar A q B) :
 
 end Command.Refines
 
+/-- A replacement preserves the successful semantics and can only reduce the mass
+lost to an address fault, for every input store and positive operator. -/
+def Command.SafeReplacement (q p : Command Store Cell H) : Prop :=
+  wp q = wp p ∧ ∀ s : CQState Store H,
+    (Configuration.mk (some q) s).addressFaultMass ≤
+      (Configuration.mk (some p) s).addressFaultMass
+
+/-- Safe replacement preserves partial specifications that treat address faults as errors. -/
+theorem Command.SafeReplacement.validSafePar (h : q.SafeReplacement p)
+    (hp : validSafePar A p B) : validSafePar A q B := by
+  intro s
+  let c : Configuration Store Cell H := ⟨some p, s⟩
+  let d : Configuration Store Cell H := ⟨some q, s⟩
+  have hpost (E : Assertion Store H) : d.PostH E.toPositive = c.PostH E.toPositive := by
+    rw [← expectation_wp, ← expectation_wp, h.1]
+  have hterm : d.terminatingMass = c.terminatingMass := by
+    simpa only [Assertion.toPositive, Assertion.identity, Configuration.PostH_one] using
+      hpost Assertion.identity
+  have hdiv : c.divergingMass ≤ d.divergingMass := by
+    unfold Configuration.divergingMass
+    rw [hterm]
+    exact tsub_le_tsub_left (add_le_add_right (h.2 s) _) _
+  change _ ≤ d.PostH B.toPositive + d.divergingMass
+  rw [hpost B]
+  exact (hp s).trans (add_le_add_right hdiv _)
+
 /-- The total triples determine refinement. -/
 theorem command_refines_iff_validTot :
     q.Refines p ↔ ∀ A B, validTot A p B → validTot A q B :=
@@ -165,29 +194,100 @@ private theorem terminalOp_le_of_refines [DecidableEq Store] (h : q.Refines p)
   rwa [LinearMap.sub_apply, inner_sub_right, Complex.sub_re, sub_nonneg]
 
 /-- Refinement is exactly the pointwise Löwner order of the terminal-output kernels. -/
-theorem command_refines_iff_outputKernel_le [DecidableEq Store] :
-    q.Refines p ↔ p.outputKernel ≤ q.outputKernel := by
+theorem command_refines_iff_outputBound_le [DecidableEq Store] :
+    q.Refines p ↔ p.outputBound ≤ q.outputBound := by
   refine ⟨terminalOp_le_of_refines, fun h B => Assertion.le_iff_expectation.mpr fun s => ?_⟩
   let c : Configuration Store Cell H := ⟨some p, s⟩
   let d : Configuration Store Cell H := ⟨some q, s⟩
   apply (ENNReal.ofReal_le_ofReal_iff (s.expectation_nonneg ((wp q B).isPositive _))).mp
   rw [expectation_wp, expectation_wp]
-  change c.PostH (fun σ => B σ) ≤ d.PostH (fun σ => B σ)
+  change c.PostH B.toPositive ≤ d.PostH B.toPositive
   rw [c.PostH_eq_tsum_trace_mul_terminalOp B.isPositive,
     d.PostH_eq_tsum_trace_mul_terminalOp B.isPositive]
   exact tsum_le_tsum fun σ => ENNReal.ofReal_le_ofReal (Complex.re_le_re
     ((B.isPositive σ).trace_mul_le_trace_mul_left (h s σ)))
 
 /-- Commands give the same weakest preconditions exactly when all terminal outputs agree. -/
-theorem wp_eq_iff_outputKernel_eq [DecidableEq Store] :
-    wp p = wp q ↔ p.outputKernel = q.outputKernel := by
+theorem wp_eq_iff_outputBound_eq [DecidableEq Store] :
+    wp p = wp q ↔ p.outputBound = q.outputBound := by
   constructor
   · intro h
-    exact le_antisymm (command_refines_iff_outputKernel_le.mp fun B => (congrFun h B).le)
-      (command_refines_iff_outputKernel_le.mp fun B => (congrFun h B).ge)
+    exact le_antisymm (command_refines_iff_outputBound_le.mp fun B => (congrFun h B).le)
+      (command_refines_iff_outputBound_le.mp fun B => (congrFun h B).ge)
   · intro h
     funext B
-    exact le_antisymm (command_refines_iff_outputKernel_le.mpr h.le B)
-      (command_refines_iff_outputKernel_le.mpr h.ge B)
+    exact le_antisymm (command_refines_iff_outputBound_le.mpr h.le B)
+      (command_refines_iff_outputBound_le.mpr h.ge B)
+
+/-- Complete refinement compares successful processes in the completely positive order. -/
+def Command.CompletelyRefines [DecidableEq Store] (q p : Command Store Cell H) : Prop :=
+  ∀ σ τ, ((q.outputProcess σ τ).toSuperoperator -
+    (p.outputProcess σ τ).toSuperoperator).IsCompletelyPositive
+
+private theorem tensor_sub_left {R : Qudit} (F G : Superoperator H H) :
+    Superoperator.tensor (F - G) (LinearMap.id : Superoperator R R) =
+      Superoperator.tensor F LinearMap.id - Superoperator.tensor G LinearMap.id := by
+  apply Operator.tensor_ext
+  intro A B
+  simp only [Superoperator.tensor_apply, LinearMap.sub_apply]
+  simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_sub, LinearMap.sub_apply]
+
+open CategoryTheory MonoidalCategory in
+/-- Complete refinement is exactly the output order on every quantum reference extension. -/
+theorem completelyRefines_iff_amplified_le [DecidableEq Store] :
+    q.CompletelyRefines p ↔ ∀ (σ τ : Store) (R : Qudit) (A : Operator (H ⊗ R)), 0 ≤ A →
+      Superoperator.tensor (p.outputProcess σ τ).toSuperoperator LinearMap.id A ≤
+        Superoperator.tensor (q.outputProcess σ τ).toSuperoperator LinearMap.id A := by
+  simp only [Command.CompletelyRefines, Superoperator.IsCompletelyPositive,
+    Superoperator.IsPositive, ← LinearMap.nonneg_iff_isPositive, tensor_sub_left,
+    LinearMap.sub_apply, sub_nonneg]
+
+open CategoryTheory MonoidalCategory in
+/-- Complete refinement increases every output of the reference-extended kernel. -/
+theorem Command.CompletelyRefines.withReference_le [DecidableEq Store]
+    (h : q.CompletelyRefines p) (R : Qudit) (s : CQState Store (H ⊗ R)) (τ : Store) :
+    ((p.outputKernel.withReference R).process s.store τ).toSuperoperator s.op ≤
+      ((q.outputKernel.withReference R).process s.store τ).toSuperoperator s.op :=
+  completelyRefines_iff_amplified_le.mp h s.store τ R s.op
+    (LinearMap.nonneg_iff_isPositive.mpr s.positive)
+
+/-- Every complete refinement is a refinement on the original memory. -/
+theorem Command.CompletelyRefines.refines [DecidableEq Store] (h : q.CompletelyRefines p) :
+    q.Refines p := by
+  apply command_refines_iff_outputBound_le.mpr
+  intro s τ
+  have hp := LinearMap.nonneg_iff_isPositive.mpr ((h s.store τ).isPositive s.op s.positive)
+  rw [LinearMap.sub_apply, sub_nonneg, p.outputProcess_apply, q.outputProcess_apply] at hp
+  exact hp
+
+/-- Equality of successful processes is exactly equality of total weakest preconditions. -/
+theorem wp_eq_iff_outputProcess_eq [DecidableEq Store] :
+    wp p = wp q ↔ p.outputProcess = q.outputProcess := by
+  rw [wp_eq_iff_outputBound_eq]
+  constructor
+  · intro h
+    funext σ τ
+    apply CPMap.ext
+    apply LinearMap.ext
+    intro A
+    obtain ⟨parts, hparts, _, rfl⟩ := CStarAlgebra.exists_sum_four_nonneg A
+    simp only [map_sum, map_smul]
+    apply Finset.sum_congr rfl
+    intro i _
+    let s : CQState Store H := ⟨σ, parts i, LinearMap.nonneg_iff_isPositive.mp (hparts i)⟩
+    exact congrArg (fun x => Complex.I ^ (i : ℕ) • x)
+      ((p.outputProcess_apply s τ).trans ((congrArg (fun F : OutputBound Store H => F.val s τ)
+        h).trans (q.outputProcess_apply s τ).symm))
+  · intro h
+    apply Subtype.ext
+    funext s τ
+    rw [show p.outputBound.val s τ = _ from (p.outputProcess_apply s τ).symm, h]
+    exact q.outputProcess_apply s τ
+
+/-- Weakest preconditions determine the full completely positive kernel. -/
+theorem wp_eq_iff_outputKernel_eq [DecidableEq Store] :
+    wp p = wp q ↔ p.outputKernel = q.outputKernel := by
+  rw [wp_eq_iff_outputProcess_eq]
+  exact ⟨fun h => OutputKernel.ext h, fun h => congrArg OutputKernel.process h⟩
 
 end QuantumProgram

@@ -78,12 +78,14 @@ theorem CQAssertion.toAssn_le (q : CQAssertion Store H) : q.toAssn ≤ q.effect 
 /-- Total history correctness for inputs satisfying the classical precondition. -/
 def modelsTotH (q : CQAssertion Store H) (p : Command Store Cell H) (q' : CQAssertion Store H) :
     Prop := ∀ s : CQState Store H, q.cls s.store →
-      ENNReal.ofReal (s.expectation (q.op s.store)) ≤ (Configuration.mk (some p) s).PostH q'.op
+      ENNReal.ofReal (s.expectation (q.op s.store)) ≤
+        (Configuration.mk (some p) s).PostH q'.effect.toPositive
 
 /-- Partial history correctness also credits the nonterminating mass of the execution. -/
 def modelsParH (q : CQAssertion Store H) (p : Command Store Cell H) (q' : CQAssertion Store H) :
     Prop := ∀ s : CQState Store H, q.cls s.store →
-      ENNReal.ofReal (s.expectation (q.op s.store)) ≤ (Configuration.mk (some p) s).PostH q'.op +
+      ENNReal.ofReal (s.expectation (q.op s.store)) ≤
+        (Configuration.mk (some p) s).PostH q'.effect.toPositive +
         (Configuration.mk (some p) s).nonterminatingMass
 
 /-- Total history correctness entails partial history correctness. -/

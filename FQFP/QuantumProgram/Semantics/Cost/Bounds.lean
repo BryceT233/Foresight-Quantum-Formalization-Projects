@@ -89,7 +89,7 @@ theorem channel (f : Store → QuantumChannel H H) {a : ℝ≥0}
 theorem unitary {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) {a : ℝ≥0}
     (h : ∀ σ hr, (model.unitaryCost (U σ hr) : ℝ≥0) ≤ a) :
-    CostBound model (.unitary r U) a := by
+    CostBound model (.checkedGlobalUnitary r U) a := by
   intro s
   rw [expectedCost_unitary]
   refine mul_le_mul_left ?_ _
@@ -101,7 +101,7 @@ theorem unitary {k : ℕ} (r : Store → Fin k → Cell)
 theorem measure {k m : ℕ} (r : Store → Fin k → Cell)
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store)
     {a : ℝ≥0} (h : ∀ σ hr, (model.measurementCost (I σ hr) : ℝ≥0) ≤ a) :
-    CostBound model (.measure r I upd) a := by
+    CostBound model (.checkedGlobalMeasure r I upd) a := by
   intro s
   rw [expectedCost_measure]
   refine mul_le_mul_left ?_ _

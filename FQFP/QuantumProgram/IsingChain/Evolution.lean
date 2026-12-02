@@ -85,6 +85,7 @@ local notation "phase" => fun (δ : ℝ) => (-Complex.I) * (δ : ℂ)
 private theorem site_rotation (i : Fin (e + 1)) (c δ : ℝ) :
     (Gate.program (.rx i (2 * c * δ))).toOperator =
       exp (phase δ • ((c : ℂ) • siteX i)) := by
+  rw [Gate.toOperator_rx]
   change siteOp Qubit e i
     (exp ((2 * c * δ / 2) • ((-Complex.I) • pauliXHamiltonian.val))) = _
   rw [← Complex.coe_smul, smul_smul, lift_exp, smul_smul]
@@ -103,7 +104,8 @@ private theorem edge_rotation (j : Fin e) (c δ : ℝ) :
   rw [lift_exp, adjacent_zz] at h
   simp only [program, edgeGates, List.map_cons, List.map_nil,
     UnitaryProgram.toOperator_sequence, List.reverse_cons, List.reverse_nil,
-    List.nil_append, List.cons_append, List.prod_cons, List.prod_nil, mul_one]
+    List.nil_append, List.cons_append, List.prod_cons, List.prod_nil, mul_one,
+    Gate.toOperator_cnot, Gate.toOperator_rz]
   change F C * (siteOp Qubit e j.succ R * F C) = _
   rw [← ht, ← map_mul, ← map_mul, ← mul_assoc, smul_smul]
   exact h

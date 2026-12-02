@@ -226,6 +226,16 @@ theorem sum_sq_typical_eigenvalues_le (ρ : Density H) (w : ℝ) :
 
 end Density
 
+/-- A channel on exactly `n` independent input sites gives `n` independent outputs. -/
+theorem QuantumChannel.map_tensorCopies (Φ : QuantumChannel H K) (ρ : Density H) (n : ℕ) :
+    (Φ.tensorCopies n).map (ρ.tensorCopies n) = (Φ.map ρ).tensorCopies n := by
+  induction n with
+  | zero => exact QuantumChannel.map_id _
+  | succ n ih =>
+    change (Φ.tensor (Φ.tensorCopies n)).map (ρ.tensor (ρ.tensorCopies n)) = _
+    rw [QuantumChannel.map_tensor, ih]
+    rfl
+
 /-- Parallel copies of a channel on an independent input produce independent outputs. -/
 theorem QuantumChannel.map_tensorPower (Φ : QuantumChannel H K) (ρ : Density H) (n : ℕ) :
     (Φ.tensorPower n).map (ρ.tensorPower n) = (Φ.map ρ).tensorPower n := by

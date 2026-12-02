@@ -43,7 +43,7 @@ def mirrorGate (k : ℕ) : UnitaryProgram (Memory n) :=
 
 /-- Exchange the wire selected by the stage counter with its mirror image. -/
 def mirrorSwap : Command Store (Fin n) (Memory n) :=
-  .unitary (fun σ => ![control n σ.1, (control n σ.1).rev])
+  .checkedGlobalUnitary (fun σ => ![control n σ.1, (control n σ.1).rev])
     (fun σ _ => mirrorGate n σ.1)
 
 /-- Reverse wire order by counting from zero to half the register width. -/

@@ -79,10 +79,10 @@ theorem Command.frontier_counted (c : CounterLens Store) (bound : Store → ℕ)
         Configuration.frontier_add_of_singleton (ih (by lia))]
       have hg : guard (s k (by lia)).store = true := by
         simp [guard, hget, hbound, show k < N from hk]
-      simp [Configuration.frontier, Configuration.next, loop, Command.step, hg,
+      simp [Configuration.frontier, Configuration.next, loop, hg,
         Configuration.seqWith, ht, inc, hinc]
   rw [show 3 * N + 2 = (3 * N + 1) + 1 by lia,
     Configuration.frontier_add_of_singleton (prefixRun N le_rfl)]
-  simp [Configuration.frontier, Configuration.next, loop, Command.step, guard, hget, hbound]
+  simp [Configuration.frontier, Configuration.next, loop, guard, hget, hbound]
 
 end QuantumProgram

@@ -148,9 +148,9 @@ theorem outcomeProbabilities (cap : ℕ → ℕ) (σ : Store) (ρ : Density Qubi
     let c := Configuration.mk (some (program cap)) (inputState σ ρ ψ)
     let N := cap σ.bound
     let I : Assertion Store Memory := Assertion.identity
-    c.PostH (fun τ => I.mask (fun s => s.retry = false) τ) =
+    c.PostH (I.mask (fun s => s.retry = false)).toPositive =
         ENNReal.ofReal (1 - (1 / 4 : ℝ) ^ N) ∧
-      c.PostH (fun τ => I.mask (fun s => s.retry = true ∧ s.attempts = cap s.bound) τ) =
+      c.PostH (I.mask (fun s => s.retry = true ∧ s.attempts = cap s.bound)).toPositive =
         ENNReal.ofReal ((1 / 4 : ℝ) ^ N) := by
   simpa only [PaetznickSvore.failProb] using
     HeraldedRUS.outcomeProbabilities heraldedBlock cap σ ρ ψ

@@ -27,10 +27,30 @@ def weightedCost {R : Type*} [AddMonoid R] (price : Gate → R) (xs : List Gate)
 theorem weightedCost_cons {R : Type*} [AddMonoid R] (price : Gate → R) (g : Gate)
     (xs : List Gate) : weightedCost price (g :: xs) = price g + weightedCost price xs := rfl
 
+/-- A singleton costs exactly the price of its gate. -/
+theorem weightedCost_singleton {R : Type*} [AddMonoid R] (price : Gate → R) (g : Gate) :
+    weightedCost price [g] = price g := add_zero _
+
+/-- A pair costs the sum of its two gate prices in execution order. -/
+theorem weightedCost_pair {R : Type*} [AddMonoid R] (price : Gate → R) (g h : Gate) :
+    weightedCost price [g, h] = price g + price h := by
+  rw [weightedCost_cons, weightedCost_singleton]
+
 /-- Concatenating two instruction lists adds their costs. -/
 theorem weightedCost_append {R : Type*} [AddMonoid R] (price : Gate → R) (xs ys : List Gate) :
     weightedCost price (xs ++ ys) = weightedCost price xs + weightedCost price ys := by
   simp [weightedCost]
+
+/-- Appending an unchanged suffix preserves a cost bound for the preceding block. -/
+theorem weightedCost_append_le (price : Gate → ℕ) {xs ys : List Gate}
+    (h : weightedCost price ys ≤ weightedCost price xs) (tail : List Gate) :
+    weightedCost price (ys ++ tail) ≤ weightedCost price (xs ++ tail) := by
+  simpa only [weightedCost_append] using Nat.add_le_add_right h (weightedCost price tail)
+
+/-- Reordering gates preserves their total price in a commutative additive monoid. -/
+theorem weightedCost_eq_of_perm {R : Type*} [AddCommMonoid R] (price : Gate → R)
+    {xs ys : List Gate} (h : xs.Perm ys) : weightedCost price xs = weightedCost price ys :=
+  (h.map price).sum_eq
 
 /-- Charging only the selected instructions adds one copy of the price per selected instruction. -/
 theorem weightedCost_indicator {R : Type*} [AddMonoid R] (select : Gate → Bool) (price : R)

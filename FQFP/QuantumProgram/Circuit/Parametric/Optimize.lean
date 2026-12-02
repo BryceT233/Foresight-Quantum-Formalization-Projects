@@ -97,14 +97,11 @@ abbrev Instruction.globalPhaseFamily : StraightLine.GateFamily (Instruction n) U
 /-- The Hadamard square cancels on every wire. -/
 @[gate_family_law] def Instruction.hadamardProduct :
     (hadamardFamily (n := n)).Product program isCnot :=
-  .involution fun s => map_mul_eq_one (StraightLine.singleSiteLift (fun _ => Qudit.Qubit) s)
-    Qudit.Qubit.H_mul_self
+  .involution hadamard_mul_self
 
 /-- The CNOT square cancels on the same ordered operands. -/
 @[gate_family_law] def Instruction.cnotProduct : (cnotFamily (n := n)).Product program isCnot :=
-  .involution fun s => by
-    simpa only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul]
-      using denote_cnot_pair s
+  .involution cnot_mul_self
 
 /-- Opposite phase angles give inverse operators on the same wire. -/
 theorem phaseGate_mul_eq_one (r : Fin 1 ↪ Fin n) (a b : PhaseAngle)
@@ -113,10 +110,7 @@ theorem phaseGate_mul_eq_one (r : Fin 1 ↪ Fin n) (a b : PhaseAngle)
       (Instruction.phaseGate a r).program.toOperator = 1 := by
   let F := StraightLine.singleSiteLift (fun _ => Qudit.Qubit) r
   change F (Qudit.Qubit.phaseShift b.value) * F (Qudit.Qubit.phaseShift a.value) = 1
-  rw [← map_mul, Qudit.Qubit.phaseShift_mul, hab]
-  have hz := denote_phase_zero r
-  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul] at hz
-  exact hz
+  rw [← map_mul, Qudit.Qubit.phaseShift_mul, hab, Qudit.Qubit.phaseShift_zero, map_one]
 
 /-- Cancel opposite signed quarter turns and add all other phase angles on the same wire. -/
 @[gate_family_law] def Instruction.phaseProduct : (phaseFamily (n := n)).Product program isCnot
@@ -181,37 +175,61 @@ def optimizeWith (rules : PairRules n) (xs : List (Instruction n)) : List (Instr
 def optimize (xs : List (Instruction n)) (rules : PairRules n := by collect_gate_family_laws) :
     List (Instruction n) := optimizeWith rules xs
 
-private theorem denote_swap_cons {g h : Instruction n} (hd : g.Disjoint h)
-    (tail : List (Instruction n)) : denote (g :: h :: tail) = denote (h :: g :: tail) := by
-  simp only [denote, StraightLine.denote_cons, mul_assoc]
-  rw [hd.commute.eq]
+private abbrev czPhaseBlock (r : Fin 2 ↪ Fin n) (c t : Fin 1 ↪ Fin n) :
+    List (Instruction n) :=
+  [.phaseGate .halfPi c, .phaseGate .halfPi t, .cnot r,
+    .phaseGate .negHalfPi (targetWire r), .cnot r]
 
-private theorem contractCZ?_spec (g : Instruction n) (xs ys : List (Instruction n))
+private abbrev czHadamardBlock (r : Fin 2 ↪ Fin n) : List (Instruction n) :=
+  [.h (targetWire r), .cnot r, .h (targetWire r)]
+
+private theorem contractCZ?_split {g : Instruction n} {xs ys : List (Instruction n)}
     (hit : contractCZ? g xs = some ys) :
-    StraightLine.RefinesCost Instruction.program Instruction.isCnot
-      ys (g :: xs) := by
+    ∃ r c t tail,
+      ((c = controlWire r ∧ t = targetWire r) ∨ (c = targetWire r ∧ t = controlWire r)) ∧
+      g :: xs = czPhaseBlock r c t ++ tail ∧ ys = czHadamardBlock r ++ tail := by
   unfold contractCZ? at hit
   split at hit
   · split at hit
     · rename_i h
-      cases hit
       obtain ⟨order, rfl, rfl⟩ := h
-      rename_i r tail
-      refine ⟨?_, by simp, by simp [List.countP_cons, Instruction.isCnot]⟩
-      have cz := StraightLine.denote_replace Instruction.program
-        (denote_controlled_z_decompositions r) [] tail
-      rcases order with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact cz
-      · have hd : (Instruction.phaseGate .halfPi (controlWire r)).Disjoint
-              (.phaseGate .halfPi (targetWire r)) := by
-          intro i j
-          fin_cases i
-          fin_cases j
-          exact r.injective.ne (by decide : (0 : Fin 2) ≠ 1)
-        exact cz.trans (denote_swap_cons hd
-          (.cnot r :: .phaseGate .negHalfPi (targetWire r) :: .cnot r :: tail))
+      exact ⟨_, _, _, _, order, rfl, (Option.some.inj hit).symm⟩
     · contradiction
   · contradiction
+
+private theorem czPhaseBlock_perm (r : Fin 2 ↪ Fin n) {c t : Fin 1 ↪ Fin n}
+    (order : (c = controlWire r ∧ t = targetWire r) ∨ (c = targetWire r ∧ t = controlWire r)) :
+    (czPhaseBlock r (controlWire r) (targetWire r)).Perm (czPhaseBlock r c t) := by
+  rcases order with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · exact .rfl
+  · exact .swap _ _ _
+
+private theorem refinesCost_controlled_z_decompositions (r : Fin 2 ↪ Fin n)
+    {c t : Fin 1 ↪ Fin n}
+    (order : (c = controlWire r ∧ t = targetWire r) ∨ (c = targetWire r ∧ t = controlWire r)) :
+    StraightLine.RefinesCost Instruction.program Instruction.isCnot
+      (czHadamardBlock r) (czPhaseBlock r c t) := by
+  have contraction : StraightLine.RefinesCost Instruction.program Instruction.isCnot
+      (czHadamardBlock r) (czPhaseBlock r (controlWire r) (targetWire r)) :=
+    ⟨denote_controlled_z_decompositions r, by simp, Nat.le_succ 1⟩
+  have perm := czPhaseBlock_perm r order
+  rcases order with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · exact contraction
+  · have hd : (Instruction.phaseGate .halfPi (controlWire r)).Disjoint
+        (.phaseGate .halfPi (targetWire r)) := by
+      intro i j
+      fin_cases i
+      fin_cases j
+      exact r.injective.ne (by decide : (0 : Fin 2) ≠ 1)
+    exact contraction.trans (.of_perm perm
+      (StraightLine.denote_swap_cons Instruction.program hd.commute _))
+
+private theorem contractCZ?_spec (g : Instruction n) (xs ys : List (Instruction n))
+    (hit : contractCZ? g xs = some ys) :
+    StraightLine.RefinesCost Instruction.program Instruction.isCnot ys (g :: xs) := by
+  obtain ⟨r, c, t, tail, order, hin, rfl⟩ := contractCZ?_split hit
+  rw [hin]
+  exact (refinesCost_controlled_z_decompositions r order).append (.refl tail)
 
 /-- Any choice and order of certified rules preserves the operator, length bound and CNOT bound. -/
 theorem optimizeWith_spec (rules : PairRules n) (xs : List (Instruction n)) :
@@ -243,22 +261,48 @@ theorem cnotCount_optimize_le (xs : List (Instruction n))
     {rules : PairRules n} :
     cnotCount (optimize xs rules) ≤ cnotCount xs := (optimize_spec xs (rules := rules)).countP_le
 
-/-- Compiling an optimized circuit preserves the output kernel for any classical store. -/
-theorem outputKernel_compile_optimize {Store : Type*} [DecidableEq Store]
-    (xs : List (Instruction n)) {rules : PairRules n} :
-    (compile (Store := Store) (optimize xs rules)).outputKernel = (compile xs).outputKernel :=
-  outputKernel_compile_eq_of_denote_eq (denote_optimize xs (rules := rules))
+/-- A placement- and parameter-dependent price decreases weakly if the pair rules and the
+canonical CZ contraction each respect it. The two leading CZ phases can occur in either order. -/
+theorem weightedCost_optimize_le (price : Instruction n → ℕ) (xs : List (Instruction n))
+    {rules : PairRules n} (hpair : ∀ rule ∈ rules, rule.RespectsCost price)
+    (hcz : ∀ r : Fin 2 ↪ Fin n,
+      StraightLine.weightedCost price [.h (targetWire r), .cnot r, .h (targetWire r)] ≤
+        StraightLine.weightedCost price
+          [.phaseGate .halfPi (controlWire r), .phaseGate .halfPi (targetWire r), .cnot r,
+            .phaseGate .negHalfPi (targetWire r), .cnot r]) :
+    StraightLine.weightedCost price (optimize xs rules) ≤ StraightLine.weightedCost price xs := by
+  refine (StraightLine.RewriteRule.weightedCost_optimize_le _ price
+    (fun _ _ _ => StraightLine.PairRule.weightedCost_rewrite_le rules price hpair) _).trans ?_
+  apply StraightLine.RewriteRule.weightedCost_optimize_le
+  intro g tail ys hit
+  obtain ⟨r, c, t, suffix, order, hin, rfl⟩ := contractCZ?_split hit
+  rw [hin]
+  apply StraightLine.weightedCost_append_le
+  rw [← StraightLine.weightedCost_eq_of_perm price (czPhaseBlock_perm r order)]
+  exact hcz r
 
 /-- The optimizer eliminates both CNOTs around an arbitrary phase on their control. -/
 theorem optimize_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
     optimize [.cnot r, .phase a (controlWire r), .cnot r] = [.phase a (controlWire r)] := by
-  simp [optimize, optimizeWith, StraightLine.RewriteRule.optimize, StraightLine.RewriteRule.step,
-    contractCZ?, StraightLine.PairRule.rewrite, StraightLine.fuseFirst?, Instruction.phase,
-    StraightLine.PairRule.first?, List.findSome?, Instruction.cnotProduct,
-    StraightLine.GateFamily.pairRule, Instruction.hadamardFamily, Instruction.cnotFamily,
-    Instruction.phaseFamily, Instruction.globalPhaseFamily, StraightLine.GateFamily.reduceAfter,
-    StraightLine.GateFamily.Product.involution, StraightLine.PairReduction.cancel,
-    Instruction.canPass]
+  let c := Instruction.cnot r
+  let p := Instruction.phase a (controlWire r)
+  let pair (g h : Instruction n) := g.fuse? h
+  let scan (g : Instruction n) := StraightLine.fuseFirst? (pair g) (g.canPass)
+  change StraightLine.RewriteRule.optimize scan [c, p, c] = [p]
+  have pairHit : pair c c = some [] := by
+    simp [pair, c, Instruction.fuse?, Instruction.reducePair?, StraightLine.PairRule.first?,
+      List.findSome?, StraightLine.GateFamily.pairRule, Instruction.hadamardFamily,
+      Instruction.cnotFamily, StraightLine.GateFamily.reduceAfter, Instruction.cnotProduct,
+      StraightLine.GateFamily.Product.involution, StraightLine.PairReduction.cancel]
+  have pass : c.canPass p = true := by simp [c, p, Instruction.phase, Instruction.canPass]
+  have middle : scan p [c] = none := StraightLine.fuseFirst?_singleton _ _ _
+  have head : scan c [p, c] = some [p] := by
+    change StraightLine.fuseFirst? (pair c) c.canPass [p, c] = some [p]
+    rw [StraightLine.fuseFirst?_cons_of_skip (show pair c p = none from rfl) pass,
+      StraightLine.fuseFirst?_singleton, pairHit]
+    rfl
+  have empty : scan c [] = none := rfl
+  simp [StraightLine.RewriteRule.optimize, StraightLine.RewriteRule.step, empty, middle, head]
 
 section
 

@@ -130,7 +130,7 @@ theorem ofReal_trace_mul_terminalOp (σ : Store) {A : Operator H} (hA : A.IsPosi
 /-- Pairing the output at each store with its positive post-observable gives the history-based
 post-expectation. The classical store type may be infinite. -/
 theorem PostH_eq_tsum_trace_mul_terminalOp {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    c.PostH A = ∑' σ, ENNReal.ofReal (A σ * c.terminalOp σ).trace.re := by
+    c.PostH ⟨A, hA⟩ = ∑' σ, ENNReal.ofReal (A σ * c.terminalOp σ).trace.re := by
   simp_rw [c.ofReal_trace_mul_terminalOp _ (hA _)]
   rw [tsum_comm, c.PostH_eq_tsum_terminalWeightAt hA]
   apply tsum_congr
@@ -140,6 +140,45 @@ theorem PostH_eq_tsum_trace_mul_terminalOp {A : Store → Operator H} (hA : ∀ 
   funext s
   rw [tsum_ite_eq']
 
+/-- The signed terminal expectation is the unconditional real sum of the trace pairings.
+A witness includes convergence even when the classical store is infinite. -/
+def HasPostExpectation (A : Store → Operator H) (x : ℝ) : Prop :=
+  HasSum (fun σ => (A σ * c.terminalOp σ).trace.re) x
+
+/-- Negating an integrable observable negates its terminal expectation. -/
+theorem HasPostExpectation.neg {c : Configuration Store Cell H} {A : Store → Operator H} {x : ℝ}
+    (h : c.HasPostExpectation A x) :
+    c.HasPostExpectation (fun σ => -A σ) (-x) := by
+  unfold HasPostExpectation at h ⊢
+  simpa only [neg_mul, Operator.trace, map_neg, Complex.neg_re] using h.neg
+
+/-- Two integrable observables can be added before or after taking terminal expectations. -/
+theorem HasPostExpectation.add {c : Configuration Store Cell H} {A B : Store → Operator H}
+    {x y : ℝ} (hA : c.HasPostExpectation A x) (hB : c.HasPostExpectation B y) :
+    c.HasPostExpectation (fun σ => A σ + B σ) (x + y) := by
+  unfold HasPostExpectation at *
+  simpa only [add_mul, Operator.trace, map_add, Complex.add_re] using hA.add hB
+
+/-- A terminal configuration retains the sign of every observable's expectation. -/
+theorem hasPostExpectation_terminal (s : CQState Store H) (A : Store → Operator H) :
+    (Configuration.mk (Cell := Cell) none s).HasPostExpectation A (s.expectation (A s.store)) := by
+  unfold HasPostExpectation
+  convert hasSum_ite_eq' s.store (s.expectation (A s.store)) using 1
+  funext τ
+  by_cases h : s.store = τ
+  · subst τ
+    simp [terminalOp_terminal, CQState.expectation]
+  · simp [terminalOp_terminal, h, Operator.trace]
+
+/-- A finite positive post-expectation agrees with the signed real expectation. -/
+theorem hasPostExpectation_of_PostH_ne_top (A : PositiveObservable Store H)
+    (h : c.PostH A ≠ ⊤) : c.HasPostExpectation A.val (c.PostH A).toReal := by
+  obtain ⟨A, hA⟩ := A
+  rw [c.PostH_eq_tsum_trace_mul_terminalOp hA] at h ⊢
+  have hn σ := (Complex.nonneg_iff.mp ((hA σ).trace_mul_nonneg (c.isPositive_terminalOp σ))).1
+  simpa only [HasPostExpectation, ENNReal.tsum_toReal_eq (fun _ => ENNReal.ofReal_ne_top),
+    ENNReal.toReal_ofReal (hn _)] using (ENNReal.summable_toReal h).hasSum
+
 /-- The sum of the output traces over all final stores is exactly the terminating mass. -/
 theorem terminatingMass_eq_tsum_trace_terminalOp :
     c.terminatingMass = ∑' σ, ENNReal.ofReal (c.terminalOp σ).trace.re := by
@@ -148,7 +187,7 @@ theorem terminatingMass_eq_tsum_trace_terminalOp :
 
 /-- An assertion supported at a single store tests precisely the output at that store. -/
 theorem PostH_mask_singleton (B : Assertion Store H) (σ : Store) :
-    c.PostH (fun τ => B.mask (· = σ) τ) = ENNReal.ofReal ((B σ : Operator H) *
+    c.PostH (B.mask (· = σ)).toPositive = ENNReal.ofReal ((B σ : Operator H) *
       c.terminalOp σ).trace.re := by
   rw [c.PostH_eq_tsum_trace_mul_terminalOp (B.mask (· = σ)).isPositive, tsum_eq_single σ]
   · rw [B.mask_of_pos (φ := (· = σ)) rfl]

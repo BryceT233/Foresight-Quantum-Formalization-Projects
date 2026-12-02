@@ -30,10 +30,8 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
+public import FQFP.QuantumProgram.Circuit.CliffordT.Gates
 public import FQFP.QuantumProgram.Circuit.Dynamic
-public import FQFP.QuantumProgram.Register.Permutation
-public import FQFP.QuantumProgram.Register.TensorPower
-public import FQFP.CQM.Qudit.State.Pure.Qubit
 public import FQFP.CQM.Qudit.Measurement.Luders
 
 /-!
@@ -49,47 +47,6 @@ cell with the observed bit. Compilation and resource counts use the same ordered
 open CategoryTheory MonoidalCategory Qudit
 
 namespace QuantumProgram.CliffordT
-
-/-- Named primitives with their arities. Control wires precede targets. -/
-inductive Gate : ℕ → Type where
-  | x : Gate 1
-  | y : Gate 1
-  | z : Gate 1
-  | h : Gate 1
-  | s : Gate 1
-  | t : Gate 1
-  | cnot : Gate 2
-  | swap : Gate 2
-  | toffoli : Gate 3
-  deriving DecidableEq
-
-/-- The name and ordered, pairwise distinct operands of a primitive. -/
-structure Instruction (n : ℕ) where
-  /-- Number of local wires. -/
-  {arity : ℕ}
-  /-- Named primitive to apply. -/
-  gate : Gate arity
-  /-- Local wires in operand order. -/
-  wires : Fin arity ↪ Fin n
-  deriving DecidableEq
-
-/-- Operand descriptor consumed by the FQFP compiler and support query. -/
-def Instruction.operands {n : ℕ} (g : Instruction n) : (k : ℕ) × (Fin k ↪ Fin n) :=
-  ⟨g.arity, g.wires⟩
-
-/-- FQFP interpretations of the native instructions on their local tensor memories. -/
-noncomputable def Gate.program {k : ℕ} : Gate k → UnitaryProgram (qubitMemory k)
-  | .x => .gate (.left .whole) Qubit.pauliX
-  | .y => .gate (.left .whole) Qubit.pauliY
-  | .z => .gate (.left .whole) Qubit.pauliZ
-  | .h => .gate (.left .whole) Qubit.H
-  | .s => .gate (.left .whole) Qubit.S
-  | .t => .gate (.left .whole) Qubit.T
-  | .cnot => .liftGateHom (S := Qubit ⊗ Qubit) (tensorPowerMemoryEquiv Qubit 1).toStarAlgHom
-      Qubit.CNOT
-  | .swap => .permuteSites (ZBasis 2) (Equiv.swap 0 1)
-  | .toffoli => .liftGateHom (S := Qubit ⊗ (Qubit ⊗ Qubit))
-      (tensorPowerMemoryEquiv Qubit 2).toStarAlgHom (Qubit.controlled Qubit.CNOT)
 
 /-- The only readout measures one wire in the Z basis and overwrites the single integer cell. -/
 inductive Readout {n : ℕ} : {k : ℕ} → (Fin k ↪ Fin n) → ℕ → Type where
@@ -109,13 +66,15 @@ noncomputable def Readout.interpret {n k m : ℕ} {r : Fin k ↪ Fin n} :
 noncomputable def Circuit.compile {n : ℕ} (c : Circuit n) : Command ℤ (Fin n) (qubitMemory n) :=
   DynamicCircuit.compile (fun g => g.gate.program) (fun _ label => label.interpret) c
 
-/-- Match a gate name independently of its placement. -/
-def Instruction.isGate {n k : ℕ} (gate : Gate k) (g : Instruction n) : Bool :=
-  decide ((⟨g.arity, g.gate⟩ : Σ a, Gate a) = ⟨k, gate⟩)
-
 /-- Worst-branch count of a named gate. Measurements are free, sequences add and branches take
 the maximum. -/
 def Circuit.count {n k : ℕ} (c : Circuit n) (gate : Gate k) : ℕ :=
   c.gateCountBound (Instruction.isGate gate)
+
+/-- Compile with a counter for occurrences of the selected native gate on each execution. -/
+noncomputable def Circuit.compileWithGateCount {n k : ℕ} (c : Circuit n) (gate : Gate k) :
+    Command (ℤ × ℕ) (Fin n) (qubitMemory n) :=
+  c.compileWithCost (fun g => g.gate.program) (fun _ label => label.interpret)
+    (fun g => if g.isGate gate then 1 else 0) (fun _ _ => 0)
 
 end QuantumProgram.CliffordT

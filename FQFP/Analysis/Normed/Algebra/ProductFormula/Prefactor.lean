@@ -112,11 +112,12 @@ lemma exp_mul_exp_sub_exp_add_eq_integral {𝔸 : Type*} [NormedRing 𝔸] [Norm
 
 /-- The two-summand first-order Lie-Trotter bound (`prefactor.tex:29`, anti-Hermitian-generator
 form): for anti-Hermitian `A, B`, `‖e^{tB} e^{tA} - e^{t(A+B)}‖ ≤ (t²/2) · ‖⁅B, A⁆‖`. -/
-theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
     [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸]
     [StarModule ℝ 𝔸] (A B : 𝔸) (hA : star A = -A) (hB : star B = -B) :
     ∀ t : ℝ, 0 ≤ t →
       ‖exp (t • B) * exp (t • A) - exp (t • (A + B))‖ ≤ (t ^ 2 / 2) * ‖⁅B, A⁆‖ := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   have hAB : star (A + B) = -(A + B) := by
     rw [star_add, hA, hB]
     abel
@@ -207,12 +208,13 @@ lemma upperSum_succ {𝔸 : Type*} [AddCommMonoid 𝔸] {n : ℕ} (K : Fin (n + 
 
 /-- `prop:pf1_bound` (prefactor.tex:45–50, anti-Hermitian-generator form): the tight first-order
 Lie-Trotter bound for general `Γ`. -/
-theorem firstOrder_bound {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+theorem firstOrder_bound {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
     [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸]
     [StarModule ℝ 𝔸] (Γ : ℕ) (K : Fin Γ → 𝔸) (h : ∀ γ, star (K γ) = -(K γ)) :
     ∀ t : ℝ, 0 ≤ t →
       ‖lieTrotter K t - exp (t • ∑ γ, K γ)‖ ≤
         (t ^ 2 / 2) * ∑ γ₁ : Fin Γ, ‖⁅upperSum K γ₁, K γ₁⁆‖ := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   induction Γ with
   | zero =>
       intro t ht
@@ -491,12 +493,13 @@ lemma norm_secondOrderKernel_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra 
 
 /-- The two-summand second-order Suzuki bound (prefactor.tex:82–85, anti-Hermitian-generator
 form): `‖e^{(t/2)A} e^{tB} e^{(t/2)A} - e^{t(A+B)}‖ ≤ (t³/12)‖⁅B,⁅B,A⁆⁆‖ + (t³/24)‖⁅A,⁅A,B⁆⁆‖`. -/
-theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
     [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
     (A B : 𝔸) (hA : star A = -A) (hB : star B = -B) :
     ∀ t : ℝ, 0 ≤ t →
       ‖exp ((t / 2) • A) * exp (t • B) * exp ((t / 2) • A) - exp (t • (A + B))‖ ≤
         (t ^ 3 / 12) * ‖adPow B 2 A‖ + (t ^ 3 / 24) * ‖adPow A 2 B‖ := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   have hAB : star (A + B) = -(A + B) := by
     rw [star_add, hA, hB]
     abel
@@ -581,13 +584,14 @@ theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 
 
 /-- `prop:pf2_bound` (prefactor.tex:105–114, anti-Hermitian-generator form): the tight second-order
 Suzuki bound for general `Γ`. -/
-theorem secondOrder_bound {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+theorem secondOrder_bound {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
     [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
     (Γ : ℕ) (K : Fin Γ → 𝔸) (h : ∀ γ, star (K γ) = -(K γ)) :
     ∀ t : ℝ, 0 ≤ t →
       ‖suzuki2 K t - exp (t • ∑ γ, K γ)‖ ≤
         (t ^ 3 / 12) * ∑ γ₁ : Fin Γ, ‖adPow (upperSum K γ₁) 2 (K γ₁)‖
         + (t ^ 3 / 24) * ∑ γ₁ : Fin Γ, ‖adPow (K γ₁) 2 (upperSum K γ₁)‖ := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   induction Γ with
   | zero =>
       intro t ht

@@ -53,8 +53,8 @@ theorem Command.KrausFrame.mapStore {K : S → Operator H} {p : Command S Cell H
   | skip => trivial
   | assign f => exact fun τ => (congrArg K (hget ..)).trans (hf (l.get τ))
   | channel f => exact fun τ => hf (l.get τ)
-  | unitary r U => exact fun τ => hf (l.get τ)
-  | measure r I upd =>
+  | checkedGlobalUnitary r U => exact fun τ => hf (l.get τ)
+  | checkedGlobalMeasure r I upd =>
     exact ⟨fun τ => hf.1 (l.get τ), fun i τ => (congrArg K (hget ..)).trans (hf.2 i (l.get τ))⟩
   | seq _ _ ih₁ ih₂ | ite _ _ _ ih₁ ih₂ => exact ⟨ih₁ hf.1, ih₂ hf.2⟩
   | whileDo _ _ ih => exact ih hf
@@ -100,8 +100,8 @@ theorem wp_mapStore (p : Command S Cell H) (B : Assertion S H) :
   | skip => simp only [Command.mapStore, wp_skip]
   | assign f => simpa only [Command.mapStore, wp_assign] using comp_write l hget B f
   | channel f => simp only [Command.mapStore, wp_channel]; rfl
-  | unitary r U => simp only [Command.mapStore, wp_unitary]; rfl
-  | measure r I upd =>
+  | checkedGlobalUnitary r U => simp only [Command.mapStore, wp_unitary]; rfl
+  | checkedGlobalMeasure r I upd =>
     simpa only [Command.mapStore, wp_measure] using measurePre_mapStore l hget B r I upd
   | seq p q hp hq => simp only [Command.mapStore, wp_seq, hq, hp]
   | ite b p q hp hq =>
@@ -123,6 +123,13 @@ theorem wp_mapStore (p : Command S Cell H) (B : Assertion S H) :
     apply tendsto_nhds_unique (tendsto_expectation_whileWpApprox _ _ _ s)
     simpa only [approx, Function.comp_apply, CQState.expectation, t] using
       tendsto_expectation_whileWpApprox b p B t
+
+omit hget in
+/-- Total preconditions through the first projection ignore the extra store component. -/
+theorem wp_mapStore_fst (p : Command S Cell H) (B : Assertion S H) :
+    wp (p.mapStore (StoreLens.fst : StoreLens (S × R) S)) (B ∘ Prod.fst) =
+      wp p B ∘ Prod.fst :=
+  wp_mapStore StoreLens.fst (fun _ _ => rfl) p B
 
 /-- Liberal weakest preconditions also commute with reading the component store. -/
 theorem wlp_mapStore (p : Command S Cell H) (B : Assertion S H) :

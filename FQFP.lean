@@ -358,6 +358,7 @@ public import FQFP.CQM.Qudit.Teleportation.BellDensity
 public import FQFP.CQM.Qudit.Teleportation.Channel
 public import FQFP.CQM.Qudit.Teleportation.Instrument
 public import FQFP.CQM.Qudit.TensorPower
+public import FQFP.CQM.Qudit.TensorRegister
 public import FQFP.CQM.RelCat.Teleportation
 public import FQFP.Carleman.Approximant
 public import FQFP.Carleman.ErrorBounds
@@ -407,9 +408,17 @@ public import FQFP.LinearAlgebra.Matrix.Dual
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 public import FQFP.QuantumProgram.Circuit.Basic
 public import FQFP.QuantumProgram.Circuit.CliffordT
+public import FQFP.QuantumProgram.Circuit.CliffordT.Basis
+public import FQFP.QuantumProgram.Circuit.CliffordT.CnotCancellation
+public import FQFP.QuantumProgram.Circuit.CliffordT.Gates
 public import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
+public import FQFP.QuantumProgram.Circuit.CliffordT.Readout
 public import FQFP.QuantumProgram.Circuit.CliffordT.Relations
 public import FQFP.QuantumProgram.Circuit.CliffordT.StraightLine
+public import FQFP.QuantumProgram.Circuit.CliffordT.Structured
+public import FQFP.QuantumProgram.Circuit.Compilation.CliffordT
+public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
+public import FQFP.QuantumProgram.Circuit.Compilation.StraightLine
 public import FQFP.QuantumProgram.Circuit.ControlledPhase
 public import FQFP.QuantumProgram.Circuit.Dynamic
 public import FQFP.QuantumProgram.Circuit.FeedForward
@@ -424,6 +433,7 @@ public import FQFP.QuantumProgram.Circuit.StraightLine.Fusion
 public import FQFP.QuantumProgram.Circuit.StraightLine.GateAlgebra
 public import FQFP.QuantumProgram.Circuit.StraightLine.GateFamilyAttribute
 public import FQFP.QuantumProgram.Circuit.StraightLine.Rewrite
+public import FQFP.QuantumProgram.Circuit.Structured
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter
 public import FQFP.QuantumProgram.Circuit.Unitary
@@ -454,6 +464,14 @@ public import FQFP.QuantumProgram.Examples.RUS.PaetznickSvore
 public import FQFP.QuantumProgram.Examples.RUS.SingleQubit
 public import FQFP.QuantumProgram.Examples.RUS.ZeroBound
 public import FQFP.QuantumProgram.Examples.RankedCounter
+public import FQFP.QuantumProgram.Examples.StoppingPower.Data
+public import FQFP.QuantumProgram.Examples.StoppingPower.InPlaceAdder
+public import FQFP.QuantumProgram.Examples.StoppingPower.Multiplexor
+public import FQFP.QuantumProgram.Examples.StoppingPower.ResourceAnalysis
+public import FQFP.QuantumProgram.Examples.StoppingPower.Resources
+public import FQFP.QuantumProgram.Examples.StoppingPower.SelectResources
+public import FQFP.QuantumProgram.Examples.StoppingPower.StreamSchedule
+public import FQFP.QuantumProgram.Examples.StoppingPower.TemporaryAnd
 public import FQFP.QuantumProgram.Examples.Teleportation
 public import FQFP.QuantumProgram.Examples.TransverseFieldIsing
 public import FQFP.QuantumProgram.IsingChain.Circuit
@@ -461,6 +479,7 @@ public import FQFP.QuantumProgram.IsingChain.DynamicCircuit
 public import FQFP.QuantumProgram.IsingChain.Error
 public import FQFP.QuantumProgram.IsingChain.Evolution
 public import FQFP.QuantumProgram.IsingChain.Instruction
+public import FQFP.QuantumProgram.IsingChain.LayerCircuit
 public import FQFP.QuantumProgram.IsingChain.Strang
 public import FQFP.QuantumProgram.IsingChain.StrangError
 public import FQFP.QuantumProgram.IsingChain.StrangExamples
@@ -500,6 +519,7 @@ public import FQFP.QuantumProgram.Register.ComputationalBasis
 public import FQFP.QuantumProgram.Register.Locality
 public import FQFP.QuantumProgram.Register.Ordered
 public import FQFP.QuantumProgram.Register.OrderedChannel
+public import FQFP.QuantumProgram.Register.OrderedHomogeneous
 public import FQFP.QuantumProgram.Register.Permutation
 public import FQFP.QuantumProgram.Register.TableAddition
 public import FQFP.QuantumProgram.Register.Tensor
@@ -520,7 +540,9 @@ public import FQFP.QuantumProgram.Semantics.Execution.Seq
 public import FQFP.QuantumProgram.Semantics.Execution.While
 public import FQFP.QuantumProgram.Semantics.Frame.Kraus
 public import FQFP.QuantumProgram.Semantics.Frame.Register
+public import FQFP.QuantumProgram.Semantics.Frame.RegisterPath
 public import FQFP.QuantumProgram.Semantics.Output.FiniteDepth
+public import FQFP.QuantumProgram.Semantics.Output.Process
 public import FQFP.QuantumProgram.Semantics.Output.Seq
 public import FQFP.QuantumProgram.Semantics.Output.Terminal
 public import FQFP.QuantumProgram.Semantics.Output.While

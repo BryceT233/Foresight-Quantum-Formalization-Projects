@@ -46,9 +46,9 @@ def Command.KrausFrame (K : S → Operator H) : Command S Cell H → Prop
   | .skip => True
   | .assign f => ∀ σ, K (f σ) = K σ
   | .channel f => ∀ σ, Function.Commute (f σ).toSuperoperator (Superoperator.conjugate (K σ))
-  | .unitary r U => ∀ σ (h : Function.Injective (r σ)),
+  | .checkedGlobalUnitary r U => ∀ σ (h : Function.Injective (r σ)),
       Function.Commute (U σ h).toChannel.toSuperoperator (Superoperator.conjugate (K σ))
-  | .measure r I upd =>
+  | .checkedGlobalMeasure r I upd =>
       (∀ σ (h : Function.Injective (r σ)) i,
         Function.Commute ((I σ h).branch i) (Superoperator.conjugate (K σ))) ∧
       (∀ i σ, K (upd i σ) = K σ)
@@ -67,7 +67,8 @@ theorem commute_conjugate_of_commute {U K : Operator H} (h : Commute U K) :
 /-- In particular, a disjoint-site commutation proof supplies the unitary frame. -/
 theorem Command.KrausFrame.unitary_of_commute {k : ℕ} (r : S → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (K : S → Operator H)
-    (h : ∀ σ hi, Commute (U σ hi).toOperator (K σ)) : (Command.unitary r U).KrausFrame K :=
+    (h : ∀ σ hi, Commute (U σ hi).toOperator (K σ)) :
+    (Command.checkedGlobalUnitary r U).KrausFrame K :=
   fun σ hi => commute_conjugate_of_commute (h σ hi)
 
 /-- For a single-Kraus instrument, check the commutation of each measurement operator and
@@ -77,7 +78,8 @@ theorem Command.KrausFrame.measure_of_commute {k m : ℕ} (r : S → Fin k → C
     (hM : ∀ σ hi, ∑ i, (M σ hi i).adjoint ∘ₗ M σ hi i = 1) (upd : Fin m → S → S)
     (K : S → Operator H) (hc : ∀ σ hi i, Commute (M σ hi i) (K σ))
     (hw : ∀ i σ, K (upd i σ) = K σ) :
-    (Command.measure r (fun σ hi => Instrument.ofOperators (M σ hi) (hM σ hi)) upd).KrausFrame K :=
+    (Command.checkedGlobalMeasure r
+      (fun σ hi => Instrument.ofOperators (M σ hi) (hM σ hi)) upd).KrausFrame K :=
   ⟨fun σ hi i => commute_conjugate_of_commute (hc σ hi i), hw⟩
 
 /-- A terminated control has no frame obligations. -/
@@ -95,16 +97,18 @@ theorem Command.KrausFrame.step_closed {K : S → Operator H} {p : Command S Cel
     d.KrausFrame K := by
   induction p generalizing d with
   | skip | assign | channel =>
-    simp only [step, List.mem_singleton] at hd
-    subst d
+    first | rw [step_skip] at hd | rw [step_assign] at hd | rw [step_channel] at hd
+    obtain rfl := List.mem_singleton.mp hd
     simp [Configuration.KrausFrame]
-  | unitary r U =>
-    simp only [step] at hd
+  | checkedGlobalUnitary r U =>
+    rw [step_checkedGlobalUnitary] at hd
     split at hd <;> simp_all [Configuration.KrausFrame]
-  | measure r I upd =>
+  | checkedGlobalMeasure r I upd =>
+    rw [step_checkedGlobalMeasure] at hd
     obtain ⟨v, _, rfl⟩ := List.mem_map.mp hd
     simp [Configuration.KrausFrame]
   | seq p q ih _ =>
+    rw [step_seq] at hd
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hd
     obtain ⟨pc, t⟩ := v
     have hf := ih hp.1 hv
@@ -113,13 +117,14 @@ theorem Command.KrausFrame.step_closed {K : S → Operator H} {p : Command S Cel
     | some r =>
       exact (Configuration.frame_running _ _ _).2 ⟨(Configuration.frame_running _ _ _).1 hf, hp.2⟩
   | ite b p q _ _ =>
-    simp only [step, List.mem_singleton] at hd
+    simp only [step_ite, List.mem_singleton] at hd
     subst d
     apply (Configuration.frame_running _ _ _).2
     split <;> first | exact hp.1 | exact hp.2
   | whileDo b p _ =>
     cases hb : b s.store <;>
-      simp only [step, hb, Bool.false_eq_true, ite_false, ite_true, List.mem_singleton] at hd <;>
+      simp only [step_whileDo, hb, Bool.false_eq_true, ite_false, ite_true,
+        List.mem_singleton] at hd <;>
       subst d
     · simp [Configuration.KrausFrame]
     · exact (Configuration.frame_running _ _ _).2 ⟨hp, hp⟩
@@ -130,24 +135,24 @@ theorem Command.KrausFrame.step_map {K : S → Operator H} {p : Command S Cell H
     p.step (s.krausMap K) = (p.step s).map (·.krausMap K) := by
   induction p with
   | skip => rfl
-  | assign f => simp [step, Configuration.krausMap, CQState.krausMap, hp s.store]
+  | assign f => simp [Configuration.krausMap, CQState.krausMap, hp s.store]
   | channel f =>
-    simp [step, Configuration.krausMap, CQState.krausMap, CQState.map, hp s.store s.op]
-  | unitary r U =>
+    simp [Configuration.krausMap, CQState.krausMap, CQState.map, hp s.store s.op]
+  | checkedGlobalUnitary r U =>
     by_cases h : Function.Injective (r s.store)
-    · simp [step, Configuration.krausMap, CQState.krausMap, CQState.map, h, hp s.store h s.op]
-    · simp [step, CQState.krausMap, h]
-  | measure r I upd =>
+    · simp [Configuration.krausMap, CQState.krausMap, CQState.map, h, hp s.store h s.op]
+    · simp [CQState.krausMap, h]
+  | checkedGlobalMeasure r I upd =>
     by_cases h : Function.Injective (r s.store)
-    · simp [step, measurementSuccessors, List.map_ofFn, Function.comp_def, measurementBranch,
+    · simp [measurementSuccessors, List.map_ofFn, Function.comp_def, measurementBranch,
         CQState.krausMap, Configuration.krausMap, h, hp.2, hp.1 s.store h _ s.op]
-    · simp [step, measurementSuccessors, CQState.krausMap, h]
+    · simp [measurementSuccessors, CQState.krausMap, h]
   | seq p q ih _ =>
-    simp only [step, ih hp.1, List.map_map]
+    simp only [step_seq, ih hp.1, List.map_map]
     rfl
   | ite => rfl
   | whileDo b p _ =>
-    cases hb : b s.store <;> simp [step, CQState.krausMap, hb, Configuration.krausMap]
+    cases hb : b s.store <;> simp [CQState.krausMap, hb, Configuration.krausMap]
 
 namespace Configuration.KrausFrame
 

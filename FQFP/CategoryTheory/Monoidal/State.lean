@@ -12,18 +12,18 @@ public import Mathlib.Combinatorics.Quiver.ReflQuiver
 # States and effects in a monoidal category
 
 States are arrows from the tensor unit and effects are arrows into it.
-These notions and product-state entanglement require only a monoidal category.
+The monoidal structure also defines products of independent states.
 
 ## Main definitions
 
 * `MonoidalCategory.State`, `MonoidalCategory.JointState`: states and joint states.
 * `MonoidalCategory.State.tensor`: the joint state prepared by two independent states.
-* `MonoidalCategory.JointState.Entangled`: a joint state that is not a product state.
+* `MonoidalCategory.JointState.IsProduct`: a joint state prepared by two independent states.
 * `MonoidalCategory.Effect`: an arrow to the tensor unit.
 
 ## Main results
 
-* `MonoidalCategory.JointState.not_entangled_iff`: a non-entangled state is a product state.
+* `MonoidalCategory.State.isProduct_tensor`: tensoring two states gives a product state.
 -/
 
 @[expose] public section
@@ -55,17 +55,14 @@ lemma State.tensor_comp {X Y X' Y' : C} (a : State X) (b : State Y)
     a.tensor b ≫ (f ⊗ₘ g) = State.tensor (a ≫ f) (b ≫ g) := by
   simp only [State.tensor, Category.assoc, tensorHom_comp_tensorHom]
 
-/-- A joint state `f : JointState c₁ c₂` is entangled if it is not a product state, i.e. if
-it cannot be written as `(λ_ (𝟙_ C)).inv ≫ (g ⊗ₘ h)` for states `g : State c₁` and
-`h : State c₂`. -/
-def JointState.Entangled {c₁ c₂ : C} (f : JointState c₁ c₂) : Prop :=
-  ∀ (g : State c₁) (h : State c₂), f ≠ g.tensor h
+/-- A joint state is a product if it can be prepared from two independent states. -/
+def JointState.IsProduct {X Y : C} (f : JointState X Y) : Prop :=
+  ∃ (a : State X) (b : State Y), f = a.tensor b
 
-/-- A joint state is not entangled iff it is a product state, i.e. of the form
-`(λ_ (𝟙_ C)).inv ≫ (g ⊗ₘ h)` for states `g` and `h`. -/
-lemma JointState.not_entangled_iff {c₁ c₂ : C} (f : JointState c₁ c₂) :
-    ¬ f.Entangled ↔ ∃ (g : State c₁) (h : State c₂), f = (λ_ (𝟙_ C)).inv ≫ (g ⊗ₘ h) := by
-  simp [JointState.Entangled, State.tensor]
+/-- Tensoring two states gives a product state. -/
+theorem State.isProduct_tensor {X Y : C} (a : State X) (b : State Y) :
+    (a.tensor b).IsProduct :=
+  ⟨a, b, rfl⟩
 
 end States
 

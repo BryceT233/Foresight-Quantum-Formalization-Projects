@@ -29,43 +29,18 @@ def dynamicCircuit (gs : List (Gate e)) :
     DynamicCircuit Store (RegisterReadout Store (fun _ : Fin (e + 1) => Qubit)) Gate.operands :=
   .ofList gs
 
-/-- The native semantics of each gate on its one- or two-qubit operand register. -/
-noncomputable def Gate.localProgram (g : Gate e) :
-    UnitaryProgram (tensorMemory (fun _ : Fin g.operands.1 => Qubit)) :=
-  match g with
-  | .rx _ θ => .liftGate (S := Qubit) (tensorPowerMemoryEquiv Qubit 0).toStarAlgHom
-      (QuantumProgram.rx θ)
-  | .rz _ θ => .liftGate (S := Qubit) (tensorPowerMemoryEquiv Qubit 0).toStarAlgHom
-      (QuantumProgram.rz θ)
-  | .cnot _ => .liftGateHom (S := Qubit ⊗ Qubit) (tensorPowerMemoryEquiv Qubit 1).toStarAlgHom
-      Qubit.CNOT
-
-/-- The local implementation acts by the original whole-chain gate in the new coordinates. -/
-theorem Gate.orderedLift_localProgram (g : Gate e) :
-    orderedLift (fun _ => Qubit) g.operands.2 g.localProgram.toOperator =
-      tensorPowerMemoryEquiv Qubit e g.program.toOperator := by
-  cases g with
-  | rx i θ =>
-    exact orderedLift_tensorPowerMemoryEquiv_single (Gate.rx i θ).operands.2
-      (endAlgEquiv Qubit (QuantumProgram.rx θ))
-  | rz i θ =>
-    exact orderedLift_tensorPowerMemoryEquiv_single (Gate.rz i θ).operands.2
-      (endAlgEquiv Qubit (QuantumProgram.rz θ))
-  | cnot j =>
-    exact orderedLift_tensorPowerMemoryEquiv_pair (Gate.cnot j).operands.2 j
-      (Fin.ext (Nat.add_zero _)) rfl Qubit.CNOT.hom
-
 /-- The compiled list executes the original Ising instructions in ordered-memory coordinates. -/
 theorem compile_dynamicCircuit (gs : List (Gate e)) :
     (dynamicCircuit (Store := Store) gs).compile Gate.localProgram (fun _ I => I) =
-      .forList gs (fun g => .unitary (fun _ => g.operands.2) (fun _ _ =>
+      .forList gs (fun g => .checkedGlobalUnitary (fun _ => g.operands.2) (fun _ _ =>
         .liftGate (tensorPowerMemoryEquiv Qubit e).toStarAlgHom g.program.denoteEnd)) := by
   induction gs with
   | nil => rfl
   | cons g gs ih =>
     change Command.seq _ _ = Command.seq _ _
     apply congrArg₂ Command.seq _ ih
-    rw [DynamicCircuit.compile, Command.unitaryOnRegister, Command.unitaryOn]
+    rw [DynamicCircuit.compile, Command.unitaryOnRegister, Command.unitaryOnEmbedding,
+      Command.unitaryOn]
     congr 1
     funext σ hi
     exact UnitaryProgram.liftGate_eq_of_operator_eq _ _ _ _ g.orderedLift_localProgram
@@ -74,6 +49,23 @@ theorem compile_dynamicCircuit (gs : List (Gate e)) :
 theorem gateCountBound_dynamicCircuit (gs : List (Gate e)) :
     (dynamicCircuit (Store := Store) gs).gateCountBound Gate.isCNOT = cnotCount gs :=
   DynamicCircuit.gateCountBound_ofList gs _
+
+/-- Compile an Ising list while counting its executed CNOTs in an extra store component. -/
+noncomputable def compileWithCnotCount (gs : List (Gate e)) :
+    Command (Store × ℕ) (Fin (e + 1)) (qubitMemory (e + 1)) :=
+  (dynamicCircuit gs).compileWithCost Gate.localProgram (fun _ I => I)
+    (fun g => if g.isCNOT then 1 else 0) (fun _ _ => 0)
+
+/-- Every final observation can read the original Ising circuit's exact CNOT count. -/
+theorem wp_compileWithCnotCount (gs : List (Gate e))
+    (B : Assertion (Store × ℕ) (qubitMemory (e + 1))) (σ : Store) (cost : ℕ) :
+    wp (compileWithCnotCount gs) B (σ, cost) =
+      wp ((dynamicCircuit gs).compile Gate.localProgram (fun _ I => I))
+        (fun τ => B (τ, cost + cnotCount gs)) σ := by
+  have h : StraightLine.weightedCost (fun g : Gate e => if g.isCNOT then 1 else 0) gs =
+      cnotCount gs := by
+    simpa [cnotCount] using StraightLine.weightedCost_indicator Gate.isCNOT (1 : ℕ) gs
+  rw [compileWithCnotCount, dynamicCircuit, DynamicCircuit.wp_compileWithCost_ofList, h]
 
 /-- The Lie–Trotter circuit executes two CNOTs per edge and time step. -/
 theorem gateCountBound_circuit (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) (r : ℕ) :

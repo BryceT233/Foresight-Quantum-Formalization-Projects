@@ -30,7 +30,7 @@ namespace FQFP
 open Finset Finset.Nat NormedSpace TrotterError
 open scoped ContDiff
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A]
 
 /-- The ordered product of exponential curves is smooth. -/
 theorem contDiff_prod_exp_smul (l : List A) :
@@ -39,7 +39,7 @@ theorem contDiff_prod_exp_smul (l : List A) :
     (fun a _ ↦ contDiff_exp_smul_const a)
 
 /-- Higher derivatives at zero agree with the finite formal coefficients. -/
-theorem iteratedDeriv_prod_exp_smul_zero (l : List A) (n : ℕ) :
+theorem iteratedDeriv_prod_exp_smul_zero [NormedAlgebra ℚ A] (l : List A) (n : ℕ) :
     iteratedDeriv n (fun t : ℝ ↦ (l.map fun a ↦ exp (t • a)).prod) 0 =
       (Nat.factorial n : ℝ) • expListTerm l n := by
   induction l generalizing n with
@@ -67,7 +67,8 @@ theorem iteratedDeriv_prod_exp_smul_zero (l : List A) (n : ℕ) :
       nlinarith only [hchoose]
 
 /-- A finite Taylor expansion with a scalar exponential remainder, for every real time. -/
-theorem norm_prod_exp_smul_sub_sum_le [NormOneClass A] (l : List A) (t : ℝ) (n : ℕ) :
+theorem norm_prod_exp_smul_sub_sum_le [NormedAlgebra ℚ A] [NormOneClass A]
+    (l : List A) (t : ℝ) (n : ℕ) :
     ‖(l.map fun a ↦ exp (t • a)).prod -
       ∑ k ∈ range n, t ^ k • expListTerm l k‖ ≤
         Real.exp ((l.map fun a ↦ ‖t • a‖).sum) -

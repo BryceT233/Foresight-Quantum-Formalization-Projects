@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ExponentialListTaylor
+public import FQFP.Analysis.Normed.Algebra.ExponentialList
 public import FQFP.Analysis.Normed.Algebra.ExponentialConjugation
 public import FQFP.Analysis.Normed.Algebra.SymmetricDuhamel
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.GroupedConjugation
@@ -44,10 +45,6 @@ variable {A : Type*} [NormedRing A]
 section
 
 variable [NormedAlgebra ℝ A]
-
-/-- The ordered exponential product of a finite generator list. -/
-def expListProduct (l : List A) (t : ℝ) : A :=
-  (l.map fun a ↦ exp (t • a)).prod
 
 /-- The logarithmic derivative `U⁻¹U'`, using the explicit inverse product. -/
 def expListLogDeriv (l : List A) (t : ℝ) : A :=

@@ -101,13 +101,13 @@ noncomputable def Assertion.measurePre (A : Assertion Store H) {k m : ℕ}
 /-- Skipping a step preserves every assertion. -/
 theorem validTot_skip (A : Assertion Store H) : validTot A (.skip : Command Store Cell H) A :=
   fun s => (Configuration.PostH_of_step_terminal (p := .skip) (s := s) (t := s) rfl
-    (fun σ => A σ)).ge
+    A.toPositive).ge
 
 /-- Assignment acts on the store argument of the postcondition. -/
 theorem validTot_assign (f : Store → Store) (A : Assertion Store H) :
     validTot (A ∘ f) (.assign f : Command Store Cell H) A :=
   fun s => (Configuration.PostH_of_step_terminal (p := .assign f) (s := s)
-    (t := { s with store := f s.store }) rfl (fun σ => A σ)).ge
+    (t := { s with store := f s.store }) rfl A.toPositive).ge
 
 /-- The channel dual computes the post-expectation of the single output. -/
 theorem validTot_channel (f : Store → QuantumChannel H H) (A : Assertion Store H) :
@@ -119,12 +119,12 @@ theorem validTot_channel (f : Store → QuantumChannel H H) (A : Assertion Store
 /-- The unitary backward assertion is totally valid, including at repeated register cells. -/
 theorem validTot_unitary {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (A : Assertion Store H) :
-    validTot (A.unitaryPre r U) (.unitary r U) A := by
+    validTot (A.unitaryPre r U) (.checkedGlobalUnitary r U) A := by
   intro s
   by_cases h : Function.Injective (r s.store)
-  · have hstep : (Command.unitary r U).step s =
+  · have hstep : (Command.checkedGlobalUnitary r U).step s =
         [⟨none, s.map (U s.store h).toChannel⟩] := by
-      simp [Command.step, h]
+      simp [h]
     rw [Configuration.PostH_of_step_terminal hstep]
     simp only [Assertion.unitaryPre, dite_eq_left h]
     exact ENNReal.ofReal_le_ofReal (s.expectation_pullbackEffect (U s.store h).toChannel _).le
@@ -146,7 +146,8 @@ theorem CQState.expectation_measurePre (s : CQState Store H) {k m : ℕ} (r : St
 /-- Each instrument branch pairs with the effect at that branch's updated store. -/
 theorem validTot_measure {k m : ℕ} (r : Store → Fin k → Cell)
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store)
-    (A : Assertion Store H) : validTot (A.measurePre r I upd) (.measure r I upd) A := by
+    (A : Assertion Store H) :
+    validTot (A.measurePre r I upd) (.checkedGlobalMeasure r I upd) A := by
   intro s
   rw [Configuration.PostH_measure, s.expectation_measurePre]
 

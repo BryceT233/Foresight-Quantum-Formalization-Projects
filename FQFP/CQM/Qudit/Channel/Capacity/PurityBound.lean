@@ -68,6 +68,7 @@ theorem Dilation.achievesRate_of_dim_mul_purity_lt_one {Φ : QuantumChannel A B}
     (ρ : Density A) {R : ℝ} (hR : 0 ≤ R)
     (h : Real.exp (R * Real.log 2) * Module.finrank ℂ E.state * (Φ.map ρ).purity < 1) :
     Φ.AchievesRate R := by
+  rw [achievesRate_iff_tensorPower]
   let q := Real.exp (R * Real.log 2) * Module.finrank ℂ E.state * (Φ.map ρ).purity
   have hq : 0 ≤ q := mul_nonneg (by positivity) (Φ.map ρ).purity_nonneg
   intro ε hε

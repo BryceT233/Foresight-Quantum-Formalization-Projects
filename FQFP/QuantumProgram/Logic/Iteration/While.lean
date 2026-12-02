@@ -37,9 +37,9 @@ variable {Store Cell : Type*} {H : Qudit}
 
 /-- With a false guard, the loop evaluates the post-observable in the current state. -/
 theorem Configuration.PostH_whileDo_of_false {b : Store → Bool} (p : Command Store Cell H)
-    {s : CQState Store H} (hb : b s.store = false) (A : Store → Operator H) :
+    {s : CQState Store H} (hb : b s.store = false) (A : PositiveObservable Store H) :
     (Configuration.mk (some (.whileDo b p)) s).PostH A =
-      ENNReal.ofReal (s.expectation (A s.store)) :=
+      ENNReal.ofReal (s.expectation (A.val s.store)) :=
   PostH_of_step_terminal (next_whileDo_of_false p hb) A
 
 /-- With a true guard, each terminal occurrence of the body contributes the remaining loop's
@@ -47,9 +47,9 @@ post-expectation. -/
 theorem Configuration.PostH_whileDo_of_true {b : Store → Bool} (p : Command Store Cell H)
     {s : CQState Store H} (hb : b s.store = true) {A : Store → Operator H}
     (hA : ∀ σ, (A σ).IsPositive) :
-    (Configuration.mk (some (.whileDo b p)) s).PostH A =
+    (Configuration.mk (some (.whileDo b p)) s).PostH ⟨A, hA⟩ =
       ∑' j, (Configuration.mk (some p) s).terminalWeightAt j
-        (fun t => (Configuration.mk (some (.whileDo b p)) t).PostH A) := by
+        (fun t => (Configuration.mk (some (.whileDo b p)) t).PostH ⟨A, hA⟩) := by
   rw [PostH_singleton (next_whileDo_of_true p hb), PostH_seqWith _ _ hA]
 
 /-- A loop preserves its invariant until the guard fails (QHL⁺ partial-correctness loop rule). -/
@@ -92,7 +92,9 @@ theorem validTot_while {b : Store → Bool} {J : Assertion Store H} {p : Command
   | _ n ih =>
     cases hb : b s.store with
     | false =>
-      rw [Configuration.PostH_whileDo_of_false p hb, J.mandNot_of_false hb]
+      rw [Configuration.PostH_whileDo_of_false p hb]
+      change _ ≤ ENNReal.ofReal (s.expectation (J.mandNot b s.store))
+      rw [J.mandNot_of_false hb]
     | true =>
       rw [Configuration.PostH_whileDo_of_true p hb (J.mandNot b).isPositive]
       have prem := (validTot_mask_iff.mp (h n)) s hn

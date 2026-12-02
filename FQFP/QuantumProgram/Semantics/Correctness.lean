@@ -93,6 +93,21 @@ theorem CQState.expectation_outer_map {K : Qudit} (s : CQState Store H) (f : H �
   rw [← Superoperator.trace_conjugate_adjoint, Superoperator.conjugate_outer,
     hom_adjoint_apply_of_isIsometry]
 
+/-- A QHL⁺ assertion is an effect on the whole memory for each classical store. -/
+abbrev Assertion (Store : Type*) (H : Qudit) := Store → Set.Icc (0 : Operator H) 1
+
+/-- An assertion is a positive observable at every store. -/
+theorem Assertion.isPositive (A : Assertion Store H) (σ : Store) : (A σ : Operator H).IsPositive :=
+  LinearMap.nonneg_iff_isPositive.mp (A σ).2.1
+
+/-- A family of positive observables, allowing unbounded weights across classical stores. -/
+abbrev PositiveObservable (Store : Type*) (H : Qudit) :=
+  {A : Store → Operator H // ∀ σ, (A σ).IsPositive}
+
+/-- Regard an effect family as a positive observable. -/
+abbrev Assertion.toPositive (A : Assertion Store H) : PositiveObservable Store H :=
+  ⟨fun σ => A σ, A.isPositive⟩
+
 namespace Configuration
 
 /-- The sum of the post-observable's expectations over all terminal occurrences at depth `n`. -/
@@ -135,61 +150,62 @@ theorem postAt_le_terminalMassAt (c : Configuration Store Cell H) (n : ℕ) {A :
     (hA : ∀ σ, A σ ≤ 1) : c.postAt n A ≤ c.terminalMassAt n :=
   (c.postAt_mono n hA).trans_eq (c.postAt_one n)
 
-/-- The post-expectation across all terminating depths of the run. -/
-noncomputable def PostH (c : Configuration Store Cell H) (A : Store → Operator H) : ℝ≥0∞ :=
-  ∑' n, ENNReal.ofReal (c.postAt n A)
+/-- The post-expectation of a positive observable across all terminating depths of the run. -/
+noncomputable def PostH (c : Configuration Store Cell H) (A : PositiveObservable Store H) : ℝ≥0∞ :=
+  ∑' n, ENNReal.ofReal (c.postAt n A.val)
 
 /-- The full post-expectation is additive on pointwise positive observables. -/
 theorem PostH_add (c : Configuration Store Cell H) {A B : Store → Operator H}
     (hA : ∀ σ, (A σ).IsPositive) (hB : ∀ σ, (B σ).IsPositive) :
-    c.PostH (fun σ => A σ + B σ) = c.PostH A + c.PostH B := by
+    c.PostH ⟨fun σ => A σ + B σ, fun σ => (hA σ).add (hB σ)⟩ =
+      c.PostH ⟨A, hA⟩ + c.PostH ⟨B, hB⟩ := by
   simp only [PostH, postAt_add, ENNReal.ofReal_add (c.postAt_nonneg _ hA) (c.postAt_nonneg _ hB),
     tsum_add]
 
 /-- Pointwise order of observables gives the same order of terminal post-expectations. -/
-theorem PostH_mono (c : Configuration Store Cell H) {A B : Store → Operator H}
-    (h : ∀ σ, A σ ≤ B σ) : c.PostH A ≤ c.PostH B :=
+theorem PostH_mono (c : Configuration Store Cell H) {A B : PositiveObservable Store H}
+    (h : ∀ σ, A.val σ ≤ B.val σ) : c.PostH A ≤ c.PostH B :=
   tsum_le_tsum fun n => ENNReal.ofReal_le_ofReal (c.postAt_mono n h)
 
 /-- The identity post-observable collects exactly the terminating mass. -/
 theorem PostH_one (c : Configuration Store Cell H) :
-    c.PostH (fun _ => 1) = c.terminatingMass := by
+    c.PostH ⟨fun _ => 1, fun _ => LinearMap.isPositive_one⟩ = c.terminatingMass := by
   simp only [PostH, postAt_one, ENNReal.ofReal_coe_nnreal, terminatingMass]
 
 /-- The post-expectation of an effect family is bounded by the total terminating trace. -/
-theorem PostH_le_terminatingMass (c : Configuration Store Cell H) {A : Store → Operator H}
-    (hA : ∀ σ, A σ ≤ 1) : c.PostH A ≤ c.terminatingMass :=
-  (c.PostH_mono hA).trans_eq c.PostH_one
+theorem PostH_le_terminatingMass (c : Configuration Store Cell H) (A : Assertion Store H) :
+    c.PostH A.toPositive ≤ c.terminatingMass :=
+  (c.PostH_mono (fun σ => (A σ).2.2)).trans_eq c.PostH_one
 
 /-- In particular the post-expectation of an effect is bounded by the initial mass. -/
-theorem PostH_le_mass (c : Configuration Store Cell H) {A : Store → Operator H}
-    (hA : ∀ σ, A σ ≤ 1) : c.PostH A ≤ c.state.mass :=
-  (c.PostH_le_terminatingMass hA).trans c.terminatingMass_le
+theorem PostH_le_mass (c : Configuration Store Cell H) (A : Assertion Store H) :
+    c.PostH A.toPositive ≤ c.state.mass :=
+  (c.PostH_le_terminatingMass A).trans c.terminatingMass_le
 
 /-- A singleton terminal frontier contributes its endpoint's expectation at that depth. -/
 theorem ofReal_expectation_le_PostH_of_frontier {c : Configuration Store Cell H} {n : ℕ}
-    {s : CQState Store H} (h : c.frontier n = [⟨none, s⟩]) (A : Store → Operator H) :
-    ENNReal.ofReal (s.expectation (A s.store)) ≤ c.PostH A := by
-  have hn : c.postAt n A = s.expectation (A s.store) := by simp [postAt_eq_sum_frontier, h]
+    {s : CQState Store H} (h : c.frontier n = [⟨none, s⟩]) (A : PositiveObservable Store H) :
+    ENNReal.ofReal (s.expectation (A.val s.store)) ≤ c.PostH A := by
+  have hn : c.postAt n A.val = s.expectation (A.val s.store) := by simp [postAt_eq_sum_frontier, h]
   rw [← hn]
-  exact le_tsum (fun k => ENNReal.ofReal (c.postAt k A)) n
+  exact le_tsum (fun k => ENNReal.ofReal (c.postAt k A.val)) n
 
 /-- A running command with one successor has the same post-expectation as that successor. -/
 theorem PostH_singleton {p : Command Store Cell H} {s : CQState Store H}
     {d : Configuration Store Cell H} (h : (Configuration.mk (some p) s).next = [d])
-    (A : Store → Operator H) : (Configuration.mk (some p) s).PostH A = d.PostH A := by
+    (A : PositiveObservable Store H) : (Configuration.mk (some p) s).PostH A = d.PostH A := by
   let c := Configuration.mk (some p) s
   have hz : c.postAt 0 A = 0 := by simp [c, postAt_eq_sum_frontier, frontier]
-  change (∑' n, ENNReal.ofReal (c.postAt n A)) = _
+  change (∑' n, ENNReal.ofReal (c.postAt n A.val)) = _
   rw [tsum_eq_zero_add' CompleteLattice.summable, hz, ENNReal.ofReal_zero, zero_add]
   apply tsum_congr
   intro n
   simp only [postAt_eq_sum_frontier, c, frontier_succ_of_next_eq_singleton h]
 
 /-- A terminated configuration evaluates the observable in its current state. -/
-theorem PostH_terminal (s : CQState Store H) (A : Store → Operator H) :
+theorem PostH_terminal (s : CQState Store H) (A : PositiveObservable Store H) :
     (Configuration.mk (Cell := Cell) none s).PostH A =
-      ENNReal.ofReal (s.expectation (A s.store)) := by
+      ENNReal.ofReal (s.expectation (A.val s.store)) := by
   rw [PostH, tsum_eq_zero_add' CompleteLattice.summable]
   have hz (n : ℕ) : (Configuration.mk (Cell := Cell) none s).postAt (n + 1) A = 0 := by
     simp [postAt_eq_sum_frontier, frontier_succ_terminal]
@@ -197,7 +213,7 @@ theorem PostH_terminal (s : CQState Store H) (A : Store → Operator H) :
 
 /-- A conditional's post-expectation is that of the selected branch. -/
 theorem PostH_ite (b : Store → Bool) (p q : Command Store Cell H) (s : CQState Store H)
-    (A : Store → Operator H) :
+    (A : PositiveObservable Store H) :
     (Configuration.mk (some (.ite b p q)) s).PostH A =
       (Configuration.mk (some (if b s.store then p else q)) s).PostH A :=
   PostH_singleton (next_ite b p q s) A
@@ -219,13 +235,13 @@ theorem nonterminatingMass_ite (b : Store → Bool) (p q : Command Store Cell H)
 /-- If all one-step successors are terminal, only depth one contributes to the post-expectation. -/
 theorem PostH_of_step_terminals {p : Command Store Cell H} {s : CQState Store H}
     {outputs : List (CQState Store H)} (h : p.step s = outputs.map (Configuration.mk none))
-    (A : Store → Operator H) :
+    (A : PositiveObservable Store H) :
     (Configuration.mk (some p) s).PostH A =
-      ENNReal.ofReal ((outputs.map fun t => t.expectation (A t.store)).sum) := by
+      ENNReal.ofReal ((outputs.map fun t => t.expectation (A.val t.store)).sum) := by
   let c := Configuration.mk (some p) s
   have h₁ : c.frontier 1 = outputs.map (Configuration.mk none) := by
     simpa [c, frontier, next] using h
-  change (∑' k, ENNReal.ofReal (c.postAt k A)) = _
+  change (∑' k, ENNReal.ofReal (c.postAt k A.val)) = _
   rw [tsum_eq_single 1]
   · simp [postAt_eq_sum_frontier, h₁, List.filter_map, List.map_map, Function.comp_def]
   · rintro (_ | _ | k) hk
@@ -238,28 +254,21 @@ theorem PostH_of_step_terminals {p : Command Store Cell H} {s : CQState Store H}
 
 /-- A command that terminates in one step with a single output evaluates the observable there. -/
 theorem PostH_of_step_terminal {p : Command Store Cell H} {s t : CQState Store H}
-    (h : p.step s = [⟨none, t⟩]) (A : Store → Operator H) :
-    (Configuration.mk (some p) s).PostH A = ENNReal.ofReal (t.expectation (A t.store)) :=
+    (h : p.step s = [⟨none, t⟩]) (A : PositiveObservable Store H) :
+    (Configuration.mk (some p) s).PostH A = ENNReal.ofReal (t.expectation (A.val t.store)) :=
   (PostH_singleton h A).trans (PostH_terminal t A)
 
 /-- A measurement evaluates its postcondition after writing each outcome to the classical store.
 The empty successor list of a blocked register contributes zero. -/
 theorem PostH_measure {m k : ℕ} (r : Store → Fin k → Cell)
     (inst : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
-    (upd : Fin m → Store → Store) (s : CQState Store H) (A : Store → Operator H) :
-    (Configuration.mk (some (Command.measure r inst upd)) s).PostH A =
+    (upd : Fin m → Store → Store) (s : CQState Store H) (A : PositiveObservable Store H) :
+    (Configuration.mk (some (Command.checkedGlobalMeasure r inst upd)) s).PostH A =
       ENNReal.ofReal (((measurementSuccessors r inst upd s).map
-        (fun t => t.expectation (A t.store))).sum) :=
-  PostH_of_step_terminals rfl A
+        (fun t => t.expectation (A.val t.store))).sum) :=
+  PostH_of_step_terminals (Command.step_checkedGlobalMeasure r inst upd s) A
 
 end Configuration
-
-/-- A QHL⁺ assertion is an effect on the whole memory for each classical store. -/
-abbrev Assertion (Store : Type*) (H : Qudit) := Store → Set.Icc (0 : Operator H) 1
-
-/-- An assertion is a positive observable at every store. -/
-theorem Assertion.isPositive (A : Assertion Store H) (σ : Store) : (A σ : Operator H).IsPositive :=
-  LinearMap.nonneg_iff_isPositive.mp (A σ).2.1
 
 /-- The assertion collecting the entire trace at every classical store. -/
 def Assertion.identity : Assertion Store H := fun _ =>
@@ -356,10 +365,11 @@ noncomputable def Assertion.pure (v : UnitState H) : Assertion Store H := fun _ 
 
 /-- A predicate and its complement partition the terminal contribution of any assertion. -/
 theorem Configuration.PostH_mask_split (c : Configuration Store Cell H) (A : Assertion Store H)
-    (φ : Store → Prop) : c.PostH (fun σ => A.mask φ σ) +
-      c.PostH (fun σ => A.mask (fun τ => ¬ φ τ) σ) = c.PostH (fun σ => A σ) := by
+    (φ : Store → Prop) : c.PostH (A.mask φ).toPositive +
+      c.PostH (A.mask (fun τ => ¬ φ τ)).toPositive = c.PostH A.toPositive := by
   rw [← c.PostH_add (A.mask φ).isPositive (A.mask fun σ => ¬ φ σ).isPositive]
   apply congrArg c.PostH
+  apply Subtype.ext
   funext σ
   by_cases h : φ σ <;> simp [Assertion.mask, h]
 
@@ -367,17 +377,17 @@ theorem Configuration.PostH_mask_split (c : Configuration Store Cell H) (A : Ass
 collects its full post-expectation on that predicate. -/
 theorem Configuration.PostH_mask_eq_of_mass_le (c : Configuration Store Cell H)
     (A : Assertion Store H) {φ : Store → Prop}
-    (h : (c.state.mass : ℝ≥0∞) ≤ c.PostH (fun σ => (Assertion.identity (H := H)).mask φ σ)) :
-    c.PostH (fun σ => A.mask φ σ) = c.PostH (fun σ => A σ) := by
+    (h : (c.state.mass : ℝ≥0∞) ≤ c.PostH ((Assertion.identity (H := H)).mask φ).toPositive) :
+    c.PostH (A.mask φ).toPositive = c.PostH A.toPositive := by
   let I : Assertion Store H := Assertion.identity
   let ψ := fun σ => ¬ φ σ
-  have hzero : c.PostH (fun σ => I.mask ψ σ) ≤ 0 := by
+  have hzero : c.PostH (I.mask ψ).toPositive ≤ 0 := by
     apply (ENNReal.add_le_add_iff_left (a := (c.state.mass : ℝ≥0∞)) ENNReal.coe_ne_top).mp
-    calc (c.state.mass : ℝ≥0∞) + c.PostH (fun σ => I.mask ψ σ)
-        ≤ c.PostH (fun σ => I.mask φ σ) + c.PostH (fun σ => I.mask ψ σ) := add_le_add h le_rfl
-      _ = c.PostH (fun σ => I σ) := c.PostH_mask_split I φ
-      _ ≤ c.state.mass + (0 : ℝ≥0∞) := by simpa using c.PostH_le_mass (fun σ => (I σ).2.2)
-  have heq : c.PostH (fun σ => A.mask ψ σ) = 0 := by
+    calc (c.state.mass : ℝ≥0∞) + c.PostH (I.mask ψ).toPositive
+        ≤ c.PostH (I.mask φ).toPositive + c.PostH (I.mask ψ).toPositive := add_le_add h le_rfl
+      _ = c.PostH I.toPositive := c.PostH_mask_split I φ
+      _ ≤ c.state.mass + (0 : ℝ≥0∞) := by simpa using c.PostH_le_mass I
+  have heq : c.PostH (A.mask ψ).toPositive = 0 := by
     apply le_antisymm _ zero_le
     exact (c.PostH_mono (Assertion.mask_mono (B := I) (χ := ψ)
       (fun σ => (A σ).2.2) (fun _ => id))).trans hzero
@@ -387,13 +397,13 @@ theorem Configuration.PostH_mask_eq_of_mass_le (c : Configuration Store Cell H)
 /-- Total validity compares the initial expectation with the accumulated terminal expectation. -/
 def validTot (A : Assertion Store H) (p : Command Store Cell H) (B : Assertion Store H) : Prop :=
   ∀ s : CQState Store H, ENNReal.ofReal (s.expectation (A s.store)) ≤
-    (Configuration.mk (some p) s).PostH (fun σ => B σ)
+    (Configuration.mk (some p) s).PostH B.toPositive
 
 /-- A masked total precondition only requires checking inputs whose store satisfies the mask. -/
 theorem validTot_mask_iff {A B : Assertion Store H} {p : Command Store Cell H} {φ : Store → Prop} :
     validTot (A.mask φ) p B ↔ ∀ s : CQState Store H, φ s.store →
       ENNReal.ofReal (s.expectation (A s.store)) ≤
-        (Configuration.mk (some p) s).PostH (fun σ => B σ) := by
+        (Configuration.mk (some p) s).PostH B.toPositive := by
   refine ⟨fun h s hs => ?_, fun h s => ?_⟩
   · simpa only [A.mask_of_pos hs] using h s
   · by_cases hs : φ s.store
@@ -403,8 +413,50 @@ theorem validTot_mask_iff {A B : Assertion Store H} {p : Command Store Cell H} {
 /-- Partial validity includes the residual mass of the run in the upper bound. -/
 def validPar (A : Assertion Store H) (p : Command Store Cell H) (B : Assertion Store H) : Prop :=
   ∀ s : CQState Store H, ENNReal.ofReal (s.expectation (A s.store)) ≤
-    (Configuration.mk (some p) s).PostH (fun σ => B σ) +
+    (Configuration.mk (some p) s).PostH B.toPositive +
       (Configuration.mk (some p) s).nonterminatingMass
+
+/-- Partial correctness that allows divergence and charges a failed address check as failure. -/
+def validSafePar (A : Assertion Store H) (p : Command Store Cell H)
+    (B : Assertion Store H) : Prop :=
+  ∀ s : CQState Store H, ENNReal.ofReal (s.expectation (A s.store)) ≤
+    (Configuration.mk (some p) s).PostH B.toPositive +
+      (Configuration.mk (some p) s).divergingMass
+
+/-- With the identity precondition and postcondition, safe partial correctness is exactly the
+absence of positive mass on address faults. -/
+theorem validSafePar_identity_iff (p : Command Store Cell H) :
+    validSafePar Assertion.identity p Assertion.identity ↔
+      ∀ s, (Configuration.mk (some p) s).addressFaultMass = 0 := by
+  apply forall_congr'
+  intro s
+  let c := Configuration.mk (some p) s
+  change ENNReal.ofReal (s.expectation 1) ≤
+    c.PostH ⟨fun _ => 1, fun _ => LinearMap.isPositive_one⟩ + c.divergingMass ↔
+      c.addressFaultMass = 0
+  rw [s.expectation_one, ENNReal.ofReal_coe_nnreal, c.PostH_one]
+  have he := c.terminatingMass_add_addressFaultMass_add_divergingMass
+  rw [add_right_comm] at he
+  have hfin : c.terminatingMass + c.divergingMass ≠ ∞ :=
+    ne_top_of_le_ne_top ENNReal.coe_ne_top (le_self_add.trans he.le)
+  constructor
+  · intro h
+    apply (ENNReal.add_right_inj hfin).mp
+    rw [add_zero, he]
+    exact le_antisymm h (le_self_add.trans he.le)
+  · intro h
+    simpa only [h, add_zero] using he.ge
+
+/-- Total correctness implies partial correctness with failed address checks treated as errors. -/
+theorem validTot.validSafePar {A B : Assertion Store H} {p : Command Store Cell H}
+    (h : validTot A p B) : validSafePar A p B := fun s => (h s).trans le_self_add
+
+/-- The two partial judgments agree for a program that never loses mass to an address fault. -/
+theorem validSafePar_iff_validPar {A B : Assertion Store H} {p : Command Store Cell H}
+    (h : ∀ s, (Configuration.mk (some p) s).addressFaultMass = 0) :
+    validSafePar A p B ↔ validPar A p B := by
+  simp only [validSafePar, validPar, Configuration.divergingMass, Configuration.nonterminatingMass,
+    h, add_zero]
 
 /-- Every totally valid triple is partially valid. -/
 theorem validTot.validPar {A B : Assertion Store H} {p : Command Store Cell H}
@@ -426,8 +478,8 @@ theorem validPar_conseq {A A' B' B : Assertion Store H} {p : Command Store Cell 
 theorem validTot_identity_iff (p : Command Store Cell H) :
     validTot Assertion.identity p Assertion.identity ↔
       ∀ s : CQState Store H, (Configuration.mk (some p) s).terminatingMass = s.mass := by
-  simp only [validTot, Assertion.identity, CQState.expectation_one, ENNReal.ofReal_coe_nnreal,
-    Configuration.PostH_one]
+  simp only [validTot, Assertion.toPositive, Assertion.identity, CQState.expectation_one,
+    ENNReal.ofReal_coe_nnreal, Configuration.PostH_one]
   exact forall_congr' fun s => ⟨fun h => le_antisymm (Configuration.terminatingMass_le _) h,
     fun h => h.ge⟩
 
@@ -435,8 +487,8 @@ theorem validTot_identity_iff (p : Command Store Cell H) :
 theorem validPar_identity (p : Command Store Cell H) :
     validPar Assertion.identity p Assertion.identity := by
   intro s
-  simpa only [Assertion.identity, CQState.expectation_one, ENNReal.ofReal_coe_nnreal,
-    Configuration.PostH_one] using
+  simpa only [Assertion.toPositive, Assertion.identity, CQState.expectation_one,
+    ENNReal.ofReal_coe_nnreal, Configuration.PostH_one] using
     (Configuration.terminatingMass_add_nonterminatingMass (Configuration.mk (some p) s)).symm.le
 
 end QuantumProgram

@@ -32,7 +32,6 @@ theorem isOrderOf_of_expListTerm [NormedAlgebra ℚ A] (H : Fin Γ → A) (l : L
     (heval : ∀ t, P.eval H t = (l.map fun x ↦ exp (t • x)).prod)
     (hcoeff : ∀ k ≤ p, expListTerm l k = (k.factorial : ℚ)⁻¹ • (∑ i, H i) ^ k) :
     P.IsOrderOf p H := by
-  obtain rfl : normedAlgebraReal A = ‹NormedAlgebra ℝ A› := Subsingleton.elim _ _
   unfold ProductFormulaData.IsOrderOf
   simp_rw [heval]
   refine (isBigO_norm_iff_iteratedDeriv_eq_zero _ p ((contDiff_prod_exp_smul l).sub

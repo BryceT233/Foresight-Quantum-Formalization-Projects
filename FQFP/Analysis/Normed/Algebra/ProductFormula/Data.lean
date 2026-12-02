@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.BigOperators.Group.List.Fin
+public import FQFP.Analysis.Normed.Algebra.ExponentialList
 public import Mathlib.Analysis.Asymptotics.Defs
 public import Mathlib.Analysis.Normed.Algebra.Exponential
 
@@ -19,7 +20,7 @@ convention and coefficient bound are recorded in `artifacts/trotter/refs/Trotter
 
 ## Main definitions
 
-* `TrotterError.ProductFormulaData` records the coefficients, their bounds and the permutations.
+* `TrotterError.ProductFormulaData` records the coefficients and stage permutations.
 * `TrotterError.ProductFormulaData.eval` evaluates the formula in its specified order.
 * `TrotterError.ProductFormulaData.IsOrderOf` states its approximation order at time zero.
 
@@ -43,19 +44,20 @@ variable {𝔸 : Type*} [NormedRing 𝔸]
 
 /-- The data of a general product formula `𝒮(t) = ∏_{υ=1}^{Υ} ∏_{γ=1}^{Γ}
 e^{t a_{(υ,γ)} H_{π_υ(γ)}}` (`eq:pf`): `Υ` stages, `Γ` summands, real coefficients
-`a_{(υ,γ)}` uniformly bounded by `1` in absolute value, and per-stage permutations
+`a_{(υ,γ)}` and per-stage permutations
 `π_υ`. -/
 structure ProductFormulaData (Υ Γ : ℕ) where
   /-- Real coefficients `a_{(υ,γ)}`. -/
   coeff : Fin Υ × Fin Γ → ℝ
   /-- Permutation `π_υ` of the summands within stage `υ`. -/
   perm : Fin Υ → Equiv.Perm (Fin Γ)
-  /-- The coefficients are uniformly bounded by `1` in absolute value. -/
-  coeff_abs_le_one : ∀ i : Fin Υ × Fin Γ, |coeff i| ≤ 1
 
 namespace ProductFormulaData
 
 variable (P : ProductFormulaData Υ Γ)
+
+/-- The coefficient hypothesis used in error estimates for the staged formula. -/
+def CoeffAbsLeOne : Prop := ∀ i, |P.coeff i| ≤ 1
 
 /-- The flattened list of factor indices `(υ, γ)`, in `eval`'s product order: the outer `Υ`-layer
 runs right-to-left and, within each stage, the inner `Γ`-layer runs right-to-left. -/
@@ -70,11 +72,12 @@ noncomputable def generator {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
 
 /-- The norm of the `(υ,γ)`-th generator `a_{(υ,γ)} H_{π_υ(γ)}` is bounded by the norm of the
 permuted summand `H_{π_υ(γ)}` (the coefficient has `|a| ≤ 1`). -/
-lemma norm_generator_le [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
+lemma norm_generator_le [NormedSpace ℝ 𝔸] (hP : P.CoeffAbsLeOne)
+    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
     ‖P.generator H i‖ ≤ ‖H (P.perm i.1 i.2)‖ := by
   unfold ProductFormulaData.generator
   rw [norm_smul, Real.norm_eq_abs]
-  exact mul_le_of_le_one_left (norm_nonneg _) (P.coeff_abs_le_one i)
+  exact mul_le_of_le_one_left (norm_nonneg _) (hP i)
 
 /-- The `(υ, γ)`-th factor `e^{t a_{(υ,γ)} H_{π_υ(γ)}}` of the product formula. -/
 noncomputable def evalFactor {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
@@ -89,6 +92,12 @@ noncomputable def eval {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
     {𝔸 : Type*} [NormedRing 𝔸]
     [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) : 𝔸 :=
   ((evalIndexList Υ Γ).map (fun i => P.evalFactor H i t)).prod
+
+/-- The staged formula evaluates by its flattened list of weighted generators. -/
+theorem eval_eq_expListProduct [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
+    P.eval H t = FQFP.expListProduct ((evalIndexList Υ Γ).map (P.generator H)) t := by
+  rw [eval, FQFP.expListProduct, List.map_map]
+  rfl
 
 /-- The product formula at time `0` is the identity: `𝒮(0) = I`. -/
 @[simp]
@@ -114,25 +123,28 @@ lemma sum_perm {M : Type*} [AddCommMonoid M] (f : Fin Γ → M) :
 
 /-! ### Operations on product-formula data -/
 
-/-- Scale all coefficients by `c` (with `|c| ≤ 1` to preserve `coeff_abs_le_one`). -/
-@[reducible] def scale {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ) (c : ℝ) (hc : |c| ≤ 1) :
+/-- Scale every coefficient, without changing the order of factors. -/
+@[reducible] def scale {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ) (c : ℝ) :
     ProductFormulaData Υ Γ where
   coeff := fun i => c * P.coeff i
   perm := P.perm
-  coeff_abs_le_one := fun i => by
-    rw [abs_mul]
-    simpa using mul_le_mul hc (P.coeff_abs_le_one i) (abs_nonneg (P.coeff i)) zero_le_one
+
+/-- Scaling by a scalar of absolute value at most one preserves the coefficient bound. -/
+theorem CoeffAbsLeOne.scale {P : ProductFormulaData Υ Γ} (hP : P.CoeffAbsLeOne)
+    {c : ℝ} (hc : |c| ≤ 1) : (P.scale c).CoeffAbsLeOne := fun i => by
+  change |c * P.coeff i| ≤ 1
+  rw [abs_mul]
+  simpa using mul_le_mul hc (hP i) (abs_nonneg (P.coeff i)) zero_le_one
 
 /-- Scaling all coefficients by `c` is evaluation at time `c * t`. -/
-lemma scale_eval (c : ℝ) (hc : |c| ≤ 1) [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
-    (scale P c hc).eval H t = P.eval H (c * t) := by
-  unfold ProductFormulaData.eval scale ProductFormulaData.evalFactor ProductFormulaData.generator
-  apply congrArg List.prod
-  apply congrArg (fun f => List.map f (evalIndexList Υ Γ))
-  funext i
-  congr 1
-  have hc' : t * (c * P.coeff i) = (c * t) * P.coeff i := by ring
-  rw [smul_smul, smul_smul, hc']
+lemma scale_eval (c : ℝ) [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
+    (scale P c).eval H t = P.eval H (c * t) := by
+  rw [(P.scale c).eval_eq_expListProduct, P.eval_eq_expListProduct,
+    ← FQFP.expListProduct_map_smul _ c t, List.map_map]
+  apply congrArg (fun l => FQFP.expListProduct l t)
+  apply List.map_congr_left
+  intro i _
+  exact mul_smul c (P.coeff i) (H (P.perm i.1 i.2))
 
 /-- Concatenate `P` (outer/left) and `Q` (inner/right) into one product formula. -/
 @[reducible] def concat {Υ₁ Υ₂ Γ : ℕ} (P : ProductFormulaData Υ₁ Γ)
@@ -153,16 +165,21 @@ lemma scale_eval (c : ℝ) (hc : |c| ≤ 1) [NormedSpace ℝ 𝔸] (H : Fin Γ �
         have hle : Υ₂ ≤ υ.val := Nat.le_of_not_gt h
         have hlt : υ.val < Υ₂ + Υ₁ := υ.isLt
         lia⟩
-  coeff_abs_le_one := fun i => by
+
+/-- Concatenation preserves the coefficient bound of its two parts. -/
+theorem CoeffAbsLeOne.concat {Υ₁ Υ₂ : ℕ} {P : ProductFormulaData Υ₁ Γ}
+    {Q : ProductFormulaData Υ₂ Γ} (hP : P.CoeffAbsLeOne) (hQ : Q.CoeffAbsLeOne) :
+    (P.concat Q).CoeffAbsLeOne := fun i => by
+    dsimp only [concat]
     by_cases h : (i.1 : ℕ) < Υ₂
     · rw [dite_eq_left h]
-      exact Q.coeff_abs_le_one (⟨i.1.val, h⟩, i.2)
+      exact hQ (⟨i.1.val, h⟩, i.2)
     · have hle : Υ₂ ≤ i.1.val := Nat.le_of_not_gt h
       have hlt : i.1.val - Υ₂ < Υ₁ := by
         have hlt' : i.1.val < Υ₂ + Υ₁ := i.1.isLt
         lia
       rw [dite_eq_right h]
-      exact P.coeff_abs_le_one (⟨i.1.val - Υ₂, hlt⟩, i.2)
+      exact hP (⟨i.1.val - Υ₂, hlt⟩, i.2)
 
 /-- For a `Q`-stage, the `concat` generator is the `Q` generator. -/
 private lemma concat_generator_castAdd {Υ₁ Υ₂ : ℕ} (P : ProductFormulaData Υ₁ Γ)
@@ -226,7 +243,11 @@ closed form (e.g. `5 · s`) compose with `concat`, which unfolds to a `+`-sum. -
     ProductFormulaData m Γ where
   coeff := fun i => P.coeff (Fin.cast h.symm i.1, i.2)
   perm := fun υ => P.perm (Fin.cast h.symm υ)
-  coeff_abs_le_one := fun i => P.coeff_abs_le_one (Fin.cast h.symm i.1, i.2)
+
+/-- Reindexing the number of stages preserves the coefficient bound. -/
+theorem CoeffAbsLeOne.castStages {n m : ℕ} {P : ProductFormulaData n Γ}
+    (hP : P.CoeffAbsLeOne) (h : n = m) : (P.castStages h).CoeffAbsLeOne :=
+  fun i => hP (Fin.cast h.symm i.1, i.2)
 
 /-- Transporting along a stage-count equality does not change evaluation. -/
 @[simp] lemma castStages_eval {n m : ℕ} (h : n = m) (P : ProductFormulaData n Γ)
@@ -279,7 +300,11 @@ Coefficients are unchanged; this is not a reversal of the full weighted product 
 def reverseStages {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ) : ProductFormulaData Υ Γ where
   coeff := P.coeff
   perm := fun υ => Fin.revPerm.trans (P.perm (Fin.revPerm υ))
-  coeff_abs_le_one := P.coeff_abs_le_one
+
+/-- Reversing the stage permutations preserves the bound on the unchanged coefficients. -/
+theorem ProductFormulaData.CoeffAbsLeOne.reverseStages {P : ProductFormulaData Υ Γ}
+    (hP : P.CoeffAbsLeOne) : (reverseStages P).CoeffAbsLeOne :=
+  hP
 
 /-- The summands (coefficient dropped) in `evalIndexList` order, canonically indexed. -/
 noncomputable def orderedSummandsEval {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)

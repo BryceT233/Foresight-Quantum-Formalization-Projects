@@ -80,7 +80,7 @@ theorem channel (f : Store → QuantumChannel H H) :
 /-- A unitary instruction is lossless when its evaluated addresses are always distinct. -/
 theorem unitary {k : ℕ} {r : Store → Fin k → Cell}
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (hr : ∀ σ, Function.Injective (r σ)) :
-    Lossless (.unitary r U) := by
+    Lossless (.checkedGlobalUnitary r U) := by
   apply lossless_iff_wp_identity.mpr
   rw [wp_unitary]
   funext σ
@@ -91,7 +91,7 @@ theorem unitary {k : ℕ} {r : Store → Fin k → Cell}
 theorem measure {k m : ℕ} {r : Store → Fin k → Cell}
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
     (upd : Fin m → Store → Store) (hr : ∀ σ, Function.Injective (r σ)) :
-    Lossless (.measure r I upd) := by
+    Lossless (.checkedGlobalMeasure r I upd) := by
   apply lossless_iff_wp_identity.mpr
   rw [wp_measure]
   funext σ
@@ -122,6 +122,18 @@ theorem nonterminatingMass_eq_zero {p : Command Store Cell H} (hp : Lossless p)
     (s : CQState Store H) : (Configuration.mk (some p) s).nonterminatingMass = 0 := by
   simp [Configuration.nonterminatingMass, hp s]
 
+/-- A lossless execution has no positive mass on address faults. -/
+theorem addressFaultMass_eq_zero {p : Command Store Cell H} (hp : Lossless p)
+    (s : CQState Store H) : (Configuration.mk (some p) s).addressFaultMass = 0 := by
+  let c := Configuration.mk (some p) s
+  have h := c.terminatingMass_add_addressFaultMass_le
+  have ht : c.terminatingMass = s.mass := hp s
+  rw [ht] at h
+  have hsum : (s.mass : ℝ≥0∞) + c.addressFaultMass = s.mass + 0 := by
+    rw [add_zero]
+    exact le_antisymm h le_self_add
+  exact (ENNReal.add_right_inj ENNReal.coe_ne_top).mp hsum
+
 /-- A lossless command has the same total and liberal preconditions for every postcondition. -/
 theorem wp_eq_wlp {p : Command Store Cell H} (hp : Lossless p) (B : Assertion Store H) :
     wp p B = wlp p B := by
@@ -143,7 +155,7 @@ theorem wp_eq_wlp_iff_lossless (p : Command Store Cell H) (B : Assertion Store H
   let c := Configuration.mk (some p) s
   have he := expectation_wlp p B s
   rw [← h, expectation_wp] at he
-  have hfin := (c.PostH_le_mass (fun σ => (B σ).2.2)).trans_lt ENNReal.coe_lt_top
+  have hfin := (c.PostH_le_mass B).trans_lt ENNReal.coe_lt_top
   have hz : 0 = c.nonterminatingMass := (ENNReal.add_right_inj hfin.ne).mp (by
     simpa only [add_zero] using he)
   simpa only [← hz, add_zero] using c.terminatingMass_add_nonterminatingMass

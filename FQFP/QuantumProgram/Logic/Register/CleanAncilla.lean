@@ -66,8 +66,10 @@ noncomputable def Assertion.restrictToZeroAncilla {n m : ℕ} (A : Assertion Sto
     change star (F ρ.op) * F ρ.op ≤ 1
     simpa only [map_mul, map_star, map_one] using OrderHomClass.mono F h) (fun _ => A)
 
-/-- Total Hoare specification for clean workspace and arbitrary whole-memory observables. -/
+/-- Total Hoare specification for clean workspace disjoint from the data register, tested
+against arbitrary whole-memory observables. -/
 def RealizesCleanSubroutine {n d m : ℕ} (data : Fin d ↪ Fin n) (anc : Fin m ↪ Fin n)
+    (_disjoint : Disjoint (Set.range data) (Set.range anc))
     (U : UnitaryProgram (qubitMemory d)) (c : Command Store (Fin n) (qubitMemory n)) : Prop :=
   ∀ E : Set.Icc (0 : Operator (qubitMemory n)) 1,
     let post : Assertion Store (qubitMemory n) := Assertion.restrictToZeroAncilla (fun _ => E) anc

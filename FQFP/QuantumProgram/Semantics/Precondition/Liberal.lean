@@ -42,7 +42,7 @@ noncomputable def wlp (p : Command Store Cell H) (B : Assertion Store H) : Asser
 /-- The liberal pre-expectation is the terminal post-expectation plus all residual mass. -/
 theorem expectation_wlp (p : Command Store Cell H) (B : Assertion Store H) (s : CQState Store H) :
     ENNReal.ofReal (s.expectation (wlp p B s.store)) =
-      (Configuration.mk (some p) s).PostH (fun σ => B σ) +
+      (Configuration.mk (some p) s).PostH B.toPositive +
         (Configuration.mk (some p) s).nonterminatingMass := by
   let c := Configuration.mk (some p) s
   apply (ENNReal.add_right_inj (ENNReal.ofReal_ne_top
@@ -98,7 +98,7 @@ theorem wlp_forList {ι : Type*} (l : List ι) (body : ι → Command Store Cell
 /-- A unitary pulls back the postcondition on valid addresses and credits blocked inputs fully. -/
 @[simp] theorem wlp_unitary {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (B : Assertion Store H) (σ : Store) :
-    wlp (.unitary r U) B σ = open Classical in
+    wlp (.checkedGlobalUnitary r U) B σ = open Classical in
       if h : Function.Injective (r σ) then channelEffect (U σ h).toChannel (B σ)
       else Assertion.identity σ := by
   classical
@@ -111,7 +111,7 @@ theorem wlp_forList {ι : Type*} (l : List ι) (body : ι → Command Store Cell
 @[simp] theorem wlp_measure {k m : ℕ} (r : Store → Fin k → Cell)
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
     (upd : Fin m → Store → Store) (B : Assertion Store H) (σ : Store) :
-    wlp (.measure r I upd) B σ = open Classical in
+    wlp (.checkedGlobalMeasure r I upd) B σ = open Classical in
       if h : Function.Injective (r σ) then instrumentEffect (I σ h) (fun i => B (upd i σ))
       else Assertion.identity σ := by
   classical

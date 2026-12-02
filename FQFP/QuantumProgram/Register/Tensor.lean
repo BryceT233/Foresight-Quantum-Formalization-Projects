@@ -16,6 +16,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.CQM.Qudit.State.Composite.Basic
+public import FQFP.CQM.Qudit.TensorRegister
 public import FQFP.QuantumProgram.Circuit.Basic
 
 /-!
@@ -36,9 +37,7 @@ namespace QuantumProgram
 noncomputable section
 
 /-- Tensor the sites in order, with the monoidal unit for the empty register. -/
-def tensorMemory : {n : ℕ} → (Fin n → Qudit) → Qudit
-  | 0, _ => 𝟙_ Qudit
-  | _ + 1, D => D 0 ⊗ tensorMemory (Fin.tail D)
+def tensorMemory {n : ℕ} (D : Fin n → Qudit) := Qudit.tensorRegister D
 
 /-- Ordered memory of `n` qubits, including the tensor unit for an empty register. -/
 abbrev qubitMemory (n : ℕ) := tensorMemory (fun _ : Fin n => Qubit)

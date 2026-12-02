@@ -17,6 +17,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.Superoperator
+public import FQFP.CQM.Qudit.TensorRegister
 
 /-!
 # Local operators on a finite tensor power
@@ -39,6 +40,12 @@ noncomputable section
 def tensorPower (H : Qudit) : ℕ → Qudit
   | 0 => H
   | n + 1 => H ⊗ tensorPower H n
+
+/-- Insert the trailing tensor unit used by the ordered memory on a nonempty register. -/
+def tensorPowerCopiesIsometry (H : Qudit) : (e : ℕ) → (tensorPower H e).state ≃ₗᵢ[ℂ]
+    (tensorCopies H (e + 1)).state
+  | 0 => (TensorProduct.ridIsometry ℂ H.state).symm
+  | e + 1 => (tensorPowerCopiesIsometry H e).lTensor H.state
 
 /-- The register with `n + 1` sites has dimension equal to the corresponding power. -/
 lemma finrank_tensorPower (H : Qudit) (n : ℕ) :

@@ -55,8 +55,8 @@ theorem cnotCounts_coupling_unit :
     cnotCount (strangCandidate .interaction fields ![1] 1 tol) = 28 ∧
     selectedLayer fields ![1] 1 tol = .field := by
   obtain ⟨h₁, h₂, h₃⟩ := stepCounts_coupling_unit
-  simp only [selectedLayer, selectedLayerBy, minOn_eq_ite, strangCandidate, cnotCount_circuit,
-    cnotCount_strangCircuit, strangSteps_pos]
+  simp only [selectedLayer_eq_selectedLayerBy, selectedLayerBy, minOn_eq_ite, strangCandidate,
+    cnotCount_circuit, cnotCount_strangCircuit, strangSteps_pos]
   rw [h₁, h₂, h₃]
   decide
 
@@ -76,8 +76,8 @@ theorem cnotCounts_coupling_eight :
     cnotCount (strangCandidate .interaction fields ![8] 1 tol) = 116 ∧
     selectedLayer fields ![8] 1 tol = .interaction := by
   obtain ⟨h₁, h₂, h₃⟩ := stepCounts_coupling_eight
-  simp only [selectedLayer, selectedLayerBy, minOn_eq_ite, strangCandidate, cnotCount_circuit,
-    cnotCount_strangCircuit, strangSteps_pos]
+  simp only [selectedLayer_eq_selectedLayerBy, selectedLayerBy, minOn_eq_ite, strangCandidate,
+    cnotCount_circuit, cnotCount_strangCircuit, strangSteps_pos]
   rw [h₁, h₂, h₃]
   decide
 
@@ -89,7 +89,9 @@ theorem selectedLayers_coupling_two :
   have steps_eq (L : Layer) : strangSteps L fields ![2] 1 tol = 20 := by
     apply strangSteps_eq_succ L 2 19 <;> cases L <;>
       simp only [(constants_unit_fields 2).1, (constants_unit_fields 2).2] <;> norm_num
-  simp only [selectedLayer, selectedLayerBy, minOn_eq_ite, strangCandidate, steps_eq]
+  simp only [selectedLayer_eq_selectedLayerBy, selectedLayerBy, minOn_eq_ite, strangCandidate,
+    steps_eq, cnotCount_strangCircuit _ _ _ _ (by decide : 0 < 20),
+    rotationCount_strangCircuit_pair _ _ _ _ _ (by decide : 0 < 20)]
   decide
 
 end QuantumProgram.IsingChain

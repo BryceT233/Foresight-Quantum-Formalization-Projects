@@ -49,11 +49,11 @@ inductive DerivPar : Assertion Store H → Command Store Cell H → Assertion St
   /-- Pull back through the unitary on a valid register. -/
   | unitary {k : ℕ} (r : Store → Fin k → Cell)
       (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (A : Assertion Store H) :
-      DerivPar (A.unitaryPre r U) (.unitary r U) A
+      DerivPar (A.unitaryPre r U) (.checkedGlobalUnitary r U) A
   /-- Sum the pulled-back effects after the measurement's write-back. -/
   | measure {k m : ℕ} (r : Store → Fin k → Cell)
       (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store)
-      (A : Assertion Store H) : DerivPar (A.measurePre r I upd) (.measure r I upd) A
+      (A : Assertion Store H) : DerivPar (A.measurePre r I upd) (.checkedGlobalMeasure r I upd) A
   /-- Compose two derivations at an intermediate assertion. -/
   | seq {A B C : Assertion Store H} {p q : Command Store Cell H} :
       DerivPar A p B → DerivPar B q C → DerivPar A (p.seq q) C
@@ -79,11 +79,11 @@ inductive DerivTot : Assertion Store H → Command Store Cell H → Assertion St
   /-- Pull back through the unitary on a valid register. -/
   | unitary {k : ℕ} (r : Store → Fin k → Cell)
       (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (A : Assertion Store H) :
-      DerivTot (A.unitaryPre r U) (.unitary r U) A
+      DerivTot (A.unitaryPre r U) (.checkedGlobalUnitary r U) A
   /-- Sum the pulled-back effects after the measurement's write-back. -/
   | measure {k m : ℕ} (r : Store → Fin k → Cell)
       (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store)
-      (A : Assertion Store H) : DerivTot (A.measurePre r I upd) (.measure r I upd) A
+      (A : Assertion Store H) : DerivTot (A.measurePre r I upd) (.checkedGlobalMeasure r I upd) A
   /-- Compose two derivations at an intermediate assertion. -/
   | seq {A B C : Assertion Store H} {p q : Command Store Cell H} :
       DerivTot A p B → DerivTot B q C → DerivTot A (p.seq q) C

@@ -70,13 +70,14 @@ inductive SourceDerivTot : CQAssertion Store H → Command Store Cell H → CQAs
   | unitary {k : ℕ} (r : Store → Fin k → Cell)
       (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (A : Assertion Store H)
       (φ : Store → Prop) (hr : ∀ σ, φ σ → Function.Injective (r σ)) :
-      SourceDerivTot (.ofEffect (A.unitaryPre r U) φ) (.unitary r U) (.ofEffect A φ)
+      SourceDerivTot (.ofEffect (A.unitaryPre r U) φ) (.checkedGlobalUnitary r U) (.ofEffect A φ)
   /-- Sum every outcome and check the classical predicate after every write-back. -/
   | measureAll {m k : ℕ} (r : Store → Fin k → Cell)
       (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store)
       (A : Assertion Store H) (φ : Store → Prop) :
       SourceDerivTot (.ofEffect (A.measurePre r I upd)
-        (fun σ => Function.Injective (r σ) ∧ ∀ i, φ (upd i σ))) (.measure r I upd) (.ofEffect A φ)
+        (fun σ => Function.Injective (r σ) ∧ ∀ i, φ (upd i σ)))
+        (.checkedGlobalMeasure r I upd) (.ofEffect A φ)
   /-- Transfer a quantum mask into the classical postcondition. -/
   | mask {P : CQAssertion Store H} {p : Command Store Cell H} {A : Assertion Store H}
       {φ χ : Store → Prop} :
@@ -217,7 +218,7 @@ theorem SourceDerivTot.measureSelected {k m : ℕ} (r : Store → Fin k → Cell
     (A : Assertion Store H) (φ keep : Store → Prop) :
     SourceDerivTot (.ofEffect ((A.mask keep).measurePre r I upd)
       (fun σ => Function.Injective (r σ) ∧ ∀ i, keep (upd i σ) → φ (upd i σ)))
-      (.measure r I upd) (.ofEffect A φ) := by
+      (.checkedGlobalMeasure r I upd) (.ofEffect A φ) := by
   apply SourceDerivTot.conseq (fun _ h => ⟨h, le_rfl⟩)
     (.mask (.measureAll r I upd (A.mask keep) (fun σ => keep σ → φ σ)))
   exact fun _ h => ⟨h.1 h.2, le_rfl⟩
@@ -240,13 +241,14 @@ inductive SourceDerivPar : CQAssertion Store H → Command Store Cell H → CQAs
   | unitary {k : ℕ} (r : Store → Fin k → Cell)
       (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (A : Assertion Store H)
       (φ : Store → Prop) (hr : ∀ σ, φ σ → Function.Injective (r σ)) :
-      SourceDerivPar (.ofEffect (A.unitaryPre r U) φ) (.unitary r U) (.ofEffect A φ)
+      SourceDerivPar (.ofEffect (A.unitaryPre r U) φ) (.checkedGlobalUnitary r U) (.ofEffect A φ)
   /-- Sum every outcome and check the classical predicate after every write-back. -/
   | measureAll {m k : ℕ} (r : Store → Fin k → Cell)
       (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store)
       (A : Assertion Store H) (φ : Store → Prop) :
       SourceDerivPar (.ofEffect (A.measurePre r I upd)
-        (fun σ => Function.Injective (r σ) ∧ ∀ i, φ (upd i σ))) (.measure r I upd) (.ofEffect A φ)
+        (fun σ => Function.Injective (r σ) ∧ ∀ i, φ (upd i σ)))
+        (.checkedGlobalMeasure r I upd) (.ofEffect A φ)
   /-- Transfer a quantum mask into the classical postcondition. -/
   | mask {P : CQAssertion Store H} {p : Command Store Cell H} {A : Assertion Store H}
       {φ χ : Store → Prop} :

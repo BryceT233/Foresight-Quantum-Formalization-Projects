@@ -5,15 +5,13 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.QuantumProgram.Circuit.CliffordT
+public import FQFP.QuantumProgram.Circuit.CliffordT.Gates
 public import FQFP.QuantumProgram.Circuit.StraightLine
 
 /-!
 # Exact semantics of straight-line Clifford+T circuits
 
-The dynamic compiler and straight-line semantics use the same ordered operand embedding.
-Two instruction lists with equal operators can replace each other in any straight-line
-context and yield the same compiled outputs.
+Operator equality is preserved under reindexing and replacement within a larger circuit.
 -/
 
 @[expose] public section
@@ -84,20 +82,7 @@ theorem denote_replace_reindex {k : ℕ} (r : Fin k ↪ Fin n) {xs ys : List (In
 
 /-- Commuting two disjoint instructions preserves the list operator. -/
 theorem denote_swap_of_disjoint {g h : Instruction n} (hd : g.Disjoint h) :
-    denote [g, h] = denote [h, g] := by
-  simpa only [denote_cons, denote_nil, one_mul] using hd.commute.symm.eq
-
-/-- The compiled list pulls each postcondition back through its exact unitary channel. -/
-theorem wp_compile_ofList (gs : List (Instruction n)) (B : Assertion ℤ (qubitMemory n)) (σ : ℤ) :
-    wp (Circuit.compile (.ofList gs)) B σ = (program gs).toChannel.pullbackEffect (B σ) :=
-  StraightLine.wp_compile_ofList (D := fun _ => Qubit) (operands := Instruction.operands)
-    (fun g => g.gate.program) (fun _ => Readout.interpret) gs B σ
-
-/-- Operator-equal lists give identical terminal outputs for every classical-quantum input. -/
-theorem outputKernel_compile_eq_of_denote_eq {xs ys : List (Instruction n)}
-    (h : denote xs = denote ys) :
-    (Circuit.compile (.ofList xs)).outputKernel = (Circuit.compile (.ofList ys)).outputKernel :=
-  StraightLine.outputKernel_compile_eq_of_denote_eq (D := fun _ => Qubit)
-    (operands := Instruction.operands) (fun g => g.gate.program) (fun _ => Readout.interpret) h
+    denote [g, h] = denote [h, g] :=
+  StraightLine.denote_swap_cons Instruction.program hd.commute []
 
 end QuantumProgram.CliffordT

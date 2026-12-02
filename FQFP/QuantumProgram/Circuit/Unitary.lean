@@ -179,6 +179,22 @@ theorem denote_cons (act : ι → UnitaryProgram H) (g : ι) (xs : List ι) :
     denote act (g :: xs) = denote act xs * (act g).toOperator := by
   simp [denote, program, UnitaryProgram.toOperator_sequence]
 
+/-- A singleton list acts by the operator of its only gate. -/
+theorem denote_singleton (act : ι → UnitaryProgram H) (g : ι) :
+    denote act [g] = (act g).toOperator := by
+  rw [denote_cons, denote_nil, one_mul]
+
+/-- In a two-gate list the second operator multiplies the first on the left. -/
+theorem denote_pair (act : ι → UnitaryProgram H) (g h : ι) :
+    denote act [g, h] = (act h).toOperator * (act g).toOperator := by
+  rw [denote_cons, denote_singleton]
+
+/-- Swapping two commuting gates at the head preserves the operator of the list. -/
+theorem denote_swap_cons (act : ι → UnitaryProgram H) {g h : ι}
+    (comm : Commute (act g).toOperator (act h).toOperator) (xs : List ι) :
+    denote act (g :: h :: xs) = denote act (h :: g :: xs) := by
+  simp only [denote_cons, mul_assoc, comm.eq]
+
 theorem denote_append (act : ι → UnitaryProgram H) (xs ys : List ι) :
     denote act (xs ++ ys) = denote act ys * denote act xs := by
   simp [denote, program, UnitaryProgram.toOperator_sequence]

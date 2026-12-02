@@ -22,11 +22,8 @@ open scoped TensorProduct
 
 namespace QuantumProgram
 
-/-- Insert the trailing tensor unit used by the ordered memory on a nonempty register. -/
-def tensorPowerMemoryIsometry (H : Qudit) : (e : ℕ) → (tensorPower H e).state ≃ₗᵢ[ℂ]
-    (tensorMemory (fun _ : Fin (e + 1) => H)).state
-  | 0 => (TensorProduct.ridIsometry ℂ H.state).symm
-  | e + 1 => (tensorPowerMemoryIsometry H e).lTensor H.state
+/-- Identify the nonempty power with the ordered memory on its sites. -/
+abbrev tensorPowerMemoryIsometry := Qudit.tensorPowerCopiesIsometry
 
 /-- Transport operators on a nonempty tensor power to ordered-memory coordinates. -/
 def tensorPowerMemoryEquiv (H : Qudit) (e : ℕ) : Operator (tensorPower H e) ≃⋆ₐ[ℂ]
@@ -49,6 +46,21 @@ private theorem memoryEquiv_tensor (e : ℕ) (A : Operator H) (B : Operator (ten
   apply TensorProduct.ext'
   intro x y
   rfl
+
+/-- A product of two local operators lifts to the product of their physical site operators. -/
+theorem orderedLift_tensorPowerMemoryEquiv_tensor {n : ℕ} (r : Fin 2 ↪ Fin n)
+    (A B : Operator H) :
+    orderedLift (fun _ => H) r (tensorPowerMemoryEquiv H 1 (Operator.tensor A B)) =
+      (Register.site (fun _ => H) (r 0)).liftOperator A *
+        (Register.site (fun _ => H) (r 1)).liftOperator B := by
+  calc
+    _ = orderedLift (fun _ => H) r (Operator.tensor A (Operator.tensor B 1)) :=
+      congrArg (orderedLift (fun _ => H) r)
+        ((memoryEquiv_tensor 0 A B).trans (congrArg (Operator.tensor A) (memoryEquiv_zero B)))
+    _ = _ := (orderedLift_tensor (fun _ => H) r A (Operator.tensor B 1)).trans
+      (congrArg (_ * ·)
+        ((orderedLift_tensor (fun _ => H) ((Fin.succEmb 1).trans r) B 1).trans
+          (by rw [map_one, mul_one]; rfl)))
 
 /-- Single-site embeddings agree under the change of memory coordinates. -/
 theorem tensorPowerMemoryEquiv_siteOp (e : ℕ) (i : Fin (e + 1)) (A : Operator H) :

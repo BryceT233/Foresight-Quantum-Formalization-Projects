@@ -18,18 +18,15 @@ module
 
 public import FQFP.QuantumProgram.Command.Measurement
 public import FQFP.QuantumProgram.Circuit.Unitary
+public import FQFP.CQM.Qudit.Channel.Process.Category
 
 /-!
 # Small-step execution with classical control
 
-The control and sequencing clauses follow `Qhl/Program/Step.lean`. Quantum instructions
-receive their whole-memory actions after register evaluation. In particular a supplied
-initialization channel can run as a channel instruction. Registers are checked for repeated
-cells before applying a local unitary or enumerating measurement branches.
-
-For an ordered tensor register, `Command.unitaryOnRegister` and `Command.measureOnRegister`
-accept operations on its local memory. `Command.unitaryOn` and `Command.measureOn`
-evaluate the register addresses in the classical store.
+The control and sequencing clauses follow `Qhl/Program/Step.lean`. The execution language
+applies whole-memory operations. The checked global primitives use their address tuples for
+runtime alias checks. The local interfaces `Command.unitaryOn` and `Command.measureOn`
+construct these operations from the evaluated ordered tensor register.
 -/
 
 @[expose] public section
@@ -46,11 +43,11 @@ inductive Command (Store Cell : Type*) (H : Qudit) where
   | assign (f : Store → Store)
   /-- Apply an evaluated whole-memory channel. -/
   | channel (f : Store → QuantumChannel H H)
-  /-- Apply a local unitary supplied in its whole-memory representation. -/
-  | unitary {k : ℕ} (r : Store → Fin k → Cell)
+  /-- Apply a whole-memory unitary after checking a tuple of addresses for aliases. -/
+  | checkedGlobalUnitary {k : ℕ} (r : Store → Fin k → Cell)
       (gate : ∀ σ, Function.Injective (r σ) → UnitaryProgram H)
-  /-- Measure the evaluated register and write the outcome to the store. -/
-  | measure {k m : ℕ} (r : Store → Fin k → Cell)
+  /-- Apply a whole-memory instrument after an alias check and record the outcome. -/
+  | checkedGlobalMeasure {k m : ℕ} (r : Store → Fin k → Cell)
       (instrument : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
       (update : Fin m → Store → Store)
   /-- Execute the second command after the first finishes. -/
@@ -73,9 +70,9 @@ variable {Store Cell : Type*} {H : Qudit}
 classical parameter, including writes nested under conditionals and loops. -/
 def Command.PreservesParameters {P : Type*} (p : Command Store Cell H) (read : Store → P) : Prop :=
   match p with
-  | .skip | .channel _ | .unitary _ _ => True
+  | .skip | .channel _ | .checkedGlobalUnitary _ _ => True
   | .assign f => ∀ σ, read (f σ) = read σ
-  | .measure _ _ upd => ∀ i σ, read (upd i σ) = read σ
+  | .checkedGlobalMeasure _ _ upd => ∀ i σ, read (upd i σ) = read σ
   | .seq p q | .ite _ p q => p.PreservesParameters read ∧ q.PreservesParameters read
   | .whileDo _ body => body.PreservesParameters read
 
@@ -89,23 +86,152 @@ def Configuration.seqWith (c : Configuration Store Cell H) (q : Command Store Ce
     Configuration Store Cell H :=
   ⟨some (c.control.elim q (·.seq q)), c.state⟩
 
-/-- Ordered one-step successors of a running command. -/
-noncomputable def Command.step : Command Store Cell H → CQState Store H →
-    List (Configuration Store Cell H)
-  | .skip, s => [⟨none, s⟩]
-  | .assign f, s => [⟨none, { s with store := f s.store }⟩]
-  | .channel f, s => [⟨none, s.map (f s.store)⟩]
-  | .unitary r gate, s => open Classical in
-      if h : Function.Injective (r s.store) then [⟨none, s.map (gate s.store h).toChannel⟩] else []
-  | .measure r inst upd, s => (measurementSuccessors r inst upd s).map (⟨none, ·⟩)
-  | .seq p q, s => (p.step s).map (·.seqWith q)
-  | .ite b p q, s => [⟨some (if b s.store then p else q), s⟩]
-  | .whileDo b p, s =>
-      if b s.store then [⟨some (p.seq (.whileDo b p)), s⟩] else [⟨none, s⟩]
 
-/-- Terminal configurations have no successors. -/
+/-- One branch of a command step, acting linearly on the input quantum operator. -/
+structure Transition (Store Cell : Type*) (H : Qudit) where
+  /-- The remaining command, or successful completion of this branch. -/
+  control : Option (Command Store Cell H)
+  /-- The store after this step. -/
+  store : Store
+  /-- The completely positive action of this branch. -/
+  process : CPMap H H
+
+/-- Apply the branch action to the input operator. -/
+def Transition.apply (t : Transition Store Cell H) (s : CQState Store H) :
+    Configuration Store Cell H :=
+  ⟨t.control, ⟨t.store, t.process.toSuperoperator s.op,
+    t.process.completelyPositive.isPositive _ s.positive⟩⟩
+
+/-- Attach a continuation to a transition of the first command. -/
+def Transition.seqWith (t : Transition Store Cell H) (q : Command Store Cell H) :
+    Transition Store Cell H :=
+  { t with control := some (t.control.elim q (·.seq q)) }
+
+/-- Ordered symbolic branches at this store. The absence of a branch list records an
+address fault before any action. A branch with no remaining control records success. -/
+noncomputable def Command.transitions : Command Store Cell H → Store →
+    Option (List (Transition Store Cell H))
+  | .skip, σ => some [⟨none, σ, (QuantumChannel.id H).toCPMap⟩]
+  | .assign f, σ => some [⟨none, f σ, (QuantumChannel.id H).toCPMap⟩]
+  | .channel f, σ => some [⟨none, σ, (f σ).toCPMap⟩]
+  | .checkedGlobalUnitary r U, σ => open Classical in
+    if h : Function.Injective (r σ) then some [⟨none, σ, (U σ h).toChannel.toCPMap⟩] else none
+  | .checkedGlobalMeasure r I upd, σ => open Classical in
+    if h : Function.Injective (r σ) then
+      some (List.ofFn fun i => ⟨none, upd i σ, ⟨(I σ h).branch i, (I σ h).completelyPositive i⟩⟩)
+    else none
+  | .seq p q, σ => (p.transitions σ).map (List.map (·.seqWith q))
+  | .ite b p q, σ => some [⟨some (if b σ then p else q), σ, (QuantumChannel.id H).toCPMap⟩]
+  | .whileDo b p, σ => some
+      [⟨if b σ then some (p.seq (.whileDo b p)) else none, σ, (QuantumChannel.id H).toCPMap⟩]
+
+/-- Ordered one-step successors obtained by acting on the input state. -/
+noncomputable def Command.step (p : Command Store Cell H) (s : CQState Store H) :
+    List (Configuration Store Cell H) :=
+  ((p.transitions s.store).getD []).map (·.apply s)
+
+/-- A skip terminates in the input state. -/
+@[simp] theorem Command.step_skip (s : CQState Store H) :
+    (Command.skip : Command Store Cell H).step s = [⟨none, s⟩] := rfl
+
+/-- Assignment changes only the classical store. -/
+@[simp] theorem Command.step_assign (f : Store → Store) (s : CQState Store H) :
+    (Command.assign f : Command Store Cell H).step s =
+      [⟨none, { s with store := f s.store }⟩] := rfl
+
+/-- A channel acts on the whole-memory quantum operator. -/
+@[simp] theorem Command.step_channel (f : Store → QuantumChannel H H) (s : CQState Store H) :
+    (Command.channel f : Command Store Cell H).step s = [⟨none, s.map (f s.store)⟩] := rfl
+
+/-- A checked unitary has a successor exactly when its addresses are distinct. -/
+@[simp] theorem Command.step_checkedGlobalUnitary {k : ℕ} (r : Store → Fin k → Cell)
+    (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (s : CQState Store H) :
+    (Command.checkedGlobalUnitary r U).step s = open Classical in
+      if h : Function.Injective (r s.store) then [⟨none, s.map (U s.store h).toChannel⟩]
+      else [] := by
+  classical
+  by_cases h : Function.Injective (r s.store)
+  · simp only [step, transitions, dite_eq_left h, Option.getD_some, List.map_cons, List.map_nil]
+    rfl
+  · simp [step, transitions, h]
+
+/-- A checked measurement returns its branches in outcome order. -/
+@[simp] theorem Command.step_checkedGlobalMeasure {k m : ℕ} (r : Store → Fin k → Cell)
+    (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
+    (upd : Fin m → Store → Store) (s : CQState Store H) :
+    (Command.checkedGlobalMeasure r I upd).step s =
+      (measurementSuccessors r I upd s).map (⟨none, ·⟩) := by
+  classical
+  by_cases h : Function.Injective (r s.store) <;>
+    simp [step, transitions, measurementSuccessors, h, List.map_ofFn,
+      Function.comp_def, Transition.apply, measurementBranch]
+
+/-- A sequence attaches its continuation to each branch of the first step. -/
+@[simp] theorem Command.step_seq (p q : Command Store Cell H) (s : CQState Store H) :
+    (p.seq q).step s = (p.step s).map (·.seqWith q) := by
+  unfold step
+  rw [transitions]
+  cases p.transitions s.store with
+  | none => rfl
+  | some ts =>
+    simp only [Option.map_some, Option.getD_some, List.map_map]
+    rfl
+
+/-- A conditional chooses a continuation without changing the state. -/
+@[simp] theorem Command.step_ite (b : Store → Bool) (p q : Command Store Cell H)
+    (s : CQState Store H) :
+    (Command.ite b p q).step s = [⟨some (if b s.store then p else q), s⟩] := rfl
+
+/-- A loop evaluates its guard and either enters the body or terminates. -/
+@[simp] theorem Command.step_whileDo (b : Store → Bool) (p : Command Store Cell H)
+    (s : CQState Store H) :
+    (Command.whileDo b p).step s =
+      if b s.store then [⟨some (p.seq (.whileDo b p)), s⟩] else [⟨none, s⟩] := by
+  cases h : b s.store <;>
+    simp only [step, transitions, h, Bool.false_eq_true, ite_false, ite_true,
+      Option.getD_some, List.map_cons, List.map_nil] <;> rfl
+
+/-- Advance a running configuration. Completed configurations have no successors. -/
 noncomputable def Configuration.next (c : Configuration Store Cell H) :
     List (Configuration Store Cell H) := c.control.elim [] (·.step c.state)
+
+/-- The symbolic step reports an address fault at this store. -/
+def Command.AddressFault (p : Command Store Cell H) (σ : Store) : Prop :=
+  p.transitions σ = none
+
+/-- Every failed alias check stops this execution branch before it can take a step. -/
+theorem Command.step_eq_nil_of_addressFault {p : Command Store Cell H} {s : CQState Store H}
+    (h : p.AddressFault s.store) : p.step s = [] := by
+  simp [step, show p.transitions s.store = none from h]
+/-- The two ways in which an execution can finish in finite time. -/
+inductive ExitReason where
+  /-- All instructions finished successfully. -/
+  | success
+  /-- The next quantum instruction selected a site more than once. -/
+  | addressFault
+  deriving DecidableEq
+
+/-- The reason a branch stopped, if its current configuration has finished. -/
+noncomputable def Configuration.exitReason (c : Configuration Store Cell H) : Option ExitReason :=
+  match c.control with
+  | none => some .success
+  | some p => (p.transitions c.state.store).elim (some .addressFault) (fun _ => none)
+
+/-- Every finite exit leaves no successor. -/
+theorem Configuration.next_eq_nil_of_exitReason {c : Configuration Store Cell H}
+    (h : c.exitReason.isSome) : c.next = [] := by
+  obtain ⟨_ | p, s⟩ := c
+  · rfl
+  · cases hs : p.transitions s.store with
+    | none => exact Command.step_eq_nil_of_addressFault hs
+    | some _ => simp [exitReason, hs] at h
+
+/-- The successful exits are exactly the configurations with no remaining control. -/
+theorem Configuration.exitReason_eq_success (c : Configuration Store Cell H) :
+    (c.exitReason == some .success) = c.control.isNone := by
+  obtain ⟨_ | p, s⟩ := c
+  · rfl
+  · cases h : p.transitions s.store <;> simp [exitReason, h]
 
 /-- A conditional enters the selected branch without modifying the state. -/
 theorem Configuration.next_ite (b : Store → Bool) (p q : Command Store Cell H)
@@ -118,13 +244,13 @@ theorem next_whileDo_of_true {b : Store → Bool} (p : Command Store Cell H)
     {s : CQState Store H} (hb : b s.store = true) :
     (Configuration.mk (some (.whileDo b p)) s).next =
       [(Configuration.mk (some p) s).seqWith (.whileDo b p)] := by
-  simp [Configuration.next, Command.step, Configuration.seqWith, hb]
+  simp [Configuration.next, Configuration.seqWith, hb]
 
 /-- A false guard terminates the loop in the current state. -/
 theorem next_whileDo_of_false {b : Store → Bool} (p : Command Store Cell H)
     {s : CQState Store H} (hb : b s.store = false) :
     (Configuration.mk (some (.whileDo b p)) s).next = [⟨none, s⟩] := by
-  simp [Configuration.next, Command.step, hb]
+  simp [Configuration.next, hb]
 
 /-- Configurations at exactly the given depth, retaining branch order and multiplicity. -/
 noncomputable def Configuration.frontier (c : Configuration Store Cell H) :

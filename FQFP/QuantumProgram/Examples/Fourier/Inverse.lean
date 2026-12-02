@@ -55,7 +55,7 @@ def iqftOp (n : ℕ) : Operator (Memory n) := (qftOp n).adjoint
 
 /-- The inverse DFT applied as one gate on the complete register. -/
 def wholeGate (n : ℕ) : Command Unit (Fin n) (Memory n) :=
-  .unitary (fun _ => id) (fun _ _ => .gateHom .whole (qftGate n)†)
+  .checkedGlobalUnitary (fun _ => id) (fun _ _ => .gateHom .whole (qftGate n)†)
 
 /-- The whole-register inverse gate recovers any unit vector from its DFT, even at width zero. -/
 theorem sourceDeriv_wholeGate {n : ℕ} (v : UnitState (Memory n)) :
@@ -77,7 +77,7 @@ def inverseRungGate (k t : ℕ) : UnitaryProgram (Memory n) :=
 
 /-- Run one negative-angle rung on the two counter-selected wires. -/
 def inverseRung : Command Store (Fin n) (Memory n) :=
-  .unitary (fun σ => ![control n (n - 1 - σ.1), control n (n - 1 - σ.2)])
+  .checkedGlobalUnitary (fun σ => ![control n (n - 1 - σ.1), control n (n - 1 - σ.2)])
     (fun σ _ => inverseRungGate n σ.1 σ.2)
 
 /-- Undo the current stage's ladder using the stage counter as the inner bound. -/
@@ -86,7 +86,7 @@ def inverseLadder : Command Store (Fin n) (Memory n) :=
 
 /-- Hadamard on the stage head counted from the right. -/
 def inverseHadamard : Command Store (Fin n) (Memory n) :=
-  .unitary (fun σ (_ : Fin 1) => control n (n - 1 - σ.1))
+  .checkedGlobalUnitary (fun σ (_ : Fin 1) => control n (n - 1 - σ.1))
     (fun σ _ => hadamardGate n (n - 1 - σ.1))
 
 /-- Undo all stages, starting on the rightmost wire. -/

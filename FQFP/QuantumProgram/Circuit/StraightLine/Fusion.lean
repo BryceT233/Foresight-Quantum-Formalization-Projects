@@ -30,6 +30,19 @@ def fuseFirst? (rule : Gate → Option (List Gate)) (skip : Gate → Bool) :
     | some repl => some (repl ++ tail)
     | none => if skip h then (fuseFirst? rule skip tail).map (h :: ·) else none
 
+/-- With only one candidate, the result is its rule's result regardless of the skip test. -/
+theorem fuseFirst?_singleton (rule : Gate → Option (List Gate)) (skip : Gate → Bool) (g : Gate) :
+    fuseFirst? rule skip [g] = rule g := by
+  cases hr : rule g with
+  | none => cases hs : skip g <;> simp [fuseFirst?, hr, hs]
+  | some repl => simp [fuseFirst?, hr]
+
+/-- On a miss at a skippable head, recurse on the tail and retain the head. -/
+theorem fuseFirst?_cons_of_skip {rule : Gate → Option (List Gate)} {skip : Gate → Bool}
+    {g : Gate} {xs : List Gate} (miss : rule g = none) (pass : skip g = true) :
+    fuseFirst? rule skip (g :: xs) = (fuseFirst? rule skip xs).map (g :: ·) := by
+  simp [fuseFirst?, miss, pass]
+
 /-- A successful search changes just the matched gate, after a prefix of skippable gates. -/
 theorem fuseFirst?_split {rule : Gate → Option (List Gate)} {skip : Gate → Bool}
     {xs ys : List Gate} (hit : fuseFirst? rule skip xs = some ys) :
@@ -51,6 +64,31 @@ theorem fuseFirst?_split {rule : Gate → Option (List Gate)} {skip : Gate → B
           List.forall_mem_cons.mpr ⟨by assumption, hskip⟩⟩
       · contradiction
 
+/-- An equality-based search finds another copy of the gate and retains every other gate. -/
+theorem fuseFirst?_eq_split [DecidableEq Gate] {g : Gate} {replacement xs ys : List Gate}
+    {skip : Gate → Bool}
+    (hit : fuseFirst? (fun h => if h = g then some replacement else none) skip xs = some ys) :
+    ∃ mid tail, xs = mid ++ g :: tail ∧ ys = mid ++ replacement ++ tail ∧
+      ∀ h ∈ mid, skip h = true := by
+  obtain ⟨mid, h, tail, repl, hin, hout, hmatch, hskip⟩ := fuseFirst?_split hit
+  split at hmatch
+  · rename_i he
+    subst h
+    obtain rfl := Option.some.inj hmatch
+    exact ⟨mid, tail, hin, hout, hskip⟩
+  · contradiction
+
+/-- Skipping a block and retaining the suffix preserves the bound for any additive pair cost. -/
+theorem cost_fuse_pair_le {cost : List Gate → ℕ}
+    (happend : ∀ xs ys, cost (xs ++ ys) = cost xs + cost ys)
+    {g h : Gate} {replacement mid tail : List Gate}
+    (hcost : cost replacement ≤ cost [g, h]) :
+    cost (mid ++ replacement ++ tail) ≤ cost (g :: (mid ++ h :: tail)) := by
+  have hpair : cost [g, h] = cost [g] + cost [h] := happend [g] [h]
+  change _ ≤ cost ([g] ++ (mid ++ ([h] ++ tail)))
+  simp only [happend, hpair] at hcost ⊢
+  lia
+
 /-- A successful search inherits the price bound of its matched pair. -/
 theorem weightedCost_fuseFirst?_le (price : Gate → ℕ) {g : Gate}
     {rule : Gate → Option (List Gate)} {skip : Gate → Bool} {xs ys : List Gate}
@@ -58,9 +96,9 @@ theorem weightedCost_fuseFirst?_le (price : Gate → ℕ) {g : Gate}
     (hit : fuseFirst? rule skip xs = some ys) :
     weightedCost price ys ≤ price g + weightedCost price xs := by
   obtain ⟨mid, h, tail, repl, rfl, rfl, hmatch, _⟩ := fuseFirst?_split hit
-  have hcost := hr h repl hmatch
-  simp only [weightedCost_append, weightedCost_cons]
-  lia
+  rw [← weightedCost_cons]
+  apply cost_fuse_pair_le (weightedCost_append price)
+  simpa only [weightedCost_pair] using hr h repl hmatch
 
 /-- If each matching pair pays for its replacement, the full search respects the same prices,
 including when it skips intervening instructions or finds no match. -/
@@ -69,10 +107,10 @@ theorem weightedCost_fuseFirst?_getD_le (price : Gate → ℕ) {g : Gate}
     (hr : ∀ h repl, rule h = some repl → weightedCost price repl ≤ price g + price h)
     (xs : List Gate) :
     weightedCost price ((fuseFirst? rule skip xs).getD (g :: xs)) ≤
-      price g + weightedCost price xs := by
-  cases hit : fuseFirst? rule skip xs with
-  | none => exact le_rfl
-  | some ys => exact weightedCost_fuseFirst?_le price hr hit
+      price g + weightedCost price xs :=
+  RewriteRule.step_rel (fun _ => fuseFirst? rule skip)
+    (r := fun ys zs => weightedCost price ys ≤ weightedCost price zs)
+    g xs le_rfl (fun _ hit => weightedCost_fuseFirst?_le price hr hit)
 
 /-- Commutation with every instruction of a block implies commutation with its operator. -/
 theorem commute_denote {H : Qudit} (act : Gate → UnitaryProgram H) {g : Gate}
@@ -87,13 +125,18 @@ theorem commute_denote {H : Qudit} (act : Gate → UnitaryProgram H) {g : Gate}
 
 variable {H : Qudit} {act : Gate → UnitaryProgram H} {counted : Gate → Bool}
 
+private theorem denote_move_cons {g : Gate} {mid tail : List Gate}
+    (hc : ∀ j ∈ mid, Commute (act g).toOperator (act j).toOperator) :
+    denote act (mid ++ g :: tail) = denote act (g :: (mid ++ tail)) := by
+  simp only [denote_append, denote_cons, mul_assoc, (commute_denote act hc).eq]
+
 /-- Fuse a pair across a block that commutes with its first instruction. -/
 theorem denote_fuse_pair {g h : Gate} {replacement mid tail : List Gate}
     (he : denote act replacement = denote act [g, h])
     (hc : ∀ j ∈ mid, Commute (act g).toOperator (act j).toOperator) :
     denote act (mid ++ replacement ++ tail) = denote act (g :: (mid ++ h :: tail)) := by
-  simp only [denote_append, denote_cons, denote_nil, one_mul, he, mul_assoc]
-  rw [(commute_denote act hc).eq]
+  rw [denote_replace act he mid tail, List.append_assoc]
+  exact denote_move_cons hc
 
 namespace RefinesCost
 
@@ -102,12 +145,9 @@ theorem fuse_pair {g h : Gate} {replacement mid tail : List Gate}
     (hr : RefinesCost act counted replacement [g, h])
     (hc : ∀ j ∈ mid, Commute (act g).toOperator (act j).toOperator) :
     RefinesCost act counted (mid ++ replacement ++ tail) (g :: (mid ++ h :: tail)) := by
-  obtain ⟨he, hl, hn⟩ := hr
-  refine ⟨denote_fuse_pair he hc, ?_, ?_⟩
-  · simp only [List.length_append, List.length_cons, List.length_nil] at hl ⊢
-    lia
-  · simp only [List.countP_append, List.countP_cons, List.countP_nil] at hn ⊢
-    lia
+  have localRewrite := ((refl mid).append hr).append (refl tail)
+  rw [List.append_assoc mid [g, h] tail] at localRewrite
+  exact localRewrite.trans (of_perm List.perm_middle (denote_move_cons hc))
 
 /-- A hit inherits its pair rule's specification across every skipped gate. -/
 theorem of_fuseFirst? {g : Gate} {rule : Gate → Option (List Gate)} {skip : Gate → Bool}
@@ -119,15 +159,23 @@ theorem of_fuseFirst? {g : Gate} {rule : Gate → Option (List Gate)} {skip : Ga
   obtain ⟨mid, h, tail, repl, rfl, rfl, hmatch, hskip⟩ := fuseFirst?_split hit
   exact (hr h repl hmatch).fuse_pair (fun j hj => hc j (hskip j hj))
 
+/-- A search for an identical gate needs only the specification of the square rewrite. -/
+theorem of_fuseFirst?_eq [DecidableEq Gate] {g : Gate} {replacement xs ys : List Gate}
+    {skip : Gate → Bool} (hr : RefinesCost act counted replacement [g, g])
+    (hc : ∀ h, skip h = true → Commute (act g).toOperator (act h).toOperator)
+    (hit : fuseFirst? (fun h => if h = g then some replacement else none) skip xs = some ys) :
+    RefinesCost act counted ys (g :: xs) := by
+  obtain ⟨mid, tail, rfl, rfl, hskip⟩ := fuseFirst?_eq_split hit
+  exact hr.fuse_pair (fun h hm => hc h (hskip h hm))
+
 /-- A fusion search is exact and cost-nonincreasing when its pair rules and skips are valid. -/
 theorem fuseFirst?_getD {g : Gate} {rule : Gate → Option (List Gate)} {skip : Gate → Bool}
     (xs : List Gate)
     (hr : ∀ h repl, rule h = some repl → RefinesCost act counted repl [g, h])
     (hc : ∀ h, skip h = true → Commute (act g).toOperator (act h).toOperator) :
-    RefinesCost act counted ((fuseFirst? rule skip xs).getD (g :: xs)) (g :: xs) := by
-  cases hit : fuseFirst? rule skip xs with
-  | none => exact refl _
-  | some ys => exact of_fuseFirst? hr hc hit
+    RefinesCost act counted ((fuseFirst? rule skip xs).getD (g :: xs)) (g :: xs) :=
+  RewriteRule.step_rel (fun _ => fuseFirst? rule skip) (r := RefinesCost act counted)
+    g xs (refl _) (fun _ hit => of_fuseFirst? hr hc hit)
 
 end RefinesCost
 

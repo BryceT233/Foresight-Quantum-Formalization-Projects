@@ -54,8 +54,7 @@ def xRight : selfAdjoint (Operator (Qubit ⊗ Qubit)) :=
 def zz : selfAdjoint (Operator (Qubit ⊗ Qubit)) :=
   ⟨Operator.tensor pauliZHamiltonian.val pauliZHamiltonian.val, by
     change (TensorProduct.map pauliZHamiltonian.val pauliZHamiltonian.val).adjoint = _
-    rw [TensorProduct.adjoint_map]
-    rw [← LinearMap.star_eq_adjoint, pauliZHamiltonian.prop.star_eq]
+    rw [TensorProduct.adjoint_map, ← LinearMap.star_eq_adjoint, pauliZHamiltonian.prop.star_eq]
     rfl⟩
 
 /-- The three terms in gate execution order, with independent real field strengths. -/
@@ -68,17 +67,6 @@ def step (a b J δ : ℝ) : UnitaryProgram (Qubit ⊗ Qubit) :=
     .gateHom .whole Qubit.CNOT, .gate (.right .whole) (rz (2 * J * δ)), .gateHom .whole Qubit.CNOT]
 
 private abbrev cnotOp : Operator (Qubit ⊗ Qubit) := Qubit.CNOT.hom
-
-open scoped TensorProduct in
-private theorem cnot_sq : cnotOp * cnotOp = 1 := by
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨i, j⟩
-  change Qubit.CNOT.hom (Qubit.CNOT.hom _) = _
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
-  rw [Qubit.CNOT_basis, Qubit.CNOT_basis]
-  have h : i + (i + j) = j := by lia
-  rw [h]
-  rfl
 
 private theorem pauliZ_zero : pauliZHamiltonian.val (ZBasis 2 0) = ZBasis 2 0 := by
   change (matrixToEnd _).asHom (ZBasis 2 0) = _
@@ -134,7 +122,7 @@ theorem controlledNot_rz_controlledNot (c δ : ℝ) :
   change cnotOp * Operator.oneTensorHom Qubit Qubit
     ((hamiltonianGate (S := Qubit) pauliZHamiltonian (2 * c * δ / 2)).toOperator) * cnotOp = _
   rw [lift_evolution (Operator.oneTensorHom Qubit Qubit) pauliZHamiltonian c δ,
-    ((cnot_z.smul_right k).exp_right).eq, mul_assoc, cnot_sq, mul_one]
+    ((cnot_z.smul_right k).exp_right).eq, mul_assoc, Qubit.CNOT_mul_self, mul_one]
 
 /-- The five gates implement one ordered Trotter step exactly as an amplitude operator. -/
 theorem toOperator_step (a b J δ : ℝ) :
@@ -169,7 +157,9 @@ theorem toOperator_slice_pair (a b J δ : ℝ) :
   simp only [slice, fieldGates, interactionGates, List.ofFn_succ, List.ofFn_zero,
     List.flatten_cons, List.flatten_nil,
     List.append_nil, List.cons_append, List.nil_append, edgeGates, program,
-    TransverseFieldIsing.step, List.map_cons, List.map_nil, UnitaryProgram.toOperator_sequence]
+    TransverseFieldIsing.step, List.map_cons, List.map_nil, UnitaryProgram.toOperator_sequence,
+    List.reverse_cons, List.reverse_nil, Gate.toOperator_rx, Gate.toOperator_rz,
+    Gate.toOperator_cnot]
   rfl
 
 end IsingChain

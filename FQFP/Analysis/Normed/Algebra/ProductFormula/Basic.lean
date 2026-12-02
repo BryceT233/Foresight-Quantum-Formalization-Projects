@@ -45,7 +45,7 @@ open scoped RealScalar
 /-- The first-order Lie-Trotter formula `∏_{γ=1}^Γ e^{t K_γ} = e^{t K_{Γ-1}} ⋯ e^{t K_0}` (the
 paper's `∏_{γ=1}^Γ A_γ = A_Γ ⋯ A_1` convention, in 0-based `Fin Γ`), defined by peeling the
 innermost (rightmost) factor `K 0`. -/
-noncomputable def lieTrotter {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+noncomputable def lieTrotter {𝔸 : Type*} [NormedRing 𝔸] [NormedSpace ℝ 𝔸]
     {Γ : ℕ} (K : Fin Γ → 𝔸) (t : ℝ) : 𝔸 :=
   match Γ with
   | 0 => 1
@@ -83,14 +83,22 @@ permutation (`eq:pf1`). -/
 @[reducible] def lieTrotterData (Γ : ℕ) : ProductFormulaData 1 Γ where
   coeff := fun _ => 1
   perm := fun _ => Equiv.refl (Fin Γ)
-  coeff_abs_le_one := by intro i; simp
 
 /-- The second-order Suzuki formula as a `ProductFormulaData`: `Υ = 2`, all coefficients `1/2`,
 stage `0` in order and stage `1` reversed (`eq:pf2k`). -/
 @[reducible] noncomputable def suzuki2Data (Γ : ℕ) : ProductFormulaData 2 Γ where
   coeff := fun _ => (1 / 2 : ℝ)
   perm := fun υ => if υ = 0 then Equiv.refl (Fin Γ) else Fin.revPerm
-  coeff_abs_le_one := by intro i; norm_num
+
+/-- Lie–Trotter coefficients satisfy the unit bound. -/
+theorem lieTrotterData_coeffAbsLeOne (Γ : ℕ) : (lieTrotterData Γ).CoeffAbsLeOne := by
+  intro i
+  simp
+
+/-- Second-order Suzuki coefficients satisfy the unit bound. -/
+theorem suzuki2Data_coeffAbsLeOne (Γ : ℕ) : (suzuki2Data Γ).CoeffAbsLeOne := by
+  intro i
+  norm_num [suzuki2Data]
 
 /-- `lieTrotterData Γ`'s index list: the single stage `0` in reversed order. -/
 lemma lieTrotterData_evalIndexList : ProductFormulaData.evalIndexList 1 Γ =
@@ -115,7 +123,7 @@ lemma lieTrotterData_eval_eq [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : �
   simp [ProductFormulaData.evalFactor, ProductFormulaData.generator]
 
 /-- `lieTrotter` equals the reversed `finRange` product. -/
-lemma lieTrotter_eq_prod [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+lemma lieTrotter_eq_prod [NormedSpace ℝ 𝔸]
     (K : Fin Γ → 𝔸) (t : ℝ) :
     lieTrotter K t = (((List.finRange Γ).reverse).map (fun γ => exp (t • K γ))).prod := by
   induction Γ with
@@ -130,7 +138,7 @@ lemma lieTrotter_eq_prod [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
         Function.comp_def]
 
 /-- `lieTrotter` is `(lieTrotterData Γ).eval` (`prelim.tex:127,142`). -/
-theorem lieTrotter_eq_eval [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+theorem lieTrotter_eq_eval [NormedSpace ℝ 𝔸]
     (K : Fin Γ → 𝔸) (t : ℝ) : lieTrotter K t = (lieTrotterData Γ).eval K t := by
   rw [lieTrotter_eq_prod, lieTrotterData_eval_eq]
 
@@ -279,13 +287,23 @@ noncomputable def suzukiData : (k : ℕ) → (Γ : ℕ) → ProductFormulaData (
   | k + 2, Γ =>
       let u := suzukiU (k + 2)
       let P := suzukiData (k + 1) Γ
-      let A := ProductFormulaData.scale P u (abs_suzukiU_le_one (k + 2) (by lia))
-      let B := ProductFormulaData.scale P (1 - 4 * u)
-        (abs_one_sub_four_mul_suzukiU_le_one (k + 2) (by lia))
+      let A := P.scale u
+      let B := P.scale (1 - 4 * u)
       ProductFormulaData.castStages (suzukiStages_five k)
         (ProductFormulaData.concat A
           (ProductFormulaData.concat A
             (ProductFormulaData.concat B (ProductFormulaData.concat A A))))
+
+/-- The Suzuki recursion preserves the unit bound on coefficients. -/
+theorem suzukiData_coeffAbsLeOne (k Γ : ℕ) : (suzukiData k Γ).CoeffAbsLeOne := by
+  induction k using Nat.twoStepInduction with
+  | zero => exact lieTrotterData_coeffAbsLeOne Γ
+  | one => exact suzuki2Data_coeffAbsLeOne Γ
+  | more k _ ih =>
+    rw [suzukiData]
+    have hA := ih.scale (abs_suzukiU_le_one (k + 2) (by lia))
+    have hB := ih.scale (abs_one_sub_four_mul_suzukiU_le_one (k + 2) (by lia))
+    exact (hA.concat (hA.concat (hB.concat (hA.concat hA)))).castStages _
 
 /-- The `(k + 2)`-nd Suzuki data evaluates as the paper's `S_{2k}` recursion
 (`eq:pf2k`): `S_{2k}(t) = S_{2k-2}(u_k t)² · S_{2k-2}((1-4u_k) t) · S_{2k-2}(u_k t)²`. -/
@@ -297,9 +315,9 @@ lemma suzukiData_succ_eval (k : ℕ) [NormedSpace ℝ 𝔸] (K : Fin Γ → 𝔸
   let u : ℝ := suzukiU (k + 2)
   let P : ProductFormulaData (suzukiStages (k + 1)) Γ := suzukiData (k + 1) Γ
   let A : ProductFormulaData (suzukiStages (k + 1)) Γ :=
-    ProductFormulaData.scale P u (abs_suzukiU_le_one (k + 2) (by lia))
+    P.scale u
   let B : ProductFormulaData (suzukiStages (k + 1)) Γ :=
-    ProductFormulaData.scale P (1 - 4 * u) (abs_one_sub_four_mul_suzukiU_le_one (k + 2) (by lia))
+    P.scale (1 - 4 * u)
   change (ProductFormulaData.castStages (suzukiStages_five k)
     (ProductFormulaData.concat A
       (ProductFormulaData.concat A

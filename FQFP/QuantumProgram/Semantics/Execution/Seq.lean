@@ -39,8 +39,8 @@ variable (c : Configuration Store Cell H) (q : Command Store Cell H)
 /-- A running command's post-expectation is the sum over its one-step successors. -/
 theorem PostH_eq_sum_next {p : Command Store Cell H} (s : CQState Store H)
     {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    (Configuration.mk (some p) s).PostH A =
-      ((Configuration.mk (some p) s).next.map (fun d => d.PostH A)).sum := by
+    (Configuration.mk (some p) s).PostH ⟨A, hA⟩ =
+      ((Configuration.mk (some p) s).next.map (fun d => d.PostH ⟨A, hA⟩)).sum := by
   rw [← terminalWeight_expectation _ hA, terminalWeight_eq_zero_add_sum_next]
   simp [terminalWeightAt_zero, terminalWeight_expectation _ hA]
 
@@ -62,7 +62,8 @@ theorem terminalWeightAt_seqWith (n : ℕ) (w : CQState Store H → ℝ≥0∞) 
       simp [terminalWeightAt_zero, seqWith]
     · let c := Configuration.mk (some p) s
       change (c.seqWith q).terminalWeightAt (n + 1) w = _
-      have step : (c.seqWith q).next = c.next.map (·.seqWith q) := rfl
+      have step : (c.seqWith q).next = c.next.map (·.seqWith q) :=
+        Command.step_seq p q s
       rw [terminalWeightAt_succ, step, List.map_map, Finset.sum_range_succ']
       have hz (v : CQState Store H → ℝ≥0∞) : c.terminalWeightAt 0 v = 0 := by
         simp [terminalWeightAt_zero, c]
@@ -153,10 +154,10 @@ theorem terminalWeight_seqWith (w : CQState Store H → ℝ≥0∞) :
 
 /-- Over all depths, each first-phase exit contributes the continuation's post-expectation. -/
 theorem PostH_seqWith {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) :
-    (c.seqWith q).PostH A = ∑' j,
-      c.terminalWeightAt j (fun t => (Configuration.mk (some q) t).PostH A) := by
-  change (c.seqWith q).PostH A =
-    c.terminalWeight (fun t => (Configuration.mk (some q) t).PostH A)
+    (c.seqWith q).PostH ⟨A, hA⟩ = ∑' j,
+      c.terminalWeightAt j (fun t => (Configuration.mk (some q) t).PostH ⟨A, hA⟩) := by
+  change (c.seqWith q).PostH ⟨A, hA⟩ =
+    c.terminalWeight (fun t => (Configuration.mk (some q) t).PostH ⟨A, hA⟩)
   rw [← terminalWeight_expectation _ hA, terminalWeight_seqWith]
   simp only [terminalWeight_expectation _ hA]
 
@@ -248,7 +249,7 @@ theorem outputWeight_const_mul_mass (a : ℝ≥0∞) (s : CQState Store H) :
 theorem outputWeight_expectation (s : CQState Store H) {A : Store → Operator H}
     (hA : ∀ σ, (A σ).IsPositive) :
     p.outputWeight (fun t => ENNReal.ofReal (t.expectation (A t.store))) s =
-      (Configuration.mk (some p) s).PostH A :=
+      (Configuration.mk (some p) s).PostH ⟨A, hA⟩ :=
   (Configuration.mk (some p) s).terminalWeight_expectation hA
 
 /-- A continuation on a sequence can be pulled back one command at a time. -/

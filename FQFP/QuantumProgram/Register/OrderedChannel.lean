@@ -16,6 +16,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.QuantumProgram.Register.Ordered
+public import FQFP.QuantumProgram.Semantics.Frame.Kraus
 public import FQFP.CQM.Qudit.Channel.Choi
 import FQFP.CQM.Qudit.State.OperatorNorm
 import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic
@@ -288,23 +289,35 @@ variable {S : Type*} (cells : S → Fin k → Fin n)
 /-- Evaluate an ordered register and run a joint unitary when its operands are distinct. -/
 def unitaryOn (U : ∀ σ, Function.Injective (cells σ) → End (tensorMemory (D ∘ cells σ)))
     [∀ σ hi, DaggerCategory.IsUnitary (U σ hi).asHom] : Command S (Fin n) (tensorMemory D) :=
-  unitary cells fun σ hi => .liftGate (orderedLift D ⟨cells σ, hi⟩) (U σ hi)
+  checkedGlobalUnitary cells fun σ hi => .liftGate (orderedLift D ⟨cells σ, hi⟩) (U σ hi)
 
 /-- Measure a joint register, using the original instruction's alias check and outcome writes. -/
 def measureOn {m : ℕ} (I : ∀ σ, Function.Injective (cells σ) →
     Instrument (tensorMemory (D ∘ cells σ)) (tensorMemory (D ∘ cells σ)) (Fin m))
     (upd : Fin m → S → S) : Command S (Fin n) (tensorMemory D) :=
-  measure cells (fun σ hi => orderedInstrument D ⟨cells σ, hi⟩ (I σ hi)) upd
+  checkedGlobalMeasure cells (fun σ hi => orderedInstrument D ⟨cells σ, hi⟩ (I σ hi)) upd
+
+/-- Execute a local unitary whose evaluated address already certifies distinct operands. -/
+def unitaryOnEmbedding (p : S → Fin k ↪ Fin n)
+    (U : (σ : S) → End (tensorMemory (D ∘ p σ)))
+    [∀ σ, DaggerCategory.IsUnitary (U σ).asHom] : Command S (Fin n) (tensorMemory D) :=
+  unitaryOn D (fun σ => p σ) (fun σ _ => U σ)
+
+/-- Execute a local readout whose evaluated address already certifies distinct operands. -/
+def measureOnEmbedding {m : ℕ} (p : S → Fin k ↪ Fin n)
+    (I : (σ : S) → Instrument (tensorMemory (D ∘ p σ)) (tensorMemory (D ∘ p σ)) (Fin m))
+    (upd : Fin m → S → S) : Command S (Fin n) (tensorMemory D) :=
+  measureOn D (fun σ => p σ) (fun σ _ => I σ) upd
 
 /-- Run a joint gate on a fixed ordered tuple of distinct sites. -/
 def unitaryOnRegister (U : End (tensorMemory (D ∘ r)))
     [DaggerCategory.IsUnitary U.asHom] : Command S (Fin n) (tensorMemory D) :=
-  unitaryOn D (fun _ => r) (fun _ _ => U)
+  unitaryOnEmbedding D (fun _ => r) (fun _ => U)
 
 /-- Run a local instrument on a fixed ordered tuple and write back its original outcome. -/
 def measureOnRegister {m : ℕ} (I : Instrument (tensorMemory (D ∘ r)) (tensorMemory (D ∘ r)) (Fin m))
     (upd : Fin m → S → S) : Command S (Fin n) (tensorMemory D) :=
-  measureOn D (fun _ => r) (fun _ _ => I) upd
+  measureOnEmbedding D (fun _ => r) (fun _ => I) upd
 
 /-- A whole-memory Kraus frame follows from commutation with the acted-on register algebra. -/
 theorem KrausFrame.measureOn {m : ℕ} (I : ∀ σ, Function.Injective (cells σ) →

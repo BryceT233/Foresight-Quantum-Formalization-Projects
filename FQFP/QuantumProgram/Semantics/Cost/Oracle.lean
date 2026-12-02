@@ -27,6 +27,7 @@ limitations under the License.
 -/
 module
 
+public import FQFP.QuantumProgram.Circuit.Dynamic
 public import FQFP.QuantumProgram.Register.OrderedChannel
 public import FQFP.QuantumProgram.Semantics.Cost.Comparison
 
@@ -36,8 +37,9 @@ import FQFP.QuantumProgram.Circuit.StraightLine.Cost
 # Counting queries to unitary oracles
 
 An executed unitary instruction contributes its input trace when its whole-memory operator
-matches a target. The targets for an embedded oracle are all its ordered register lifts in a
-homogeneous qudit memory. Coincident lifts count once even if several placements realize them.
+matches a target. A black-box circuit separately records designated calls before interpreting
+the oracle and retains its query count in the final classical store. Operator matching on a
+homogeneous memory tests membership in the set of all ordered register lifts.
 -/
 
 @[expose] public section
@@ -70,28 +72,28 @@ theorem countUnitaries_le_unitaryCount (A : Set (Operator H)) :
   refine ⟨le_rfl, le_rfl, fun U => ?_, fun _ => le_rfl⟩
   by_cases hU : U.toOperator ∈ A <;> simp [countUnitaries, unitaryCount, hU]
 
-/-- Count uses of a fixed whole-memory oracle by equality of its denoted operator. -/
-noncomputable def ofOracle (oracle : UnitaryProgram H) : CostModel H :=
+/-- Count instructions with the given whole-memory operator. -/
+noncomputable def countUnitary (oracle : UnitaryProgram H) : CostModel H :=
   countUnitaries {oracle.toOperator}
 
 /-- A gate with the oracle's operator costs one, including when it has different syntax. -/
-theorem ofOracle_unitaryCost (oracle U : UnitaryProgram H) :
-    (ofOracle oracle).unitaryCost U = open Classical in
+theorem countUnitary_unitaryCost (oracle U : UnitaryProgram H) :
+    (countUnitary oracle).unitaryCost U = open Classical in
       if U.toOperator = oracle.toOperator then 1 else 0 := by
   classical
-  simp [ofOracle, countUnitaries]
+  simp [countUnitary, countUnitaries]
 
-/-- Count an oracle at any ordered selection of `k` distinct sites in `n` copies of `S`. -/
-noncomputable def ofEmbeddedOracle (S : Qudit) {k : ℕ} (n : ℕ)
+/-- Match an operator at any ordered selection of `k` distinct sites in `n` copies of `S`. -/
+noncomputable def countUnitaryPlacements (S : Qudit) {k : ℕ} (n : ℕ)
     (oracle : UnitaryProgram (tensorMemory (fun _ : Fin k => S))) :
     CostModel (tensorMemory (fun _ : Fin n => S)) :=
   countUnitaries (Set.range fun r : Fin k ↪ Fin n =>
     orderedLift (fun _ => S) r oracle.toOperator)
 
 /-- Every valid placement realizes one of the target operators. -/
-theorem ofEmbeddedOracle_unitaryCost_liftGate {n k : ℕ}
+theorem countUnitaryPlacements_unitaryCost_liftGate {n k : ℕ}
     (oracle : UnitaryProgram (tensorMemory (fun _ : Fin k => S))) (r : Fin k ↪ Fin n) :
-    (ofEmbeddedOracle S n oracle).unitaryCost
+    (countUnitaryPlacements S n oracle).unitaryCost
       (.liftGate (orderedLift (fun _ => S) r) oracle.denoteEnd) = 1 := by
   classical
   exact ite_eq_left (Set.mem_range.mpr ⟨r, rfl⟩)
@@ -102,7 +104,8 @@ end CostModel
 and the evaluated whole-memory operator belongs to the selected set. -/
 theorem expectedCost_countUnitaries_unitary (targets : Set (Operator H)) {k : ℕ}
     (cells : Store → Fin k → Cell) (U : ∀ σ, Function.Injective (cells σ) → UnitaryProgram H)
-    (s : CQState Store H) : expectedCost (.countUnitaries targets) (.unitary cells U) s =
+    (s : CQState Store H) :
+    expectedCost (.countUnitaries targets) (.checkedGlobalUnitary cells U) s =
       open Classical in
         if ∃ hi : Function.Injective (cells s.store), (U s.store hi).toOperator ∈ targets then
           (s.mass : ℝ≥0∞) else 0 := by
@@ -119,7 +122,8 @@ theorem expectedCost_countUnitaries_unitaryOnRegister {n k : ℕ} (D : Fin n →
     expectedCost (.countUnitaries targets) (.unitaryOnRegister D r U.denoteEnd) s =
       open Classical in if orderedLift D r U.toOperator ∈ targets then (s.mass : ℝ≥0∞) else 0 := by
   classical
-  rw [Command.unitaryOnRegister, Command.unitaryOn, expectedCost_countUnitaries_unitary]
+  rw [Command.unitaryOnRegister, Command.unitaryOnEmbedding, Command.unitaryOn,
+    expectedCost_countUnitaries_unitary]
   by_cases h : orderedLift D r U.toOperator ∈ targets
   · exact (ite_eq_left ⟨r.injective, h⟩).trans (ite_eq_left h).symm
   · exact (ite_eq_right fun ⟨_, hh⟩ => h hh).trans (ite_eq_right h).symm
@@ -152,29 +156,82 @@ theorem expectedCost_countUnitaries_forList {ι : Type*} {n : ℕ} (D : Fin n �
 variable {n k : ℕ} (oracle : UnitaryProgram (tensorMemory (fun _ : Fin k => S)))
 
 /-- Dynamic placements of this oracle charge the input trace if the addresses are distinct. -/
-theorem expectedCost_ofEmbeddedOracle_unitaryOn (cells : Store → Fin k → Fin n)
+theorem expectedCost_countUnitaryPlacements_unitaryOn (cells : Store → Fin k → Fin n)
     (s : CQState Store (tensorMemory (fun _ : Fin n => S))) :
-    expectedCost (.ofEmbeddedOracle S n oracle)
+    expectedCost (.countUnitaryPlacements S n oracle)
       (.unitaryOn (fun _ => S) cells (fun _ _ => oracle.denoteEnd)) s = open Classical in
         if Function.Injective (cells s.store) then (s.mass : ℝ≥0∞) else 0 := by
   classical
   rw [Command.unitaryOn, expectedCost_unitary]
   by_cases hi : Function.Injective (cells s.store) <;>
-    simp [hi, CostModel.ofEmbeddedOracle_unitaryCost_liftGate]
+    simp [hi, CostModel.countUnitaryPlacements_unitaryCost_liftGate]
 
-/-- A finite sequence of valid, possibly store-dependent placements makes one oracle call per
+/-- A finite sequence of valid, possibly store-dependent placements matches the operator once per
 list occurrence, including repeated placements. -/
-theorem expectedCost_forList_ofEmbeddedOracle {ι : Type*} (l : List ι)
+theorem expectedCost_forList_countUnitaryPlacements {ι : Type*} (l : List ι)
     (cells : ι → Store → Fin k → Fin n) (hr : ∀ i ∈ l, ∀ σ, Function.Injective (cells i σ))
     (s : CQState Store (tensorMemory (fun _ : Fin n => S))) :
-    expectedCost (.ofEmbeddedOracle S n oracle)
+    expectedCost (.countUnitaryPlacements S n oracle)
       (.forList l fun i => .unitaryOn (fun _ => S) (cells i) (fun _ _ => oracle.denoteEnd)) s =
         (l.length : ℝ≥0∞) * s.mass := by
   classical
   simpa only [mul_one] using expectedCost_forList_eq_length_mul
-    (.ofEmbeddedOracle S n oracle) l
+    (.countUnitaryPlacements S n oracle) l
     (fun i => .unitaryOn (fun _ => S) (cells i) (fun _ _ => oracle.denoteEnd)) 1
     (fun i hi => Lossless.unitary _ (hr i hi))
-    (fun i hi t => by simp [expectedCost_ofEmbeddedOracle_unitaryOn, hr i hi]) s
+    (fun i hi t => by simp [expectedCost_countUnitaryPlacements_unitaryOn, hr i hi]) s
+
+/-- Operands of native gates and calls to a black box on an ordered selection of wires. -/
+def queryOperands {Gate : Type*} {n k : ℕ} (native : Gate → (w : ℕ) × (Fin w ↪ Fin n)) :
+    Gate ⊕ (Fin k ↪ Fin n) → (w : ℕ) × (Fin w ↪ Fin n) :=
+  Sum.elim native (fun r => ⟨k, r⟩)
+
+/-- An oracle algorithm fixes its native gates, readouts, and control flow before the
+black-box implementation is supplied. Right-hand gate labels are the query instructions. -/
+structure OracleAlgorithm (Store Gate : Type*) (S : Qudit) {n : ℕ} (k : ℕ)
+    (native : Gate → (w : ℕ) × (Fin w ↪ Fin n))
+    (Measurement : {w : ℕ} → (Fin w ↪ Fin n) → ℕ → Type*) where
+  /-- Interpretation of a native gate on its own operands. -/
+  localGate (g : Gate) : UnitaryProgram (Qudit.tensorCopies S (native g).1)
+  /-- Interpretation of the fixed readout alphabet. -/
+  readout {w m : ℕ} (r : Fin w ↪ Fin n) : Measurement r m →
+    RegisterReadout Store (fun _ => S) r m
+  /-- The finite circuit with explicit query sites. -/
+  circuit : DynamicCircuit Store Measurement (queryOperands (k := k) native)
+
+namespace OracleAlgorithm
+
+variable {Gate : Type*} {n k : ℕ} {native : Gate → (w : ℕ) × (Fin w ↪ Fin n)}
+  {Measurement : {w : ℕ} → (Fin w ↪ Fin n) → ℕ → Type*}
+  (a : OracleAlgorithm Store Gate S k native Measurement)
+
+/-- Interpret a labeled gate after supplying the black box. -/
+def interpretGate (oracle : UnitaryProgram (Qudit.tensorCopies S k))
+    (g : Gate ⊕ (Fin k ↪ Fin n)) :
+    UnitaryProgram (tensorMemory ((fun _ => S) ∘ (queryOperands native g).2)) :=
+  Sum.rec a.localGate (fun _ => oracle) g
+
+/-- Compile with a classical counter incremented on each executed query instruction. -/
+noncomputable def compile (oracle : UnitaryProgram (Qudit.tensorCopies S k)) :
+    Command (Store × ℕ) (Fin n) (Qudit.tensorCopies S n) :=
+  a.circuit.compileWithCost (D := fun _ => S) (a.interpretGate oracle)
+    a.readout (fun g => if g.isRight then 1 else 0) (fun _ _ => 0)
+
+/-- For a gate list the final counter increases by the number of query labels, for every
+oracle interpretation and every effect on the output store and counter. -/
+theorem wp_compile_ofList (oracle : UnitaryProgram (Qudit.tensorCopies S k))
+    (gs : List (Gate ⊕ (Fin k ↪ Fin n))) (h : a.circuit = .ofList gs)
+    (B : Assertion (Store × ℕ) (Qudit.tensorCopies S n)) (σ : Store) (r : ℕ) :
+    wp (a.compile oracle) B (σ, r) =
+      wp (a.circuit.compile (D := fun _ => S) (a.interpretGate oracle) a.readout)
+        (fun τ => B (τ, r + gs.countP Sum.isRight)) σ := by
+  have count : StraightLine.weightedCost (fun g => if Sum.isRight g then 1 else 0) gs =
+      gs.countP Sum.isRight := by
+    simp [StraightLine.weightedCost_indicator]
+  rw [compile, h, ← count]
+  exact DynamicCircuit.wp_compileWithCost_ofList (D := fun _ => S) (a.interpretGate oracle)
+      a.readout (fun g => if g.isRight then 1 else 0) (fun _ _ => 0) gs B σ r
+
+end OracleAlgorithm
 
 end QuantumProgram

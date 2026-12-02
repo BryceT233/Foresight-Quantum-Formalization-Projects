@@ -66,13 +66,13 @@ theorem CQState.ofReal_expectation_add_compl (s : CQState Store H) (A : Assertio
 /-- Complementary post-expectations collect exactly the terminating trace. -/
 theorem Configuration.PostH_add_PostH_compl (c : Configuration Store Cell H)
     (A : Assertion Store H) :
-    c.PostH (fun σ => A σ) + c.PostH (fun σ => A.compl σ) = c.terminatingMass := by
+    c.PostH A.toPositive + c.PostH (A.compl).toPositive = c.terminatingMass := by
   simp only [← c.PostH_add A.isPositive A.compl.isPositive, A.add_compl_apply, c.PostH_one]
 
 /-- Complementary total triples determine the post-expectation exactly. -/
 theorem PostH_eq_of_complement {A B : Assertion Store H} {p : Command Store Cell H}
     (h : validTot A p B) (hc : validTot A.compl p B.compl) (s : CQState Store H) :
-    (Configuration.mk (some p) s).PostH (fun σ => B σ) =
+    (Configuration.mk (some p) s).PostH B.toPositive =
       ENNReal.ofReal (s.expectation (A s.store)) := by
   let c := Configuration.mk (some p) s
   apply le_antisymm _ (h s)

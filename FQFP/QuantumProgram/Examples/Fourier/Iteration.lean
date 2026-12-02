@@ -66,12 +66,12 @@ def rungGate (k t : ℕ) : UnitaryProgram (Memory n) :=
 
 /-- Read the stage counter and execute the corresponding Hadamard gate. -/
 def hadamard : Command Store (Fin n) (Memory n) :=
-  .unitary (fun σ (_ : Fin 1) => control n σ.1)
+  .checkedGlobalUnitary (fun σ (_ : Fin 1) => control n σ.1)
     (fun σ _ => hadamardGate n σ.1)
 
 /-- A controlled phase on the two wires selected by the current counter values. -/
 def rung : Command Store (Fin n) (Memory n) :=
-  .unitary (fun σ => ![control n σ.1, target n σ.1 σ.2])
+  .checkedGlobalUnitary (fun σ => ![control n σ.1, target n σ.1 σ.2])
     (fun σ _ => rungGate n σ.1 σ.2)
 
 /-- Count through the remaining wires to the right of the current stage. -/

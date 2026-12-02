@@ -70,6 +70,11 @@ lemma map_associator_tensor (ρ : Density H) (σ : Density K) (τ : Density L) :
   exact (DFunLike.congr_fun (Superoperator.relabel_eq_conjugate _).symm _).trans
     (Superoperator.relabel_assoc_tensor _ _ _)
 
+/-- The independent input on exactly `n` sites. The empty register carries its unit state. -/
+def tensorCopies (ρ : Density H) : (n : ℕ) → Density (Qudit.tensorCopies H n)
+  | 0 => Density.pure ⟨(1 : ℂ), by change inner ℂ (1 : ℂ) 1 = 1; simp⟩
+  | n + 1 => ρ.tensor (ρ.tensorCopies n)
+
 /-- The independent input on a block of `n + 1` sites. -/
 def tensorPower (ρ : Density H) : (n : ℕ) → Density (Qudit.tensorPower H n)
   | 0 => ρ

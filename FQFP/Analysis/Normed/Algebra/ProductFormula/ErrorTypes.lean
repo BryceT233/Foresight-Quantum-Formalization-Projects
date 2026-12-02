@@ -363,7 +363,8 @@ lemma exponentiatedGenerator_mul_eval_eq_evalDeriv (H : Fin Γ → 𝔸) (t : �
 
 /-- The norm of `factorProdOver P H τ l` is bounded by `exp (|τ| · Σ_{j ∈ l} ‖H_π(j)‖)`. -/
 lemma norm_factorProdOver_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸]
-    [NormOneClass 𝔸] (H : Fin Γ → 𝔸) (τ : ℝ) (l : List (Fin Υ × Fin Γ)) :
+    [NormOneClass 𝔸] (hCoeff : P.CoeffAbsLeOne)
+    (H : Fin Γ → 𝔸) (τ : ℝ) (l : List (Fin Υ × Fin Γ)) :
     ‖factorProdOver P H τ l‖ ≤
       Real.exp (|τ| * (l.map (fun j => ‖H (P.perm j.1 j.2)‖)).sum) := by
   unfold factorProdOver
@@ -378,7 +379,7 @@ lemma norm_factorProdOver_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ
             · intro j _
               exact norm_nonneg _
             · intro j _
-              exact P.norm_evalFactor_le H j τ
+              exact P.norm_evalFactor_le hCoeff H j τ
     _ = Real.exp ((l.map (fun j => |τ| * ‖H (P.perm j.1 j.2)‖)).sum) := by
             rw [Real.exp_list_sum, List.map_map]
             rfl
@@ -388,7 +389,8 @@ lemma norm_factorProdOver_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ
 /-- The norm of `prefixFactorProd · evalFactor` is bounded by
 `exp (|τ| · (prefix + point norms))`. -/
 lemma norm_prefixFactorProd_mul_evalFactor_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
-    [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (τ : ℝ) :
+    [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] (hCoeff : P.CoeffAbsLeOne)
+    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (τ : ℝ) :
     ‖prefixFactorProd P H i τ * P.evalFactor H i τ‖ ≤
       Real.exp (|τ| * ((((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
         (fun j => ‖H (P.perm j.1 j.2)‖)).sum + ‖H (P.perm i.1 i.2)‖)) := by
@@ -396,8 +398,8 @@ lemma norm_prefixFactorProd_mul_evalFactor_le {𝔸 : Type*} [NormedRing 𝔸] [
       Real.exp (|τ| * (((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
         (fun j => ‖H (P.perm j.1 j.2)‖)).sum) := by
     simpa [prefixFactorProd] using
-      norm_factorProdOver_le P H τ ((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i))
-  have hfac := P.norm_evalFactor_le H i τ
+      norm_factorProdOver_le P hCoeff H τ ((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i))
+  have hfac := P.norm_evalFactor_le hCoeff H i τ
   calc
     ‖prefixFactorProd P H i τ * P.evalFactor H i τ‖
         ≤ ‖prefixFactorProd P H i τ‖ * ‖P.evalFactor H i τ‖ := norm_mul_le _ _
@@ -413,7 +415,7 @@ lemma norm_prefixFactorProd_mul_evalFactor_le {𝔸 : Type*} [NormedRing 𝔸] [
 /-- The coefficient-dropped norms of the prefix, the point `i`, and the suffix partition the total
 `Υ · Σ_γ ‖H γ‖`. -/
 lemma prefix_point_suffix_norm_sum_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) :
     (((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
       (fun j => ‖H (P.perm j.1 j.2)‖)).sum
       + ‖H (P.perm i.1 i.2)‖
@@ -427,7 +429,7 @@ lemma prefix_point_suffix_norm_sum_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAl
     simpa [drop] using
       sum_map_eq_take_add_get_add_drop (evalIndexList Υ Γ) g i (evalIndexList_mem i)
   have hsuffix : (∑ k : Fin drop.length, ‖suffixGenerators P H i k‖) ≤ (drop.map g).sum :=
-    sum_norm_suffixGenerators_le_sum P H i
+    sum_norm_suffixGenerators_le_sum P hCoeff H i
   have hfull : ((evalIndexList Υ Γ).map g).sum = (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := by
     rw [sum_evalIndexList]
     exact P.sum_norm_prod H
