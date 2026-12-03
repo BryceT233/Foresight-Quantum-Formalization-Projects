@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
 import FQFP.QuantumProgram.IsingChain.StrangExamples
+import FQFP.QuantumProgram.Circuit.StraightLine.Fusion
 
 /-!
 # Structural repetition regressions
@@ -11,6 +12,7 @@ import FQFP.QuantumProgram.IsingChain.StrangExamples
 Noncommutative traces check execution order. Large resource queries reduce the actual
 definitions, without rewriting by closed-form count theorems or emitting native lists.
 The Ising cases cover empty repetition, endpoint layers, and a chain with no edges.
+The compiled straight-line cases cover long lists and the order of skipped gates.
 -/
 
 open QuantumProgram QuantumProgram.IsingChain
@@ -22,6 +24,15 @@ example : traceCircuit.expand (fun g => [g]) = [1, 2, 3, 2, 3] := rfl
 
 example : traceCircuit.denote (M := Function.End ℕ) (fun g x => 10 * x + g) 0 =
     12323 := rfl
+
+#guard StraightLine.weightedCost (fun n => n + 4) (List.replicate 2000000 3) == 14000000
+
+#guard
+  let skipped := 1 :: List.replicate 2000000 2
+  let rule (g : Nat) := if g == 9 then some [3, 4] else none
+  let skip (g : Nat) := g != 0 && g != 9
+  StraightLine.fuseFirst? rule skip (skipped ++ [9, 7, 9]) == some (skipped ++ [3, 4, 7, 9]) &&
+    (StraightLine.fuseFirst? rule skip (skipped ++ [0, 9])).isNone
 
 example : (StructuredCircuit.repeat 1000000000
     (.repeat 1000000000 (.gate ()))).weightedCost (fun _ => (1 : ℕ)) =

@@ -13,3 +13,9 @@ __pycache__/
 !/FQFPTest/SemanticInterfaces.lean
 !/FQFPTest/StructuredStrang.lean
 !/FQFPTest/StoppingPower.lean
+!/FQFPTest/PolygonSweep.lean
+!/FQFPTest/PolygonCancellation.lean
+!/FQFPTest/PolygonError.lean
+!/FQFPTest/PolygonSimulation.lean
+!/FQFPTest/LocalPolygon.lean
+!/FQFPTest/SweepComparison.lean

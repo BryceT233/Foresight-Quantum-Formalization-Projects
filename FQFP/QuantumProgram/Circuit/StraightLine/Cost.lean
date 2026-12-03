@@ -23,6 +23,15 @@ variable {Gate : Type*}
 def weightedCost {R : Type*} [AddMonoid R] (price : Gate → R) (xs : List Gate) : R :=
   (xs.map price).sum
 
+/-- Compute the total price in execution order in one pass without allocating a list of prices. -/
+def weightedCostTR {R : Type*} [AddMonoid R] (price : Gate → R) (xs : List Gate) : R :=
+  xs.foldl (fun cost g => cost + price g) 0
+
+/-- Compiled code computes weighted costs with a single left fold. -/
+@[csimp] theorem weightedCost_eq_weightedCostTR : @weightedCost = @weightedCostTR := by
+  funext G R _ price xs
+  rw [weightedCost, weightedCostTR, List.sum_eq_foldl, List.foldl_map]
+
 /-- The first instruction contributes its price to the cost of the tail. -/
 theorem weightedCost_cons {R : Type*} [AddMonoid R] (price : Gate → R) (g : Gate)
     (xs : List Gate) : weightedCost price (g :: xs) = price g + weightedCost price xs := rfl

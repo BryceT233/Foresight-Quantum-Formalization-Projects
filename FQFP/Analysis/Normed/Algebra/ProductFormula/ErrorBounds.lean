@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.OneNormScaling
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.CommutatorScaling
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Scaling
 import FQFP.Analysis.Calculus.ListProd
 public import FQFP.Analysis.Normed.Algebra.RealScalar
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real

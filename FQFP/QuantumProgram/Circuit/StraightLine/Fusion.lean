@@ -30,6 +30,35 @@ def fuseFirst? (rule : Gate → Option (List Gate)) (skip : Gate → Bool) :
     | some repl => some (repl ++ tail)
     | none => if skip h then (fuseFirst? rule skip tail).map (h :: ·) else none
 
+/-- Tail-recursive fusion search. Skipped instructions are restored in order on a hit. -/
+def fuseFirstTR (rule : Gate → Option (List Gate)) (skip : Gate → Bool)
+    (xs : List Gate) : Option (List Gate) := go [] xs
+where
+  /-- Accumulate skipped instructions in reverse order. -/
+  go (skipped : List Gate) : List Gate → Option (List Gate)
+    | [] => none
+    | h :: tail =>
+      match rule h with
+      | some repl => some (skipped.reverseAux (repl ++ tail))
+      | none => if skip h then go (h :: skipped) tail else none
+
+private theorem fuseFirstTR_go_eq (rule : Gate → Option (List Gate)) (skip : Gate → Bool)
+    (skipped xs : List Gate) :
+    fuseFirstTR.go rule skip skipped xs = (fuseFirst? rule skip xs).map (skipped.reverse ++ ·) := by
+  induction xs generalizing skipped with
+  | nil => rfl
+  | cons h tail ih =>
+    cases hr : rule h with
+    | none =>
+      cases hs : skip h <;>
+        simp [fuseFirstTR.go, fuseFirst?, hr, hs, ih, Function.comp_def, List.append_assoc]
+    | some repl => simp [fuseFirstTR.go, fuseFirst?, hr]
+
+/-- Compiled fusion searches use the tail-recursive implementation. -/
+@[csimp] theorem fuseFirst?_eq_fuseFirstTR : @fuseFirst? = @fuseFirstTR := by
+  funext G rule skip xs
+  simp [fuseFirstTR, fuseFirstTR_go_eq]
+
 /-- With only one candidate, the result is its rule's result regardless of the skip test. -/
 theorem fuseFirst?_singleton (rule : Gate → Option (List Gate)) (skip : Gate → Bool) (g : Gate) :
     fuseFirst? rule skip [g] = rule g := by

@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Calculus.MidpointQuadrature
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.GroupedConjugation
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Conjugation.Grouped
 
 /-!
 # Integrals and midpoint sums of conjugation orbits

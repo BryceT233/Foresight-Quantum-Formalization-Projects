@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Data
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Basic
 public import FQFP.Analysis.Normed.Algebra.ExponentialCalculus
 
 /-!

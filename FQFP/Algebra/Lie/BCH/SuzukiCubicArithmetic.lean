@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.SuzukiParameter
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Parameter
 
 /-!
 # Finite arithmetic modulo the Suzuki cubic
