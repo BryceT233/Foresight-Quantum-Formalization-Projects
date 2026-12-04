@@ -52,7 +52,8 @@ private theorem guard_onBranch (A : CQAssertion Store H) (b : Store → Bool) :
   cases hb : b σ <;> simp [Assertion.guard, hb, Assertion.mask]
 
 /-- Source proof trees for assignments, evaluated quantum operations, sequencing and
-integer-ranked loops. Every register in this fragment is defined on the classical support. -/
+integer-ranked loops on evaluated assertions. Use `SourceDerivation` when the judgment
+must keep the classical condition and quantum domain separately. -/
 inductive SourceDerivTot : CQAssertion Store H → Command Store Cell H → CQAssertion Store H → Prop
   /-- Skipping preserves the entire source assertion. -/
   | skip (A : CQAssertion Store H) : SourceDerivTot A .skip A
@@ -375,5 +376,61 @@ theorem SourceDerivPar.convex2Empty (φ χ : Store → Prop) (p : Command Store 
 theorem SourceDerivPar.zeroPre (φ : Store → Prop) (p : Command Store Cell H)
     (B : CQAssertion Store H) : SourceDerivPar (.ofEffect Assertion.zero φ) p B :=
   .conseq (fun _ hs => ⟨hs, le_rfl⟩) (.convex2Empty φ (fun _ => False) p) (fun _ hs => hs.elim)
+
+/-- A source derivation keeps the classical formula and quantum definedness in its judgment.
+Evaluated derivations enter through the embedding with everywhere-defined quantum operands. -/
+inductive SourceDerivation :
+    Bool → SourceAssertion Store H → Command Store Cell H → SourceAssertion Store H → Prop
+  /-- Embed a total derivation on evaluated assertions. -/
+  | ofTotal {A B : CQAssertion Store H} {p : Command Store Cell H} :
+      SourceDerivTot A p B → SourceDerivation true A.toSourceAssertion p B.toSourceAssertion
+  /-- Embed a partial derivation on evaluated assertions. -/
+  | ofPartial {A B : CQAssertion Store H} {p : Command Store Cell H} :
+      SourceDerivPar A p B → SourceDerivation false A.toSourceAssertion p B.toSourceAssertion
+  /-- Skipping preserves the source assertion. -/
+  | skip (total : Bool) (A : SourceAssertion Store H) : SourceDerivation total A .skip A
+  /-- Assignment substitutes into the classical formula, definedness and quantum effect. -/
+  | assign (total : Bool) (f : Store → Store) (A : SourceAssertion Store H) :
+      SourceDerivation total (A.subst f) (.assign f) A
+  /-- Match the intermediate source assertion when composing two derivations. -/
+  | seq {total : Bool} {A B C : SourceAssertion Store H} {p q : Command Store Cell H} :
+      SourceDerivation total A p B → SourceDerivation total B q C →
+      SourceDerivation total A (.seq p q) C
+  /-- Apply domain-aware entailment at both ends of a derivation. -/
+  | conseq {total : Bool} {A A' B' B : SourceAssertion Store H} {p : Command Store Cell H} :
+      A.Entails A' → SourceDerivation total A' p B' → B'.Entails B → SourceDerivation total A p B
+
+namespace SourceDerivation
+
+/-- After evaluating source assertions, a derivation implies validity in its chosen mode. -/
+theorem sound {total : Bool} {A B : SourceAssertion Store H} {p : Command Store Cell H}
+    (d : SourceDerivation total A p B) :
+    if total then validTot A.toAssn p B.toAssn else validPar A.toAssn p B.toAssn := by
+  induction d with
+  | ofTotal d =>
+    simpa only [ite_true, SourceAssertion.toAssn, CQAssertion.toCQAssertion_toSourceAssertion]
+      using d.sound
+  | ofPartial d =>
+    simpa only [Bool.false_eq_true, ite_false, SourceAssertion.toAssn,
+      CQAssertion.toCQAssertion_toSourceAssertion] using d.sound
+  | skip total A =>
+    cases total
+    · exact (validTot_skip A.toAssn).validPar
+    · exact validTot_skip A.toAssn
+  | assign total f A =>
+    rw [SourceAssertion.toAssn_subst]
+    cases total
+    · exact (validTot_assign f A.toAssn).validPar
+    · exact validTot_assign f A.toAssn
+  | @seq total _ _ _ _ _ _ _ hp hq =>
+    cases total
+    · exact validPar_seq hp hq
+    · exact validTot_seq hp hq
+  | @conseq total _ _ _ _ _ hA _ hB ih =>
+    cases total
+    · exact validPar_sourceConseq hA ih hB
+    · exact validTot_sourceConseq hA ih hB
+
+end SourceDerivation
 
 end QuantumProgram

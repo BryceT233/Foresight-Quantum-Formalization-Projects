@@ -18,7 +18,7 @@ module
 public import FQFP.CQM.Qudit.Channel.Composite
 public import FQFP.CQM.Qudit.Channel.Process.State
 public import FQFP.CQM.Qudit.Error.Fidelity
-public import FQFP.CQM.Qudit.TensorPower
+public import FQFP.CQM.Qudit.Channel.TensorPower
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 
 /-!
@@ -36,18 +36,6 @@ open CategoryTheory MonoidalCategory
 namespace Qudit.QuantumChannel
 
 variable {H K L M S T : Qudit}
-
-/-- Parallel uses of a channel on a register of `n + 1` sites. -/
-def tensorPower (Φ : QuantumChannel H K) : (n : ℕ) →
-    QuantumChannel (Qudit.tensorPower H n) (Qudit.tensorPower K n)
-  | 0 => Φ
-  | n + 1 => Φ.tensor (Φ.tensorPower n)
-
-/-- Exactly `n` parallel uses, including the identity on the empty register. -/
-def tensorCopies (Φ : QuantumChannel H K) : (n : ℕ) →
-    QuantumChannel (Qudit.tensorCopies H n) (Qudit.tensorCopies K n)
-  | 0 => id (𝟙_ Qudit)
-  | n + 1 => Φ.tensor (Φ.tensorCopies n)
 
 /-- A channel emulates another if encoding and decoding realize it exactly. -/
 def Emulates (Φ : QuantumChannel H K) (Ψ : QuantumChannel L M) : Prop :=
@@ -81,36 +69,12 @@ theorem Emulates.tensor {H' K' L' M' : Qudit} {Φ : QuantumChannel H K} {Ψ : Qu
   obtain ⟨E', D', rfl⟩ := h'
   exact ⟨E.tensor E', D.tensor D', by simp only [tensor_comp]⟩
 
-/-- The same simulation can be run on every site of a register. -/
-theorem Emulates.tensorPower {Φ : QuantumChannel H K} {Ψ : QuantumChannel L M}
-    (h : Φ.Emulates Ψ) (n : ℕ) : (Φ.tensorPower n).Emulates (Ψ.tensorPower n) := by
-  induction n with
-  | zero => exact h
-  | succ n ih => exact h.tensor ih
-
 /-- Independent copies preserve emulation for every site count, including zero. -/
 theorem Emulates.tensorCopies {Φ : QuantumChannel H K} {Ψ : QuantumChannel L M}
     (h : Φ.Emulates Ψ) (n : ℕ) : (Φ.tensorCopies n).Emulates (Ψ.tensorCopies n) := by
   induction n with
   | zero => exact Emulates.refl _
   | succ n ih => exact h.tensor ih
-
-/-- A nonempty block in either register convention simulates the other exactly. -/
-theorem tensorCopies_emulates_tensorPower (Φ : QuantumChannel H K) (n : ℕ) :
-    ((Φ.tensorCopies (n + 1)).Emulates (Φ.tensorPower n)) ∧
-      ((Φ.tensorPower n).Emulates (Φ.tensorCopies (n + 1))) := by
-  induction n with
-  | zero =>
-    let i := ρ_ (⟨H⟩ : CausalQudit)
-    let j := ρ_ (⟨K⟩ : CausalQudit)
-    constructor
-    · refine ⟨i.inv, j.hom, ?_⟩
-      change (i.inv ≫ (Φ.asHom ⊗ₘ 𝟙 _)) ≫ j.hom = Φ.asHom
-      simp [i, j]
-    · refine ⟨i.hom, j.inv, ?_⟩
-      change (i.hom ≫ Φ.asHom) ≫ j.inv = Φ.asHom ⊗ₘ 𝟙 _
-      simp [i, j]
-  | succ n ih => exact ⟨(Emulates.refl Φ).tensor ih.1, (Emulates.refl Φ).tensor ih.2⟩
 
 /-- Worst-case root fidelity on input densities is at least `1 - ε`. -/
 def Approximates (Φ Ψ : QuantumChannel H K) (ε : ℝ) : Prop :=
@@ -130,21 +94,6 @@ simulates the identity on a logical system of the required dimension. -/
 def AchievesRate (Φ : QuantumChannel H K) (R : ℝ) : Prop :=
   ∀ ε : ℝ, 0 < ε → ∃ (n d : ℕ) (Ψ : QuantumChannel (std d) (std d)),
     0 < n ∧ (Φ.tensorCopies n).Emulates Ψ ∧ R * n ≤ Real.logb 2 d ∧ Ψ.Approximates (id _) ε
-
-/-- Use a nonempty tensor power in a proof about a code on a positive number of sites. -/
-theorem achievesRate_iff_tensorPower (Φ : QuantumChannel H K) (R : ℝ) :
-    Φ.AchievesRate R ↔ ∀ ε : ℝ, 0 < ε → ∃ (n d : ℕ) (Ψ : QuantumChannel (std d) (std d)),
-      (Φ.tensorPower n).Emulates Ψ ∧ R * (n + 1 : ℝ) ≤ Real.logb 2 d ∧
-      Ψ.Approximates (id _) ε := by
-  constructor
-  · intro h ε hε
-    obtain ⟨n, d, Ψ, hn, he, hr, ha⟩ := h ε hε
-    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
-    exact ⟨n, d, Ψ, ((Φ.tensorCopies_emulates_tensorPower n).2.trans he), by simpa using hr, ha⟩
-  · intro h ε hε
-    obtain ⟨n, d, Ψ, he, hr, ha⟩ := h ε hε
-    exact ⟨n + 1, d, Ψ, Nat.succ_pos _, (Φ.tensorCopies_emulates_tensorPower n).1.trans he,
-      by simpa using hr, ha⟩
 
 /-- Operational quantum capacity in qubits per channel use. -/
 def quantumCapacity (Φ : QuantumChannel H K) : ℝ := sSup {R | Φ.AchievesRate R}
@@ -166,10 +115,15 @@ theorem Emulates.achievesRate {Φ : QuantumChannel H K} {Ψ : QuantumChannel L M
 /-- The identity transmits its full log-dimension in one use. -/
 theorem id_achievesRate_log_finrank (H : Qudit) :
     (id H).AchievesRate (Real.logb 2 (Module.finrank ℂ H.state)) := by
-  rw [achievesRate_iff_tensorPower]
   intro ε hε
-  refine ⟨0, Module.finrank ℂ H.state, id _, ?_, by simp, (approximates_self _).mono hε.le⟩
-  exact id_emulates_id (stdOrthonormalBasis ℂ H.state).repr
+  refine ⟨1, Module.finrank ℂ H.state, id _, zero_lt_one, ?_, by simp,
+    (approximates_self _).mono hε.le⟩
+  let e := ρ_ (⟨H⟩ : CausalQudit)
+  have he : ((id H).tensorCopies 1).Emulates (id H) := by
+    refine ⟨e.inv, e.hom, ?_⟩
+    change (e.inv ≫ (𝟙 (⟨H⟩ : CausalQudit) ⊗ₘ 𝟙 (𝟙_ CausalQudit))) ≫ e.hom = 𝟙 _
+    simp [e]
+  exact he.trans (id_emulates_id (stdOrthonormalBasis ℂ H.state).repr)
 
 /-- A channel with positive input dimension achieves rate zero using the trivial logical system. -/
 theorem achievesRate_zero (Φ : QuantumChannel H K) (hH : Module.finrank ℂ H.state ≠ 0) :

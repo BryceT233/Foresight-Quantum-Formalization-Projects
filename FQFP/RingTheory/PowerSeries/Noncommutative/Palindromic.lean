@@ -91,4 +91,19 @@ theorem expListTerm_two_of_reverse_eq (l : List A) (hl : l.reverse = l) :
   norm_num [expListLogCoeff, Finset.sum_range_succ, positivePowerCoeff, ← sq] at he
   exact sub_eq_zero.mp (by simpa [sub_eq_add_neg] using he)
 
+/-- The ordered and reversed quadratic coefficients sum to the square of the linear term. -/
+theorem expListTerm_two_add_reverse (l : List A) :
+    expListTerm l 2 + expListTerm l.reverse 2 = l.sum ^ 2 := by
+  have h := congrArg (coeff 2) (expListSeries_mul_reverse_neg l)
+  have hscale (n : ℕ) :
+      expListTerm (l.reverse.map Neg.neg) n = (-1 : ℚ) ^ n • expListTerm l.reverse n := by
+    rw [show l.reverse.map Neg.neg = l.reverse.map (fun a => (-1 : ℚ) • a) by simp,
+      expListTerm_smul]
+  simp only [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ,
+    coeff_expListSeries, hscale] at h
+  norm_num [List.sum_reverse, ← sq] at h
+  apply sub_eq_zero.mp
+  rw [← h]
+  abel
+
 end FQFP

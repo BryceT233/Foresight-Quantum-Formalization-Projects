@@ -7,6 +7,8 @@ module
 
 public import FQFP.Algebra.Lie.BCH.SuzukiGradedRecurrence
 public import FQFP.RingTheory.PowerSeries.Noncommutative.FormalExpLog
+public import Mathlib.Algebra.Algebra.Rat
+public import Mathlib.Algebra.Algebra.RestrictScalars
 
 /-!
 # Formal semantics of the graded BCH update

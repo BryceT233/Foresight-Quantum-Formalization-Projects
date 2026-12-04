@@ -166,18 +166,13 @@ lemma isSeparable_pure_iff (ψ : UnitState (H ⊗ K)) :
   constructor
   · intro h
     obtain ⟨ι, _, w, v, u, he⟩ := (isSeparable_iff_exists_pure_ensemble _).mp h
-    obtain ⟨i, hi⟩ : ∃ i, w.weights i ≠ 0 := by
-      by_contra! hzero
-      have hs := w.total_of_fintype
-      simp only [hzero, Finset.sum_const_zero] at hs
-      exact zero_ne_one hs
-    have hp := (Ensemble.mix_ofPure_eq_pure_iff w _ ψ).mp he i hi
+    obtain ⟨i, hi⟩ := Finsupp.support_nonempty_iff.mpr w.weights_ne_zero
+    have hp := (Ensemble.mix_ofPure_eq_pure_iff w _ ψ).mp he i (Finsupp.mem_support_iff.mp hi)
     obtain ⟨c, hc, hv⟩ := (pure_eq_pure_iff ψ ((v i).tensor (u i))).mp hp.symm
     refine ⟨(v i).phase c hc, u i, ?_⟩
     apply Subtype.ext
     change ψ.val = (c • (v i).val) ⊗ₜ[ℂ] (u i).val
-    rw [← TensorProduct.smul_tmul']
-    exact hv
+    rwa [← TensorProduct.smul_tmul']
   · rintro ⟨v, u, rfl⟩
     rw [← tensor_pure]
     exact isSeparable_tensor _ _

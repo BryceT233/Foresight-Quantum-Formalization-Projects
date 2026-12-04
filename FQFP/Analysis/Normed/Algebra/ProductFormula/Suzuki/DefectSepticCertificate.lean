@@ -31,11 +31,6 @@ open Finset TrotterError CoeffWordTable
 
 variable {A : Type*} [Ring A] [Algebra ℝ A]
 
-/-- Evaluate a central-parameter table while preserving the ordinary letter order. -/
-def evaluate (p : ℝ) (letters : Fin 2 → A) (t : ParamTable) : A :=
-  CoeffWordTable.eval (Int.castRingHom ℝ)
-    (fun x ↦ match x with | none => p • 1 | some i => letters i) t
-
 lemma evaluate_collect (p : ℝ) (letters : Fin 2 → A) (t : ParamTable) :
     evaluate p letters (CentralBinaryWordTable.collect t) = evaluate p letters t :=
   CentralBinaryWordTable.eval_collect _ p letters t
@@ -83,7 +78,7 @@ theorem evaluate_defectCoeffTable (p : ℝ) (letters : Fin 2 → A)
         simp [defectCoeffTable, groupedConjCoeff, hn0, evaluate,
           CoeffWordTable.eval_nil, smul_smul]
   | succ s ih =>
-      rw [defectCoeffTable, evaluate_collect, evaluate_append,
+      rw [defectCoeffTable, advanceDefectCoeff, evaluate_collect, evaluate_append,
         show evaluate p letters ((List.range (n + 1)).flatMap fun q ↦
           smul (defectExpWeight q) (adTable (Z (Fin.last s)) q
             (defectCoeffTable (fun i ↦ Z i.castSucc) (n - q)))) = _ from
@@ -128,12 +123,6 @@ theorem suzukiDefectSepticTerm_eq_evaluate (a b : A) (p : ℝ) :
   simp only [neg_smul, evaluate_halfTables, evaluate_defectSeedTable,
     BCH.suzukiDefectSepticTerm, smul_smul]
   norm_num
-
-lemma evaluate_cubicRelationTable (letters : Fin 2 → A) (p : ℝ) :
-    evaluate p letters cubicRelationTable = BCH.suzukiCubicCoeff p • (1 : A) := by
-  norm_num [evaluate, cubicRelationTable, CoeffWordTable.eval, BCH.suzukiCubicCoeff,
-    smul_mul_assoc, smul_smul]
-  module
 
 /-- Direct ordered-word evaluation of the unnormalized three-coordinate rows. -/
 def rowsValue (letters : Fin 2 → A) (p : ℝ) (rows : Rows) : A :=

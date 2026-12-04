@@ -7,6 +7,7 @@ module
 
 public import FQFP.Algebra.Word.SuzukiSepticData
 public import FQFP.Algebra.Word.CentralBinaryTable
+public import FQFP.Algebra.Word.SuzukiCubicTable
 
 /-!
 # Integer quotient data for the degree-six Suzuki half-defect
@@ -23,9 +24,6 @@ The central letter is the Suzuki parameter. The cubic relation is
 @[expose] public section
 
 namespace FQFP.SuzukiSepticCertificate
-
-/-- An integer coefficient table with a central scalar and two ordered letters. -/
-abbrev ParamTable := CoeffWordTable.Table ℤ (Option (Fin 2))
 
 /-- Encode a parameter power followed by one seven-letter associative word. -/
 def parameterWord (q code : ℕ) : List (Option (Fin 2)) :=

@@ -103,4 +103,13 @@ theorem sum_trace_measurementSuccessors (h : Function.Injective (r s.store)) :
   rw [measurementSuccessors, dite_eq_left h, List.map_ofFn, List.sum_ofFn]
   exact (measure s.store h).sum_trace_branch s.op
 
+/-- Commuting whole-memory operators have commuting conjugation actions. -/
+theorem commute_conjugate_of_commute {U K : Operator H} (h : Commute U K) :
+    Function.Commute (Superoperator.conjugate U) (Superoperator.conjugate K) := by
+  intro ρ
+  have he := congrArg (fun f : Operator H => Superoperator.conjugate f) h.eq
+  rw [Module.End.mul_eq_comp, Module.End.mul_eq_comp, Superoperator.conjugate_comp,
+    Superoperator.conjugate_comp] at he
+  exact LinearMap.congr_fun he ρ
+
 end QuantumProgram

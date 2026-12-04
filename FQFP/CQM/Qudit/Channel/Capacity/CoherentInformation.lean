@@ -16,8 +16,10 @@ Authors: FQFP authors
 -/
 module
 
+public import Mathlib.Data.PNat.Basic
 public import FQFP.CQM.Qudit.Channel.Capacity.Blocking
 public import FQFP.CQM.Qudit.Channel.Degradation.Basic
+public import FQFP.CQM.Qudit.Channel.Dilation.Tensor
 public import FQFP.CQM.Qudit.Entropy.DataProcessing
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Exchange
 
@@ -62,34 +64,45 @@ theorem IsDegradableTo.coherentInfo_le {Φ : QuantumChannel H K} {Ψ : QuantumCh
   exact le_of_add_le_add_right h
 
 /-- Coherent information of a block in qubits per use, for a specified joint input. -/
-def coherentInfoRate (Φ : QuantumChannel H K) (n : ℕ) (ρ : Density (Qudit.tensorPower H n)) : ℝ :=
-  (Φ.tensorPower n).coherentInfo ρ / Real.log 2 / (n + 1)
+def coherentInfoRate (Φ : QuantumChannel H K) (n : ℕ+) (ρ : Density (Qudit.tensorCopies H n)) : ℝ :=
+  (Φ.tensorCopies n).coherentInfo ρ / Real.log 2 / (n : ℕ)
 
-/-- The index zero represents one use of the channel. -/
-@[simp] lemma coherentInfoRate_zero (Φ : QuantumChannel H K) (ρ : Density H) :
-    Φ.coherentInfoRate 0 ρ = Φ.coherentInfo ρ / Real.log 2 := by
-  change Φ.coherentInfo ρ / Real.log 2 / ((0 : ℕ) + 1 : ℝ) = _
-  norm_num
+/-- At one physical use the block normalization is one. -/
+@[simp] lemma coherentInfoRate_one (Φ : QuantumChannel H K) (ρ : Density H) :
+    Φ.coherentInfoRate 1 (ρ.tensorCopies 1) = Φ.coherentInfo ρ / Real.log 2 := by
+  let I := id (𝟙_ Qudit)
+  let τ := Density.tensorUnit
+  let d := Φ.dilation
+  let e := I.dilation
+  have h : (Φ.tensor I).coherentInfo (ρ.tensor τ) = Φ.coherentInfo ρ := by
+    rw [(d.tensor e).coherentInfo_eq, Dilation.complementary_tensor, map_tensor, map_tensor,
+      Density.vonNeumannEntropy_tensor, Density.vonNeumannEntropy_tensor]
+    have hz : I.coherentInfo τ = 0 := I.coherentInfo_pure _
+    rw [e.coherentInfo_eq] at hz
+    rw [d.coherentInfo_eq]
+    linarith only [hz]
+  change (Φ.tensor I).coherentInfo (ρ.tensor τ) / Real.log 2 / (↑(1 : ℕ) : ℝ) = _
+  rw [h, Nat.cast_one, div_one]
 
-private lemma log_finrank_per_use (H : Qudit) (n : ℕ) :
-    Real.log (Module.finrank ℂ (Qudit.tensorPower H n).state) / Real.log 2 / (n + 1) =
+private lemma log_finrank_per_use (H : Qudit) (n : ℕ+) :
+    Real.log (Module.finrank ℂ (Qudit.tensorCopies H n).state) / Real.log 2 / (n : ℕ) =
       Real.logb 2 (Module.finrank ℂ H.state) := by
-  rw [← Real.logb, finrank_tensorPower, Nat.cast_pow, Real.logb_pow, Nat.cast_add, Nat.cast_one]
-  exact mul_div_cancel_left₀ _ (by positivity)
+  rw [← Real.logb, finrank_tensorCopies, Nat.cast_pow, Real.logb_pow]
+  exact mul_div_cancel_left₀ _ (by exact_mod_cast n.ne_zero)
 
 /-- Both the input and output dimensions bound the coherent information per use. -/
-theorem coherentInfoRate_le_min_log_finrank (Φ : QuantumChannel H K) (n : ℕ)
-    (ρ : Density (Qudit.tensorPower H n)) :
+theorem coherentInfoRate_le_min_log_finrank (Φ : QuantumChannel H K) (n : ℕ+)
+    (ρ : Density (Qudit.tensorCopies H n)) :
     Φ.coherentInfoRate n ρ ≤ min (Real.logb 2 (Module.finrank ℂ H.state))
       (Real.logb 2 (Module.finrank ℂ K.state)) := by
   have divide {x y : ℝ} (h : x ≤ y) :
-      x / Real.log 2 / (n + 1) ≤ y / Real.log 2 / (n + 1) :=
+      x / Real.log 2 / (n : ℕ) ≤ y / Real.log 2 / (n : ℕ) :=
     div_le_div_of_nonneg_right (div_le_div_of_nonneg_right h (by positivity)) (by positivity)
   rw [← log_finrank_per_use H n, ← log_finrank_per_use K n]
-  exact le_min (divide (((Φ.tensorPower n).coherentInfo_le_input_entropy ρ).trans
+  exact le_min (divide (((Φ.tensorCopies n).coherentInfo_le_input_entropy ρ).trans
     ρ.vonNeumannEntropy_le_log_finrank))
-    (divide (((Φ.tensorPower n).coherentInfo_le_output_entropy ρ).trans
-      ((Φ.tensorPower n).map ρ).vonNeumannEntropy_le_log_finrank))
+    (divide (((Φ.tensorCopies n).coherentInfo_le_output_entropy ρ).trans
+      ((Φ.tensorCopies n).map ρ).vonNeumannEntropy_le_log_finrank))
 
 /-- Supremum of coherent information in qubits per use over all nonempty blocks and inputs. -/
 def regularizedCoherentInfo (Φ : QuantumChannel H K) : ℝ :=
@@ -115,8 +128,8 @@ theorem isLUB_insert_zero_coherentInfoRate (Φ : QuantumChannel H K) :
     exact Φ.coherentInfoRate_le_min_log_finrank j σ
 
 /-- Every normalized block value is a lower bound for the entropic supremum. -/
-lemma coherentInfoRate_le_regularizedCoherentInfo (Φ : QuantumChannel H K) (n : ℕ)
-    (ρ : Density (Qudit.tensorPower H n)) : Φ.coherentInfoRate n ρ ≤ Φ.regularizedCoherentInfo :=
+lemma coherentInfoRate_le_regularizedCoherentInfo (Φ : QuantumChannel H K) (n : ℕ+)
+    (ρ : Density (Qudit.tensorCopies H n)) : Φ.coherentInfoRate n ρ ≤ Φ.regularizedCoherentInfo :=
   Φ.isLUB_insert_zero_coherentInfoRate.1 (Set.mem_insert_of_mem _ ⟨n, ρ, rfl⟩)
 
 /-- A pure input gives zero coherent information; the empty supremum also has value zero. -/
@@ -126,14 +139,17 @@ lemma regularizedCoherentInfo_nonneg (Φ : QuantumChannel H K) : 0 ≤ Φ.regula
 /-- A single-use coding bound on each block channel implies the regularized operational
 lower bound: flatten each block code and divide its rate by the number of physical uses. -/
 theorem regularizedCoherentInfo_le_quantumCapacity_of_block_bound (Φ : QuantumChannel H K)
-    (h : ∀ n (ρ : Density (Qudit.tensorPower H n)),
-      (Φ.tensorPower n).coherentInfo ρ / Real.log 2 ≤ (Φ.tensorPower n).quantumCapacity) :
+    (h : ∀ n (ρ : Density (Qudit.tensorCopies H (n + 1))),
+      (Φ.tensorCopies (n + 1)).coherentInfo ρ / Real.log 2 ≤
+        (Φ.tensorCopies (n + 1)).quantumCapacity) :
     Φ.regularizedCoherentInfo ≤ Φ.quantumCapacity := by
   apply Φ.isLUB_insert_zero_coherentInfoRate.2
   rintro _ (rfl | ⟨n, ρ, rfl⟩)
   · exact Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)
-  · exact (div_le_iff₀ (by positivity : 0 < (n + 1 : ℝ))).mpr
-      ((h n ρ).trans (Φ.quantumCapacity_tensorPower_le n))
+  · have hb := h n.natPred
+    rw [PNat.natPred_add_one] at hb
+    exact (div_le_iff₀ (by exact_mod_cast n.pos : (0 : ℝ) < (n : ℕ))).mpr
+      ((hb ρ).trans (Φ.quantumCapacity_tensorCopies_le n))
 
 /-- Regularized coherent information obeys the same dimension bounds as operational capacity. -/
 theorem regularizedCoherentInfo_le_min_log_finrank (Φ : QuantumChannel H K) :
@@ -146,10 +162,10 @@ theorem regularizedCoherentInfo_le_min_log_finrank (Φ : QuantumChannel H K) :
   · exact Φ.coherentInfoRate_le_min_log_finrank n ρ
 
 /-- Receiver postprocessing acts independently on each site of a block. -/
-lemma IsDegradableTo.tensorPower {Φ : QuantumChannel H K} {Ψ : QuantumChannel H L}
-    (h : Φ.IsDegradableTo Ψ) (n : ℕ) : (Φ.tensorPower n).IsDegradableTo (Ψ.tensorPower n) := by
+lemma IsDegradableTo.tensorCopies {Φ : QuantumChannel H K} {Ψ : QuantumChannel H L}
+    (h : Φ.IsDegradableTo Ψ) (n : ℕ) : (Φ.tensorCopies n).IsDegradableTo (Ψ.tensorCopies n) := by
   induction n with
-  | zero => exact h
+  | zero => exact IsDegradableTo.refl _
   | succ n ih => exact h.tensor ih
 
 /-- Receiver postprocessing cannot increase the regularized coherent information. -/
@@ -160,7 +176,7 @@ theorem IsDegradableTo.regularizedCoherentInfo_le {Φ : QuantumChannel H K} {Ψ 
   · exact Φ.regularizedCoherentInfo_nonneg
   · apply le_trans _ (Φ.coherentInfoRate_le_regularizedCoherentInfo n ρ)
     exact div_le_div_of_nonneg_right
-      (div_le_div_of_nonneg_right ((h.tensorPower n).coherentInfo_le ρ) (by positivity))
+      (div_le_div_of_nonneg_right ((h.tensorCopies n).coherentInfo_le ρ) (by positivity))
       (by positivity)
 
 /-- A noiseless channel attains its regularized coherent information in one use. -/
@@ -170,15 +186,16 @@ theorem regularizedCoherentInfo_id (H : Qudit) :
   by_cases h : Module.finrank ℂ H.state = 0
   · simpa [h] using (id H).regularizedCoherentInfo_nonneg
   · simpa [Real.logb] using
-      (id H).coherentInfoRate_le_regularizedCoherentInfo 0 (Density.maximallyMixed H h)
+      (id H).coherentInfoRate_le_regularizedCoherentInfo 1
+        ((Density.maximallyMixed H h).tensorCopies 1)
 
 /-- A maximally mixed noiseless block transmits the same number of qubits per site at every
 positive block length. -/
-theorem coherentInfoRate_id_maximallyMixed (H : Qudit) (n : ℕ)
-    (h : Module.finrank ℂ (Qudit.tensorPower H n).state ≠ 0) :
+theorem coherentInfoRate_id_maximallyMixed (H : Qudit) (n : ℕ+)
+    (h : Module.finrank ℂ (Qudit.tensorCopies H n).state ≠ 0) :
     (id H).coherentInfoRate n (Density.maximallyMixed _ h) =
       Real.logb 2 (Module.finrank ℂ H.state) := by
-  rw [coherentInfoRate, tensorPower_id, coherentInfo_id, Density.vonNeumannEntropy_maximallyMixed,
+  rw [coherentInfoRate, tensorCopies_id, coherentInfo_id, Density.vonNeumannEntropy_maximallyMixed,
     log_finrank_per_use]
 
 /-- A channel admitting exact recovery of every input satisfies the regularized capacity formula. -/
@@ -198,8 +215,8 @@ operational capacity from below at every input. -/
 theorem coherentInfo_div_log_two_le_quantumCapacity_of_recovery {Φ : QuantumChannel H K}
     (h : Φ.IsDegradableTo (id H)) (ρ : Density H) :
     Φ.coherentInfo ρ / Real.log 2 ≤ Φ.quantumCapacity := by
-  simpa only [coherentInfoRate_zero, quantumCapacity_eq_regularizedCoherentInfo_of_recovery h]
-    using Φ.coherentInfoRate_le_regularizedCoherentInfo 0 ρ
+  simpa only [coherentInfoRate_one, quantumCapacity_eq_regularizedCoherentInfo_of_recovery h]
+    using Φ.coherentInfoRate_le_regularizedCoherentInfo 1 (ρ.tensorCopies 1)
 
 /-- Antidegradable channels satisfy the one-use capacity lower bound at every input. -/
 theorem IsAntidegradable.coherentInfo_div_log_two_le_quantumCapacity {Φ : QuantumChannel H K}

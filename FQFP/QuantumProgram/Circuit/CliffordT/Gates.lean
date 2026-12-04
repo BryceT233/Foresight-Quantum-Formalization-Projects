@@ -82,11 +82,11 @@ noncomputable def Gate.program {k : ℕ} : Gate k → UnitaryProgram (qubitMemor
   | .h => .gate (.left .whole) Qubit.H
   | .s => .gate (.left .whole) Qubit.S
   | .t => .gate (.left .whole) Qubit.T
-  | .cnot => .liftGateHom (S := Qubit ⊗ Qubit) (tensorPowerMemoryEquiv Qubit 1).toStarAlgHom
+  | .cnot => .liftGateHom (S := Qubit ⊗ Qubit) (firstPairOp Qubit 0)
       Qubit.CNOT
   | .swap => .permuteSites (ZBasis 2) (Equiv.swap 0 1)
   | .toffoli => .liftGateHom (S := Qubit ⊗ (Qubit ⊗ Qubit))
-      (tensorPowerMemoryEquiv Qubit 2).toStarAlgHom (Qubit.controlled Qubit.CNOT)
+      (tripleOperatorEquiv Qubit).toStarAlgHom (Qubit.controlled Qubit.CNOT)
 
 /-- Match a gate name independently of its placement. -/
 def Instruction.isGate {n k : ℕ} (gate : Gate k) (g : Instruction n) : Bool :=

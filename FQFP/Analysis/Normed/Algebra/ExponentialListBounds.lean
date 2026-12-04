@@ -122,6 +122,17 @@ lemma norm_prod_exp_sub_sum_le (l : List A) (n : ℕ) :
         ∑ i ∈ range n, (l.map norm).sum ^ i / Nat.factorial i :=
   norm_sub_sum_le_real_exp_tail _ _ _ (hasSum_expListTerm l) (norm_expListTerm_le l) n
 
+/-- A bound on the total argument norm controls any ordered exponential product tail. -/
+lemma norm_prod_exp_sub_sum_le_mul_exp (l : List A) (n : ℕ) {s : ℝ} (hs : 0 ≤ s)
+    (hl : (l.map norm).sum ≤ s) :
+    ‖(l.map exp).prod - ∑ i ∈ range n, expListTerm l i‖ ≤
+      (s ^ n / Nat.factorial n) * Real.exp s := by
+  refine (norm_sub_sum_le_real_exp_tail _ _ _ (hasSum_expListTerm l) ?_ n).trans
+    (real_exp_sub_sum_le_mul_exp hs n)
+  intro i
+  exact (norm_expListTerm_le l i).trans
+    (div_le_div_of_nonneg_right (pow_le_pow_left₀ (list_sum_norm_nonneg l) hl _) (by positivity))
+
 /-- Every tail of degree at least two is bounded by its scale power on the quarter ball. -/
 lemma norm_prod_exp_sub_sum_le_pow (l : List A) (n : ℕ) (hn : 2 ≤ n)
     (hl : (l.map norm).sum < 1 / 4) :

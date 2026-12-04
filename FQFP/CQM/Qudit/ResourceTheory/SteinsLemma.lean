@@ -32,7 +32,7 @@ contradicts the regularized lower bound if the testing exponent falls below the 
 
 @[expose] public noncomputable section
 
-open Filter
+open CategoryTheory MonoidalCategory Filter
 open scoped ENNReal Topology
 
 namespace Qudit.FreeStateTheory
@@ -40,13 +40,14 @@ namespace Qudit.FreeStateTheory
 variable {H : Qudit}
 
 private lemma minSpectrum_tensorPower (θ : Density H) (n : ℕ) :
-    sInf (spectrum ℝ (θ.tensorPower n).op) = sInf (spectrum ℝ θ.op) ^ (n + 1) := by
+    sInf (spectrum ℝ (θ.tensorCopies (n + 1)).op) = sInf (spectrum ℝ θ.op) ^ (n + 1) := by
   induction n with
   | zero =>
-    rw [pow_one]
-    rfl
+    change sInf (spectrum ℝ (θ.tensor Density.tensorUnit).op) = _
+    have h : θ.tensor Density.tensorUnit = θ.map (ρ_ H).inv := θ.tensorCopies_one_eq_map
+    rw [h, θ.realSpectrum_map_unitary, pow_one]
   | succ n ih =>
-    change sInf (spectrum ℝ (θ.tensor (θ.tensorPower n)).op) = _
+    change sInf (spectrum ℝ (θ.tensor (θ.tensorCopies (n + 1))).op) = _
     rw [Density.sInf_realSpectrum_tensor, ih]
     exact (pow_succ' _ (n + 1)).symm
 
@@ -70,21 +71,22 @@ private lemma one_third_le_mix (F : FreeStateSet H) (σ η θ : Density H)
     le_add_of_nonneg_left (add_nonneg (h σ) (h η))⟩
 
 private lemma exists_comparison_reference (F : FreeStateTheory H) (θ : Density H)
-    (hθ : θ ∈ F.free 0) {x L : ℝ} (hx : 0 < x) (hL : 0 < L)
+    (hθ : θ.tensorCopies 1 ∈ F.free 0) {x L : ℝ} (hx : 0 < x) (hL : 0 < L)
     (hLx : L = -Real.log x + Real.log 3)
-    (hmin : sInf (spectrum ℝ θ.op) = x) (n : ℕ) (σ η : Density (tensorPower H n))
+    (hmin : sInf (spectrum ℝ θ.op) = x) (n : ℕ) (σ η : Density (tensorCopies H (n + 1)))
     (hσ : σ ∈ F.free n) (hη : η ∈ F.free n) :
     ∃ ω ∈ F.free n, IsStrictlyPositive ω.op ∧
-      ∃ τ : Density (tensorPower H n), IsStrictlyPositive τ.op ∧
+      ∃ τ : Density (tensorCopies H (n + 1)), IsStrictlyPositive τ.op ∧
         τ.spectralValues.card ≤ n + 2 ∧ τ.op ≤ Real.exp L • ω.op ∧
         σ.op ≤ (3 * Real.exp L) • τ.op ∧ η.op ≤ (3 * Real.exp L) • τ.op := by
-  obtain ⟨ω, hω, hs, he, hθp⟩ := one_third_le_mix (F.free n) σ η (θ.tensorPower n)
+  obtain ⟨ω, hω, hs, he, hθp⟩ := one_third_le_mix (F.free n) σ η (θ.tensorCopies (n + 1))
     hσ hη (F.tensorPower_mem hθ n)
-  let P := Operator (tensorPower H n)
-  have hpow₀ : (x ^ (n + 1) : ℝ) • (1 : P) ≤ (θ.tensorPower n).op := by
+  let P := Operator (tensorCopies H (n + 1))
+  have hpow₀ : (x ^ (n + 1) : ℝ) • (1 : P) ≤ (θ.tensorCopies (n + 1)).op := by
     rw [← Algebra.algebraMap_eq_smul_one]
-    apply (algebraMap_le_iff_le_spectrum (p := IsSelfAdjoint) (θ.tensorPower n).adjoint_op).mpr
-    obtain ⟨i, hi⟩ := (θ.tensorPower n).exists_isLeast_eigenvalue
+    apply (algebraMap_le_iff_le_spectrum (p := IsSelfAdjoint)
+      (θ.tensorCopies (n + 1)).adjoint_op).mpr
+    obtain ⟨i, hi⟩ := (θ.tensorCopies (n + 1)).exists_isLeast_eigenvalue
     rw [← hmin, ← minSpectrum_tensorPower θ n, hi.csInf_eq]
     exact hi.2
   have hpow : (x ^ (n + 1) / 3 : ℝ) • (1 : P) ≤ ω.op := by
@@ -123,18 +125,19 @@ private lemma exists_comparison_reference (F : FreeStateTheory H) (θ : Density 
   exact ⟨ω, hω, hωp, τ, hτ, hcard, hupp, dom hs, dom he⟩
 
 private lemma regularized_mul_le_relativeEntropyReal (F : FreeStateTheory H) (ρ : Density H)
-    (n : ℕ) (σ : Density (tensorPower H n)) (hσ : σ ∈ F.free n)
-    (ha : (ρ.tensorPower n).AbsolutelyContinuous σ) :
-    (F.regularizedRelativeEntropy ρ : ℝ) * (n + 1) ≤ (ρ.tensorPower n).relativeEntropyReal σ := by
+    (n : ℕ) (σ : Density (tensorCopies H (n + 1))) (hσ : σ ∈ F.free n)
+    (ha : (ρ.tensorCopies (n + 1)).AbsolutelyContinuous σ) :
+    (F.regularizedRelativeEntropy ρ : ℝ) * (n + 1) ≤
+      (ρ.tensorCopies (n + 1)).relativeEntropyReal σ := by
   have h := F.regularizedRelativeEntropy_le_div ρ (n := n + 1) (by positivity)
   rw [← NNReal.coe_le_coe, NNReal.coe_div, NNReal.coe_natCast, Nat.cast_add_one] at h
   have ht := (le_div_iff₀ (by positivity : (0 : ℝ) < n + 1)).mp h
   refine ht.trans ?_
-  change ((F.free n).relativeEntropy (ρ.tensorPower n) : ℝ) ≤ _
+  change ((F.free n).relativeEntropy (ρ.tensorCopies (n + 1)) : ℝ) ≤ _
   rw [← ENNReal.coe_toReal, (F.free n).coe_relativeEntropy,
-    ← (ρ.tensorPower n).toReal_relativeEntropy σ ha]
-  apply ENNReal.toReal_mono (((ρ.tensorPower n).relativeEntropy_ne_top_iff σ).mpr ha)
-  exact iInf_le (fun η : F.free n => (ρ.tensorPower n).relativeEntropy η) ⟨σ, hσ⟩
+    ← (ρ.tensorCopies (n + 1)).toReal_relativeEntropy σ ha]
+  apply ENNReal.toReal_mono (((ρ.tensorCopies (n + 1)).relativeEntropy_ne_top_iff σ).mpr ha)
+  exact iInf_le (fun η : F.free n => (ρ.tensorCopies (n + 1)).relativeEntropy η) ⟨σ, hσ⟩
 
 private lemma spectralValues_card_pos (σ : Density H) : 0 < σ.spectralValues.card := by
   classical
@@ -161,8 +164,11 @@ private lemma relativeEntropyReal_le_pinched_add (ρ σ : Density H) (hσ : IsSt
 
 private lemma eventually_lt_typeIIErrorExponent (F : FreeStateTheory H) (ρ : Density H)
     {ε : unitInterval} (hε : 0 < ε) (hε₁ : ε < 1)
-    {R : ℝ} (hR : R < F.regularizedRelativeEntropy ρ) :
-    ∀ᶠ n in atTop, R < F.typeIIErrorExponent ρ ε n := by
+    {r : ℝ≥0∞} (hr : r < F.regularizedRelativeEntropy ρ) :
+    ∀ᶠ n in atTop, r < F.typeIIErrorExponent ρ ε n := by
+  obtain ⟨q, hrq, hq⟩ := ENNReal.lt_iff_exists_nnreal_btwn.mp hr
+  let R : ℝ := q
+  have hR : R < F.regularizedRelativeEntropy ρ := ENNReal.coe_lt_coe.mp hq
   let D : ℝ := F.regularizedRelativeEntropy ρ
   let lo := (R + D) / 2
   let hi := D + ε.val * (D - lo) / 2
@@ -174,7 +180,13 @@ private lemma eventually_lt_typeIIErrorExponent (F : FreeStateTheory H) (ρ : De
     dsimp [hi]
     nlinarith [mul_pos he (sub_pos.mpr hld), mul_nonneg (sq_nonneg ε.val) (sub_nonneg.mpr hld.le)]
   obtain ⟨m, μ, α, hμ, hμc, hm⟩ := F.exists_free_block_sandwichedRenyiRate_lt ρ hdh
-  obtain ⟨θ, hθ, hθp⟩ := (F.free 0).exists_strictlyPositive
+  obtain ⟨θ₁, hθ₁, hθ₁p⟩ := (F.free 0).exists_strictlyPositive
+  let θ := θ₁.map (ρ_ H).hom
+  have hθ : θ.tensorCopies 1 ∈ F.free 0 := by
+    change (θ₁.map (ρ_ H).hom).tensorCopies 1 ∈ F.free 0
+    rwa [Density.tensorCopies_one_of_map]
+  have hθp : IsStrictlyPositive θ.op :=
+    (Density.isStrictlyPositive_map_unitary_iff (H := H ⊗ (𝟙_ Qudit)) θ₁ (ρ_ H).hom).mpr hθ₁p
   have hθc : ρ.AbsolutelyContinuous θ := (ρ.absolutelyContinuous_iff_support_le θ).mpr
     ((θ.isStrictlyPositive_iff_support_eq_top.mp hθp).symm ▸ le_top)
   let x := sInf (spectrum ℝ θ.op)
@@ -207,8 +219,11 @@ private lemma eventually_lt_typeIIErrorExponent (F : FreeStateTheory H) (ρ : De
   have hRdiff := hn.const_mul_atTop (sub_pos.mpr hlo)
   filter_upwards [(tendsto_atTop.mp hRdiff (Real.log C + 1)),
     herr.eventually (gt_mem_nhds (sub_pos.mpr hmix))] with n hbig hsmall
+  refine hrq.trans ?_
+  rw [F.typeIIErrorExponent_eq_of_lt_one ρ hε₁ n, ← ENNReal.ofReal_coe_nnreal,
+    ENNReal.ofReal_lt_ofReal_iff_of_nonneg q.coe_nonneg]
   by_contra! hbad
-  let ρn := ρ.tensorPower n
+  let ρn := ρ.tensorCopies (n + 1)
   let N : ℝ := n + 1
   have hN : 0 < N := by positivity
   obtain ⟨σ, hσ, htest⟩ := ρn.exists_leastFavorableAlternative ε (F.free n).nonempty
@@ -258,22 +273,24 @@ private lemma eventually_lt_typeIIErrorExponent (F : FreeStateTheory H) (ρ : De
 /-- Generalized quantum Stein lemma for tensor-closed convex free sets, in nats per copy. -/
 theorem tendsto_typeIIErrorExponent (F : FreeStateTheory H) (ρ : Density H)
     {ε : unitInterval} (hε : 0 < ε) (hε₁ : ε < 1) :
-    Tendsto (F.typeIIErrorExponent ρ ε) atTop (𝓝 (F.regularizedRelativeEntropy ρ : ℝ)) :=
+    Tendsto (F.typeIIErrorExponent ρ ε) atTop (𝓝 (F.regularizedRelativeEntropy ρ : ℝ≥0∞)) :=
   tendsto_order.mpr ⟨fun _ hR => F.eventually_lt_typeIIErrorExponent ρ hε hε₁ hR,
     fun _ hR => F.eventually_typeIIErrorExponent_lt ρ hε₁ hR⟩
+
+/-- For an interior error budget, the finite per-copy exponents converge in the reals. -/
+theorem tendsto_toReal_typeIIErrorExponent (F : FreeStateTheory H) (ρ : Density H)
+    {ε : unitInterval} (hε : 0 < ε) (hε₁ : ε < 1) :
+    Tendsto (fun n => (F.typeIIErrorExponent ρ ε n).toReal) atTop
+      (𝓝 (F.regularizedRelativeEntropy ρ : ℝ)) :=
+  (ENNReal.tendsto_toReal ENNReal.coe_ne_top).comp (F.tendsto_typeIIErrorExponent ρ hε hε₁)
 
 /-- The generalized Stein limit in the extended nonnegative reals, with the same
 normalization as the relative entropy of resource. -/
 theorem tendsto_hypothesisTestingRelativeEntropy_div (F : FreeStateTheory H) (ρ : Density H)
     {ε : unitInterval} (hε : 0 < ε) (hε₁ : ε < 1) :
-    Tendsto (fun n => (ρ.tensorPower n).hypothesisTestingRelativeEntropy ε (F.free n) / (n + 1))
-      atTop (𝓝 (F.regularizedRelativeEntropy ρ : ℝ≥0∞)) := by
-  have h := ENNReal.tendsto_ofReal (F.tendsto_typeIIErrorExponent ρ hε hε₁)
-  rw [ENNReal.ofReal_coe_nnreal] at h
-  refine h.congr fun n => ?_
-  rw [(ρ.tensorPower n).hypothesisTestingRelativeEntropy_eq_of_pos _ _
-    (F.optimalTypeIIError_pos ρ hε₁ n), typeIIErrorExponent,
-    ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_add (by positivity) zero_le_one,
-    ENNReal.ofReal_natCast, ENNReal.ofReal_one]
+    Tendsto (fun n =>
+      (ρ.tensorCopies (n + 1)).hypothesisTestingRelativeEntropy ε (F.free n) / (n + 1))
+      atTop (𝓝 (F.regularizedRelativeEntropy ρ : ℝ≥0∞)) :=
+  F.tendsto_typeIIErrorExponent ρ hε hε₁
 
 end Qudit.FreeStateTheory

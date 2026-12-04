@@ -5,6 +5,8 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.Algebra.Lie.BCH.SuzukiCubic
+public import FQFP.Algebra.Lie.BCH.SuzukiGradedRecurrence
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 
 /-!
@@ -30,17 +32,23 @@ reals it has the unique solution `1 / (4 - 4^(1/3))`.
 
 @[expose] public noncomputable section
 
+namespace TrotterError
+
+/-- `u_k = 1 / (4 - 4^{1/(2k-1)})`, the `eq:pf2k` scaling constant (meaningful for `k ≥ 2`; each
+recursive step uses the index of the new formula). -/
+noncomputable def suzukiU (k : ℕ) : ℝ :=
+  (1 : ℝ) / (4 - 4 ^ ((1 : ℝ) / (2 * (k : ℝ) - 1)))
+
+end TrotterError
+
 namespace FQFP.BCH
 
-/-- The sum of cubes of the five Strang coefficients. -/
-def suzukiCubicCoeff {K : Type*} [CommRing K] (p : K) : K :=
-  4 * p ^ 3 + (1 - 4 * p) ^ 3
-
-/-- The five Strang coefficients satisfy the Suzuki cubic cancellation condition. -/
-def IsSuzukiCubic {K : Type*} [CommRing K] (p : K) : Prop := suzukiCubicCoeff p = 0
-
 /-- The canonical real Suzuki parameter. -/
-def suzukiP : ℝ := 1 / (4 - (4 : ℝ) ^ ((1 : ℝ) / 3))
+def suzukiP : ℝ := TrotterError.suzukiU 2
+
+private lemma suzukiP_eq : suzukiP = 1 / (4 - (4 : ℝ) ^ ((1 : ℝ) / 3)) := by
+  unfold suzukiP TrotterError.suzukiU
+  norm_num
 
 private lemma cube_root_four_cubed : ((4 : ℝ) ^ ((1 : ℝ) / 3)) ^ 3 = 4 := by
   rw [← Real.rpow_natCast, ← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 4)]
@@ -55,7 +63,8 @@ private lemma cube_root_four_lt_two : (4 : ℝ) ^ ((1 : ℝ) / 3) < 2 := by
 theorem isSuzukiCubic_suzukiP : IsSuzukiCubic suzukiP := by
   have hd : 4 - (4 : ℝ) ^ ((1 : ℝ) / 3) ≠ 0 := by
     linarith only [cube_root_four_lt_two]
-  unfold IsSuzukiCubic suzukiCubicCoeff suzukiP
+  unfold IsSuzukiCubic suzukiCubicCoeff
+  rw [suzukiP_eq]
   calc
     _ = (4 - ((4 : ℝ) ^ ((1 : ℝ) / 3)) ^ 3) /
         (4 - (4 : ℝ) ^ ((1 : ℝ) / 3)) ^ 3 := by
@@ -72,7 +81,7 @@ theorem isSuzukiCubic_iff_eq_suzukiP (p : ℝ) : IsSuzukiCubic p ↔ p = suzukiP
       dsimp [IsSuzukiCubic, suzukiCubicCoeff] at hp
       linarith only [hp]
     have heq := (Odd.pow_injective (by decide : Odd 3)) hc
-    unfold suzukiP
+    rw [suzukiP_eq]
     apply (eq_div_iff (by linarith only [cube_root_four_lt_two])).mpr
     linarith only [heq]
   · rintro rfl
@@ -102,9 +111,9 @@ theorem suzukiP_mem_tight_rational_interval :
     rw [cube_root_four_cubed]
     norm_num
   constructor
-  · rw [suzukiP, lt_div_iff₀ hd]
+  · rw [suzukiP_eq, lt_div_iff₀ hd]
     linarith only [hlo]
-  · rw [suzukiP, div_lt_iff₀ hd]
+  · rw [suzukiP_eq, div_lt_iff₀ hd]
     linarith only [hhi]
 
 /-- The source rational enclosure of the canonical real Suzuki parameter. -/
@@ -112,5 +121,14 @@ theorem suzukiP_mem_rational_interval :
     41449 / 100000 < suzukiP ∧ suzukiP < 41450 / 100000 := by
   obtain ⟨hlo, hhi⟩ := suzukiP_mem_tight_rational_interval
   exact ⟨lt_trans (by norm_num) hlo, lt_trans hhi (by norm_num)⟩
+
+namespace SuzukiGradedCoeff
+
+/-- The canonical real Suzuki parameter yields exactly the paper's five coordinates. -/
+theorem fiveStages_suzukiP_eq_target :
+    fiveStages suzukiP = target suzukiP :=
+  fiveStages_eq_target suzukiP suzukiP_cubic_relation
+
+end SuzukiGradedCoeff
 
 end FQFP.BCH

@@ -104,11 +104,8 @@ lemma isPure_iff_finrank_range_eq_one (ρ : Density H) :
   · rintro ⟨v, rfl⟩
     exact finrank_range_pure v
   · intro h
-    obtain ⟨i, hi⟩ : ∃ i, ρ.eigenvalue i ≠ 0 := by
-      by_contra! hz
-      have hs := ρ.sum_eigenvalue
-      simp only [hz, Finset.sum_const_zero] at hs
-      exact zero_ne_one hs
+    have hsum : (∑ i, ρ.eigenvalue i) ≠ 0 := ρ.sum_eigenvalue.symm ▸ one_ne_zero
+    obtain ⟨i, _, hi⟩ := Finset.exists_ne_zero_of_sum_ne_zero hsum
     let v := UnitState.ofBasis ρ.eigenbasis i
     have hv : v.val ∈ LinearMap.range ρ.op := by
       refine ⟨(ρ.eigenvalue i : ℂ)⁻¹ • v.val, ?_⟩
@@ -183,43 +180,19 @@ end Density
 
 namespace Ensemble
 
+/-- Every nonzero-weight component of a pure mixture equals that pure state. -/
+lemma state_eq_of_mix_eq_pure {ι : Type*} [Fintype ι] (e : Ensemble H ι) {ψ : UnitState H}
+    (hmix : e.mix = Density.pure ψ) (i : ι) (hi : e.weight i ≠ 0) :
+    e.state i = Density.pure ψ := by
+  apply (e.state i).eq_pure_of_range_le ψ
+  simpa only [hmix, Density.range_pure] using e.range_state_le_range_mix i hi
+
 /-- A pure mixture has no distinct positive-weight pure components. -/
 lemma mix_ofPure_eq_pure_iff {ι : Type*} [Fintype ι]
     (w : Convexity.StdSimplex ℝ ι) (v : ι → UnitState H) (ψ : UnitState H) :
     (ofPure w v).mix = Density.pure ψ ↔
-      ∀ i, w.weights i ≠ 0 → Density.pure (v i) = Density.pure ψ := by
-  constructor
-  · intro h i hi
-    have hs : ∑ j, w.weights j * (Density.pure (v j)).expectation (Density.pure ψ).op = 1 := by
-      have he := congrArg (fun ρ : Density H => ρ.expectation (Density.pure ψ).op) h
-      simpa only [expectation_mix, ofPure, weight, Density.expectation_pure_pure,
-        ψ.inner_self, norm_one, one_pow] using he
-    apply (Density.expectation_pure_pure_eq_one_iff (v i) ψ).mp
-    by_contra hn
-    have hlt : ∑ j, w.weights j * (Density.pure (v j)).expectation (Density.pure ψ).op <
-        ∑ j, w.weights j := by
-      apply Finset.sum_lt_sum
-      · intro j _
-        exact mul_le_of_le_one_right (w.weights_nonneg j)
-          (Density.expectation_pure_pure_le_one (v j) ψ)
-      · exact ⟨i, Finset.mem_univ i, mul_lt_of_lt_one_right
-          (lt_of_le_of_ne (w.weights_nonneg i) (Ne.symm hi))
-          (lt_of_le_of_ne (Density.expectation_pure_pure_le_one (v i) ψ) hn)⟩
-    rw [hs, w.total_of_fintype] at hlt
-    exact (lt_irrefl _ hlt)
-  · intro h
-    apply Density.ext
-    rw [op_mix]
-    calc
-      _ = ∑ i, (w.weights i : ℂ) • (Density.pure ψ).op := by
-        apply Finset.sum_congr rfl
-        intro i _
-        change (w.weights i : ℂ) • (Density.pure (v i)).op = _
-        by_cases hi : w.weights i = 0
-        · simp only [hi, Complex.ofReal_zero, zero_smul]
-        · rw [h i hi]
-      _ = _ := by rw [← Finset.sum_smul, ← Complex.ofReal_sum,
-          w.total_of_fintype, Complex.ofReal_one, one_smul]
+      ∀ i, w.weights i ≠ 0 → Density.pure (v i) = Density.pure ψ :=
+  ⟨(ofPure w v).state_eq_of_mix_eq_pure, (ofPure w v).mix_eq_of_state_eq (Density.pure ψ)⟩
 
 end Ensemble
 

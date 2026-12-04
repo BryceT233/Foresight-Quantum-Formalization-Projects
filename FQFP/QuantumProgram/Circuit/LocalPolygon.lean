@@ -31,8 +31,18 @@ structure ParallelLocalGates (D : Fin N → Qudit) (k : ℕ) where
   gates : List (LocalHamiltonianTerm D k × ℝ)
   /-- Distinct instructions in this time layer have disjoint support. -/
   disjoint : gates.Pairwise fun g h ↦ Disjoint g.1.support h.1.support
-  /-- Each native gate occupies at least one site. -/
-  length_le : gates.length ≤ N
+
+/-- Disjoint nonempty supports give at most one gate per physical site. -/
+theorem ParallelLocalGates.length_le (L : ParallelLocalGates D k) : L.gates.length ≤ N := by
+  let layer : LocalHamiltonianLayer D k :=
+    { count := L.gates.length
+      term := fun i ↦ (L.gates.get i).1
+      disjoint := by
+        intro i j hij
+        rcases lt_or_gt_of_ne hij with h | h
+        · exact (List.pairwise_iff_get.mp L.disjoint) i j h
+        · exact ((List.pairwise_iff_get.mp L.disjoint) j i h).symm }
+  exact layer.count_le
 
 /-- Execute the listed native gates. Their support certificate permits parallel execution. -/
 def ParallelLocalGates.program (L : ParallelLocalGates D k) : UnitaryProgram (tensorMemory D) :=
@@ -43,8 +53,7 @@ def LocalHamiltonianLayer.emit (L : LocalHamiltonianLayer D k) (s : ℝ) : Paral
   { gates := (List.ofFn fun i ↦ (L.term i, s)).reverse
     disjoint := by
       rw [List.pairwise_reverse, List.pairwise_ofFn]
-      exact fun _ _ h ↦ (L.disjoint h.ne).symm
-    length_le := by simpa using L.count_le }
+      exact fun _ _ h ↦ (L.disjoint h.ne).symm }
 
 /-- The product of native gates is exactly the layer exponential, including negative times. -/
 theorem LocalHamiltonianLayer.toOperator_emit (L : LocalHamiltonianLayer D k) (s : ℝ) :

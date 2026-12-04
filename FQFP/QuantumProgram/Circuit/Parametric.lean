@@ -85,7 +85,7 @@ noncomputable def Instruction.localProgram : (g : Instruction n) →
   | .h _ => .gate (.left .whole) Qubit.H
   | .phaseGate θ _ => .gate (.left .whole) (Qubit.phaseShift θ.value)
   | .cnot _ => .liftGateHom (S := Qubit ⊗ Qubit)
-      (tensorPowerMemoryEquiv Qubit 1).toStarAlgHom Qubit.CNOT
+      (firstPairOp Qubit 0) Qubit.CNOT
   | .globalPhase θ => Parametric.globalPhase θ
 
 /-- Whole-memory action of a parameterized instruction. -/

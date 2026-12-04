@@ -142,7 +142,7 @@ theorem circuit_error_le (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ)
       exp (((-Complex.I) * (t : ℂ)) • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤
         t ^ 2 / r * couplingBound h J := by
   rw [toOperator_circuit]
-  have bound := two_layer_error (H := tensorPower Qubit e)
+  have bound := two_layer_error (H := tensorCopies Qubit (e + 1))
     ⟨_, isSelfAdjoint_fieldHamiltonian h⟩ ⟨_, isSelfAdjoint_interactionHamiltonian J⟩ t hr
   apply bound.trans
   calc
@@ -153,7 +153,7 @@ theorem circuit_error_le (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ)
 
 /-- Exact evolution of the entire signed Ising Hamiltonian, used as the measurement reference. -/
 def exactEvolution (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) :
-    UnitaryProgram (tensorPower Qubit e) :=
+    UnitaryProgram (tensorCopies Qubit (e + 1)) :=
   hamiltonianGate ⟨_, (isSelfAdjoint_fieldHamiltonian h).add
     (isSelfAdjoint_interactionHamiltonian J)⟩ t
 
@@ -186,7 +186,8 @@ theorem circuit_spec (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) {ε
 /-- Each terminal outcome of the first-order command inherits the commutator error bound. -/
 theorem abs_postH_circuit_sub_probability_le {Store ι : Type*} [Fintype ι]
     (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) {r : ℕ} (hr : 0 < r)
-    (M : POVM (tensorPower Qubit e) ι) (ρ : Density (tensorPower Qubit e)) (i : ι) (σ : Store) :
+    (M : POVM (tensorCopies Qubit (e + 1)) ι) (ρ : Density (tensorCopies Qubit (e + 1)))
+    (i : ι) (σ : Store) :
     let c := Configuration.mk (some (command (circuit h J t r))) ⟨σ, ρ.op, ρ.positive⟩
     |(c.PostH ⟨fun _ => M.op i, fun _ => M.positive i⟩).toReal -
       M.probability (ρ.map (exactEvolution h J t).denoteHom) i|

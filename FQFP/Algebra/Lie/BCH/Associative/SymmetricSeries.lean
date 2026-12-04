@@ -241,7 +241,7 @@ private lemma eval_symmetricTargetTable_sum {A : Type*} [Ring A] [Algebra ℚ A]
       (a + b) + symmetricBchCubicTerm a b + symmetricBchQuinticTerm a b := by
   simp only [sum_range_succ, sum_range_zero]
   rw [eval_symmetricTargetTable_quintic]
-  norm_num [symmetricTargetTable, eval_smul, WordTable.smul, eval,
+  norm_num [symmetricTargetTable, eval_smul, WordTable.smul, CoeffWordTable.smul, eval,
     symmetricBchCubicTerm, mul_sub, sub_mul, mul_assoc]
   module
 

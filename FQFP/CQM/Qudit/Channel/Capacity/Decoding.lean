@@ -207,8 +207,8 @@ theorem Dilation.exists_code_of_decoupled_vector {Φ : QuantumChannel A B} (d : 
 /-- Arbitrarily long blocks admit a pure physical input and reference with decoupled
 environment at this rate. The environment may come from any dilation of the block. -/
 def AdmitsDecoupledInputs (Φ : QuantumChannel A B) (R : ℝ) : Prop :=
-  ∀ η : ℝ, 0 < η → ∀ N : ℕ, ∃ (n k : ℕ) (E : Qudit) (d : (Φ.tensorPower n).Dilation E)
-    (v : UnitState (Qudit.tensorPower A n ⊗ std (k + 1))) (σ : Density E),
+  ∀ η : ℝ, 0 < η → ∀ N : ℕ, ∃ (n k : ℕ) (E : Qudit) (d : (Φ.tensorCopies (n + 1)).Dilation E)
+    (v : UnitState (Qudit.tensorCopies A (n + 1) ⊗ std (k + 1))) (σ : Density E),
       N ≤ n ∧ R * (n + 1 : ℝ) ≤ Real.logb 2 (k + 1 : ℝ) ∧
         1 - η ≤ ((d.complementary.tensor (id _)).map (Density.pure v)).fidelity
           (σ.tensor (Density.pure (UnitState.maximallyEntangled (ZBasis (k + 1)))).partialTraceLeft)
@@ -225,9 +225,9 @@ theorem AdmitsDecoupledInputs.achievesEntanglementRate {Φ : QuantumChannel A B}
 /-- To establish the general regularized achievability inequality it suffices to construct
 decoupled vectors for positive rates below each block's coherent information in qubits. -/
 theorem regularizedCoherentInfo_le_quantumCapacity_of_decoupled_inputs (Φ : QuantumChannel A B)
-    (h : ∀ n (ρ : Density (Qudit.tensorPower A n)) (R : ℝ), 0 < R →
-      R < (Φ.tensorPower n).coherentInfo ρ / Real.log 2 →
-        (Φ.tensorPower n).AdmitsDecoupledInputs R) :
+    (h : ∀ n (ρ : Density (Qudit.tensorCopies A (n + 1))) (R : ℝ), 0 < R →
+      R < (Φ.tensorCopies (n + 1)).coherentInfo ρ / Real.log 2 →
+        (Φ.tensorCopies (n + 1)).AdmitsDecoupledInputs R) :
     Φ.regularizedCoherentInfo ≤ Φ.quantumCapacity :=
   Φ.regularizedCoherentInfo_le_quantumCapacity_of_entanglement_codes fun n ρ R hp hR =>
     (h n ρ R hp hR).achievesEntanglementRate

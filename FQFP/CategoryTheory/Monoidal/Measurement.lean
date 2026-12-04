@@ -22,7 +22,7 @@ The measurement theory follows §2.4.3 of the source notes.
 
 A family of effects `A --xᵢ--> I` is *complete* when every nonzero process yields a nonzero
 effect, and *disjoint* when `xᵢ ∘ xᵢ† = id` and `xᵢ ∘ xⱼ† = 0` for `i ≠ j`. The notes
-characterize complete disjoint families by their associated biproduct map `biproduct.lift x`
+characterize complete disjoint families by the lift to an explicit dagger biproduct
 (Lemma 2.52) and show that map is unitary under an invertible superposition rule (Lemma 2.53).
 The Born rule is proved first for effects resolving the identity, and then for a complete
 disjoint family under an invertible superposition rule as a corrected form of Proposition 2.55.
@@ -34,21 +34,13 @@ disjoint family under an invertible superposition rule as a corrected form of Pr
 
 ## Main results
 
-* `Effect.disjoint_iff_isIsometry_dagger` characterizes disjointness by isometry of the
-  dagger of the biproduct map (Lemma 2.52).
-* `Effect.complete_iff_kernel_iota_eq_zero` characterizes completeness by vanishing of
-  the kernel map (Lemma 2.52).
-* `Effect.isUnitary_lift_of_complete_disjoint` proves unitarity of the lift (Lemma 2.53).
-* `Effect.disjoint_iff_isIsometry_dagger_lift`,
-  `Effect.complete_iff_bicone_kernel_iota_eq_zero`,
-  `Effect.isUnitary_bicone_lift_of_complete_disjoint`: the explicit-witness versions of
-  Lemmas 2.52 and 2.53. The chosen-biproduct declarations are their specializations.
-* `Effect.sum_probability_eq_one_of_sum_comp_dagger_eq_id`: the Born rule for effects resolving
-  the identity, without an additive-inverse or biproduct assumption.
-* `Effect.sum_probability_eq_one`: a corrected form of Proposition 2.55 under an invertible
-  superposition rule.
-* `Effect.sum_probability_eq_one_of_complete_disjoint_bicone`: the same corrected Born rule
-  for an explicitly supplied dagger-biproduct witness.
+* `Effect.disjoint_iff_isIsometry_dagger_lift` and
+  `Effect.complete_iff_bicone_kernel_iota_eq_zero` characterize the lift to a bilimit bicone.
+* `Effect.isUnitary_bicone_lift_of_complete_disjoint` proves unitarity for a dagger bicone.
+* `Effect.sum_probability_eq_one_of_sum_comp_dagger_eq_id` gives normalization for effects
+  resolving the identity.
+* `Effect.sum_probability_eq_one_of_complete_disjoint_bicone` gives normalization for a complete
+  disjoint family with an explicit dagger biproduct.
 
 ## Implementation notes
 
@@ -85,7 +77,7 @@ variable {C : Type u} [Category.{v} C] [MonoidalCategory.{v} C]
 
 open CategoryTheory.DaggerCategory
 
-variable [DaggerCategory C] {ι : Type} [Fintype ι] {c : C}
+variable [DaggerCategory C] {ι : Type*} {c : C}
 
 section Effects
 
@@ -107,10 +99,6 @@ lemma Effect.Disjoint.isIsometry_dagger [HasZeroMorphisms C] {ι : Type*} {c : C
 lemma Effect.Disjoint.dagger_comp_eq_zero [HasZeroMorphisms C] {ι : Type*} {c : C}
     (x : ι → Effect c) (hx : Effect.Disjoint x) {i j : ι} (h : i ≠ j) : (x j)† ≫ (x i) = 0 :=
   hx.2 h
-
--- The two characterizations of `Effect.Complete` and `Effect.Disjoint` by the associated
--- biproduct map `biproduct.lift x` are proved in the `EffectsBiproduct` section below:
--- `Effect.complete_iff_kernel_iota_eq_zero` and `Effect.disjoint_iff_isIsometry_dagger`.
 
 end Effects
 
@@ -210,59 +198,6 @@ theorem Effect.isUnitary_bicone_lift_of_complete_disjoint
 
 end EffectsBiconeUnitary
 
-section EffectsBiproduct
-
-variable [HasZeroMorphisms C] (x : ι → Effect c) [HasBiproduct (fun _ : ι ↦ 𝟙_ C)]
-  [IsDaggerBiproduct (fun _ : ι ↦ 𝟙_ C)]
-
-omit [Fintype ι] in
-/-- The `i`-th component of the dagged biproduct map is `(x i)†`. This is where
-Definition 2.39 is used. -/
-lemma Effect.iota_lift_dagger (i : ι) :
-    biproduct.ι (fun _ : ι ↦ 𝟙_ C) i ≫ (biproduct.lift x)† = (x i)† := by simp
-
-omit [Fintype ι] in
-/-- **Lemma 2.52**, disjointness half: a family of effects is disjoint precisely when the
-dagger of its associated biproduct map is an isometry. -/
-theorem Effect.disjoint_iff_isIsometry_dagger :
-    Effect.Disjoint x ↔ IsIsometry (biproduct.lift x)† :=
-  Effect.disjoint_iff_isIsometry_dagger_lift
-    (biproduct.bicone (fun _ : ι ↦ 𝟙_ C)) (biproduct.isBilimit _) x
-
-omit [DaggerCategory C] [Fintype ι] [IsDaggerBiproduct (fun _ : ι ↦ 𝟙_ C)] in
-/-- **Lemma 2.52**, completeness half: a family of effects is complete precisely when its
-associated biproduct map has zero kernel. -/
-theorem Effect.complete_iff_kernel_iota_eq_zero [HasKernel (biproduct.lift x)] :
-    Effect.Complete x ↔ kernel.ι (biproduct.lift x) = 0 := by
-  let : HasKernel ((biproduct.bicone (fun _ : ι ↦ 𝟙_ C)).lift (biproduct.isBilimit _) x) := by
-    change HasKernel (biproduct.lift x)
-    infer_instance
-  exact Effect.complete_iff_bicone_kernel_iota_eq_zero
-    (biproduct.bicone (fun _ : ι ↦ 𝟙_ C)) (biproduct.isBilimit _) x
-
-end EffectsBiproduct
-
-section EffectsUnitary
-
-variable [Preadditive C] (x : ι → Effect c) [HasBiproduct (fun _ : ι ↦ 𝟙_ C)]
-  [IsDaggerBiproduct (fun _ : ι ↦ 𝟙_ C)]
-
-omit [Fintype ι] in
-/-- **Lemma 2.53**: a finite complete disjoint set of effects has a unitary associated
-biproduct map.
-
-The notes assume `HasEqualizers` here; the proof below does not use it. With
-`y := x ≫ x† − 𝟙`, disjointness gives `y ≫ x = 0`, and completeness alone (`y ≫ xᵢ = 0` for
-all `i` implies `y = 0`) already concludes `y = 0`, so the statement is strictly stronger
-than the printed one. The notes' "invertible superposition rule" is `Preadditive C`. -/
-theorem Effect.isUnitary_lift_of_complete_disjoint
-    (hx : Effect.Complete x) (hxd : Effect.Disjoint x) :
-    IsUnitary (biproduct.lift x) :=
-  Effect.isUnitary_bicone_lift_of_complete_disjoint
-    (biproduct.bicone (fun _ : ι ↦ 𝟙_ C)) (biproduct.isBilimit _) x hx hxd
-
-end EffectsUnitary
-
 section Probability
 
 /-- The probability associated to a state and an effect of an object in a monoidal dagger category,
@@ -332,30 +267,5 @@ theorem Effect.sum_probability_eq_one_of_complete_disjoint_bicone
   exact hu.comp_dagger_eq_id
 
 end BornRuleBicone
-
-section BornRule
-
-variable [Preadditive C] (x : ι → Effect c) [HasBiproduct (fun _ : ι ↦ 𝟙_ C)]
-  [IsDaggerBiproduct (fun _ : ι ↦ 𝟙_ C)]
-
-/-- The diagonal computation in Lemma 2.52 writes `x ≫ x†` as the sum of the rank-one pieces
-`xᵢ ≫ xᵢ†`. It uses finite bilimit identity resolution and Definition 2.39. -/
-theorem Effect.lift_comp_dagger_eq_sum :
-    biproduct.lift x ≫ (biproduct.lift x)† = ∑ i, x i ≫ (x i)† :=
-  Effect.bicone_lift_comp_dagger_eq_sum
-    (biproduct.bicone (fun _ : ι ↦ 𝟙_ C)) (biproduct.isBilimit _) x
-
-/-- A corrected form of **Proposition 2.55 (the Born rule)**: for a finite complete disjoint
-family of effects with an invertible superposition rule and an isometric state, probabilities
-sum to `1`.
-
-The printed statement omits both `Disjoint` and the invertible superposition assumption.
-The latter is used by Lemma 2.53; see the file header for the scope of this correction. -/
-theorem Effect.sum_probability_eq_one (hx : Effect.Complete x) (hxd : Effect.Disjoint x)
-    (a : State c) [IsIsometry a] : (∑ i, probability a (x i)) = 1 :=
-  Effect.sum_probability_eq_one_of_complete_disjoint_bicone
-    (biproduct.bicone (fun _ : ι ↦ 𝟙_ C)) (biproduct.isBilimit _) x hx hxd a
-
-end BornRule
 
 end CategoryTheory.MonoidalCategory

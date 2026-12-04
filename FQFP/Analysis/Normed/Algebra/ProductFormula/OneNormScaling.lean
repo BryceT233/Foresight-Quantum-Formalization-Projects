@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.SpecialFunctions.Integrals.IteratedBounds
+public import FQFP.Analysis.Normed.Algebra.Exponential
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Basic
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.OrderCondition
 public import FQFP.Analysis.Normed.Algebra.RealScalar
@@ -331,16 +332,10 @@ lemma norm_derivProd_le_skew
     (q : Fin Υ × Fin Γ → ℕ) (u t : ℝ) :
     ‖P.derivProd H q (u * t)‖ ≤
       ∏ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖ ^ q i := by
-  let g : Fin Υ × Fin Γ → 𝔸 := fun i =>
-    (P.generator H i) ^ q i *
-      exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))
-  have hflat : P.derivProd H q (u * t) = ((evalIndexList Υ Γ).map g).prod :=
-    (evalIndexList_map_prod g).symm
-  calc
-    ‖P.derivProd H q (u * t)‖ = ‖((evalIndexList Υ Γ).map g).prod‖ := by rw [hflat]
-    _ ≤ ∏ i : Fin Υ × Fin Γ, ‖g i‖ := ProductFormulaData.norm_evalIndexList_prod_le g
-    _ ≤ ∏ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖ ^ q i := Finset.prod_le_prod₀
-      (fun i _ => norm_nonneg _) (fun i _ => norm_factor_le_skew P hCoeff H h_skew i (q i) u t)
+  apply P.norm_derivProd_le_of_factor_le
+  intro i
+  simpa only [evalFactor, generator, mul_smul] using
+    norm_factor_le_skew P hCoeff H h_skew i (q i) u t
 
 section
 
@@ -355,33 +350,10 @@ lemma eval_iteratedDeriv_norm_le_skew
     (p : ℕ) (u t : ℝ) :
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t)‖ ≤
       ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) := by
-  let B : Fin Υ × Fin Γ → ℝ := fun i => ‖H (P.perm i.1 i.2)‖
-  have hB : (∑ i : Fin Υ × Fin Γ, B i) = (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ :=
-    ProductFormulaData.sum_norm_prod P H
-  rw [P.eval_iteratedDeriv_succ H p (u * t)]
-  calc
-    ‖∑ q ∈ Finset.piAntidiag (Finset.univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-        (Nat.multinomial (Finset.univ : Finset (Fin Υ × Fin Γ)) q : ℝ) •
-          P.derivProd H q (u * t)‖
-        ≤ ∑ q ∈ Finset.piAntidiag (Finset.univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-            ‖(Nat.multinomial (Finset.univ : Finset (Fin Υ × Fin Γ)) q : ℝ) •
-              P.derivProd H q (u * t)‖ := norm_sum_le _ _
-    _ = ∑ q ∈ Finset.piAntidiag (Finset.univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-            (Nat.multinomial (Finset.univ : Finset (Fin Υ × Fin Γ)) q : ℝ) *
-              ‖P.derivProd H q (u * t)‖ := by
-            apply Finset.sum_congr rfl
-            intro q hq
-            rw [norm_smul, Real.norm_of_nonneg (Nat.cast_nonneg _)]
-    _ ≤ ∑ q ∈ Finset.piAntidiag (Finset.univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-            (Nat.multinomial (Finset.univ : Finset (Fin Υ × Fin Γ)) q : ℝ) *
-              (∏ i : Fin Υ × Fin Γ, B i ^ q i) := by
-            apply Finset.sum_le_sum
-            intro q hq
-            exact mul_le_mul_of_nonneg_left (norm_derivProd_le_skew P hCoeff H h_skew q u t)
-              (Nat.cast_nonneg _)
-    _ = ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) := by
-        rw [← Finset.sum_pow_eq_sum_piAntidiag
-          (Finset.univ : Finset (Fin Υ × Fin Γ)) B (p + 1), hB]
+  let B : Fin Υ × Fin Γ → ℝ := fun i ↦ ‖H (P.perm i.1 i.2)‖
+  have h := P.eval_iteratedDeriv_norm_le_of_derivProd_le H p (u * t) B (fun _ ↦ 1)
+    (fun q _ ↦ by simpa only [mul_one] using norm_derivProd_le_skew P hCoeff H h_skew q u t)
+  simpa only [show ∑ i, B i = _ from P.sum_norm_prod H, Finset.prod_const_one, mul_one] using h
 
 /-- Norm bound for the `(p+1)`-st derivative of `s ↦ exp (s • Σ_i H_i)` in the
 anti-Hermitian case. -/
@@ -469,17 +441,6 @@ lemma norm_pow_sub_pow_le_of_norm_le_one
     (A B : 𝔸) (r : ℕ) (hA : ‖A‖ ≤ 1) (hB : ‖B‖ ≤ 1) :
     ‖A ^ r - B ^ r‖ ≤ (r : ℝ) * ‖A - B‖ := by
   simpa only [one_pow, mul_one] using FQFP.norm_pow_sub_pow_le_of_common_bound A B hA hB r
-
-/-- `exp (t • x) = exp ((t / (r : ℝ)) • x) ^ r` for `r > 0`. -/
-lemma exp_smul_eq_pow_of_div [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
-    [NormedSpace ℝ 𝔸] (x : 𝔸) (t : ℝ) {r : ℕ} (hr : 0 < r) :
-    exp (t • x) = exp ((t / (r : ℝ)) • x) ^ r := by
-  have hr' : (r : ℝ) ≠ 0 := by positivity
-  have hsmul : t • x = r • ((t / (r : ℝ)) • x) := by
-    rw [← Nat.cast_smul_eq_nsmul (R := ℝ) r ((t / (r : ℝ)) • x), smul_smul,
-      mul_div_cancel₀ t hr']
-  rw [hsmul]
-  exact NormedSpace.exp_nsmul r ((t / (r : ℝ)) • x)
 
 /-- For anti-Hermitian summands, the error after `r > 0` equal steps is at most
 `r` times the single-step error. No order condition or restriction on `t` is needed. -/

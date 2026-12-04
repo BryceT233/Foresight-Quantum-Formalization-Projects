@@ -3,8 +3,8 @@
 // Usage: pwsh -File reach.ps1
 $ErrorActionPreference = 'Stop'
 
-$graphPath = 'D:\project\CQM1\decl_graph.jsonl'
-$outPath   = 'D:\project\CQM1\tools\p2m\reachability.json'
+$graphPath = Join-Path $PSScriptRoot "decl_graph.jsonl"
+$outPath   = Join-Path $PSScriptRoot "reachability.json"
 
 # ---- load graph (UTF-8, explicit) -------------------------------------------
 $txt   = [System.IO.File]::ReadAllText($graphPath, [System.Text.Encoding]::UTF8)

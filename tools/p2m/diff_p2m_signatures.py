@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-check that the merged source still reproduces the prove2.me upload's signatures.
 
-D:\\p2m-v4331\\artifacts\\cqm-signatures.jsonl is the frozen record from which the platform's
+The frozen checkout’s artifacts/cqm-signatures.jsonl is the frozen record from which the platform's
 `formal_statement` and `preamble` payloads were generated. Each signature collected from
 the merged source must match the frozen record exactly. The transplant check in diff_types.py
 also checks published statements.
@@ -9,11 +9,13 @@ also checks published statements.
 Run:  python tools/p2m/diff_p2m_signatures.py
 """
 import json
+import os
 import sys
 from pathlib import Path
 
-FROZEN = Path(r"D:\p2m-v4331\artifacts\cqm-signatures.jsonl")
-FRESH = Path(r"D:\project\CQM1\artifacts\cqm-signatures.jsonl")
+HERE = Path(__file__).resolve().parent
+FROZEN = Path(os.environ.get("FQFP_P2M_SOURCE", HERE / "source")) / "artifacts/cqm-signatures.jsonl"
+FRESH = HERE.parents[1] / "artifacts/data/cqm-signatures.jsonl"
 
 
 def load(path):

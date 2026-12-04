@@ -36,36 +36,20 @@ namespace Qudit
 
 noncomputable section
 
-/-- Right-associated tensor product of `n + 1` copies of a quantum system. -/
-def tensorPower (H : Qudit) : ℕ → Qudit
-  | 0 => H
-  | n + 1 => H ⊗ tensorPower H n
-
-/-- Insert the trailing tensor unit used by the ordered memory on a nonempty register. -/
-def tensorPowerCopiesIsometry (H : Qudit) : (e : ℕ) → (tensorPower H e).state ≃ₗᵢ[ℂ]
-    (tensorCopies H (e + 1)).state
-  | 0 => (TensorProduct.ridIsometry ℂ H.state).symm
-  | e + 1 => (tensorPowerCopiesIsometry H e).lTensor H.state
-
-/-- The register with `n + 1` sites has dimension equal to the corresponding power. -/
-lemma finrank_tensorPower (H : Qudit) (n : ℕ) :
-    Module.finrank ℂ (tensorPower H n).state = Module.finrank ℂ H.state ^ (n + 1) := by
-  induction n with
-  | zero => exact (pow_one _).symm
-  | succ n ih =>
-    change Module.finrank ℂ (H.state ⊗[ℂ] (tensorPower H n).state) = _
-    rw [Module.finrank_tensorProduct, ih, pow_succ' _ (n + 1)]
-
 /-- Embed the operators of one site into the full tensor power. -/
 def siteOp (H : Qudit) : (n : ℕ) → Fin (n + 1) →
-    Operator H →⋆ₐ[ℂ] Operator (tensorPower H n)
-  | 0, _ => StarAlgHom.id _ _
-  | n + 1, i => Fin.cases (Operator.tensorOneHom H (tensorPower H n))
-      (fun j => (Operator.oneTensorHom H (tensorPower H n)).comp (siteOp H n j)) i
+    Operator H →⋆ₐ[ℂ] Operator (tensorCopies H (n + 1))
+  | 0, _ => Operator.tensorOneHom H (𝟙_ Qudit)
+  | n + 1, i => Fin.cases (Operator.tensorOneHom H (tensorCopies H (n + 1)))
+      (fun j => (Operator.oneTensorHom H (tensorCopies H (n + 1))).comp (siteOp H n j)) i
+
+private lemma siteOp_zero (H : Qudit) (n : ℕ) (A : Operator H) :
+    siteOp H n 0 A = Operator.tensor A (1 : Operator (tensorCopies H n)) := by
+  cases n <;> rfl
 
 /-- The product vector with the specified factor at each site of a nonempty register. -/
-def productVector (H : Qudit) : (n : ℕ) → (Fin (n + 1) → H.state) → (tensorPower H n).state
-  | 0, v => v 0
+def productVector (H : Qudit) : (n : ℕ) → (Fin (n + 1) → H.state) → (tensorCopies H (n + 1)).state
+  | 0, v => v 0 ⊗ₜ[ℂ] (1 : ℂ)
   | n + 1, v => v 0 ⊗ₜ[ℂ] productVector H n (Fin.tail v)
 
 /-- The inner product of two product vectors factors into the local inner products. -/
@@ -73,7 +57,8 @@ theorem inner_productVector (H : Qudit) (n : ℕ) (v w : Fin (n + 1) → H.state
     inner ℂ (productVector H n v) (productVector H n w) = ∏ i, inner ℂ (v i) (w i) := by
   induction n with
   | zero =>
-    change inner ℂ (v 0) (w 0) = ∏ i, inner ℂ (v i) (w i)
+    change inner ℂ (v 0 ⊗ₜ[ℂ] (1 : ℂ)) (w 0 ⊗ₜ[ℂ] (1 : ℂ)) = _
+    rw [TensorProduct.inner_tmul]
     simp
   | succ n ih =>
     change inner ℂ (v 0 ⊗ₜ[ℂ] productVector H n (Fin.tail v))
@@ -83,7 +68,7 @@ theorem inner_productVector (H : Qudit) (n : ℕ) (v w : Fin (n + 1) → H.state
 
 /-- A product of local unit vectors is a unit state on the nonempty register. -/
 def UnitState.productVector {H : Qudit} (n : ℕ) (v : Fin (n + 1) → UnitState H) :
-    UnitState (tensorPower H n) :=
+    UnitState (tensorCopies H (n + 1)) :=
   ⟨Qudit.productVector H n (fun i => (v i).val), by
     change inner ℂ _ _ = 1
     rw [inner_productVector]
@@ -97,16 +82,19 @@ theorem siteOp_productVector (H : Qudit) (n : ℕ) (i : Fin (n + 1))
   induction n with
   | zero =>
     obtain rfl : i = 0 := Fin.ext (by lia)
-    change A (v 0) = Function.update v 0 (A (v 0)) 0
-    rw [Function.update_self]
+    change Operator.tensor A (1 : Operator (𝟙_ Qudit)) (v 0 ⊗ₜ[ℂ] (1 : ℂ)) = _
+    simp [productVector]
+    rfl
   | succ n ih =>
     cases i using Fin.cases with
     | zero =>
       change Operator.tensor A 1 (_ ⊗ₜ[ℂ] _) = _
       simp [productVector, Fin.tail_update_zero]
+      rfl
     | succ j =>
       change Operator.tensor 1 (siteOp H n j A) (_ ⊗ₜ[ℂ] _) = _
       simp [productVector, Fin.tail_update_succ, ih, Ne.symm (Fin.succ_ne_zero j), Fin.tail]
+      rfl
 
 /-- Operators acting at distinct sites commute on the tensor power. -/
 theorem commute_siteOp {H : Qudit} (n : ℕ) {i j : Fin (n + 1)} (h : i ≠ j)
@@ -126,36 +114,33 @@ theorem commute_siteOp {H : Qudit} (n : ℕ) {i j : Fin (n + 1)} (h : i ≠ j)
 
 /-- Embed a two-site operator on the first two sites, reassociating the spectators. -/
 def firstPairOp (H : Qudit) : (n : ℕ) →
-    Operator (H ⊗ H) →⋆ₐ[ℂ] Operator (tensorPower H (n + 1))
-  | 0 => StarAlgHom.id _ _
-  | n + 1 =>
-    let K := tensorPower H n
+    Operator (H ⊗ H) →⋆ₐ[ℂ] Operator (tensorCopies H (n + 1 + 1))
+  | n =>
+    let K := tensorCopies H n
     (Superoperator.relabelEquiv (H := (H ⊗ H) ⊗ K) (K := H ⊗ (H ⊗ K))
       (TensorProduct.assocIsometry ℂ H.state H.state K.state)).toStarAlgHom.comp
       (Operator.tensorOneHom (H ⊗ H) K)
 
 /-- Embed a gate at adjacent sites `j.castSucc` and `j.succ`. -/
 def adjacentOp (H : Qudit) : (n : ℕ) → Fin n →
-    Operator (H ⊗ H) →⋆ₐ[ℂ] Operator (tensorPower H n)
+    Operator (H ⊗ H) →⋆ₐ[ℂ] Operator (tensorCopies H (n + 1))
   | 0, j => j.elim0
   | n + 1, j => Fin.cases (firstPairOp H n)
-      (fun k => (Operator.oneTensorHom H (tensorPower H n)).comp (adjacentOp H n k)) j
+      (fun k => (Operator.oneTensorHom H (tensorCopies H (n + 1))).comp (adjacentOp H n k)) j
 
-private theorem firstPairOp_left (H : Qudit) (n : ℕ) (A : Operator H) :
+/-- A first-pair operator acting only on the left endpoint is a one-site operator. -/
+theorem firstPairOp_left (H : Qudit) (n : ℕ) (A : Operator H) :
     firstPairOp H n (Operator.tensorOneHom H H A) = siteOp H (n + 1) 0 A := by
-  cases n with
-  | zero => rfl
-  | succ n =>
-    let K := tensorPower H n
-    exact (Superoperator.relabel_assoc_tensor A (1 : Operator H) (1 : Operator K)).trans
-      (congrArg (Operator.tensor A) (map_one (Operator.tensorOneHom H K)))
+  let K := tensorCopies H n
+  exact (Superoperator.relabel_assoc_tensor A (1 : Operator H) (1 : Operator K)).trans
+    (congrArg (Operator.tensor A) (map_one (Operator.tensorOneHom H K)))
 
-private theorem firstPairOp_right (H : Qudit) (n : ℕ) (A : Operator H) :
+/-- A first-pair operator acting only on the right endpoint is a one-site operator. -/
+theorem firstPairOp_right (H : Qudit) (n : ℕ) (A : Operator H) :
     firstPairOp H n (Operator.oneTensorHom H H A) = siteOp H (n + 1) (Fin.succ 0) A := by
-  cases n with
-  | zero => rfl
-  | succ n =>
-    exact Superoperator.relabel_assoc_tensor (1 : Operator H) A (1 : Operator (tensorPower H n))
+  change _ = Operator.tensor (1 : Operator H) (siteOp H n 0 A)
+  rw [siteOp_zero]
+  exact Superoperator.relabel_assoc_tensor (1 : Operator H) A (1 : Operator (tensorCopies H n))
 
 /-- Restricting an adjacent pair to its left endpoint selects that site. -/
 theorem adjacentOp_left (H : Qudit) (n : ℕ) (j : Fin n) (A : Operator H) :

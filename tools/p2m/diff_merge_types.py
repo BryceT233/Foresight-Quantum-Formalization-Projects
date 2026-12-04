@@ -2,7 +2,7 @@
 """Verify that moving declarations from MonoidalCategory.lean into Measurement.lean did not
 change a single declaration type.
 
-Compare artifacts/cqm-merge-types-before.jsonl against -after.jsonl using each declaration's
+Compare artifacts/data/cqm-merge-types-before.jsonl against -after.jsonl using each declaration's
 user-facing name as its `key`. Moving the module changes the internal name of a private
 constant (`_private.<module>.<idx>.<user>`).
 
@@ -15,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-ART = Path(r"D:\project\CQM1\artifacts")
+ART = Path(__file__).resolve().parents[2] / "artifacts/data"
 
 
 def load(path):

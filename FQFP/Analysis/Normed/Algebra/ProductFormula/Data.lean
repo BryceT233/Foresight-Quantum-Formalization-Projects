@@ -64,6 +64,10 @@ runs right-to-left and, within each stage, the inner `Γ`-layer runs right-to-le
 def evalIndexList (Υ Γ : ℕ) : List (Fin Υ × Fin Γ) :=
   List.product (List.finRange Υ).reverse (List.finRange Γ).reverse
 
+/-- Generator labels and weights in the actual multiplication order of a staged formula. -/
+def labeledFactors (P : ProductFormulaData Υ Γ) : List (Fin Γ × ℝ) :=
+  (evalIndexList Υ Γ).map fun i => (P.perm i.1 i.2, P.coeff i)
+
 /-- The `(υ,γ)`-th generator `a_{(υ,γ)} H_{π_υ(γ)}`: the coefficient-scaled, permuted summand. -/
 noncomputable def generator {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
     {𝔸 : Type*} [NormedRing 𝔸]
@@ -78,6 +82,17 @@ lemma norm_generator_le [NormedSpace ℝ 𝔸] (hP : P.CoeffAbsLeOne)
   unfold ProductFormulaData.generator
   rw [norm_smul, Real.norm_eq_abs]
   exact mul_le_of_le_one_left (norm_nonneg _) (hP i)
+
+/-- The weighted generators in the multiplication order of `eval`. -/
+noncomputable def generatorList (P : ProductFormulaData Υ Γ) [NormedSpace ℝ 𝔸]
+    (H : Fin Γ → 𝔸) : List 𝔸 :=
+  FQFP.weightedGenerators H P.labeledFactors
+
+/-- Substitution in the labeled list agrees with mapping the staged generator. -/
+theorem generatorList_eq_map [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) :
+    P.generatorList H = (evalIndexList Υ Γ).map (P.generator H) := by
+  rw [generatorList, FQFP.weightedGenerators, labeledFactors, List.map_map]
+  rfl
 
 /-- The `(υ, γ)`-th factor `e^{t a_{(υ,γ)} H_{π_υ(γ)}}` of the product formula. -/
 noncomputable def evalFactor {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
@@ -98,6 +113,11 @@ theorem eval_eq_expListProduct [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t :
     P.eval H t = FQFP.expListProduct ((evalIndexList Υ Γ).map (P.generator H)) t := by
   rw [eval, FQFP.expListProduct, List.map_map]
   rfl
+
+/-- The staged formula evaluates by substituting its weighted generator list. -/
+theorem eval_eq_expListProduct_generatorList [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
+    P.eval H t = FQFP.expListProduct (P.generatorList H) t := by
+  rw [generatorList_eq_map, eval_eq_expListProduct]
 
 /-- The product formula at time `0` is the identity: `𝒮(0) = I`. -/
 @[simp]
@@ -136,15 +156,19 @@ theorem CoeffAbsLeOne.scale {P : ProductFormulaData Υ Γ} (hP : P.CoeffAbsLeOne
   rw [abs_mul]
   simpa using mul_le_mul hc (hP i) (abs_nonneg (P.coeff i)) zero_le_one
 
+/-- Scaling a schedule scales each generator of its ordered list. -/
+lemma scale_generatorList (c : ℝ) [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) :
+    (P.scale c).generatorList H = (P.generatorList H).map (c • ·) := by
+  simp only [generatorList_eq_map, List.map_map]
+  apply congrArg (fun f => (evalIndexList Υ Γ).map f)
+  funext i
+  exact mul_smul c (P.coeff i) (H (P.perm i.1 i.2))
+
 /-- Scaling all coefficients by `c` is evaluation at time `c * t`. -/
 lemma scale_eval (c : ℝ) [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
     (scale P c).eval H t = P.eval H (c * t) := by
-  rw [(P.scale c).eval_eq_expListProduct, P.eval_eq_expListProduct,
-    ← FQFP.expListProduct_map_smul _ c t, List.map_map]
-  apply congrArg (fun l => FQFP.expListProduct l t)
-  apply List.map_congr_left
-  intro i _
-  exact mul_smul c (P.coeff i) (H (P.perm i.1 i.2))
+  simp only [eval_eq_expListProduct_generatorList]
+  rw [scale_generatorList, FQFP.expListProduct_map_smul]
 
 /-- Concatenate `P` (outer/left) and `Q` (inner/right) into one product formula. -/
 @[reducible] def concat {Υ₁ Υ₂ Γ : ℕ} (P : ProductFormulaData Υ₁ Γ)
@@ -195,46 +219,34 @@ private lemma concat_generator_natAdd {Υ₁ Υ₂ : ℕ} (P : ProductFormulaDat
     (concat P Q).generator H (Fin.natAdd Υ₂ υ, γ) = P.generator H (υ, γ) := by
   simp [ProductFormulaData.generator, Fin.natAdd]
 
-/-- For a `Q`-stage, the `concat` factor is the `Q` factor. -/
-private lemma concat_evalFactor_castAdd {Υ₁ Υ₂ : ℕ} (P : ProductFormulaData Υ₁ Γ)
-    (Q : ProductFormulaData Υ₂ Γ) [NormedSpace ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (i : Fin Υ₂ × Fin Γ) (t : ℝ) :
-    (concat P Q).evalFactor H (Fin.castAdd Υ₁ i.1, i.2) t = Q.evalFactor H i t := by
-  simp [ProductFormulaData.evalFactor, concat_generator_castAdd P Q H i]
+private lemma evalIndexList_map {B : Type*} (g : Fin Υ × Fin Γ → B) :
+    (evalIndexList Υ Γ).map g = (List.finRange Υ).reverse.flatMap fun i =>
+      (List.finRange Γ).reverse.map fun j => g (i, j) := by
+  simp [evalIndexList, List.product, List.map_flatMap, List.map_map, Function.comp_def]
 
-/-- For a `P`-stage, the `concat` factor is the `P` factor. -/
-private lemma concat_evalFactor_natAdd {Υ₁ Υ₂ : ℕ} (P : ProductFormulaData Υ₁ Γ)
-    (Q : ProductFormulaData Υ₂ Γ) [NormedSpace ℝ 𝔸]
-    (H : Fin Γ → 𝔸) (υ : Fin Υ₁) (γ : Fin Γ) (t : ℝ) :
-    (concat P Q).evalFactor H (Fin.natAdd Υ₂ υ, γ) t = P.evalFactor H (υ, γ) t := by
-  simp [ProductFormulaData.evalFactor, concat_generator_natAdd P Q H υ γ]
+/-- A concatenated formula's generator list is the append of the two ordered lists. -/
+lemma concat_generatorList {Υ₁ Υ₂ : ℕ} (P : ProductFormulaData Υ₁ Γ)
+    (Q : ProductFormulaData Υ₂ Γ) [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) :
+    (P.concat Q).generatorList H = P.generatorList H ++ Q.generatorList H := by
+  simp only [generatorList_eq_map, evalIndexList_map]
+  rw [finRange_reverse_add (n := Υ₂) (m := Υ₁), List.flatMap_append]
+  simp only [List.flatMap_map]
+  congr 1
+  · apply congrArg (fun f => (List.finRange Υ₁).reverse.flatMap f)
+    funext υ
+    simp only [concat_generator_natAdd]
+  · apply congrArg (fun f => (List.finRange Υ₂).reverse.flatMap f)
+    funext υ
+    apply congrArg (fun f => (List.finRange Γ).reverse.map f)
+    funext γ
+    exact concat_generator_castAdd P Q H (υ, γ)
 
 /-- `concat P Q` evaluates as `P.eval` times `Q.eval`. -/
 lemma concat_eval {Υ₁ Υ₂ : ℕ} (P : ProductFormulaData Υ₁ Γ) (Q : ProductFormulaData Υ₂ Γ)
     [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
     (concat P Q).eval H t = P.eval H t * Q.eval H t := by
-  rw [ProductFormulaData.eval, ProductFormulaData.eval, ProductFormulaData.eval,
-    evalIndexList_map_prod (fun i => (concat P Q).evalFactor H i t),
-    evalIndexList_map_prod (fun i => P.evalFactor H i t),
-    evalIndexList_map_prod (fun i => Q.evalFactor H i t)]
-  rw [finRange_reverse_add (n := Υ₂) (m := Υ₁)]
-  rw [List.map_append, List.prod_append]
-  rw [List.map_map, List.map_map]
-  congr 1
-  · apply congrArg List.prod
-    apply congrArg (fun f => List.map f ((List.finRange Υ₁).reverse))
-    funext υ
-    apply congrArg List.prod
-    apply congrArg (fun g : Fin Γ → 𝔸 => List.map g ((List.finRange Γ).reverse))
-    funext γ
-    rw [concat_evalFactor_natAdd P Q H υ γ t]
-  · apply congrArg List.prod
-    apply congrArg (fun f => List.map f ((List.finRange Υ₂).reverse))
-    funext υ
-    apply congrArg List.prod
-    apply congrArg (fun g : Fin Γ → 𝔸 => List.map g ((List.finRange Γ).reverse))
-    funext γ
-    rw [concat_evalFactor_castAdd P Q H (υ, γ) t]
+  simp only [eval_eq_expListProduct_generatorList]
+  simp [concat_generatorList, FQFP.expListProduct]
 
 /-- Transport a product formula along a proof that the stage counts agree (the summand count
 `Γ` is unchanged). This is the internal coercion that lets a recursion whose stage count has a
@@ -248,6 +260,13 @@ closed form (e.g. `5 · s`) compose with `concat`, which unfolds to a `+`-sum. -
 theorem CoeffAbsLeOne.castStages {n m : ℕ} {P : ProductFormulaData n Γ}
     (hP : P.CoeffAbsLeOne) (h : n = m) : (P.castStages h).CoeffAbsLeOne :=
   fun i => hP (Fin.cast h.symm i.1, i.2)
+
+/-- Transporting a stage count preserves the ordered list of generators. -/
+@[simp] lemma castStages_generatorList {n m : ℕ} (h : n = m) (P : ProductFormulaData n Γ)
+    [NormedSpace ℝ 𝔸] (H : Fin Γ → 𝔸) :
+    (P.castStages h).generatorList H = P.generatorList H := by
+  subst h
+  rfl
 
 /-- Transporting along a stage-count equality does not change evaluation. -/
 @[simp] lemma castStages_eval {n m : ℕ} (h : n = m) (P : ProductFormulaData n Γ)

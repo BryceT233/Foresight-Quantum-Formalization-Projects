@@ -222,14 +222,13 @@ theorem exists_subcode_of_maximallyEntangledFidelity (Φ : QuantumChannel H H)
 with root fidelity approaching one. The logical dimension `d + 1` is always positive. -/
 def AchievesEntanglementRate (Φ : QuantumChannel H K) (R : ℝ) : Prop :=
   ∀ ε : ℝ, 0 < ε → ∀ N : ℕ, ∃ (n d : ℕ) (Ψ : QuantumChannel (std (d + 1)) (std (d + 1))),
-      N ≤ n ∧ (Φ.tensorPower n).Emulates Ψ ∧ R * (n + 1 : ℝ) ≤ Real.logb 2 (d + 1 : ℝ) ∧
+      N ≤ n ∧ (Φ.tensorCopies (n + 1)).Emulates Ψ ∧ R * (n + 1 : ℝ) ≤ Real.logb 2 (d + 1 : ℝ) ∧
         1 - ε ≤ Ψ.maximallyEntangledFidelity (ZBasis (d + 1))
 
 /-- Arbitrarily long entanglement transmission codes give worst-case transmission at every
 strictly smaller rate. Expurgation costs at most one logical qubit per block. -/
 theorem AchievesEntanglementRate.achievesRate {Φ : QuantumChannel H K} {R r : ℝ}
     (hc : Φ.AchievesEntanglementRate R) (hr : r < R) : Φ.AchievesRate r := by
-  rw [achievesRate_iff_tensorPower]
   intro ε hε
   obtain ⟨N, hN⟩ := exists_nat_gt (1 / (R - r))
   obtain ⟨n, d, Ψ, hn, he, hR, hf⟩ := hc (ε / 2) (by positivity) N
@@ -243,7 +242,9 @@ theorem AchievesEntanglementRate.achievesRate {Φ : QuantumChannel H K} {R r : �
   have hlen : 1 / (R - r) < (n + 1 : ℝ) :=
     hN.trans (by exact_mod_cast Nat.lt_succ_of_le hn)
   have hgap := (div_lt_iff₀ (sub_pos.mpr hr)).mp hlen
-  refine ⟨n, k, Γ, he.trans hΓ, by linarith only [hgap, hR, hlog], ?_⟩
+  refine ⟨n + 1, k, Γ, Nat.succ_pos _, he.trans hΓ, ?_, ?_⟩
+  · rw [Nat.cast_add_one]
+    linarith only [hgap, hR, hlog]
   simpa only [mul_div_cancel₀ ε (by norm_num : (2 : ℝ) ≠ 0)] using ha
 
 /-- Whenever the given input has nonpositive coherent information, its single-use rate is
@@ -257,9 +258,9 @@ theorem achievesRate_coherentInfo_of_nonpos (Φ : QuantumChannel H K) (ρ : Dens
 /-- Entanglement transmission at rates approaching the positive coherent information of each
 block suffices for the regularized lower bound under the operational worst-case error test. -/
 theorem regularizedCoherentInfo_le_quantumCapacity_of_entanglement_codes (Φ : QuantumChannel H K)
-    (hc : ∀ n (ρ : Density (Qudit.tensorPower H n)) (R : ℝ), 0 < R →
-      R < (Φ.tensorPower n).coherentInfo ρ / Real.log 2 →
-        (Φ.tensorPower n).AchievesEntanglementRate R) :
+    (hc : ∀ n (ρ : Density (Qudit.tensorCopies H (n + 1))) (R : ℝ), 0 < R →
+      R < (Φ.tensorCopies (n + 1)).coherentInfo ρ / Real.log 2 →
+        (Φ.tensorCopies (n + 1)).AchievesEntanglementRate R) :
     Φ.regularizedCoherentInfo ≤ Φ.quantumCapacity := by
   apply Φ.regularizedCoherentInfo_le_quantumCapacity_of_block_bound
   intro n ρ
@@ -269,6 +270,6 @@ theorem regularizedCoherentInfo_le_quantumCapacity_of_entanglement_codes (Φ : Q
   · obtain ⟨R, hrR, hR⟩ := exists_between hr
     exact le_csSup (bddAbove_achievesRate _) ((hc n ρ R (h.trans hrR) hR).achievesRate hrR)
   · exact (le_of_not_gt h).trans
-      ((Φ.tensorPower n).isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..))
+      ((Φ.tensorCopies (n + 1)).isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..))
 
 end Qudit.QuantumChannel

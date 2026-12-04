@@ -29,16 +29,16 @@ theorem toOperator_cnot {n : ℕ} (r : Fin 2 ↪ Fin n) :
         (Operator.outer (ZBasis 2 1) (ZBasis 2 1)) *
       (Register.site (fun _ => Qubit) (r 1)).liftOperator Qubit.pauliX.asHom.hom := by
   let F : Operator (Qubit ⊗ Qubit) →⋆ₐ[ℂ] Operator (qubitMemory n) :=
-    (orderedLift (fun _ => Qubit) r).comp (tensorPowerMemoryEquiv Qubit 1).toStarAlgHom
+    (orderedLift (fun _ => Qubit) r).comp (firstPairOp Qubit 0)
   change F Qubit.CNOT.hom = _
   rw [Qubit.CNOT_eq_controlled_pauliX]
   change F (Operator.tensor (Operator.outer (ZBasis 2 0) (ZBasis 2 0)) (1 : Operator Qubit) +
     Operator.tensor (Operator.outer (ZBasis 2 1) (ZBasis 2 1)) Qubit.pauliX.asHom.hom) = _
   rw [map_add]
   exact congrArg₂ (· + ·)
-    ((orderedLift_tensorPowerMemoryEquiv_tensor r _ (1 : Operator Qubit)).trans
+    ((orderedLift_firstPairOp_tensor r _ (1 : Operator Qubit)).trans
       (by rw [map_one, mul_one]))
-    (orderedLift_tensorPowerMemoryEquiv_tensor r _ Qubit.pauliX.asHom.hom)
+    (orderedLift_firstPairOp_tensor r _ Qubit.pauliX.asHom.hom)
 
 private theorem site_projector_basis {n : ℕ} (i : Fin n) (b : Fin 2) (x : Fin n → Fin 2) :
     (Register.site (fun _ => Qubit) i).liftOperator (Operator.outer (ZBasis 2 b) (ZBasis 2 b))

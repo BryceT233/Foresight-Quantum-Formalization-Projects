@@ -5,13 +5,15 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Algebra.Lie.BCH.SuzukiCubicArithmetic
+public import Mathlib.Basic.Real.Basic
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Ring
 
 /-!
 # The graded five-coordinate Suzuki recurrence
 
 This file records the paper's BCH update as finite scalar arithmetic. Its
-five-step result is checked exactly at the canonical cubic parameter.
+five-step result holds at any real root of the cubic relation.
 
 ## Main definitions and results
 
@@ -82,11 +84,6 @@ theorem fiveStages_eq_target (u : ℝ)
     nlinarith only [hu, h4, h5]
   · dsimp [fiveStages, target, append, zero]
     nlinarith only [hu, h4, h5, h6]
-
-/-- The canonical real Suzuki parameter yields exactly the paper's five coordinates. -/
-theorem fiveStages_suzukiP_eq_target :
-    fiveStages suzukiP = target suzukiP :=
-  fiveStages_eq_target suzukiP suzukiP_cubic_relation
 
 end SuzukiGradedCoeff
 

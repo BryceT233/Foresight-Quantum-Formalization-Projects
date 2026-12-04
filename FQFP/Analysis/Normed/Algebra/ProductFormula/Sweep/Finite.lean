@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Polygon.Schedule
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Prefactor
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Estimates
 public import Mathlib.Topology.Algebra.Star.Unitary
 
 /-!
@@ -58,12 +59,9 @@ def suzuki2Unitary (t : ℝ) : unitary A := by
 /-- One step has error at most its double commutator coefficient times the cube of its width. -/
 theorem norm_suzuki2_sub_exp_le (hK : ∀ i, star (K i) = -K i) {t : ℝ} (ht : 0 ≤ t) :
     ‖suzuki2 K t - exp (t • ∑ i, K i)‖ ≤ strangErrorConstant K * t ^ 3 := by
-  rcases subsingleton_or_nontrivial A with hA | hA
-  · rw [Subsingleton.elim (suzuki2 K t) (exp _), sub_self, norm_zero]
-    exact mul_nonneg (strangErrorConstant_nonneg K) (pow_nonneg ht _)
-  · refine (secondOrder_bound m K hK t ht).trans_eq ?_
-    unfold strangErrorConstant
-    ring
+  refine (secondOrder_bound m K hK t ht).trans_eq ?_
+  unfold strangErrorConstant
+  ring
 
 /-- The product of the first `r` Strang cells. Later cells multiply on the left. -/
 def sweepPrefix (δ : ℝ) : ℕ → unitary A

@@ -63,6 +63,12 @@ lemma traceFunctional_smul (c : ℂ) (A : E →ₗ[ℂ] E) :
   ext B
   simp [traceFunctional_apply]
 
+/-- The trace pairing as a linear map in its operator argument. -/
+def traceFunctionalLinear : (E →ₗ[ℂ] E) →ₗ[ℂ] ((E →L[ℂ] E) →L[ℂ] ℂ) where
+  toFun := traceFunctional
+  map_add' := traceFunctional_add
+  map_smul' := traceFunctional_smul
+
 /-- Trace norms are nonnegative. -/
 lemma traceNorm_nonneg (A : E →ₗ[ℂ] E) : 0 ≤ traceNorm A :=
   norm_nonneg (traceFunctional A)
@@ -102,6 +108,18 @@ lemma traceNorm_smul (c : ℂ) (A : E →ₗ[ℂ] E) :
 /-- Negation preserves the trace norm. -/
 lemma traceNorm_neg (A : E →ₗ[ℂ] E) : traceNorm (-A) = traceNorm A := by
   simpa using traceNorm_smul (-1) A
+
+/-- A convex combination of operators in a trace-norm ball stays in the ball. -/
+lemma traceNorm_weighted_sum_le {ι : Type*} [Fintype ι] (p : ι → ℝ)
+    (hp : ∀ i, 0 ≤ p i) (hs : ∑ i, p i = 1) (X : ι → (E →ₗ[ℂ] E)) {b : ℝ}
+    (hX : ∀ i, LinearMap.traceNorm (X i) ≤ b) :
+    LinearMap.traceNorm (∑ i, (p i : ℂ) • X i) ≤ b := by
+  apply (LinearMap.traceNorm_sum_le _ _).trans
+  simp only [LinearMap.traceNorm_smul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hp _)]
+  calc
+    _ ≤ ∑ i, p i * b :=
+      Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_left (hX i) (hp i)
+    _ = b := by rw [← Finset.sum_mul, hs, one_mul]
 
 /-- The trace pairing is bounded by the operator norm times the trace norm. -/
 lemma norm_trace_mul_le (A B : E →ₗ[ℂ] E) :
@@ -150,6 +168,15 @@ lemma traceNorm_mul_le_traceNorm (A B : E →ₗ[ℂ] E) :
       apply mul_le_mul_of_nonneg_right _ (traceNorm_nonneg A)
       exact ContinuousLinearMap.opNorm_comp_le B.toContinuousLinearMap C
     _ = _ := by ring
+
+/-- The trace norm of a commutator is controlled by one operator norm and one trace norm. -/
+lemma traceNorm_commutator_le (A X : E →ₗ[ℂ] E) :
+    traceNorm (A * X - X * A) ≤ 2 * ‖A.toContinuousLinearMap‖ * traceNorm X := by
+  rw [sub_eq_add_neg]
+  refine (traceNorm_add_le _ _).trans ?_
+  rw [traceNorm_neg]
+  exact (add_le_add (traceNorm_mul_le_opNorm A X) (traceNorm_mul_le_traceNorm X A)).trans_eq
+    (by ring)
 
 /-- Taking adjoints preserves the Hilbert-space operator norm. -/
 lemma opNorm_adjoint (A : E →ₗ[ℂ] E) :

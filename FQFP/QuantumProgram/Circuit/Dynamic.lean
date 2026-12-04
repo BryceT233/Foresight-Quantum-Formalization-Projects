@@ -174,12 +174,12 @@ noncomputable def compileWithAccounting {R : Type*}
   | .gate g =>
     (Command.assign fun σ : Store × R => (σ.1, record (.gate g) σ.2)).seq
       ((.gate g : DynamicCircuit Store Measurement operands).compile localGate localMeasure
-        |>.mapStore StoreLens.fst)
+        |>.liftStore WritableStoreLens.fst)
   | .measure r label =>
     (Command.assign fun σ : Store × R => (σ.1, record (.readout r label) σ.2)).seq
       ((.measure r label : DynamicCircuit Store Measurement operands)
         |>.compile localGate localMeasure
-        |>.mapStore StoreLens.fst)
+        |>.liftStore WritableStoreLens.fst)
   | .seq p q => .seq (compileWithAccounting record p) (compileWithAccounting record q)
   | .ite b p q =>
     .ite (b ∘ Prod.fst) (compileWithAccounting record p) (compileWithAccounting record q)
@@ -212,8 +212,8 @@ theorem wp_compileWithAccounting_ofList {R : Type*} (record : Event Gate Measure
   | cons g gs ih =>
     simp only [ofList, List.foldr_cons, compileWithAccounting, compile, wp_seq, wp_assign,
       Function.comp_apply, List.foldl_cons]
-    rw [Command.unitaryOnRegister, Command.unitaryOnEmbedding, Command.unitaryOn, Command.mapStore,
-      wp_unitary, wp_unitary]
+    rw [Command.unitaryOnRegister, Command.unitaryOnEmbedding, Command.unitaryOn, Command.liftStore,
+      Command.mapStore, wp_unitary, wp_unitary]
     simp only [Assertion.unitaryPre, Function.comp_apply, dite_eq_left (operands g).2.injective]
     exact congrArg (channelEffect _) (ih _)
 
@@ -299,6 +299,47 @@ theorem avoidsRegister_compile (c : DynamicCircuit Store Measurement operands)
     exact .seq (hp (Finset.disjoint_union_left.mp hd).1) (hq (Finset.disjoint_union_left.mp hd).2)
   | ite b p q hp hq =>
     exact .ite b (hp (Finset.disjoint_union_left.mp hd).1) (hq (Finset.disjoint_union_left.mp hd).2)
+
+/-- Compile a circuit together with a proof of the physical cells it can access. -/
+noncomputable def compileRegister (c : DynamicCircuit Store Measurement operands) :
+    RegisterCommand Store D where
+  support := c.support
+  command := c.compile localGate localMeasure
+  avoidsOutsideSupport := by
+    classical
+    simpa only [Finset.coe_compl, Set.compl_def, Finset.mem_coe] using
+      c.avoidsRegister_compile localGate localMeasure c.supportᶜ disjoint_compl_right
+
+/-- Recording executed events in classical storage does not enlarge the quantum support. -/
+theorem avoidsRegister_compileWithAccounting {R : Type*}
+    (record : Event Gate Measurement → R → R) (c : DynamicCircuit Store Measurement operands)
+    (untouched : Finset (Fin n)) (hd : Disjoint c.support untouched) :
+    (c.compileWithAccounting localGate localMeasure record).AvoidsRegister D
+      (fun _ => ↑untouched) := by
+  induction c with
+  | skip => exact .skip
+  | gate g =>
+    have h := avoidsRegister_compile localGate localMeasure (.gate g) untouched hd
+    exact .seq (.assign _) (Command.AvoidsRegister.mapStore D h StoreLens.fst)
+  | measure r label =>
+    have h := avoidsRegister_compile localGate localMeasure (.measure r label) untouched hd
+    exact .seq (.assign _) (Command.AvoidsRegister.mapStore D h StoreLens.fst)
+  | seq p q hp hq =>
+    exact .seq (hp (Finset.disjoint_union_left.mp hd).1) (hq (Finset.disjoint_union_left.mp hd).2)
+  | ite b p q hp hq =>
+    exact .ite _ (hp (Finset.disjoint_union_left.mp hd).1) (hq (Finset.disjoint_union_left.mp hd).2)
+
+/-- Compile with a native resource counter while retaining the certified quantum support. -/
+noncomputable def compileRegisterWithCost (price : Gate → ℕ)
+    (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ)
+    (c : DynamicCircuit Store Measurement operands) : RegisterCommand (Store × ℕ) D where
+  support := c.support
+  command := c.compileWithCost localGate localMeasure price readout
+  avoidsOutsideSupport := by
+    classical
+    simpa only [compileWithCost, Finset.coe_compl, Set.compl_def, Finset.mem_coe] using
+      c.avoidsRegister_compileWithAccounting localGate localMeasure
+        (fun event cost => cost + event.cost price readout) c.supportᶜ disjoint_compl_right
 
 end DynamicCircuit
 

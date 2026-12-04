@@ -79,11 +79,12 @@ theorem cnot_apply_registerBasis (r : Fin 2 ↪ Fin n) (x : Fin n → Fin 2) :
     split <;> simp_all
   have hx := site_step (r 1) x Qubit.pauliX.asHom.hom (1 + x (r 1)) 1
     (by simpa only [one_smul] using Qubit.pauliX_basis (x (r 1)))
-  change pairLift r Qubit.CNOT.hom (word x) = _
-  rw [Qubit.CNOT_eq_controlled_pauliX]
-  change pairLift r (Operator.tensor (proj 0) 1 +
-    Operator.tensor (proj 1) Qubit.pauliX.asHom.hom) (word x) = _
-  rw [map_add, pairLift_tensor, pairLift_tensor, map_one, mul_one, LinearMap.add_apply,
+  have hc : Qubit.CNOT.hom = Operator.tensor (proj 0) 1 +
+      Operator.tensor (proj 1) Qubit.pauliX.asHom.hom := by
+    rw [Qubit.CNOT_eq_controlled_pauliX]
+    rfl
+  rw [pairLift_cnot, hc, map_add (pairLift r), pairLift_tensor, pairLift_tensor,
+    map_one, mul_one, LinearMap.add_apply,
     mul_apply_eq_comp, hx, one_smul, hp, hp, Function.update_of_ne (r.injective.ne (by decide))]
   generalize h : x (r 0) = b
   fin_cases b <;> simp

@@ -113,7 +113,7 @@ lemma exp_mul_exp_sub_exp_add_eq_integral {𝔸 : Type*} [NormedRing 𝔸] [Norm
 /-- The two-summand first-order Lie-Trotter bound (`prefactor.tex:29`, anti-Hermitian-generator
 form): for anti-Hermitian `A, B`, `‖e^{tB} e^{tA} - e^{t(A+B)}‖ ≤ (t²/2) · ‖⁅B, A⁆‖`. -/
 theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
-    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸]
+    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸]
     [StarModule ℝ 𝔸] (A B : 𝔸) (hA : star A = -A) (hB : star B = -B) :
     ∀ t : ℝ, 0 ≤ t →
       ‖exp (t • B) * exp (t • A) - exp (t • (A + B))‖ ≤ (t ^ 2 / 2) * ‖⁅B, A⁆‖ := by
@@ -133,10 +133,9 @@ theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
               ‖⁅B, A⁆‖ * τ := by
           intro τ hτ
           have hτpos : 0 ≤ τ := le_of_lt hτ.1
-          have hunitAB : ‖exp ((t - τ) • (A + B))‖ = 1 :=
-            norm_exp_smul_of_skewAdjoint hAB (t - τ)
-          have hunitB : ‖exp (τ • B)‖ = 1 := norm_exp_smul_of_skewAdjoint hB τ
-          have hunitA : ‖exp (τ • A)‖ = 1 := norm_exp_smul_of_skewAdjoint hA τ
+          have hunitAB := exp_smul_mem_unitary_of_skewAdjoint hAB (t - τ)
+          have hunitB := exp_smul_mem_unitary_of_skewAdjoint hB τ
+          have hunitA := exp_smul_mem_unitary_of_skewAdjoint hA τ
           have hconj : ‖expSMulConj B A τ - A‖ ≤ ‖⁅B, A⁆‖ * τ := by
             have hFTC := expSMulConj_sub_eq_integral B A τ
             rw [hFTC]
@@ -152,21 +151,9 @@ theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
               _ = ‖⁅B, A⁆‖ * τ := by
                   rw [intervalIntegral.integral_const]
                   ring
-          calc
-            ‖exp ((t - τ) • (A + B)) * (expSMulConj B A τ - A) * exp (τ • B) * exp (τ • A)‖
-                ≤ ‖exp ((t - τ) • (A + B)) * (expSMulConj B A τ - A) * exp (τ • B)‖ *
-                    ‖exp (τ • A)‖ := norm_mul_le _ _
-            _ ≤ ‖exp ((t - τ) • (A + B)) * (expSMulConj B A τ - A)‖ * ‖exp (τ • B)‖ *
-                  ‖exp (τ • A)‖ :=
-                  mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-            _ ≤ ‖exp ((t - τ) • (A + B))‖ * ‖expSMulConj B A τ - A‖ * ‖exp (τ • B)‖ *
-                  ‖exp (τ • A)‖ :=
-                  mul_le_mul_of_nonneg_right
-                    (mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)) (norm_nonneg _)
-            _ = ‖expSMulConj B A τ - A‖ := by
-                rw [hunitAB, hunitB, hunitA]
-                ring
-            _ ≤ ‖⁅B, A⁆‖ * τ := hconj
+          rw [CStarRing.norm_mul_mem_unitary _ hunitA, CStarRing.norm_mul_mem_unitary _ hunitB,
+            CStarRing.norm_mem_unitary_mul _ hunitAB]
+          exact hconj
         have hcont_g : Continuous (fun τ : ℝ => ‖⁅B, A⁆‖ * τ) :=
           continuous_const.mul continuous_id
         exact intervalIntegral.norm_integral_le_of_norm_le ht
@@ -206,68 +193,54 @@ lemma upperSum_succ {𝔸 : Type*} [AddCommMonoid 𝔸] {n : ℕ} (K : Fin (n + 
   rw [sum_filter, sum_filter, Fin.sum_univ_succ]
   simp
 
+/-- A recursively split product with unitary outer factors accumulates the two-summand
+errors for each generator and the sum of its successors. -/
+theorem norm_approx_sub_exp_sum_le_sum_upperSum {A : Type*} [NormedRing A] [NormedSpace ℝ A]
+    [StarRing A] [CStarRing A] (t : ℝ) (approx : ∀ {n : ℕ}, (Fin n → A) → A)
+    (L R : A → A) (cost : A → A → ℝ)
+    (hzero : ∀ K : Fin 0 → A, approx K = 1)
+    (hsucc : ∀ {n : ℕ} (K : Fin (n + 1) → A),
+      approx K = L (K 0) * approx (fun i : Fin n ↦ K i.succ) * R (K 0))
+    (hL : ∀ a, star a = -a → L a ∈ unitary A) (hR : ∀ a, star a = -a → R a ∈ unitary A)
+    (hpair : ∀ a b, star a = -a → star b = -b →
+      ‖L a * exp (t • b) * R a - exp (t • (a + b))‖ ≤ cost a b)
+    {n : ℕ} (K : Fin n → A) (hK : ∀ i, star (K i) = -K i) :
+    ‖approx K - exp (t • ∑ i, K i)‖ ≤ ∑ i, cost (K i) (upperSum K i) := by
+  induction n with
+  | zero => simp [hzero]
+  | succ n ih =>
+    let tail : Fin n → A := fun i ↦ K i.succ
+    have htail : ∀ i, star (tail i) = -tail i := fun i ↦ hK i.succ
+    rw [hsucc K, Fin.sum_univ_succ, Fin.sum_univ_succ, upperSum_zero_eq]
+    simp_rw [← upperSum_succ K]
+    calc
+      _ ≤ ‖L (K 0) * approx tail * R (K 0) - L (K 0) * exp (t • ∑ i, tail i) * R (K 0)‖ +
+          ‖L (K 0) * exp (t • ∑ i, tail i) * R (K 0) - exp (t • (K 0 + ∑ i, tail i))‖ :=
+        norm_sub_le_norm_sub_add_norm_sub _ _ _
+      _ ≤ ‖approx tail - exp (t • ∑ i, tail i)‖ + cost (K 0) (∑ i, tail i) := by
+        rw [← sub_mul, ← mul_sub, CStarRing.norm_mul_mem_unitary _ (hR _ (hK 0)),
+          CStarRing.norm_mem_unitary_mul _ (hL _ (hK 0))]
+        exact add_le_add le_rfl (hpair _ _ (hK 0) (sum_skewAdjoint tail htail))
+      _ ≤ _ := by
+        rw [add_comm]
+        exact add_le_add le_rfl (ih tail htail)
+
 /-- `prop:pf1_bound` (prefactor.tex:45–50, anti-Hermitian-generator form): the tight first-order
 Lie-Trotter bound for general `Γ`. -/
 theorem firstOrder_bound {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
-    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸]
+    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸]
     [StarModule ℝ 𝔸] (Γ : ℕ) (K : Fin Γ → 𝔸) (h : ∀ γ, star (K γ) = -(K γ)) :
     ∀ t : ℝ, 0 ≤ t →
       ‖lieTrotter K t - exp (t • ∑ γ, K γ)‖ ≤
         (t ^ 2 / 2) * ∑ γ₁ : Fin Γ, ‖⁅upperSum K γ₁, K γ₁⁆‖ := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  induction Γ with
-  | zero =>
-      intro t ht
-      simp [lieTrotter, upperSum]
-  | succ n ih =>
-      intro t ht
-      have hSkew : star (∑ i : Fin n, K i.succ) = -(∑ i : Fin n, K i.succ) :=
-        sum_skewAdjoint (fun i : Fin n => K i.succ) (fun i => h i.succ)
-      have htwo := firstOrder_twoTerm (K 0) (∑ i : Fin n, K i.succ) (h 0) hSkew t ht
-      have hih := ih (fun i : Fin n => K i.succ) (fun i => h i.succ) t ht
-      have hstep : ‖lieTrotter (fun i : Fin n => K i.succ) t * exp (t • K 0) -
-          exp (t • (K 0 + ∑ i : Fin n, K i.succ))‖ ≤
-          ‖lieTrotter (fun i : Fin n => K i.succ) t - exp (t • ∑ i : Fin n, K i.succ)‖ +
-            (t ^ 2 / 2) * ‖⁅∑ i : Fin n, K i.succ, K 0⁆‖ := by
-        let D : 𝔸 := lieTrotter (fun i : Fin n => K i.succ) t - exp (t • ∑ i : Fin n, K i.succ)
-        have hdecomp : lieTrotter (fun i : Fin n => K i.succ) t * exp (t • K 0) -
-            exp (t • (K 0 + ∑ i : Fin n, K i.succ)) =
-          D * exp (t • K 0) +
-            (exp (t • ∑ i : Fin n, K i.succ) * exp (t • K 0) -
-              exp (t • (K 0 + ∑ i : Fin n, K i.succ))) := by
-          dsimp [D]
-          noncomm_ring
-        rw [hdecomp]
-        calc
-          ‖D * exp (t • K 0) +
-            (exp (t • ∑ i : Fin n, K i.succ) * exp (t • K 0) -
-              exp (t • (K 0 + ∑ i : Fin n, K i.succ)))‖
-              ≤ ‖D * exp (t • K 0)‖
-                + ‖exp (t • ∑ i : Fin n, K i.succ) * exp (t • K 0) -
-                    exp (t • (K 0 + ∑ i : Fin n, K i.succ))‖ := norm_add_le _ _
-          _ ≤ ‖D‖ + (t ^ 2 / 2) * ‖⁅∑ i : Fin n, K i.succ, K 0⁆‖ := by
-              have hfirst : ‖D * exp (t • K 0)‖ ≤ ‖D‖ := by
-                calc
-                  ‖D * exp (t • K 0)‖ ≤ ‖D‖ * ‖exp (t • K 0)‖ := norm_mul_le _ _
-                  _ = ‖D‖ := by rw [norm_exp_smul_of_skewAdjoint (h 0) t, mul_one]
-              exact add_le_add hfirst htwo
-      calc
-        ‖lieTrotter K t - exp (t • ∑ γ : Fin (n + 1), K γ)‖
-            = ‖lieTrotter (fun i : Fin n => K i.succ) t * exp (t • K 0) -
-                exp (t • (K 0 + ∑ i : Fin n, K i.succ))‖ := by
-                rw [lieTrotter, Fin.sum_univ_succ]
-        _ ≤ ‖lieTrotter (fun i : Fin n => K i.succ) t - exp (t • ∑ i : Fin n, K i.succ)‖ +
-              (t ^ 2 / 2) * ‖⁅∑ i : Fin n, K i.succ, K 0⁆‖ := hstep
-        _ ≤ (t ^ 2 / 2) * (∑ i : Fin n, ‖⁅upperSum (fun i : Fin n => K i.succ) i, K i.succ⁆‖) +
-              (t ^ 2 / 2) * ‖⁅∑ i : Fin n, K i.succ, K 0⁆‖ :=
-              add_le_add hih (le_of_eq (by ring))
-        _ = (t ^ 2 / 2) * ∑ γ₁ : Fin (n + 1), ‖⁅upperSum K γ₁, K γ₁⁆‖ := by
-              rw [Fin.sum_univ_succ, upperSum_zero_eq K, mul_add, add_comm]
-              congr 1
-              congr 1
-              apply sum_congr rfl
-              intro i hi
-              rw [upperSum_succ K i]
+  intro t ht
+  have hb := norm_approx_sub_exp_sum_le_sum_upperSum t (fun K ↦ lieTrotter K t)
+    (fun _ ↦ 1) (fun a ↦ exp (t • a)) (fun a b ↦ (t ^ 2 / 2) * ‖⁅b, a⁆‖)
+    (fun _ ↦ rfl) (fun K ↦ by rw [one_mul]; rfl)
+    (fun _ _ ↦ one_mem _) (fun _ ha ↦ exp_smul_mem_unitary_of_skewAdjoint ha t)
+    (fun a b ha hb ↦ by simpa only [one_mul] using firstOrder_twoTerm a b ha hb t ht) K h
+  simpa only [← mul_sum] using hb
 
 /-! ### Second-order two-summand bound -/
 
@@ -401,20 +374,6 @@ private lemma lie_mul_neg_half_coe {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgeb
     _ = (τ / 2) • ⁅B, A⁆ := by
         rw [smul_neg, neg_smul, neg_neg]
 
-/-- The `p = 2` specialization of the single-layer Taylor expansion:
-`expSMulConj A X τ = X + ⁅A, X⁆ * τ + ∫₀^τ expSMulConj A (adPow A 2 X) (τ-s) * s`. -/
-lemma expSMulConj_taylor_two {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
-    (A X : 𝔸) (τ : ℝ) :
-    expSMulConj A X τ = X + ⁅A, X⁆ * (τ : 𝔸) +
-      ∫ s in 0..τ, expSMulConj A (adPow A 2 X) (τ - s) * (s : 𝔸) := by
-  rw [expSMulConj_taylor A X 2 τ (by norm_num)]
-  congr 1
-  · rw [sum_range_succ, sum_range_succ, sum_range_zero]
-    simp [adPow, Nat.factorial, pow_succ, pow_zero]
-  · apply intervalIntegral.integral_congr_uIoo
-    intro s _
-    norm_num
-
 /-- The second-order kernel is the difference of two `p = 2` Taylor remainders
 (prefactor.tex:63–68, anti-Hermitian-generator form). -/
 lemma secondOrderKernel_eq_remainder {𝔸 : Type*} [NormedRing 𝔸]
@@ -494,7 +453,7 @@ lemma norm_secondOrderKernel_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra 
 /-- The two-summand second-order Suzuki bound (prefactor.tex:82–85, anti-Hermitian-generator
 form): `‖e^{(t/2)A} e^{tB} e^{(t/2)A} - e^{t(A+B)}‖ ≤ (t³/12)‖⁅B,⁅B,A⁆⁆‖ + (t³/24)‖⁅A,⁅A,B⁆⁆‖`. -/
 theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
-    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [StarModule ℝ 𝔸]
     (A B : 𝔸) (hA : star A = -A) (hB : star B = -B) :
     ∀ t : ℝ, 0 ≤ t →
       ‖exp ((t / 2) • A) * exp (t • B) * exp ((t / 2) • A) - exp (t • (A + B))‖ ≤
@@ -508,32 +467,13 @@ theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 
       ‖exp ((t - τ) • (A + B)) * exp ((τ / 2) • A) * secondOrderKernel A B τ *
           exp (τ • B) * exp ((τ / 2) • A)‖
         ≤ (τ ^ 2 / 4) * ‖adPow B 2 A‖ + (τ ^ 2 / 8) * ‖adPow A 2 B‖ := by
-    intro τ hτ
-    have hunitAB : ‖exp ((t - τ) • (A + B))‖ = 1 := norm_exp_smul_of_skewAdjoint hAB (t - τ)
-    have hunitA : ‖exp ((τ / 2) • A)‖ = 1 := norm_exp_smul_of_skewAdjoint hA (τ / 2)
-    have hunitB : ‖exp (τ • B)‖ = 1 := norm_exp_smul_of_skewAdjoint hB τ
-    calc
-      ‖exp ((t - τ) • (A + B)) * exp ((τ / 2) • A) * secondOrderKernel A B τ *
-          exp (τ • B) * exp ((τ / 2) • A)‖
-          ≤ ‖exp ((t - τ) • (A + B)) * exp ((τ / 2) • A) * secondOrderKernel A B τ * exp (τ • B)‖ *
-              ‖exp ((τ / 2) • A)‖ := norm_mul_le _ _
-      _ ≤ ‖exp ((t - τ) • (A + B)) * exp ((τ / 2) • A) * secondOrderKernel A B τ‖ * ‖exp (τ • B)‖ *
-              ‖exp ((τ / 2) • A)‖ :=
-              mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-      _ ≤ ‖exp ((t - τ) • (A + B)) * exp ((τ / 2) • A)‖ *
-            ‖secondOrderKernel A B τ‖ * ‖exp (τ • B)‖ * ‖exp ((τ / 2) • A)‖ :=
-              mul_le_mul_of_nonneg_right
-                (mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)) (norm_nonneg _)
-      _ ≤ ‖exp ((t - τ) • (A + B))‖ * ‖exp ((τ / 2) • A)‖ *
-            ‖secondOrderKernel A B τ‖ * ‖exp (τ • B)‖ * ‖exp ((τ / 2) • A)‖ :=
-              mul_le_mul_of_nonneg_right
-                (mul_le_mul_of_nonneg_right
-                  (mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)) (norm_nonneg _))
-                (norm_nonneg _)
-      _ = ‖secondOrderKernel A B τ‖ := by
-              simp only [hunitAB, hunitA, hunitB, mul_one, one_mul]
-      _ ≤ (τ ^ 2 / 4) * ‖adPow B 2 A‖ + (τ ^ 2 / 8) * ‖adPow A 2 B‖ :=
-              norm_secondOrderKernel_le A B hA hB τ
+    intro τ _
+    have hunitAB := exp_smul_mem_unitary_of_skewAdjoint hAB (t - τ)
+    have hunitA := exp_smul_mem_unitary_of_skewAdjoint hA (τ / 2)
+    have hunitB := exp_smul_mem_unitary_of_skewAdjoint hB τ
+    rw [CStarRing.norm_mul_mem_unitary _ hunitA, CStarRing.norm_mul_mem_unitary _ hunitB,
+      CStarRing.norm_mem_unitary_mul _ (mul_mem hunitAB hunitA)]
+    exact norm_secondOrderKernel_le A B hA hB τ
   have hcont_g : Continuous
       (fun τ : ℝ => (τ ^ 2 / 4) * ‖adPow B 2 A‖ + (τ ^ 2 / 8) * ‖adPow A 2 B‖) := by
     fun_prop
@@ -585,75 +525,21 @@ theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 
 /-- `prop:pf2_bound` (prefactor.tex:105–114, anti-Hermitian-generator form): the tight second-order
 Suzuki bound for general `Γ`. -/
 theorem secondOrder_bound {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
-    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸] [StarModule ℝ 𝔸]
     (Γ : ℕ) (K : Fin Γ → 𝔸) (h : ∀ γ, star (K γ) = -(K γ)) :
     ∀ t : ℝ, 0 ≤ t →
       ‖suzuki2 K t - exp (t • ∑ γ, K γ)‖ ≤
         (t ^ 3 / 12) * ∑ γ₁ : Fin Γ, ‖adPow (upperSum K γ₁) 2 (K γ₁)‖
         + (t ^ 3 / 24) * ∑ γ₁ : Fin Γ, ‖adPow (K γ₁) 2 (upperSum K γ₁)‖ := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  induction Γ with
-  | zero =>
-      intro t ht
-      simp [suzuki2, upperSum]
-  | succ n ih =>
-      intro t ht
-      have hT : star (∑ i : Fin n, K i.succ) = -(∑ i : Fin n, K i.succ) :=
-        sum_skewAdjoint (fun i : Fin n => K i.succ) (fun i => h i.succ)
-      have htwo := secondOrder_twoTerm (K 0) (∑ i : Fin n, K i.succ) (h 0) hT t ht
-      have hih := ih (fun i : Fin n => K i.succ) (fun i => h i.succ) t ht
-      have hstep :
-          ‖exp ((t / 2) • K 0) * suzuki2 (fun i : Fin n => K i.succ) t * exp ((t / 2) • K 0) -
-              exp (t • (K 0 + ∑ i : Fin n, K i.succ))‖ ≤
-          ‖suzuki2 (fun i : Fin n => K i.succ) t - exp (t • ∑ i : Fin n, K i.succ)‖ +
-            (t ^ 3 / 12) * ‖adPow (∑ i : Fin n, K i.succ) 2 (K 0)‖
-            + (t ^ 3 / 24) * ‖adPow (K 0) 2 (∑ i : Fin n, K i.succ)‖ := by
-        let D : 𝔸 := suzuki2 (fun i : Fin n => K i.succ) t - exp (t • ∑ i : Fin n, K i.succ)
-        have hdecomp :
-            exp ((t / 2) • K 0) * suzuki2 (fun i : Fin n => K i.succ) t * exp ((t / 2) • K 0) -
-              exp (t • (K 0 + ∑ i : Fin n, K i.succ)) =
-          exp ((t / 2) • K 0) * D * exp ((t / 2) • K 0) +
-            (exp ((t / 2) • K 0) * exp (t • ∑ i : Fin n, K i.succ) * exp ((t / 2) • K 0)
-              - exp (t • (K 0 + ∑ i : Fin n, K i.succ))) := by
-          dsimp [D]
-          noncomm_ring
-        rw [hdecomp]
-        calc
-          ‖exp ((t / 2) • K 0) * D * exp ((t / 2) • K 0) +
-            (exp ((t / 2) • K 0) * exp (t • ∑ i : Fin n, K i.succ) * exp ((t / 2) • K 0)
-              - exp (t • (K 0 + ∑ i : Fin n, K i.succ)))‖
-              ≤ ‖exp ((t / 2) • K 0) * D * exp ((t / 2) • K 0)‖
-                + ‖exp ((t / 2) • K 0) * exp (t • ∑ i : Fin n, K i.succ) * exp ((t / 2) • K 0)
-                    - exp (t • (K 0 + ∑ i : Fin n, K i.succ))‖ := norm_add_le _ _
-          _ ≤ ‖D‖ + (t ^ 3 / 12) * ‖adPow (∑ i : Fin n, K i.succ) 2 (K 0)‖
-              + (t ^ 3 / 24) * ‖adPow (K 0) 2 (∑ i : Fin n, K i.succ)‖ := by
-              have hfirst : ‖exp ((t / 2) • K 0) * D * exp ((t / 2) • K 0)‖ ≤ ‖D‖ := by
-                calc
-                  ‖exp ((t / 2) • K 0) * D * exp ((t / 2) • K 0)‖
-                      ≤ ‖exp ((t / 2) • K 0) * D‖ * ‖exp ((t / 2) • K 0)‖ := norm_mul_le _ _
-                  _ ≤ ‖exp ((t / 2) • K 0)‖ * ‖D‖ * ‖exp ((t / 2) • K 0)‖ :=
-                      mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-                  _ = ‖D‖ := by rw [norm_exp_smul_of_skewAdjoint (h 0) (t / 2), one_mul, mul_one]
-              linarith [hfirst, htwo]
-      calc
-        ‖suzuki2 K t - exp (t • ∑ γ : Fin (n + 1), K γ)‖
-            = ‖exp ((t / 2) • K 0) * suzuki2 (fun i : Fin n => K i.succ) t * exp ((t / 2) • K 0) -
-                exp (t • (K 0 + ∑ i : Fin n, K i.succ))‖ := by
-                rw [suzuki2, Fin.sum_univ_succ]
-        _ ≤ ‖suzuki2 (fun i : Fin n => K i.succ) t - exp (t • ∑ i : Fin n, K i.succ)‖ +
-              (t ^ 3 / 12) * ‖adPow (∑ i : Fin n, K i.succ) 2 (K 0)‖
-              + (t ^ 3 / 24) * ‖adPow (K 0) 2 (∑ i : Fin n, K i.succ)‖ := hstep
-        _ ≤ (t ^ 3 / 12) *
-              (∑ i : Fin n, ‖adPow (upperSum (fun i : Fin n => K i.succ) i) 2 (K i.succ)‖)
-              + (t ^ 3 / 24) *
-              (∑ i : Fin n, ‖adPow (K i.succ) 2 (upperSum (fun i : Fin n => K i.succ) i)‖)
-              + (t ^ 3 / 12) * ‖adPow (∑ i : Fin n, K i.succ) 2 (K 0)‖
-              + (t ^ 3 / 24) * ‖adPow (K 0) 2 (∑ i : Fin n, K i.succ)‖ := by
-              linarith [hih]
-        _ = (t ^ 3 / 12) * ∑ γ₁ : Fin (n + 1), ‖adPow (upperSum K γ₁) 2 (K γ₁)‖
-              + (t ^ 3 / 24) * ∑ γ₁ : Fin (n + 1), ‖adPow (K γ₁) 2 (upperSum K γ₁)‖ := by
-              rw [Fin.sum_univ_succ, Fin.sum_univ_succ, upperSum_zero_eq K]
-              simp_rw [upperSum_succ K]
-              ring
+  intro t ht
+  have hb := norm_approx_sub_exp_sum_le_sum_upperSum t (fun K ↦ suzuki2 K t)
+    (fun a ↦ exp ((t / 2) • a)) (fun a ↦ exp ((t / 2) • a))
+    (fun a b ↦ (t ^ 3 / 12) * ‖adPow b 2 a‖ + (t ^ 3 / 24) * ‖adPow a 2 b‖)
+    (fun _ ↦ rfl) (fun _ ↦ rfl)
+    (fun _ ha ↦ exp_smul_mem_unitary_of_skewAdjoint ha (t / 2))
+    (fun _ ha ↦ exp_smul_mem_unitary_of_skewAdjoint ha (t / 2))
+    (fun a b ha hb ↦ secondOrder_twoTerm a b ha hb t ht) K h
+  simpa only [sum_add_distrib, ← mul_sum] using hb
 
 end TrotterError

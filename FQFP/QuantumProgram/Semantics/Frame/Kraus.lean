@@ -55,15 +55,6 @@ def Command.KrausFrame (K : S → Operator H) : Command S Cell H → Prop
   | .seq p q | .ite _ p q => p.KrausFrame K ∧ q.KrausFrame K
   | .whileDo _ p => p.KrausFrame K
 
-/-- Commuting whole-memory operators have commuting conjugation actions. -/
-theorem commute_conjugate_of_commute {U K : Operator H} (h : Commute U K) :
-    Function.Commute (Superoperator.conjugate U) (Superoperator.conjugate K) := by
-  intro ρ
-  have he := congrArg (fun f : Operator H => Superoperator.conjugate f) h.eq
-  rw [Module.End.mul_eq_comp, Module.End.mul_eq_comp, Superoperator.conjugate_comp,
-    Superoperator.conjugate_comp] at he
-  exact LinearMap.congr_fun he ρ
-
 /-- In particular, a disjoint-site commutation proof supplies the unitary frame. -/
 theorem Command.KrausFrame.unitary_of_commute {k : ℕ} (r : S → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) (K : S → Operator H)

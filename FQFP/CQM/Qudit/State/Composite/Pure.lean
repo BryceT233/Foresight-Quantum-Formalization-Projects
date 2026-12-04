@@ -72,8 +72,7 @@ lemma exists_eq_tensor_of_partialTraceRight_eq_pure (ψ : UnitState (H ⊗ K))
       one_smul, v.inner_self, Density.expectationComplex_pure, hA] at he
     exact he.symm
   have hnorm : inner ℂ (f (f.adjoint ψ.val)) (f (f.adjoint ψ.val)) = 1 := by
-    rw [hf, ← LinearMap.adjoint_inner_right, LinearMap.adjoint_adjoint]
-    exact he
+    rwa [hf, ← LinearMap.adjoint_inner_right, LinearMap.adjoint_adjoint]
   have hψ : ψ.val = f (f.adjoint ψ.val) := by
     apply sub_eq_zero.mp
     apply (inner_self_eq_zero (𝕜 := ℂ)).mp
@@ -82,8 +81,7 @@ lemma exists_eq_tensor_of_partialTraceRight_eq_pure (ψ : UnitState (H ⊗ K))
     simp
   have hw : state.Normalized (f.adjoint ψ.val) := by
     change inner ℂ (f.adjoint ψ.val) (f.adjoint ψ.val) = 1
-    rw [← hf]
-    exact hnorm
+    rwa [← hf]
   exact ⟨⟨f.adjoint ψ.val, hw⟩, Subtype.ext hψ⟩
 
 /-- A bipartite unit vector is a product exactly when its left marginal is pure. -/
@@ -104,21 +102,7 @@ namespace Density
 /-- Swapping a pure bipartite vector exchanges the retained subsystem of its marginal. -/
 lemma partialTraceRight_pure_swap (ψ : UnitState (H ⊗ K)) :
     (pure ψ.swap).partialTraceRight = (pure ψ).partialTraceLeft := by
-  apply Density.ext
-  ext y
-  apply ext_inner_left ℂ
-  intro x
-  let b := stdOrthonormalBasis ℂ H.state
-  rw [op_partialTraceRight, op_partialTraceLeft,
-    Operator.inner_partialTraceRight b, Operator.inner_partialTraceLeft b]
-  apply Finset.sum_congr rfl
-  intro i _
-  simp only [pure_apply, inner_smul_right]
-  have hx : inner ℂ (x ⊗ₜ[ℂ] b i) ψ.swap.val = inner ℂ (b i ⊗ₜ[ℂ] x) ψ.val := by
-    exact TensorProduct.inner_comm_comm (b i ⊗ₜ[ℂ] x) ψ.val
-  have hy : inner ℂ ψ.swap.val (y ⊗ₜ[ℂ] b i) = inner ℂ ψ.val (b i ⊗ₜ[ℂ] y) := by
-    exact TensorProduct.inner_comm_comm ψ.val (b i ⊗ₜ[ℂ] y)
-  rw [hx, hy]
+  simpa only [map_pure] using! (pure ψ).partialTraceRight_map_braiding
 
 end Density
 

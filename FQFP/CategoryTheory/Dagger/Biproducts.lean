@@ -14,36 +14,22 @@ public import Mathlib.CategoryTheory.Preadditive.Biproducts
 /-!
 # Dagger biproducts
 
-A biproduct is a *dagger biproduct* when every injection is the dagger of the corresponding
-projection (Definition 2.39 of the source notes). The condition is stated for a concrete
-bicone and specializes to Mathlib's chosen biproduct. An independently chosen biproduct
-may fail the condition even when a normalized bicone exists.
+For a dagger biproduct, each projection is the dagger of its injection.
+The dagger condition is carried by an explicit bilimit bicone.
 
 ## Main definitions
 
-* `DaggerCategory.IsDaggerBiproduct`: a biproduct whose injections are the daggers of its
-  projections.
-* `DaggerCategory.IsDaggerBinaryBiproduct`: the binary form of the same condition.
-* `Limits.Bicone.IsDagger` and `Limits.BinaryBicone.IsDagger`: the conditions on explicit
-  biproduct bicones.
-* `DaggerCategory.DaggerBiproductData` and `DaggerCategory.HasDaggerBiproduct`: normalized
-  bicone data and its existence, independently of Mathlib's chosen ordinary biproduct.
-* `DaggerCategory.DaggerBinaryBiproductData` and `DaggerCategory.HasDaggerBinaryBiproduct`:
-  the corresponding binary witnesses.
-* `DaggerCategory.entry`: the `(i, j)` entry of a morphism of biproducts.
+* `Limits.Bicone.IsDagger` and `Limits.BinaryBicone.IsDagger` give the condition on a bicone.
+* `DaggerBiproductData` and `HasDaggerBiproduct` package a witness and its existence.
+* `DaggerBinaryBiproductData` and `HasDaggerBinaryBiproduct` are the binary versions.
 
 ## Main results
 
-* `Limits.Bicone.dagger_desc`, `Limits.Bicone.dagger_matrix`, and
-  `Limits.Bicone.isUnitary_iso`: dagger calculus for explicit normalized bicones.
-* `Limits.BinaryBicone.dagger_desc` and `Limits.BinaryBicone.isUnitary_iso`: the binary form.
-* `DaggerCategory.dagger_entry` gives the conjugate-transpose rule for the entries of a
-  morphism between dagger biproducts (Lemma 2.41).
-* `DaggerCategory.dagger_biproduct_matrix` gives Lemma 2.41 for `biproduct.matrix`.
-* `DaggerCategory.dagger_biproduct_desc`, `DaggerCategory.dagger_biproduct_lift`: dagger
-  exchanges row and column maps of a dagger biproduct.
-* `DaggerCategory.dagger_add` gives `(f + g)† = f† + g†` (Corollary 2.42).
-
+* `Limits.Bicone.dagger_desc` and `Limits.Bicone.dagger_matrix` compute adjoints of rows and
+  matrices.
+* `Limits.Bicone.isUnitary_iso` and `Limits.BinaryBicone.isUnitary_iso` compare normalized
+  bicones.
+* `dagger_add` shows that the dagger distributes over addition using a binary dagger biproduct.
 -/
 
 @[expose] public section
@@ -279,76 +265,7 @@ instance : d.bicone.IsDagger := d.isDagger
 
 end DaggerBiproductData
 
-/-- A biproduct `⨁ f` is a **dagger biproduct** when every injection is the dagger of the
-corresponding projection. -/
-class IsDaggerBiproduct {ι : Type*} (f : ι → C) [HasBiproduct f] : Prop where
-  /-- Every injection is the dagger of the corresponding projection. -/
-  dagger_ι : ∀ i, (biproduct.ι f i)† = biproduct.π f i
-
-attribute [simp] IsDaggerBiproduct.dagger_ι
-
-/-- The chosen ordinary bicone inherits an explicitly assumed dagger condition. -/
-instance chosenBiconeIsDagger {ι : Type*} {F : ι → C} [HasBiproduct F]
-    [IsDaggerBiproduct F] : (biproduct.bicone F).IsDagger where
-  dagger_ι := IsDaggerBiproduct.dagger_ι
-
-namespace IsDaggerBiproduct
-
-variable {ι : Type*} {f : ι → C} [HasBiproduct f] [IsDaggerBiproduct f]
-
-/-- The stated condition, read the other way: every projection is the dagger of the
-corresponding injection. The explicit-bicone lemma supplies the simp rule. -/
-lemma dagger_π (i : ι) : (biproduct.π f i)† = biproduct.ι f i := by
-  simpa only [involutive_dagger] using (congrArg dagger (dagger_ι (f := f) i)).symm
-
-end IsDaggerBiproduct
-
-variable {ι : Type*} {f : ι → C} [HasBiproduct f] [IsDaggerBiproduct f]
-
-/-- Dagger of a row map is the column map of daggers. -/
-@[simp]
-lemma dagger_biproduct_desc {X : C} (x : ∀ i, f i ⟶ X) :
-    (biproduct.desc x)† = biproduct.lift (fun i ↦ (x i)†) :=
-  (biproduct.bicone f).dagger_desc (biproduct.isBilimit f) x
-
-/-- Dagger of a column map is the row map of daggers. -/
-@[simp]
-lemma dagger_biproduct_lift {X : C} (x : ∀ i, X ⟶ f i) :
-    (biproduct.lift x)† = biproduct.desc (fun i ↦ (x i)†) :=
-  (biproduct.bicone f).dagger_lift (biproduct.isBilimit f) x
-
-variable {κ : Type*} {G : κ → C} [HasBiproduct G] [IsDaggerBiproduct G]
-
-/-- The `(i, j)` entry of a morphism of biproducts. Unlike Mathlib's
-`biproduct.components`, this needs neither `HasFiniteBiproducts` nor index types at
-`Type 0`. -/
-noncomputable def entry (x : ⨁ f ⟶ ⨁ G) (i : ι) (j : κ) : f i ⟶ G j :=
-  biproduct.ι f i ≫ x ≫ biproduct.π G j
-
-/-- **Lemma 2.41**, intrinsic (universe-polymorphic) form: transposing a morphism of
-biproducts daggers every entry. -/
-theorem dagger_entry (x : ⨁ f ⟶ ⨁ G) (i : ι) (j : κ) :
-    entry (x†) j i = (entry x i j)† :=
-  (biproduct.bicone f).dagger_entry (biproduct.bicone G) x i j
-
 end Family
-
-section MatrixForm
-
-variable {C : Type u} [Category.{v} C] [DaggerCategory C] [HasZeroMorphisms C]
-
-/-- **Lemma 2.41** in `biproduct.matrix` form: the adjoint of a matrix is its conjugate
-transpose. -/
-theorem dagger_biproduct_matrix {ι κ : Type} [Finite ι] [Finite κ]
-    {F : ι → C} {G : κ → C} [HasFiniteBiproducts C]
-    [IsDaggerBiproduct F] [IsDaggerBiproduct G]
-    (m : ∀ i j, F i ⟶ G j) :
-    (biproduct.matrix m)†
-      = biproduct.matrix (f := G) (g := F) (fun (j : κ) (i : ι) ↦ (m i j)†) :=
-  (biproduct.bicone F).dagger_matrix (biproduct.isBilimit F)
-    (biproduct.bicone G) (biproduct.isBilimit G) m
-
-end MatrixForm
 
 section Binary
 
@@ -387,66 +304,23 @@ instance : d.bicone.IsDagger := d.isDagger
 
 end DaggerBinaryBiproductData
 
-/-- Binary form of Definition 2.39, matching Mathlib's `biprod`. -/
-class IsDaggerBinaryBiproduct (X Y : C) [HasBinaryBiproduct X Y] : Prop where
-  /-- The first injection is the dagger of the first projection. -/
-  dagger_inl : (biprod.inl : X ⟶ X ⊞ Y)† = biprod.fst
-  /-- The second injection is the dagger of the second projection. -/
-  dagger_inr : (biprod.inr : Y ⟶ X ⊞ Y)† = biprod.snd
-
-attribute [simp] IsDaggerBinaryBiproduct.dagger_inl IsDaggerBinaryBiproduct.dagger_inr
-
-/-- The chosen ordinary binary bicone inherits an explicitly assumed dagger condition. -/
-instance chosenBinaryBiconeIsDagger {X Y : C} [HasBinaryBiproduct X Y]
-    [IsDaggerBinaryBiproduct X Y] : (BinaryBiproduct.bicone X Y).IsDagger where
-  dagger_inl := IsDaggerBinaryBiproduct.dagger_inl
-  dagger_inr := IsDaggerBinaryBiproduct.dagger_inr
-
-section
-
-variable {X Y Z : C} [HasBinaryBiproduct X Y] [IsDaggerBinaryBiproduct X Y]
-
-/-- The explicit binary-bicone lemma supplies the simp rule for this equality. -/
-lemma IsDaggerBinaryBiproduct.dagger_fst : (biprod.fst : X ⊞ Y ⟶ X)† = biprod.inl := by
-  simpa only [involutive_dagger] using
-    (congrArg dagger (IsDaggerBinaryBiproduct.dagger_inl (X := X) (Y := Y))).symm
-
-/-- The explicit binary-bicone lemma supplies the simp rule for this equality. -/
-lemma IsDaggerBinaryBiproduct.dagger_snd : (biprod.snd : X ⊞ Y ⟶ Y)† = biprod.inr := by
-  simpa only [involutive_dagger] using
-    (congrArg dagger (IsDaggerBinaryBiproduct.dagger_inr (X := X) (Y := Y))).symm
-
-/-- Dagger of a row matrix is the column matrix of daggers. -/
-@[simp]
-lemma IsDaggerBinaryBiproduct.dagger_desc (f : X ⟶ Z) (g : Y ⟶ Z) :
-    (biprod.desc f g)† = biprod.lift f† g† :=
-  (BinaryBiproduct.bicone X Y).dagger_desc (BinaryBiproduct.isBilimit X Y) f g
-
-/-- Dagger of a column matrix is the row matrix of daggers. -/
-@[simp]
-lemma IsDaggerBinaryBiproduct.dagger_lift (f : Z ⟶ X) (g : Z ⟶ Y) :
-    (biprod.lift f g)† = biprod.desc f† g† :=
-  (BinaryBiproduct.bicone X Y).dagger_lift (BinaryBiproduct.isBilimit X Y) f g
-
-end
-
 end Binary
 
 section Additive
 
 variable {C : Type u} [Category.{v} C] [DaggerCategory C] [Semiadditive C]
 
-/-- **Corollary 2.42**: in a dagger category with dagger biproducts, daggers distribute
-over addition. The superposition rule need not have additive inverses; addition is determined
-by the given binary biproduct, as in equation (2.20). -/
-theorem dagger_add {X Y : C} [HasBinaryBiproduct X X]
-    [IsDaggerBinaryBiproduct X X] (f g : X ⟶ Y) :
-    (f + g)† = f† + g† := by
-  rw [Semiadditive.add_eq_lift_id_desc f g, dagger_comp,
-    IsDaggerBinaryBiproduct.dagger_desc (X := X) (Y := X) (Z := Y),
-    IsDaggerBinaryBiproduct.dagger_lift (X := X) (Y := X) (Z := X)]
-  simp only [dagger_id]
-  exact (Semiadditive.add_eq_lift_desc_id f† g†).symm
+/-- The dagger distributes over addition given a binary dagger biproduct of the domain. -/
+theorem dagger_add {X Y : C} (b : BinaryBicone X X) (hb : b.IsBilimit) [b.IsDagger]
+    (f g : X ⟶ Y) : (f + g)† = f† + g† := by
+  have hd : b.desc hb f g = b.fst ≫ f + b.snd ≫ g := by
+    apply BinaryCofan.IsColimit.hom_ext hb.isColimit <;> simp
+  have hl : b.lift hb f† g† = f† ≫ b.inl + g† ≫ b.inr := by
+    apply BinaryFan.IsLimit.hom_ext hb.isLimit <;>
+      simp [Category.assoc, b.inl_fst, b.inl_snd, b.inr_fst, b.inr_snd]
+  have hsum : f + g = b.lift hb (𝟙 X) (𝟙 X) ≫ b.desc hb f g := by simp [hd]
+  rw [hsum, dagger_comp, b.dagger_desc, b.dagger_lift, dagger_id, hl]
+  simp [Category.assoc]
 
 end Additive
 

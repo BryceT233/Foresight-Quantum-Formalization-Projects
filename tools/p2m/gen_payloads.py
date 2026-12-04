@@ -21,9 +21,10 @@ try:
 except Exception:
     pass
 
-SRC_ROOT = r"D:\p2m-v4331"
-GRAPH = r"D:\project\CQM1\decl_graph.jsonl"
-SKETCH_DIR = r"D:\project\CQM1\tools\p2m\sketch"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC_ROOT = os.environ.get("FQFP_P2M_SOURCE", os.path.join(HERE, "source"))
+GRAPH = os.path.join(HERE, "decl_graph.jsonl")
+SKETCH_DIR = os.path.join(HERE, "sketch")
 SHA = "d6bfac12d15bc59fcc5f90206ac3312da602eb3d"
 REPO = "https://github.com/BryceT233/Foresight-Quantum-Formalization-Projects"
 # already-published platform nodes: theorem user-name -> platform id

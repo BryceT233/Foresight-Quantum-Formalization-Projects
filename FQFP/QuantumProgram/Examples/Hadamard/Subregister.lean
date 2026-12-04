@@ -87,13 +87,13 @@ theorem siteOp_hadamardFactors (i : Fin n) :
 variable [NeZero n] (c : CounterLens Store)
 
 /-- Apply one Hadamard to the selected site indexed by the current counter. -/
-def hadamardBodyOn : Command Store (Fin (m + 1)) (tensorPower Qubit m) :=
+def hadamardBodyOn : Command Store (Fin (m + 1)) (tensorCopies Qubit (m + 1)) :=
   let site := fun σ => r (Fin.ofNat n (c.get σ))
   .checkedGlobalUnitary (fun σ (_ : Fin 1) => site σ)
     (fun σ _ => .liftGate (siteOp Qubit m (site σ)) Qubit.H)
 
 /-- Traverse the selected register in its given order, starting at counter zero. -/
-def hadamardLoopOn : Command Store (Fin (m + 1)) (tensorPower Qubit m) :=
+def hadamardLoopOn : Command Store (Fin (m + 1)) (tensorCopies Qubit (m + 1)) :=
   .counted c (fun _ => n) (hadamardBodyOn r c)
 
 /-- The source derivation preserves a classical condition stable under counter writes and

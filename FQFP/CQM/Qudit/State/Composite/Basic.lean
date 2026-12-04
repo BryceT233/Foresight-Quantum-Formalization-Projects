@@ -17,6 +17,7 @@ module
 
 public import FQFP.Analysis.InnerProductSpace.PartialTrace
 public import FQFP.CQM.Qudit.State.Density
+public import FQFP.CQM.Qudit.State.OperatorNorm
 public import FQFP.CQM.Qudit.Monoidal
 public import Mathlib.RingTheory.TensorProduct.Maps
 
@@ -119,6 +120,10 @@ lemma adjoint_tensor (A : Operator H) (B : Operator K) :
 def tensorOneHom (H K : Qudit) : Operator H →⋆ₐ[ℂ] Operator (H ⊗ K) where
   toAlgHom := Module.End.rTensorAlgHom ℂ H.state K.state
   map_star' A := (LinearMap.adjoint_rTensor (G := K.state) A).symm
+
+/-- Extending an operator by the identity on a reference system does not increase its norm. -/
+lemma norm_tensorOneHom_le (R : Qudit) (A : Operator H) : ‖tensorOneHom H R A‖ ≤ ‖A‖ :=
+  ContinuousLinearMap.norm_rTensor_le (G := R.state) (LinearMap.toContinuousLinearMap A)
 
 /-- Tensor a qudit operator with the identity on the left, preserving products and adjoints. -/
 def oneTensorHom (H K : Qudit) : Operator K →⋆ₐ[ℂ] Operator (H ⊗ K) where
@@ -270,6 +275,19 @@ lemma op_partialTraceRight (ρ : Density (H ⊗ K)) :
 @[simp]
 lemma op_partialTraceLeft (ρ : Density (H ⊗ K)) :
     ρ.partialTraceLeft.op = Operator.partialTraceLeft ρ.op := rfl
+
+/-- Swapping the tensor factors before tracing out the right factor retains the original right. -/
+lemma partialTraceRight_map_braiding (ρ : Density (H ⊗ K)) :
+    (ρ.map (β_ H K).hom).partialTraceRight = ρ.partialTraceLeft := by
+  apply Density.ext
+  rw [op_partialTraceRight, op_map, op_partialTraceLeft]
+  change Operator.partialTraceRight _ =
+    Operator.partialTraceRight ((TensorProduct.comm ℂ H.state K.state).conj ρ.op)
+  congr 1
+  change (TensorProduct.commIsometry ℂ H.state K.state).toLinearMap ∘ₗ ρ.op ∘ₗ
+    (TensorProduct.commIsometry ℂ H.state K.state).toLinearMap.adjoint = _
+  rw [LinearIsometryEquiv.adjoint_toLinearMap_eq_symm]
+  rfl
 
 /-- Discarding the right factor of a product state recovers the left state. -/
 @[simp]

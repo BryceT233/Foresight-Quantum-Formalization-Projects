@@ -73,15 +73,8 @@ def AbsolutelyContinuous (ρ σ : Density H) : Prop := LinearMap.ker σ.op ≤ L
 /-- For density operators, absolute continuity is exactly inclusion of supports. -/
 lemma absolutelyContinuous_iff_support_le (ρ σ : Density H) :
     ρ.AbsolutelyContinuous σ ↔ ρ.support ≤ σ.support := by
-  have hρ : (LinearMap.ker ρ.op)ᗮ = ρ.support := by
-    rw [LinearMap.orthogonal_ker, ρ.positive.adjoint_eq]
-    rfl
-  have hσ : (LinearMap.ker σ.op)ᗮ = σ.support := by
-    rw [LinearMap.orthogonal_ker, σ.positive.adjoint_eq]
-    rfl
-  rw [AbsolutelyContinuous, ← hρ, ← hσ]
-  exact ⟨Submodule.orthogonal_le, fun h => by
-    simpa using Submodule.orthogonal_le h⟩
+  refine ⟨fun h => ?_, LinearMap.ker_le_ker_of_range ρ.positive.isSymmetric σ.positive.isSymmetric⟩
+  simpa only [LinearMap.orthogonal_ker, adjoint_op, support] using Submodule.orthogonal_le h
 
 /-- Every state is absolutely continuous with respect to itself. -/
 @[refl]
@@ -91,6 +84,11 @@ lemma AbsolutelyContinuous.refl (ρ : Density H) : ρ.AbsolutelyContinuous ρ :=
 lemma AbsolutelyContinuous.trans {ρ σ τ : Density H}
     (hρσ : ρ.AbsolutelyContinuous σ) (hστ : σ.AbsolutelyContinuous τ) :
     ρ.AbsolutelyContinuous τ := le_trans hστ hρσ
+
+/-- Each positive-weight component is supported on the mixture. -/
+lemma _root_.Qudit.Ensemble.absolutelyContinuous_mix {ι : Type*} [Fintype ι] (e : Ensemble H ι)
+    (i : ι) (hi : e.weight i ≠ 0) : (e.state i).AbsolutelyContinuous e.mix :=
+  ((e.state i).absolutelyContinuous_iff_support_le e.mix).mpr (e.range_state_le_range_mix i hi)
 
 /-- A zero reference eigenvalue cannot overlap a positive source eigenvalue. -/
 lemma AbsolutelyContinuous.eigenvalue_mul_overlap_eq_zero {ρ σ : Density H}
@@ -141,14 +139,18 @@ lemma absolutelyContinuous_iff_of_eigenbasis {ι : Type*} [Fintype ι]
   have hb (i) : b i ≠ 0 := b.toBasis.ne_zero i
   simp only [hρ, smul_eq_zero, hb, or_false, Complex.ofReal_eq_zero]
 
+/-- The operator of the maximally mixed state has trivial kernel. -/
+lemma ker_op_maximallyMixed (H : Qudit) (hn : Module.finrank ℂ H.state ≠ 0) :
+    LinearMap.ker (maximallyMixed H hn).op = ⊥ := by
+  rw [op_maximallyMixed, LinearMap.ker_smul _ _ (inv_ne_zero (Nat.cast_ne_zero.mpr hn))]
+  exact LinearMap.ker_id
+
 /-- Every state is absolutely continuous with respect to the maximally mixed state. -/
 lemma absolutelyContinuous_maximallyMixed (ρ : Density H)
     (hn : Module.finrank ℂ H.state ≠ 0) : ρ.AbsolutelyContinuous (maximallyMixed H hn) := by
-  intro v hv
-  change (maximallyMixed H hn).op v = 0 at hv
-  simp only [op_maximallyMixed, LinearMap.smul_apply, one_apply_eq_self, smul_eq_zero,
-    inv_eq_zero, Nat.cast_eq_zero, hn, false_or] at hv
-  simp [hv]
+  change LinearMap.ker (maximallyMixed H hn).op ≤ LinearMap.ker ρ.op
+  rw [ker_op_maximallyMixed]
+  exact bot_le
 
 /-- A state supported on a pure state must equal that pure state. -/
 lemma absolutelyContinuous_pure_iff (ρ : Density H) (ψ : UnitState H) :
@@ -177,26 +179,23 @@ lemma absolutelyContinuous_map_iff {K : Qudit} (ρ σ : Density H)
     change U.hom (ρ.op (U.hom.adjoint v)) = 0
     rw [show ρ.op (U.hom.adjoint v) = 0 from h he, map_zero]
 
-/-- Every component of positive weight is supported on its binary mixture. -/
+/-- The first component is supported on a binary mixture whenever its weight is positive. -/
 lemma absolutelyContinuous_mix_left (ρ σ : Density H) (p : ℝ)
     (hp : 0 < p) (hp₁ : p ≤ 1) : ρ.AbsolutelyContinuous (mix p hp.le hp₁ ρ σ) := by
-  intro v hv
-  change (mix p hp.le hp₁ ρ σ).op v = 0 at hv
-  have he := congrArg (fun x => (inner ℂ v x).re) hv
-  simp only [op_mix, LinearMap.add_apply, LinearMap.smul_apply, inner_add_right,
-    inner_smul_right, Complex.add_re, Complex.mul_re, Complex.ofReal_re,
-    Complex.ofReal_im, zero_mul, sub_zero, inner_zero_right, Complex.zero_re] at he
-  apply (ρ.op.apply_eq_zero_iff_re_inner_eq_zero ρ.positive v).mpr
-  have hρ := ρ.positive.re_inner_nonneg_right v
-  have hσ := σ.positive.re_inner_nonneg_right v
-  change 0 ≤ (inner ℂ v (ρ.op v)).re at hρ
-  change 0 ≤ (inner ℂ v (σ.op v)).re at hσ
-  nlinarith [mul_nonneg (sub_nonneg.mpr hp₁) hσ]
+  let e : Ensemble H Bool := Ensemble.ofWeights (fun b => cond b p (1 - p))
+    (fun b => Bool.rec (sub_nonneg.mpr hp₁) hp.le b)
+    (by
+      rw [Fintype.sum_bool]
+      exact add_sub_cancel p 1)
+    (fun b => cond b ρ σ)
+  have hmix : e.mix = mix p hp.le hp₁ ρ σ :=
+    Density.ext (Fintype.sum_bool fun b => (e.weight b : ℂ) • (e.state b).op)
+  exact hmix ▸ e.absolutelyContinuous_mix true hp.ne'
 
 /-- The second component is supported on a binary mixture whenever its weight is positive. -/
 lemma absolutelyContinuous_mix_right (ρ σ : Density H) (p : ℝ)
     (hp₀ : 0 ≤ p) (hp : p < 1) : σ.AbsolutelyContinuous (mix p hp₀ hp.le ρ σ) := by
   rw [mix_comm]
-  exact σ.absolutelyContinuous_mix_left ρ (1 - p) (sub_pos.mpr hp) (by linarith)
+  exact σ.absolutelyContinuous_mix_left ρ (1 - p) (sub_pos.mpr hp) (sub_le_self _ hp₀)
 
 end Qudit.Density

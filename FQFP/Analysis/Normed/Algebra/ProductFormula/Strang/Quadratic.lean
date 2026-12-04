@@ -26,7 +26,6 @@ open NormedSpace Matrix
 open scoped Matrix.Norms.Operator
 
 variable {A : Type*} [Ring A] [Algebra ℚ A]
-attribute [local instance 100] LieRing.ofAssociativeRing
 
 /-- Place a generator on both first superdiagonals. -/
 def firstSuperdiagonal : A →ₗ[ℚ] Matrix (Fin 3) (Fin 3) A where

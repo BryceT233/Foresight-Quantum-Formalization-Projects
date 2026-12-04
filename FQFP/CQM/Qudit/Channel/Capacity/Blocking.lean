@@ -22,14 +22,6 @@ namespace Qudit.QuantumChannel
 
 variable {H K L M S T : Qudit}
 
-/-- Independent uses of an identity channel give the identity on the entire register. -/
-lemma tensorPower_id (H : Qudit) (n : ℕ) : (id H).tensorPower n = id (Qudit.tensorPower H n) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    change ((id H).tensor ((id H).tensorPower n)) = _
-    exact (congrArg ((id H).tensor ·) ih).trans (tensor_id_id H _)
-
 /-- Reassociating three parallel channels is an exact simulation. -/
 lemma emulates_tensor_assoc (Φ : QuantumChannel H K) (Ψ : QuantumChannel L M)
     (Γ : QuantumChannel S T) :
@@ -75,47 +67,18 @@ theorem AchievesRate.of_tensorCopies {Φ : QuantumChannel H K} {R : ℝ} {n : �
   refine ⟨n * m, d, Ψ, Nat.mul_pos hn hm, (Φ.tensorCopies_emulates_blocks n m).trans he, ?_, hδ⟩
   rwa [Nat.cast_mul, ← mul_assoc, div_mul_cancel₀ _ (by positivity)]
 
-/-- A flat register simulates two consecutive blocks, with their original tensor bracketing. -/
-lemma tensorPower_emulates_tensor (Φ : QuantumChannel H K) (a b : ℕ) :
-    (Φ.tensorPower (a + b + 1)).Emulates ((Φ.tensorPower a).tensor (Φ.tensorPower b)) := by
-  induction a with
+/-- Capacity of a parallel block is at most the single-use capacity times its site count. -/
+theorem quantumCapacity_tensorCopies_le (Φ : QuantumChannel H K) (n : ℕ) :
+    (Φ.tensorCopies n).quantumCapacity ≤ Φ.quantumCapacity * n := by
+  cases n with
   | zero =>
-    rw [Nat.zero_add]
-    exact Emulates.refl _
-  | succ a ih =>
-    rw [Nat.succ_add]
-    exact ((Emulates.refl Φ).tensor ih).trans (emulates_tensor_assoc Φ _ _)
-
-/-- Each use of a block channel costs exactly its number of physical sites. -/
-lemma tensorPower_emulates_blocks (Φ : QuantumChannel H K) (n m : ℕ) :
-    ∃ j, j + 1 = (n + 1) * (m + 1) ∧
-      (Φ.tensorPower j).Emulates ((Φ.tensorPower n).tensorPower m) := by
-  induction m with
-  | zero => exact ⟨n, by simp, Emulates.refl _⟩
-  | succ m ih =>
-    obtain ⟨j, hj, he⟩ := ih
-    refine ⟨n + j + 1, ?_, (Φ.tensorPower_emulates_tensor n j).trans ((Emulates.refl _).tensor he)⟩
-    rw [Nat.mul_succ, ← hj]
-    lia
-
-/-- A rate achievable per block gives its quotient by the block length per physical use. -/
-theorem AchievesRate.of_tensorPower {Φ : QuantumChannel H K} {R : ℝ} {n : ℕ}
-    (h : (Φ.tensorPower n).AchievesRate R) : Φ.AchievesRate (R / (n + 1)) := by
-  rw [achievesRate_iff_tensorPower] at h ⊢
-  intro ε hε
-  obtain ⟨m, d, Ψ, he, hR, hδ⟩ := h ε hε
-  obtain ⟨j, hj, hj'⟩ := Φ.tensorPower_emulates_blocks n m
-  refine ⟨j, d, Ψ, hj'.trans he, ?_, hδ⟩
-  have hlen : (j : ℝ) + 1 = (n + 1 : ℝ) * (m + 1 : ℝ) := by exact_mod_cast hj
-  rwa [hlen, ← mul_assoc, div_mul_cancel₀ _ (by positivity)]
-
-/-- A block of parallel uses has at most the sum of the individual operational capacities. -/
-theorem quantumCapacity_tensorPower_le (Φ : QuantumChannel H K) (n : ℕ) :
-    (Φ.tensorPower n).quantumCapacity ≤ Φ.quantumCapacity * (n + 1) := by
-  apply (Φ.tensorPower n).isLUB_insert_zero_achievesRate.2
-  rintro R (rfl | h)
-  · exact mul_nonneg (Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)) (by positivity)
-  · apply (div_le_iff₀ (by positivity : 0 < (n + 1 : ℝ))).mp
-    exact le_csSup Φ.bddAbove_achievesRate (AchievesRate.of_tensorPower h)
+    change (id (𝟙_ Qudit)).quantumCapacity ≤ _
+    simp [quantumCapacity_id, state_tensorUnit]
+  | succ n =>
+    apply (Φ.tensorCopies (n + 1)).isLUB_insert_zero_achievesRate.2
+    rintro R (rfl | h)
+    · exact mul_nonneg (Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)) (by positivity)
+    · apply (div_le_iff₀ (by positivity : 0 < ((n + 1 : ℕ) : ℝ))).mp
+      exact le_csSup Φ.bddAbove_achievesRate (AchievesRate.of_tensorCopies (Nat.succ_pos _) h)
 
 end Qudit.QuantumChannel

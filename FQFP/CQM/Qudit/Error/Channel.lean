@@ -6,6 +6,8 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.Basic
+public import FQFP.CQM.Qudit.Error.DiamondNorm
+public import FQFP.CQM.Qudit.Error.FidelityTensor
 public import FQFP.CQM.Qudit.Error.TraceDistance
 
 /-!
@@ -32,6 +34,15 @@ open scoped BigOperators
 namespace Qudit
 
 noncomputable section
+
+/-- The diamond norm controls the unamplified output trace norm on density operators. -/
+lemma Superoperator.traceNorm_apply_density_le_diamondNorm {H J : Qudit}
+    (Φ : Superoperator H J) (ρ : Density H) : LinearMap.traceNorm (Φ ρ.op) ≤ Φ.diamondNorm := by
+  have hb : LinearMap.traceNorm (Operator.tensor ρ.op ρ.op) ≤ 1 := by
+    simp [Operator.traceNorm_tensor, ρ.traceNorm_op]
+  simpa only [Superoperator.amplify, Superoperator.tensor_apply, LinearMap.id_apply,
+    Operator.traceNorm_tensor, ρ.traceNorm_op, mul_one] using
+    Φ.traceNorm_amplify_le_diamondNorm _ hb
 
 namespace QuantumChannel
 

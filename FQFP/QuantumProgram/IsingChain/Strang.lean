@@ -27,7 +27,7 @@ variable {e : ℕ}
 
 private theorem evolution_half_mul (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (s : ℝ) :
     L.evolution h J (s / 2) * L.evolution h J (s / 2) = L.evolution h J s := by
-  let : NormedAlgebra ℚ (Operator (tensorPower Qubit e)) := .restrictScalars ℚ ℂ _
+  let : NormedAlgebra ℚ (Operator (tensorCopies Qubit (e + 1))) := .restrictScalars ℚ ℂ _
   unfold Layer.evolution
   rw [← exp_add_of_commute (Commute.refl _), ← add_smul]
   congr 2
@@ -36,7 +36,7 @@ private theorem evolution_half_mul (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fi
 
 /-- A symmetric step with the named layer in the two outer half steps. -/
 def strangStep (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (s : ℝ) :
-    Operator (tensorPower Qubit e) :=
+    Operator (tensorCopies Qubit (e + 1)) :=
   L.evolution h J (s / 2) * L.other.evolution h J s * L.evolution h J (s / 2)
 
 /-- Fused Strang syntax with a single repeated block, independent of the chain width.

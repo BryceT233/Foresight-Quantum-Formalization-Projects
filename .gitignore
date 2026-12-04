@@ -7,15 +7,3 @@ __pycache__/
 
 # Local audit notes, sources, and evidence are not part of the repository.
 /artifacts/
-
-# Local Lean probes; maintained regression files are explicitly included.
-/FQFPTest/*
-!/FQFPTest/SemanticInterfaces.lean
-!/FQFPTest/StructuredStrang.lean
-!/FQFPTest/StoppingPower.lean
-!/FQFPTest/PolygonSweep.lean
-!/FQFPTest/PolygonCancellation.lean
-!/FQFPTest/PolygonError.lean
-!/FQFPTest/PolygonSimulation.lean
-!/FQFPTest/LocalPolygon.lean
-!/FQFPTest/SweepComparison.lean

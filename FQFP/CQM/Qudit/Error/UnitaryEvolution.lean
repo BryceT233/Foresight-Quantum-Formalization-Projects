@@ -5,7 +5,9 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.Analysis.Normed.Algebra.Exponential
 public import FQFP.CQM.Qudit.Error.TraceDistance
+public import Mathlib.Analysis.CStarAlgebra.Exponential
 
 /-!
 # Unitary evolution in the Hilbert operator algebra
@@ -31,6 +33,38 @@ namespace Qudit
 noncomputable section
 
 variable {H : Qudit}
+
+/-- Multiply a self-adjoint Hamiltonian by `-i` to obtain its Schrödinger generator. -/
+def hamiltonianGenerator (h : selfAdjoint (Operator H)) : Operator H :=
+  (-Complex.I) • h.val
+
+/-- The Schrödinger generator of a self-adjoint Hamiltonian is skew-adjoint. -/
+lemma star_hamiltonianGenerator (h : selfAdjoint (Operator H)) :
+    star (hamiltonianGenerator h) = -hamiltonianGenerator h := by
+  simp [hamiltonianGenerator, StarModule.star_smul, h.prop.star_eq]
+
+/-- Passing to the Schrödinger generator preserves the operator norm. -/
+@[simp] lemma norm_hamiltonianGenerator (h : selfAdjoint (Operator H)) :
+    ‖hamiltonianGenerator h‖ = ‖h.val‖ := by
+  simp [hamiltonianGenerator, norm_smul]
+
+/-- Unitary evolution under a single self-adjoint Hamiltonian for real time `τ`. -/
+def hamiltonianRotation (K : selfAdjoint (Operator H)) (τ : ℝ) : unitary (Operator H) :=
+  selfAdjoint.expUnitary ((-τ) • K)
+
+/-- The sampled rotation uses the same Schrödinger generator as exact evolution. -/
+lemma hamiltonianRotation_val (K : selfAdjoint (Operator H)) (τ : ℝ) :
+    (hamiltonianRotation K τ).val = NormedSpace.exp (τ • hamiltonianGenerator K) := by
+  simp [hamiltonianRotation, selfAdjoint.expUnitary, hamiltonianGenerator, smul_comm Complex.I]
+
+/-- A full Hamiltonian rotation is a power of its rotation over equal time slices. -/
+lemma hamiltonianRotation_eq_pow_of_div (K : selfAdjoint (Operator H)) (t : ℝ)
+    {n : ℕ} (hn : 0 < n) :
+    hamiltonianRotation K t = hamiltonianRotation K (t / n) ^ n := by
+  let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
+  apply Subtype.ext
+  rw [SubmonoidClass.coe_pow, hamiltonianRotation_val, hamiltonianRotation_val]
+  exact TrotterError.exp_smul_eq_pow_of_div _ t hn
 
 /-- A unitary element of the Hilbert operator algebra as a qudit endomorphism. -/
 def unitaryHom (U : unitary (Operator H)) : H ⟶ H := ofHom U.val

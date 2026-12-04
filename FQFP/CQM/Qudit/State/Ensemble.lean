@@ -17,6 +17,7 @@ module
 
 public import FQFP.CQM.Qudit.State.Composite.Basic
 public import Mathlib.Geometry.Convex.ConvexSpace.Defs
+import FQFP.CQM.Qudit.State.Spectral.OperatorSqrt
 
 /-!
 # Finite ensembles of density states
@@ -84,6 +85,25 @@ def mix (e : Ensemble H ι) : Density H :=
 @[simp]
 lemma op_mix (e : Ensemble H ι) : e.mix.op = ∑ i, (e.weight i : ℂ) • (e.state i).op := rfl
 
+/-- A nonzero-weight component's operator range is contained in the mixture's range. -/
+lemma range_state_le_range_mix (e : Ensemble H ι) (i : ι) (hi : e.weight i ≠ 0) :
+    LinearMap.range (e.state i).op ≤ LinearMap.range e.mix.op := by
+  have hker : LinearMap.ker e.mix.op ≤ LinearMap.ker (e.state i).op := by
+    intro x hx
+    change e.mix.op x = 0 at hx
+    have hz := congrArg (fun y => (inner ℂ x y).re) hx
+    simp only [op_mix, LinearMap.sum_apply, LinearMap.smul_apply, inner_sum, inner_smul_right,
+      Complex.re_sum, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero,
+      inner_zero_right, Complex.zero_re] at hz
+    have hnonneg (j : ι) : 0 ≤ e.weight j * (inner ℂ x ((e.state j).op x)).re :=
+      mul_nonneg (e.weight_nonneg j) ((e.state j).positive.re_inner_nonneg_right x)
+    have hzero := (Finset.sum_eq_zero_iff_of_nonneg (fun j _ => hnonneg j)).mp hz i
+      (Finset.mem_univ i)
+    exact ((e.state i).op.apply_eq_zero_iff_re_inner_eq_zero (e.state i).positive x).mpr
+      ((mul_eq_zero.mp hzero).resolve_left hi)
+  simpa only [LinearMap.orthogonal_ker, Density.adjoint_op] using
+    Submodule.orthogonal_le hker
+
 /-- An ensemble of unit vectors defines an ensemble of pure density states. -/
 def ofPure (w : Convexity.StdSimplex ℝ ι) (v : ι → UnitState H) : Ensemble H ι :=
   ⟨w, fun i => Density.pure (v i)⟩
@@ -117,12 +137,25 @@ lemma expectation_mix (e : Ensemble H ι) (A : Operator H) :
     e.mix.expectation A = ∑ i, e.weight i * (e.state i).expectation A :=
   Density.expectation_mixture _ _ _ _ _
 
+/-- A mixture equals a state shared by all its nonzero-weight components. -/
+lemma mix_eq_of_state_eq (e : Ensemble H ι) (ρ : Density H)
+    (h : ∀ i, e.weight i ≠ 0 → e.state i = ρ) : e.mix = ρ := by
+  apply Density.ext
+  rw [op_mix]
+  calc
+    _ = ∑ i, (e.weight i : ℂ) • ρ.op := by
+      apply Finset.sum_congr rfl
+      intro i _
+      by_cases hi : e.weight i = 0
+      · simp only [hi, Complex.ofReal_zero, zero_smul]
+      · rw [h i hi]
+    _ = _ := by
+      rw [← Finset.sum_smul, ← Complex.ofReal_sum, e.sum_weight, Complex.ofReal_one, one_smul]
+
 /-- Mixing a constant family returns that state, including when some weights vanish. -/
 lemma mix_const (w : Convexity.StdSimplex ℝ ι) (ρ : Density H) :
-    (Ensemble.mk w (fun _ => ρ)).mix = ρ := by
-  apply Density.ext
-  simp only [op_mix, weight, ← Finset.sum_smul, ← Complex.ofReal_sum, w.total_of_fintype,
-    Complex.ofReal_one, one_smul]
+    (Ensemble.mk w (fun _ => ρ)).mix = ρ :=
+  (Ensemble.mk w (fun _ => ρ)).mix_eq_of_state_eq ρ (fun _ _ => rfl)
 
 /-- Independent preparation of two ensembles, retaining both classical labels. -/
 def tensor {K : Qudit} (e : Ensemble H ι) (f : Ensemble K κ) : Ensemble (H ⊗ K) (ι × κ) :=

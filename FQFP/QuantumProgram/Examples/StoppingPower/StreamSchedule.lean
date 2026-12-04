@@ -41,14 +41,10 @@ The source auto wrapper always chooses 164/146/128. We choose the cheapest avail
 certified variant independently for each axis, respecting the source's borrowed-sum
 lifetime: forward axes 0,1,2; inverse axes 2,1,0. A repeat remains one syntax node.
 
-This file implements and proves the *call schedule* optimization. The prices below are
-source T-count bounds, not definitions of native T-gate counts. `denote_schedule_eq`
-requires a backend certificate identifying each call with its tier-independent meaning.
-In particular this hypothesis must be established on the appropriate clean subspaces;
-upstream variants are NOT interchangeable on arbitrary dirty sum/work registers.
-No FQFP instance of that native measurement backend is supplied here. Consequently the
-8 T improvement and protocol projection are certified budget improvements, not yet a
-closed end-to-end FQFP native-circuit optimization claim.
+The call prices are source T-count bounds. For semantic replacement, a backend supplies the
+sets of admissible states before and after each axis and proves equality on those inputs.
+The body preserves the fully computed workspace and the inverse calls restore the input
+invariant, including across repetitions. The numeric savings below concern the source budget.
 -/
 
 @[expose] public section
@@ -158,24 +154,45 @@ theorem schedule_cost (tiers : Fin 3 → Variant) (body : StructuredCircuit Call
 theorem repeated_schedule_size (tiers : Fin 3 → Variant) (repetitions : ℕ) :
     (StructuredCircuit.repeat repetitions (schedule tiers .skip)).nodeCount = 14 := by rfl
 
-/-- Call-level semantic preservation with an explicit certified-backend premise.
-For clean-ancilla kernels the backend must model and prove the required subspace boundaries. -/
-theorem denote_schedule_eq {M : Type*} [Monoid M] (eval : Call → M)
-    (meaning : Fin 3 → Bool → M)
-    (hbackend : ∀ a inv v, eval ⟨a, inv, v⟩ = meaning a inv)
-    (tiers₁ tiers₂ : Fin 3 → Variant) (body : StructuredCircuit Call) :
-    (schedule tiers₁ body).denote eval = (schedule tiers₂ body).denote eval := by
-  simp only [schedule, StructuredCircuit.denote, hbackend]
+/-- Two implementations agree on admissible inputs and produce admissible outputs. -/
+structure AgreesOn {X : Type*} (f g : Function.End X) (s t : Set X) : Prop where
+  /-- The output states agree for every input in the promised set. -/
+  eqOn : s.EqOn f g
+  /-- The output satisfies the promise of the next operation. -/
+  mapsTo : s.MapsTo f t
 
-/-- The same certified call-level equality holds for arbitrary structured repetitions. -/
-theorem denote_repeat_eq {M : Type*} [Monoid M] (eval : Call → M)
-    (meaning : Fin 3 → Bool → M)
-    (hbackend : ∀ a inv v, eval ⟨a, inv, v⟩ = meaning a inv)
-    (tiers₁ tiers₂ : Fin 3 → Variant) (body : StructuredCircuit Call) (repetitions : ℕ) :
-    (StructuredCircuit.repeat repetitions (schedule tiers₁ body)).denote eval =
-      (StructuredCircuit.repeat repetitions (schedule tiers₂ body)).denote eval := by
-  simp only [StructuredCircuit.denote,
-    denote_schedule_eq eval meaning hbackend tiers₁ tiers₂ body]
+private theorem AgreesOn.comp {X : Type*} {f f' g g' : Function.End X} {s t u : Set X}
+    (hg : AgreesOn g g' t u) (hf : AgreesOn f f' s t) : AgreesOn (g * f) (g' * f') s u where
+  eqOn _ hx := (hg.eqOn (hf.mapsTo hx)).trans (congrArg g' (hf.eqOn hx))
+  mapsTo := hg.mapsTo.comp hf.mapsTo
+
+/-- Each forward call establishes the next workspace promise. The body preserves the third
+computed sum and each inverse call restores the preceding promise. -/
+theorem denote_schedule_eq {X : Type*} (eval : Call → Function.End X)
+    (left right : Fin 3 → Variant) (body : StructuredCircuit Call) (ready : Fin 4 → Set X)
+    (forward : ∀ a : Fin 3, AgreesOn (eval ⟨a, false, left a⟩) (eval ⟨a, false, right a⟩)
+      (ready a.castSucc) (ready a.succ))
+    (inverse : ∀ a : Fin 3, AgreesOn (eval ⟨a, true, left a⟩) (eval ⟨a, true, right a⟩)
+      (ready a.succ) (ready a.castSucc))
+    (preserves : (ready 3).MapsTo (body.denote (M := Function.End X) eval) (ready 3)) :
+    AgreesOn ((schedule left body).denote eval) ((schedule right body).denote eval)
+      (ready 0) (ready 0) := by
+  have middle : AgreesOn (body.denote eval) (body.denote eval) (ready 3) (ready 3) :=
+    ⟨fun _ _ => rfl, preserves⟩
+  exact ((((((inverse 0).comp (inverse 1)).comp (inverse 2)).comp middle).comp
+    (forward 2)).comp (forward 1)).comp (forward 0)
+
+/-- A certified schedule can be repeated because each run restores the initial promise. -/
+theorem denote_repeat_eq {X : Type*} {eval : Call → Function.End X}
+    {left right : Fin 3 → Variant} {body : StructuredCircuit Call} {clean : Set X}
+    (h : AgreesOn ((schedule left body).denote eval) ((schedule right body).denote eval)
+      clean clean) (repetitions : ℕ) :
+    AgreesOn ((StructuredCircuit.repeat repetitions (schedule left body)).denote eval)
+      ((StructuredCircuit.repeat repetitions (schedule right body)).denote eval) clean clean := by
+  change AgreesOn (_ ^ repetitions) (_ ^ repetitions) clean clean
+  induction repetitions with
+  | zero => exact ⟨fun _ _ => rfl, fun _ hx => hx⟩
+  | succ n ih => simpa only [pow_succ] using ih.comp h
 
 /-- Bound nonincrease for every supported workspace budget. -/
 theorem pairBound_nonincrease (work : ℕ) (hw : 136 ≤ work) :

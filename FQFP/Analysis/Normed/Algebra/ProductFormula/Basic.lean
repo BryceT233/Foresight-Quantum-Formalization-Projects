@@ -5,8 +5,10 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.Estimates
-public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Data
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Parameter
+public import FQFP.Analysis.Normed.Algebra.RealScalar
+public import Mathlib.Data.PNat.Basic
 
 /-!
 # Lie–Trotter and Suzuki product formulas
@@ -60,23 +62,6 @@ noncomputable def suzuki2 {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
   match Γ with
   | 0 => 1
   | n + 1 => exp ((t / 2) • K 0) * suzuki2 (fun i : Fin n => K i.succ) t * exp ((t / 2) • K 0)
-
-/-- `u_k = 1 / (4 - 4^{1/(2k-1)})`, the `eq:pf2k` scaling constant (meaningful for `k ≥ 2`; the
-recursion `suzuki (k+2)` below only applies it to an argument `≥ 2`). -/
-noncomputable def suzukiU (k : ℕ) : ℝ :=
-  (1 : ℝ) / (4 - 4 ^ ((1 : ℝ) / (2 * (k : ℝ) - 1)))
-
-/-- The higher-order Suzuki formula `S_{2k}` (`eq:pf2k`): `suzuki 1 = suzuki2`, and for `k ≥ 2`
-`suzuki k K t = suzuki (k-1) K (u_k t)² · suzuki (k-1) K ((1-4u_k) t) · suzuki (k-1) K (u_k t)²`.
-The `suzuki 0` case is a junk identity. -/
-noncomputable def suzuki {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] :
-    ℕ → {Γ : ℕ} → (Fin Γ → 𝔸) → ℝ → 𝔸
-  | 0 => fun _ _ => 1
-  | 1 => suzuki2
-  | k + 2 => fun K t =>
-      suzuki (k + 1) K (suzukiU (k + 2) * t) ^ 2 *
-        suzuki (k + 1) K ((1 - 4 * suzukiU (k + 2)) * t) *
-        suzuki (k + 1) K (suzukiU (k + 2) * t) ^ 2
 
 /-- The Lie-Trotter formula as a `ProductFormulaData`: `Υ = 1`, all coefficients `1`, identity
 permutation (`eq:pf1`). -/
@@ -266,93 +251,86 @@ lemma abs_one_sub_four_mul_suzukiU_le_one (k : ℕ) (hk : 2 ≤ k) : |1 - 4 * su
   · linarith
   · linarith
 
-/-- The number of stages `Υ = 2 · 5^{k-1}` of the `k`-th Suzuki formula (`eq:pf2k`). -/
-def suzukiStages : ℕ → ℕ
-  | 0 => 1
-  | 1 => 2
-  | k + 2 => 5 * suzukiStages (k + 1)
+/-- Number of stages in the order-`2k` Suzuki formula. -/
+def suzukiStages (k : ℕ+) : ℕ := 2 * 5 ^ k.natPred
 
-/-- The five-fold stage sum produced by the `concat` recursion is `suzukiStages (k + 2)`. -/
-lemma suzukiStages_five (k : ℕ) :
-    ((((suzukiStages (k + 1) + suzukiStages (k + 1)) + suzukiStages (k + 1))
-        + suzukiStages (k + 1)) + suzukiStages (k + 1)) = suzukiStages (k + 2) := by
-  rw [show suzukiStages (k + 2) = 5 * suzukiStages (k + 1) from rfl]
+/-- Each recursion step concatenates five copies of the previous stage list. -/
+lemma suzukiStages_five (k : ℕ+) :
+    (((suzukiStages k + suzukiStages k) + suzukiStages k) + suzukiStages k) + suzukiStages k =
+      suzukiStages (k + 1) := by
+  have h : (k + 1).natPred = k.natPred + 1 := by
+    rw [PNat.natPred_add_one]
+    rfl
+  rw [suzukiStages, suzukiStages, h, pow_succ]
   ring
 
-/-- The higher-order Suzuki formula `S_{2k}` as a `ProductFormulaData` (`eq:pf2k`, with
-`Υ = 2 · 5^{k-1}` stages and alternately reversed permutations). -/
-noncomputable def suzukiData : (k : ℕ) → (Γ : ℕ) → ProductFormulaData (suzukiStages k) Γ
-  | 0, Γ => lieTrotterData Γ
-  | 1, Γ => suzuki2Data Γ
-  | k + 2, Γ =>
-      let u := suzukiU (k + 2)
-      let P := suzukiData (k + 1) Γ
-      let A := P.scale u
-      let B := P.scale (1 - 4 * u)
-      ProductFormulaData.castStages (suzukiStages_five k)
-        (ProductFormulaData.concat A
-          (ProductFormulaData.concat A
-            (ProductFormulaData.concat B (ProductFormulaData.concat A A))))
+/-- The five scaled copies of a stage list in the Suzuki recursion. -/
+noncomputable def ProductFormulaData.suzukiStep (k : ℕ+)
+    (P : ProductFormulaData (suzukiStages k) Γ) : ProductFormulaData (suzukiStages (k + 1)) Γ :=
+  let u := suzukiU ((k : ℕ) + 1)
+  let A := P.scale u
+  let B := P.scale (1 - 4 * u)
+  ProductFormulaData.castStages (suzukiStages_five k) (A.concat (A.concat (B.concat (A.concat A))))
+
+/-- Staged data of the order-`2k` Suzuki formula for every positive half-order. -/
+noncomputable def suzukiData (k : ℕ+) (Γ : ℕ) : ProductFormulaData (suzukiStages k) Γ :=
+  PNat.recOn (p := fun j => ProductFormulaData (suzukiStages j) Γ) k (suzuki2Data Γ)
+    ProductFormulaData.suzukiStep
+
+/-- Raising the half-order composes five copies of the previous formula. -/
+theorem suzukiData_add_one (k : ℕ+) (Γ : ℕ) :
+    suzukiData (k + 1) Γ = (suzukiData k Γ).suzukiStep k :=
+  PNat.recOn_succ (p := fun j => ProductFormulaData (suzukiStages j) Γ) k _ _
+
+/-- The order-`2k` Suzuki product evaluated in stage order. -/
+noncomputable def suzuki [NormedSpace ℝ 𝔸] (k : ℕ+) (K : Fin Γ → 𝔸) (t : ℝ) : 𝔸 :=
+  (suzukiData k Γ).eval K t
+
+/-- Evaluation of the staged data is the Suzuki product at every supported order. -/
+theorem suzuki_eq_eval [NormedSpace ℝ 𝔸] (K : Fin Γ → 𝔸) (k : ℕ+) (t : ℝ) :
+    suzuki k K t = (suzukiData k Γ).eval K t := rfl
+
+/-- The base of the recursion is the symmetric second-order formula. -/
+theorem suzuki_one [NormedAlgebra ℝ 𝔸] (K : Fin Γ → 𝔸) (t : ℝ) :
+    suzuki 1 K t = suzuki2 K t := (suzuki2_eq_eval K t).symm
 
 /-- The Suzuki recursion preserves the unit bound on coefficients. -/
-theorem suzukiData_coeffAbsLeOne (k Γ : ℕ) : (suzukiData k Γ).CoeffAbsLeOne := by
-  induction k using Nat.twoStepInduction with
-  | zero => exact lieTrotterData_coeffAbsLeOne Γ
+theorem suzukiData_coeffAbsLeOne (k : ℕ+) (Γ : ℕ) : (suzukiData k Γ).CoeffAbsLeOne := by
+  induction k with
   | one => exact suzuki2Data_coeffAbsLeOne Γ
-  | more k _ ih =>
-    rw [suzukiData]
-    have hA := ih.scale (abs_suzukiU_le_one (k + 2) (by lia))
-    have hB := ih.scale (abs_one_sub_four_mul_suzukiU_le_one (k + 2) (by lia))
-    exact (hA.concat (hA.concat (hB.concat (hA.concat hA)))).castStages _
+  | succ k ih =>
+    rw [suzukiData_add_one]
+    have hk : 2 ≤ (k : ℕ) + 1 := by have := k.pos; lia
+    have hA := ih.scale (abs_suzukiU_le_one _ hk)
+    have hB := ih.scale (abs_one_sub_four_mul_suzukiU_le_one _ hk)
+    exact (hA.concat (hA.concat (hB.concat (hA.concat hA)))).castStages (suzukiStages_five k)
 
-/-- The `(k + 2)`-nd Suzuki data evaluates as the paper's `S_{2k}` recursion
+/-- The successor stage data evaluates by the five-block Suzuki recursion
 (`eq:pf2k`): `S_{2k}(t) = S_{2k-2}(u_k t)² · S_{2k-2}((1-4u_k) t) · S_{2k-2}(u_k t)²`. -/
-lemma suzukiData_succ_eval (k : ℕ) [NormedSpace ℝ 𝔸] (K : Fin Γ → 𝔸) (t : ℝ) :
-    (suzukiData (k + 2) Γ).eval K t =
-      (suzukiData (k + 1) Γ).eval K (suzukiU (k + 2) * t) ^ 2 *
-        (suzukiData (k + 1) Γ).eval K ((1 - 4 * suzukiU (k + 2)) * t) *
-        (suzukiData (k + 1) Γ).eval K (suzukiU (k + 2) * t) ^ 2 := by
-  let u : ℝ := suzukiU (k + 2)
-  let P : ProductFormulaData (suzukiStages (k + 1)) Γ := suzukiData (k + 1) Γ
-  let A : ProductFormulaData (suzukiStages (k + 1)) Γ :=
+lemma suzukiData_succ_eval (k : ℕ+) [NormedSpace ℝ 𝔸] (K : Fin Γ → 𝔸) (t : ℝ) :
+    (suzukiData (k + 1) Γ).eval K t =
+      (suzukiData k Γ).eval K (suzukiU ((k : ℕ) + 1) * t) ^ 2 *
+        (suzukiData k Γ).eval K ((1 - 4 * suzukiU ((k : ℕ) + 1)) * t) *
+        (suzukiData k Γ).eval K (suzukiU ((k : ℕ) + 1) * t) ^ 2 := by
+  let u : ℝ := suzukiU ((k : ℕ) + 1)
+  let P : ProductFormulaData (suzukiStages k) Γ := suzukiData k Γ
+  let A : ProductFormulaData (suzukiStages k) Γ :=
     P.scale u
-  let B : ProductFormulaData (suzukiStages (k + 1)) Γ :=
+  let B : ProductFormulaData (suzukiStages k) Γ :=
     P.scale (1 - 4 * u)
+  rw [suzukiData_add_one]
   change (ProductFormulaData.castStages (suzukiStages_five k)
     (ProductFormulaData.concat A
       (ProductFormulaData.concat A
         (ProductFormulaData.concat B (ProductFormulaData.concat A A))))).eval K t =
-    (suzukiData (k + 1) Γ).eval K (suzukiU (k + 2) * t) ^ 2 *
-      (suzukiData (k + 1) Γ).eval K ((1 - 4 * suzukiU (k + 2)) * t) *
-      (suzukiData (k + 1) Γ).eval K (suzukiU (k + 2) * t) ^ 2
+    (suzukiData k Γ).eval K (suzukiU ((k : ℕ) + 1) * t) ^ 2 *
+      (suzukiData k Γ).eval K ((1 - 4 * suzukiU ((k : ℕ) + 1)) * t) *
+      (suzukiData k Γ).eval K (suzukiU ((k : ℕ) + 1) * t) ^ 2
   rw [ProductFormulaData.castStages_eval]
   rw [ProductFormulaData.concat_eval, ProductFormulaData.concat_eval,
     ProductFormulaData.concat_eval, ProductFormulaData.concat_eval]
   dsimp only [A, B]
   simp only [ProductFormulaData.scale_eval]
   noncomm_ring
-
-/-- `suzuki (k + 1)` is `(suzukiData (k + 1) Γ).eval`, by induction on `k`. -/
-lemma suzuki_succ_eq_eval [NormedAlgebra ℝ 𝔸] (K : Fin Γ → 𝔸) (k : ℕ) (t : ℝ) :
-    suzuki (k + 1) K t = (suzukiData (k + 1) Γ).eval K t := by
-  induction k generalizing t with
-  | zero =>
-      change suzuki2 K t = (suzuki2Data Γ).eval K t
-      exact suzuki2_eq_eval K t
-  | succ k ih =>
-      rw [show suzuki (k + 2) K t =
-          suzuki (k + 1) K (suzukiU (k + 2) * t) ^ 2 *
-            suzuki (k + 1) K ((1 - 4 * suzukiU (k + 2)) * t) *
-            suzuki (k + 1) K (suzukiU (k + 2) * t) ^ 2 from rfl]
-      rw [ih (suzukiU (k + 2) * t), ih ((1 - 4 * suzukiU (k + 2)) * t)]
-      rw [suzukiData_succ_eval]
-
-/-- `suzuki` is `(suzukiData k Γ).eval` (`prelim.tex:136,142`), for the meaningful range `1 ≤ k`
-(the `suzuki 0` case is a junk identity). -/
-theorem suzuki_eq_eval [NormedAlgebra ℝ 𝔸] (K : Fin Γ → 𝔸) (k : ℕ) (hk : 1 ≤ k) (t : ℝ) :
-    suzuki k K t = (suzukiData k Γ).eval K t := by
-  cases k with
-  | zero => lia
-  | succ k => exact suzuki_succ_eq_eval K k t
 
 end TrotterError

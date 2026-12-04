@@ -44,14 +44,16 @@ open Qudit
 
 namespace QuantumProgram
 
-/-- On system inputs selected by `P` with zero workspace, `W` approximates the ideal
+/-- On system inputs in the subspace `S` with zero workspace, `W` approximates the ideal
 Hamiltonian evolution tensored with identity, up to a single global phase. -/
-def ApproximatesTimeEvolution {k m : ℕ} (H : Operator (qubitMemory k)) (t ε : ℝ)
-    (P : Operator (qubitMemory k)) (W : UnitaryProgram (qubitMemory (k + m))) : Prop :=
+def ApproximatesTimeEvolution {k m : ℕ} (H : selfAdjoint (Operator (qubitMemory k)))
+    (t ε : ℝ)
+    (S : Submodule ℂ (qubitMemory k).state)
+    (W : UnitaryProgram (qubitMemory (k + m))) : Prop :=
   let sys : Fin k ↪ Fin (k + m) := Fin.castAddEmb m
   let anc : Fin m ↪ Fin (k + m) := Fin.natAddEmb k
-  let target := orderedLift (fun _ => Qubit) sys (NormedSpace.exp ((-Complex.I * t) • H))
+  let target := orderedLift (fun _ => Qubit) sys (NormedSpace.exp ((-Complex.I * t) • H.val))
   ∃ φ : ℝ, ‖(W.toOperator - Complex.exp (φ * Complex.I) • target) *
-    withZeroWorkspace sys anc P‖ ≤ ε
+    withZeroWorkspace sys anc S.starProjection.toLinearMap‖ ≤ ε
 
 end QuantumProgram

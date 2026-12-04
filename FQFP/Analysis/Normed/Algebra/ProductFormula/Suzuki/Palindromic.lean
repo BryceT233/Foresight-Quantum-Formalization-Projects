@@ -49,12 +49,14 @@ section Definitions
 
 variable {K A : Type*} [Field K] [Ring A] [Algebra K A]
 
+/-- The eleven factors after combining adjacent copies of the first generator. -/
+def fiveStageStrangFactors (p : K) : List (Fin 2 × K) :=
+  [(0, p / 2), (1, p), (0, p), (1, p), (0, (1 - 3 * p) / 2), (1, 1 - 4 * p),
+    (0, (1 - 3 * p) / 2), (1, p), (0, p), (1, p), (0, p / 2)]
+
 /-- The eleven ordered arguments of the five-block Suzuki composition. -/
 def fiveStageStrangArguments (a b : A) (p t : K) : List A :=
-  [(p / 2 * t) • a, (p * t) • b, (p * t) • a, (p * t) • b,
-    ((1 - 3 * p) / 2 * t) • a, ((1 - 4 * p) * t) • b,
-    ((1 - 3 * p) / 2 * t) • a, (p * t) • b, (p * t) • a,
-    (p * t) • b, (p / 2 * t) • a]
+  FQFP.weightedGenerators ![a, b] ((fiveStageStrangFactors p).map fun (i, c) => (i, c * t))
 
 /-- The argument list is unchanged by reversal. -/
 lemma fiveStageStrangArguments_reverse (a b : A) (p t : K) :
@@ -63,13 +65,15 @@ lemma fiveStageStrangArguments_reverse (a b : A) (p t : K) :
 /-- Time reflection negates each exponent argument. -/
 lemma fiveStageStrangArguments_neg (a b : A) (p t : K) :
     fiveStageStrangArguments a b p (-t) = (fiveStageStrangArguments a b p t).map Neg.neg := by
-  simp [fiveStageStrangArguments, mul_neg, neg_smul]
+  simp [fiveStageStrangArguments, fiveStageStrangFactors, FQFP.weightedGenerators,
+    mul_neg, neg_smul]
 
 /-- Each argument is homogeneous of degree one in time. -/
 lemma fiveStageStrangArguments_smul (a b : A) (p t : K) :
     fiveStageStrangArguments a b p t =
       (fiveStageStrangArguments a b p 1).map (fun x ↦ t • x) := by
-  simp [fiveStageStrangArguments, smul_smul, mul_comm]
+  simp [fiveStageStrangArguments, fiveStageStrangFactors, FQFP.weightedGenerators,
+    smul_smul, mul_comm]
 
 variable [TopologicalSpace A] [IsTopologicalRing A]
 
@@ -92,12 +96,14 @@ lemma fiveStageStrangProduct_eq (a b : A) (p t : K) :
       exp (((1 - 3 * p) / 2 * t) • a) * exp (((1 - 4 * p) * t) • b) *
       exp (((1 - 3 * p) / 2 * t) • a) * exp ((p * t) • b) *
       exp ((p * t) • a) * exp ((p * t) • b) * exp ((p / 2 * t) • a) := by
-  simp [fiveStageStrangProduct, fiveStageStrangArguments, mul_assoc]
+  simp [fiveStageStrangProduct, fiveStageStrangArguments,
+    fiveStageStrangFactors, FQFP.weightedGenerators, mul_assoc]
 
 /-- At time zero, the product is one. -/
 @[simp]
 lemma fiveStageStrangProduct_zero (a b : A) (p : K) : fiveStageStrangProduct a b p 0 = 1 := by
-  simp [fiveStageStrangProduct, fiveStageStrangArguments]
+  simp [fiveStageStrangProduct, fiveStageStrangArguments, fiveStageStrangFactors,
+    FQFP.weightedGenerators]
 
 /-- At time zero, the logarithm is zero. -/
 @[simp]
@@ -105,6 +111,23 @@ lemma fiveStageStrangLog_zero (a b : A) (p : K) : fiveStageStrangLog a b p 0 = 0
   simp [fiveStageStrangLog]
 
 end Definitions
+
+section FactorEvaluation
+
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
+
+/-- Substituting two generators into the fused sequence gives the eleven-exponential product. -/
+theorem expListProduct_fiveStageStrangFactors (H : Fin 2 → A) (p t : ℝ) :
+    FQFP.expListProduct (FQFP.weightedGenerators H (fiveStageStrangFactors p)) t =
+      fiveStageStrangProduct (H 0) (H 1) p t := by
+  simp only [FQFP.expListProduct, fiveStageStrangProduct, fiveStageStrangArguments,
+    FQFP.weightedGenerators, List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro ⟨i, c⟩ _
+  fin_cases i <;> simp [Function.comp_def, smul_smul, mul_comm]
+
+end FactorEvaluation
 
 section NormBounds
 
@@ -131,7 +154,8 @@ variable [NormedAlgebra K A]
 /-- The argument norms sum to the source coefficient bound. -/
 lemma sum_norm_fiveStageStrangArguments (a b : A) (p t : K) :
     ((fiveStageStrangArguments a b p t).map norm).sum = fiveStageStrangArgNormBound a b p t := by
-  simp [fiveStageStrangArguments, fiveStageStrangArgNormBound, norm_smul, norm_mul, norm_div]
+  simp [fiveStageStrangArguments, fiveStageStrangFactors, FQFP.weightedGenerators,
+    fiveStageStrangArgNormBound, norm_smul, norm_mul, norm_div]
   ring
 
 variable [CompleteSpace A]

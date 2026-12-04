@@ -5,6 +5,7 @@ Authors: FQFP authors
 -/
 import FQFP.Analysis.Normed.Algebra.ProductFormula.Prefactor
 import FQFP.CQM.Qudit.Channel.Capacity.Blocking
+import FQFP.QuantumProgram.Logic.Source.Rules
 import FQFP.QuantumProgram.Semantics.Cost.Oracle
 import FQFP.QuantumProgram.Semantics.Output.Terminal
 
@@ -77,15 +78,57 @@ example (B : Assertion (Store × ℕ) (tensorCopies S n)) (σ : Store) (i : ℕ)
         (fun τ => B (τ, i + 1)) σ := by
   exact (sameGate r U readout).wp_compile_ofList U [.inl (), .inr r] rfl B σ i
 
+example :
+    let a := sameGate r U readout
+    (a.compile U).AvoidsRegister (fun _ => S) (fun _ => {i | i ∉ a.circuit.support}) :=
+  (sameGate r U readout).compileRegister U |>.avoidsOutsideSupport
+
 end Queries
+
+section StoreAndDefinedness
+
+example {S R : Type*} (σ : S × R) (s : S) :
+    WritableStoreLens.fst.get (WritableStoreLens.fst.put σ s) = s :=
+  WritableStoreLens.fst.get_put σ s
+
+private def outsideClass (H : Qudit) : SourceAssertion Unit H :=
+  ⟨fun _ => False, .total Assertion.zero⟩
+
+private def outsideDomain (H : Qudit) : SourceAssertion Unit H :=
+  ⟨fun _ => True, ⟨fun _ => False, Assertion.zero⟩⟩
+
+example (H : Qudit) :
+    (outsideClass H).toCQAssertion = (outsideDomain H).toCQAssertion ∧
+      ¬ (outsideDomain H).Entails (outsideClass H) := by
+  refine ⟨?_, fun h => h.1 () trivial⟩
+  simp [outsideClass, outsideDomain, SourceAssertion.toCQAssertion, SourceEffect.under,
+    SourceEffect.total]
+
+example (H : Qudit) : validTot (outsideDomain H).toAssn
+    (Command.assign id : Command Unit Unit H) (outsideDomain H).toAssn :=
+  (SourceDerivation.assign true id (outsideDomain H)).sound
+
+end StoreAndDefinedness
+
+section Measurement
+
+open DaggerCategory
+
+example (x : Fin 2 → Effect (Qudit.std 2)) (hc : Effect.Complete x) (hd : Effect.Disjoint x)
+    (a : State (Qudit.std 2)) [IsIsometry a] : ∑ i, probability a (x i) = 1 :=
+  let d := daggerBiproduct (fun _ : Fin 2 => 𝟙_ Qudit)
+  Effect.sum_probability_eq_one_of_complete_disjoint_bicone d.bicone d.isBilimit x hc hd a
+
+end Measurement
 
 section RealScalars
 
 open NormedSpace TrotterError
 
--- The bound must elaborate with just the real algebra and its given star action.
+-- The bound must elaborate with just the real algebra and its given star action,
+-- including when the algebra is trivial.
 example {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A]
-    [StarRing A] [CStarRing A] [Nontrivial A] [StarModule ℝ A] {n : ℕ} (K : Fin n → A)
+    [StarRing A] [CStarRing A] [StarModule ℝ A] {n : ℕ} (K : Fin n → A)
     (h : ∀ i, star (K i) = -(K i)) (t : ℝ) (ht : 0 ≤ t) :
     ‖lieTrotter K t - exp (t • ∑ i, K i)‖ ≤
       t ^ 2 / 2 * ∑ i, ‖⁅upperSum K i, K i⁆‖ :=
@@ -93,7 +136,7 @@ example {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A]
 
 open scoped RealScalar in
 example {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
-    [StarRing A] [CStarRing A] [Nontrivial A] [StarModule ℝ A] {n : ℕ} (K : Fin n → A)
+    [StarRing A] [CStarRing A] [StarModule ℝ A] {n : ℕ} (K : Fin n → A)
     (h : ∀ i, star (K i) = -(K i)) (t : ℝ) (ht : 0 ≤ t) :
     ‖lieTrotter K t - exp (t • ∑ i, K i)‖ ≤
       t ^ 2 / 2 * ∑ i, ‖⁅upperSum K i, K i⁆‖ :=

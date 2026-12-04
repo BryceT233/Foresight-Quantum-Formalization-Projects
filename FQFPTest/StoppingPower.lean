@@ -47,6 +47,25 @@ example : (repeatedMultiplexor 1000000000 5).nodeCount ≤ 46 :=
 -- These are call-schedule and source-budget tests, not native-backend equivalence tests.
 open StreamSchedule
 
+-- The backend can distinguish tiers on dirty inputs and still implement a repeatable schedule.
+private def axisStep (c : Call) : Function.End ℕ := fun x =>
+  if c.inverse then
+    if x = c.axis.val + 1 then c.axis.val else c.variant.work
+  else if x = c.axis.val then x + 1 else c.variant.work
+
+example : axisStep ⟨0, false, .work128⟩ 10 ≠ axisStep ⟨0, false, .work164⟩ 10 := by decide
+
+example (left right : Fin 3 → Variant) (n : ℕ) :
+    AgreesOn ((StructuredCircuit.repeat n (schedule left .skip)).denote axisStep)
+      ((StructuredCircuit.repeat n (schedule right .skip)).denote axisStep) {0} {0} := by
+  apply denote_repeat_eq
+  apply denote_schedule_eq axisStep left right .skip (fun i => {i.val})
+  · intro a
+    constructor <;> rintro x (rfl : x = a.val) <;> simp [axisStep]
+  · intro a
+    constructor <;> rintro x (rfl : x = a.val + 1) <;> simp [axisStep]
+  · exact Set.mapsTo_id _
+
 example : choose 127 = none ∧ choose 128 = some .work128 ∧
     choose 145 = some .work128 ∧ choose 146 = some .work146 ∧
     choose 163 = some .work146 ∧ choose 164 = some .work164 := by decide

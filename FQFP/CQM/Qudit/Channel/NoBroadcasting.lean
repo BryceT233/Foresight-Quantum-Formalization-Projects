@@ -28,20 +28,6 @@ noncomputable section
 
 variable {H K L : Qudit}
 
-/-- An isometry is its own dilation after adjoining the tensor unit as environment. -/
-def isometryDilation (f : H ⟶ K) [IsIsometry f] : (ofIsometry f).Dilation (𝟙_ Qudit) where
-  toHom := f ≫ (ρ_ K).hom†
-  isIsometry := inferInstance
-  channel_eq := by
-    have h : (partialTraceRight K (𝟙_ Qudit)).comp (ofIsometry (f ≫ (ρ_ K).hom†)) =
-        ofIsometry f := by
-      rw [ofIsometry_comp]
-      have e : ((ofIsometry f).asHom ≫ (ρ_ (⟨K⟩ : CausalQudit)).inv) ≫ fst _ _ =
-          (ofIsometry f).asHom := by simp [fst_def]
-      rw [CausalQudit.fst_eq_partialTraceRight] at e
-      exact e
-    exact congrArg toSuperoperator h.symm
-
 /-- If one output carries an isometric image of the input, a jointly available output
 is independent of the input. Positive input dimension ensures that it admits a state. -/
 theorem compatible_ofIsometry_iff (f : H ⟶ K) [IsIsometry f] (Γ : QuantumChannel H L)

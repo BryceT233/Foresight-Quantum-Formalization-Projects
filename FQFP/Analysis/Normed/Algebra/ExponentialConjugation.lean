@@ -198,6 +198,20 @@ theorem expSMulConj_taylor {𝔸 : Type*} [NormedRing 𝔸]
           ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸)
     rw [hTaylor', hpoly, hintegral]
 
+/-- The `p = 2` specialization of the single-layer Taylor expansion:
+`expSMulConj A X τ = X + ⁅A, X⁆ * τ + ∫₀^τ expSMulConj A (adPow A 2 X) (τ-s) * s`. -/
+lemma expSMulConj_taylor_two {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+    (A X : 𝔸) (τ : ℝ) :
+    expSMulConj A X τ = X + ⁅A, X⁆ * (τ : 𝔸) +
+      ∫ s in 0..τ, expSMulConj A (adPow A 2 X) (τ - s) * (s : 𝔸) := by
+  rw [expSMulConj_taylor A X 2 τ (by norm_num)]
+  congr 1
+  · rw [Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_zero]
+    simp [adPow, Nat.factorial, pow_succ, pow_zero]
+  · apply intervalIntegral.integral_congr_uIoo
+    intro s _
+    norm_num
+
 /-- The norm of a single conjugation is bounded by `‖Y‖ * exp (2 * |t| * ‖A‖)`. -/
 theorem norm_expSMulConj_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸]
     [NormOneClass 𝔸] (A Y : 𝔸) (t : ℝ) :

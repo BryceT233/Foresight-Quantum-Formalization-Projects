@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Word.SuzukiSepticData
-public import FQFP.Algebra.Word.SuzukiCertificateProbe
+public import FQFP.Algebra.Word.Enumeration
 
 /-!
 # Exact back-expansion of the binary septic commutator data

@@ -69,21 +69,32 @@ theorem entropyVariance_tensor (ρ : Density H) (σ : Density K) :
 
 /-- Independent copies have extensive entropy. -/
 theorem vonNeumannEntropy_tensorPower (ρ : Density H) (n : ℕ) :
-    (ρ.tensorPower n).vonNeumannEntropy = (n + 1 : ℝ) * ρ.vonNeumannEntropy := by
+    (ρ.tensorCopies (n + 1)).vonNeumannEntropy = (n + 1 : ℝ) * ρ.vonNeumannEntropy := by
   induction n with
-  | zero => change ρ.vonNeumannEntropy = _; norm_num
+  | zero =>
+    change (ρ.tensor Density.tensorUnit).vonNeumannEntropy = _
+    have h : ρ.tensor Density.tensorUnit = ρ.map (ρ_ H).inv := ρ.tensorCopies_one_eq_map
+    rw [h, vonNeumannEntropy_map_unitary]
+    norm_num
   | succ n ih =>
-    change (ρ.tensor (ρ.tensorPower n)).vonNeumannEntropy = _
+    change (ρ.tensor (ρ.tensorCopies (n + 1))).vonNeumannEntropy = _
     rw [vonNeumannEntropy_tensor, ih, Nat.cast_succ]
     ring
 
 /-- The variance of the total surprisal grows linearly in the number of copies. -/
 theorem entropyVariance_tensorPower (ρ : Density H) (n : ℕ) :
-    (ρ.tensorPower n).entropyVariance = (n + 1 : ℝ) * ρ.entropyVariance := by
+    (ρ.tensorCopies (n + 1)).entropyVariance = (n + 1 : ℝ) * ρ.entropyVariance := by
   induction n with
-  | zero => change ρ.entropyVariance = _; norm_num
+  | zero =>
+    change (ρ.tensor Density.tensorUnit).entropyVariance = _
+    have h : ρ.tensor Density.tensorUnit = ρ.map (ρ_ H).inv := ρ.tensorCopies_one_eq_map
+    rw [h]
+    obtain ⟨e, he⟩ := ρ.exists_equiv_eigenvalue_map_unitary (ρ_ H).inv
+    unfold entropyVariance
+    rw [← e.sum_comp]
+    simp [he, vonNeumannEntropy_map_unitary]
   | succ n ih =>
-    change (ρ.tensor (ρ.tensorPower n)).entropyVariance = _
+    change (ρ.tensor (ρ.tensorCopies (n + 1))).entropyVariance = _
     rw [entropyVariance_tensor, ih, Nat.cast_succ]
     ring
 
@@ -118,9 +129,10 @@ theorem one_sub_typical_weight_le (ρ : Density H) {w : ℝ} (hw : 0 < w) :
 /-- On a block of `n + 1` copies the probability outside the typical subspace is at most
 `V / ((n + 1) δ²)`, for any fixed positive per-site width `δ`. -/
 theorem one_sub_typical_weight_tensorPower_le (ρ : Density H) (n : ℕ) {δ : ℝ} (hδ : 0 < δ) :
-    1 - ∑ i ∈ (ρ.tensorPower n).typicalIndices ((n + 1 : ℝ) * δ), (ρ.tensorPower n).eigenvalue i ≤
+    1 - ∑ i ∈ (ρ.tensorCopies (n + 1)).typicalIndices ((n + 1 : ℝ) * δ),
+        (ρ.tensorCopies (n + 1)).eigenvalue i ≤
       ρ.entropyVariance / ((n + 1 : ℝ) * δ ^ 2) := by
-  apply ((ρ.tensorPower n).one_sub_typical_weight_le (mul_pos (by positivity) hδ)).trans_eq
+  apply ((ρ.tensorCopies (n + 1)).one_sub_typical_weight_le (mul_pos (by positivity) hδ)).trans_eq
   rw [entropyVariance_tensorPower]
   field_simp
 
@@ -226,33 +238,13 @@ theorem sum_sq_typical_eigenvalues_le (ρ : Density H) (w : ℝ) :
 
 end Density
 
-/-- A channel on exactly `n` independent input sites gives `n` independent outputs. -/
-theorem QuantumChannel.map_tensorCopies (Φ : QuantumChannel H K) (ρ : Density H) (n : ℕ) :
-    (Φ.tensorCopies n).map (ρ.tensorCopies n) = (Φ.map ρ).tensorCopies n := by
-  induction n with
-  | zero => exact QuantumChannel.map_id _
-  | succ n ih =>
-    change (Φ.tensor (Φ.tensorCopies n)).map (ρ.tensor (ρ.tensorCopies n)) = _
-    rw [QuantumChannel.map_tensor, ih]
-    rfl
-
-/-- Parallel copies of a channel on an independent input produce independent outputs. -/
-theorem QuantumChannel.map_tensorPower (Φ : QuantumChannel H K) (ρ : Density H) (n : ℕ) :
-    (Φ.tensorPower n).map (ρ.tensorPower n) = (Φ.map ρ).tensorPower n := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    change (Φ.tensor (Φ.tensorPower n)).map (ρ.tensor (ρ.tensorPower n)) = _
-    rw [QuantumChannel.map_tensor, ih]
-    rfl
-
 /-- For a candidate code of dimension at most `2^(m R)`, the typical environment dimension
 times the retained output purity gives the coherent-information exponent. Here `m = n + 1`. -/
 theorem QuantumChannel.typical_rank_mul_purity_bound (Φ : QuantumChannel H K) (ρ : Density H)
     (n k : ℕ) (R δ : ℝ) (hk : (k : ℝ) ≤ Real.exp ((n + 1 : ℝ) * (R * Real.log 2))) :
     let m : ℝ := n + 1
-    let B := (Φ.map ρ).tensorPower n
-    let E := (Φ.complementary.map ρ).tensorPower n
+    let B := (Φ.map ρ).tensorCopies (n + 1)
+    let E := (Φ.complementary.map ρ).tensorCopies (n + 1)
     (k : ℝ) * (E.typicalIndices (m * δ)).card * (∑ i ∈ B.typicalIndices (m * δ), B.eigenvalue i ^ 2)
       ≤ Real.exp (m * (R * Real.log 2 - Φ.coherentInfo ρ + 2 * δ)) := by
   intro m B E
@@ -276,8 +268,8 @@ theorem QuantumChannel.tendsto_typical_rank_mul_purity_zero (Φ : QuantumChannel
       (∀ n, (k n : ℝ) ≤ Real.exp ((n + 1 : ℝ) * (R * Real.log 2))) →
       Filter.Tendsto (fun n : ℕ =>
         let m : ℝ := n + 1
-        let B := (Φ.map ρ).tensorPower n
-        let E := (Φ.complementary.map ρ).tensorPower n
+        let B := (Φ.map ρ).tensorCopies (n + 1)
+        let E := (Φ.complementary.map ρ).tensorCopies (n + 1)
         (k n : ℝ) * (E.typicalIndices (m * δ)).card *
           (∑ i ∈ B.typicalIndices (m * δ), B.eigenvalue i ^ 2)) Filter.atTop (nhds 0) := by
   let δ := (Φ.coherentInfo ρ - R * Real.log 2) / 4

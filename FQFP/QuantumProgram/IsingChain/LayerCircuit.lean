@@ -47,14 +47,14 @@ def Layer.gates (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) : ℝ 
 
 /-- The signed Hamiltonian of one layer. -/
 def Layer.hamiltonian (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) :
-    Operator (tensorPower Qubit e) :=
+    Operator (tensorCopies Qubit (e + 1)) :=
   match L with
   | .field => fieldHamiltonian h
   | .interaction => interactionHamiltonian J
 
 /-- Exact exponential evolution under a single layer. -/
 def Layer.evolution (L : Layer) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (s : ℝ) :
-    Operator (tensorPower Qubit e) :=
+    Operator (tensorCopies Qubit (e + 1)) :=
   exp (((-Complex.I) * (s : ℂ)) • L.hamiltonian h J)
 
 /-- The gate interpretation realizes the exponential for either layer. -/
@@ -99,7 +99,7 @@ namespace LayerCircuit
 
 /-- Interpret layers and repetitions directly as operators. -/
 def toOperator (c : LayerCircuit) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) :
-    Operator (tensorPower Qubit e) := c.denote (fun g => g.1.evolution h J g.2)
+    Operator (tensorCopies Qubit (e + 1)) := c.denote (fun g => g.1.evolution h J g.2)
 
 /-- Materialize all native instructions, including repetitions, when a list is required. -/
 def emit (c : LayerCircuit) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) : List (Gate e) :=

@@ -55,10 +55,17 @@ lemma Density.purity_tensor (ρ : Density A) (σ : Density B) :
 
 /-- Purity of an independent block of positive length. -/
 lemma Density.purity_tensorPower (ρ : Density A) (n : ℕ) :
-    (ρ.tensorPower n).purity = ρ.purity ^ (n + 1) := by
+    (ρ.tensorCopies (n + 1)).purity = ρ.purity ^ (n + 1) := by
   induction n with
-  | zero => exact (pow_one _).symm
-  | succ n ih => exact (ρ.purity_tensor _).trans (by rw [ih, pow_succ' _ (n + 1)])
+  | zero =>
+    change (ρ.tensor Density.tensorUnit).purity = _
+    rw [ρ.purity_tensor]
+    have hu : Density.tensorUnit.purity = 1 := by
+      rw [Density.purity, Density.op_tensorUnit, one_pow, LinearMap.trace_one]
+      simp [state_tensorUnit]
+    rw [hu, mul_one, pow_one]
+  | succ n ih =>
+    exact (ρ.purity_tensor (ρ.tensorCopies (n + 1))).trans (by rw [ih, pow_succ' _ (n + 1)])
 
 namespace QuantumChannel
 
@@ -68,7 +75,6 @@ theorem Dilation.achievesRate_of_dim_mul_purity_lt_one {Φ : QuantumChannel A B}
     (ρ : Density A) {R : ℝ} (hR : 0 ≤ R)
     (h : Real.exp (R * Real.log 2) * Module.finrank ℂ E.state * (Φ.map ρ).purity < 1) :
     Φ.AchievesRate R := by
-  rw [achievesRate_iff_tensorPower]
   let q := Real.exp (R * Real.log 2) * Module.finrank ℂ E.state * (Φ.map ρ).purity
   have hq : 0 ≤ q := mul_nonneg (by positivity) (Φ.map ρ).purity_nonneg
   intro ε hε
@@ -85,12 +91,12 @@ theorem Dilation.achievesRate_of_dim_mul_purity_lt_one {Φ : QuantumChannel A B}
   have hk : 2 * x < (k + 1 : ℝ) := Nat.lt_floor_add_one _
   have hk' : (k + 1 : ℝ) ≤ 3 * x := by
     linarith only [Nat.floor_le (show 0 ≤ 2 * x by linarith), hx]
-  have hdim : (Module.finrank ℂ (Qudit.tensorPower E n ⊗ std (k + 1)).state : ℝ) *
-      (((Φ.tensorPower n).map (ρ.tensorPower n)).purity) ≤ ((ε / 2) ^ 2 / 4) ^ 2 := by
+  have hdim : (Module.finrank ℂ (Qudit.tensorCopies E (n + 1) ⊗ std (k + 1)).state : ℝ) *
+      (((Φ.tensorCopies (n + 1)).map (ρ.tensorCopies (n + 1))).purity) ≤ ((ε / 2) ^ 2 / 4) ^ 2 := by
     change (Module.finrank ℂ
-      (TensorProduct ℂ (Qudit.tensorPower E n).state (std (k + 1)).state) : ℝ) * _ ≤ _
-    rw [Module.finrank_tensorProduct, finrank_tensorPower, finrank_std, Nat.cast_mul, Nat.cast_pow,
-      Nat.cast_add_one, Φ.map_tensorPower, Density.purity_tensorPower]
+      (TensorProduct ℂ (Qudit.tensorCopies E (n + 1)).state (std (k + 1)).state) : ℝ) * _ ≤ _
+    rw [Module.finrank_tensorProduct, finrank_tensorCopies, finrank_std, Nat.cast_mul, Nat.cast_pow,
+      Nat.cast_add_one, Φ.map_tensorCopies, Density.purity_tensorPower]
     apply le_trans _ hn.le
     calc
       _ ≤ (Module.finrank ℂ E.state : ℝ) ^ (n + 1) * (3 * x) * (Φ.map ρ).purity ^ (n + 1) := by
@@ -102,11 +108,14 @@ theorem Dilation.achievesRate_of_dim_mul_purity_lt_one {Φ : QuantumChannel A B}
         rw [hexp]
         dsimp [q]
         ring
-  obtain ⟨Ψ, he, hf⟩ := (d.tensorPower n).exists_code_of_dim_mul_purity_le (ρ.tensorPower n)
+  obtain ⟨Ψ, he, hf⟩ := (d.tensorCopies (n + 1)).exists_code_of_dim_mul_purity_le
+    (ρ.tensorCopies (n + 1))
     (UnitState.maximallyEntangled (ZBasis (k + 1))) (show 0 ≤ ε / 2 by positivity) hdim
   obtain ⟨s, Γ, hs, hΓ, hgood⟩ := Ψ.exists_subcode_of_maximallyEntangledFidelity (ZBasis (k + 1))
     (show 0 < ε / 2 by positivity) hf
-  refine ⟨n, s, Γ, he.trans hΓ, ?_, by simpa only [show 2 * (ε / 2) = ε by ring] using hgood⟩
+  refine ⟨n + 1, s, Γ, Nat.succ_pos _, he.trans hΓ, ?_, by
+    simpa only [show 2 * (ε / 2) = ε by ring] using hgood⟩
+  rw [Nat.cast_add_one]
   rw [finrank_std] at hs
   have hs' : x ≤ s := by
     have hcast : (k + 1 : ℝ) ≤ 2 * s := by exact_mod_cast hs
@@ -143,11 +152,12 @@ theorem Dilation.neg_logb_dim_mul_purity_le_quantumCapacity {Φ : QuantumChannel
 /-- Applying the purity coding theorem to a joint input on any positive block gives
 a lower bound per physical use by block flattening. -/
 theorem neg_logb_dim_mul_purity_div_blockLength_le_quantumCapacity (Φ : QuantumChannel A B)
-    (n : ℕ) (d : (Φ.tensorPower n).Dilation E) (ρ : Density (Qudit.tensorPower A n)) :
-    -Real.logb 2 (Module.finrank ℂ E.state * ((Φ.tensorPower n).map ρ).purity) / (n + 1) ≤
+    (n : ℕ) (d : (Φ.tensorCopies (n + 1)).Dilation E) (ρ : Density (Qudit.tensorCopies A (n + 1))) :
+    -Real.logb 2 (Module.finrank ℂ E.state * ((Φ.tensorCopies (n + 1)).map ρ).purity) / (n + 1) ≤
       Φ.quantumCapacity := by
   apply (div_le_iff₀ (by positivity : 0 < (n + 1 : ℝ))).mpr
-  exact (d.neg_logb_dim_mul_purity_le_quantumCapacity ρ).trans (Φ.quantumCapacity_tensorPower_le n)
+  exact (d.neg_logb_dim_mul_purity_le_quantumCapacity ρ).trans (by
+    simpa only [Nat.cast_add_one] using Φ.quantumCapacity_tensorCopies_le (n + 1))
 
 /-- When the receiver and environment are maximally mixed, the phase-coding lower bound
 is exactly the forward coherent information in qubits. -/

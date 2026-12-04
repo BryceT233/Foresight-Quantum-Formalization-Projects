@@ -14,6 +14,8 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.QuantumProgram.Command.Initialization
+public import FQFP.QuantumProgram.Command.StoreLens
+public import FQFP.QuantumProgram.Semantics.Frame.Kraus
 
 /-!
 # From register supports to program frames
@@ -27,6 +29,38 @@ Sequential composition, conditionals and loops carry these witnesses through con
 open CategoryTheory Qudit
 
 namespace QuantumProgram.Command
+
+section Ordered
+
+variable {S : Type*} {n k : ℕ} (D : Fin n → Qudit) (cells : S → Fin k → Fin n)
+
+/-- A whole-memory Kraus frame follows from commutation with the acted-on register algebra. -/
+theorem KrausFrame.measureOn {m : ℕ} (I : ∀ σ, Function.Injective (cells σ) →
+    Instrument (tensorMemory (D ∘ cells σ)) (tensorMemory (D ∘ cells σ)) (Fin m))
+    (upd : Fin m → S → S) (K : S → Operator (tensorMemory D))
+    (hc : ∀ σ (hi : Function.Injective (cells σ)) X, Commute (orderedLift D ⟨cells σ, hi⟩ X) (K σ))
+    (hw : ∀ i σ, K (upd i σ) = K σ) : (Command.measureOn D cells I upd).KrausFrame K :=
+  ⟨fun σ hi i ρ => LinearMap.congr_fun (orderedSuperoperator_commute_of_commute D
+    ⟨cells σ, hi⟩ (K σ) (hc σ hi) ((I σ hi).branch i)).eq ρ, hw⟩
+
+/-- The unitary frame only checks the lifted local gate on stores with distinct operands. -/
+theorem KrausFrame.unitaryOn (U : ∀ σ, Function.Injective (cells σ) →
+    End (tensorMemory (D ∘ cells σ)))
+    [∀ σ hi, DaggerCategory.IsUnitary (U σ hi).asHom] (K : S → Operator (tensorMemory D))
+    (hc : ∀ σ (hi : Function.Injective (cells σ)),
+      Commute (orderedLift D ⟨cells σ, hi⟩ (endAlgEquiv _ (U σ hi))) (K σ)) :
+    (Command.unitaryOn D cells U).KrausFrame K :=
+  unitary_of_commute cells (fun σ hi => .liftGate (orderedLift D ⟨cells σ, hi⟩) (U σ hi)) K hc
+
+/-- Initialization preserves any frame commuting with its selected register algebra. -/
+theorem KrausFrame.initializeOn (p : S → Fin k ↪ Fin n)
+    (τ : (σ : S) → Density (tensorMemory (D ∘ p σ))) (K : S → Operator (tensorMemory D))
+    (hc : ∀ σ X, Commute (orderedLift D (p σ) X) (K σ)) :
+    (Command.initializeOn D p τ).KrausFrame K :=
+  fun σ ρ => LinearMap.congr_fun (orderedSuperoperator_commute_of_commute D (p σ) (K σ)
+    (hc σ) (QuantumChannel.replacement _ (τ σ)).toSuperoperator).eq ρ
+
+end Ordered
 
 variable {S E : Type*} {n : ℕ} (D : Fin n → Qudit)
 
@@ -64,6 +98,24 @@ inductive AvoidsRegister (support : S → Set (Fin n)) : Command S (Fin n) (tens
   /-- Each execution of the body avoids the support. -/
   | whileDo {p} (b : S → Bool) : AvoidsRegister support p → AvoidsRegister support (.whileDo b p)
 
+/-- Store remapping preserves which registers the command can act on. -/
+theorem AvoidsRegister.mapStore {T : Type*} {p : Command S (Fin n) (tensorMemory D)}
+    {support : S → Set (Fin n)} (h : p.AvoidsRegister D support) (l : StoreLens T S) :
+    (p.mapStore l).AvoidsRegister D (support ∘ l.get) := by
+  induction h with
+  | skip => exact .skip
+  | assign f => exact .assign _
+  | initializeCells τ s hd => exact .initializeCells τ (s ∘ l.get) fun σ => hd (l.get σ)
+  | channel p Φ hd =>
+    exact .channel (p ∘ l.get) (fun σ => Φ (l.get σ)) (fun σ => hd (l.get σ))
+  | unitary p U hd => exact .unitary (p ∘ l.get) (fun σ => U (l.get σ)) fun σ => hd (l.get σ)
+  | measure p I upd hd =>
+    exact .measure (p ∘ l.get) (fun σ => I (l.get σ))
+      (fun i σ => l.put σ (upd i (l.get σ))) (fun σ => hd (l.get σ))
+  | seq _ _ h₁ h₂ => exact .seq h₁ h₂
+  | ite b _ _ h₁ h₂ => exact .ite (b ∘ l.get) h₁ h₂
+  | whileDo b _ h => exact .whileDo (b ∘ l.get) h
+
 /-- Register disjointness and preservation of classical parameters establish a Kraus frame
 for the whole program. The operator may depend on the value of those parameters. -/
 theorem krausFrame_of_parameters {p : Command S (Fin n) (tensorMemory D)} (e : S → E)
@@ -98,3 +150,16 @@ theorem krausFrame_of_parameters {p : Command S (Fin n) (tensorMemory D)} (e : S
   | whileDo _ _ ih => exact ih hp
 
 end QuantumProgram.Command
+
+namespace QuantumProgram
+
+/-- A command whose quantum actions are confined to its declared register support. -/
+structure RegisterCommand (S : Type*) {n : ℕ} (D : Fin n → Qudit) where
+  /-- The physical cells that the command may act on. -/
+  support : Finset (Fin n)
+  /-- The executable command on the whole memory. -/
+  command : Command S (Fin n) (tensorMemory D)
+  /-- Its local implementations avoid every cell outside the declared support. -/
+  avoidsOutsideSupport : command.AvoidsRegister D fun _ => {i | i ∉ support}
+
+end QuantumProgram

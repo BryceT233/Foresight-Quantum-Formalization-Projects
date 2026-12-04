@@ -97,11 +97,13 @@ theorem AchievesRate.le_log_finrank_input {Φ : QuantumChannel H K} {R : ℝ}
   let q : ℝ := (2 : ℝ) ^ (-t)
   have hq : 0 < q := Real.rpow_pos_of_pos (by norm_num) _
   have hq' : q < 1 := Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (neg_lt_zero.mpr ht)
-  obtain ⟨n, d, Ψ, ⟨E, D, rfl⟩, hr, ha⟩ :=
-    (achievesRate_iff_tensorPower _ _).mp h (1 - q) (sub_pos.mpr hq')
+  obtain ⟨n, d, Ψ, hn, ⟨E, D, rfl⟩, hr, ha⟩ :=
+    h (1 - q) (sub_pos.mpr hq')
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
+  rw [Nat.cast_add_one] at hr
   rw [← comp_assoc] at ha
   have hc := ha.finrank_mul_sq_le (by linarith : 1 - q ≤ 1)
-  rw [finrank_std, finrank_tensorPower, Nat.cast_pow, sub_sub_cancel] at hc
+  rw [finrank_std, finrank_tensorCopies, Nat.cast_pow, sub_sub_cancel] at hc
   change (d : ℝ) * q ^ 2 ≤ (k : ℝ) ^ (n + 1) at hc
   have hpos : 0 < R := (logb_two_natCast_nonneg k).trans_lt hR
   have hd : d ≠ 0 := by

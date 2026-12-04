@@ -55,26 +55,6 @@ lemma averageCost_eq_of_const {ι : Type*} [Fintype ι] (w : StdSimplex ℝ ι)
       · rw [h i hi]
     _ = _ := by rw [← Finset.sum_mul, w.total_of_fintype, one_mul]
 
-/-- Each positive-weight component is supported on the mixture. -/
-lemma absolutelyContinuous_mix {ι : Type*} [Fintype ι] (e : Ensemble H ι)
-    (i : ι) (hi : e.weight i ≠ 0) : (e.state i).AbsolutelyContinuous e.mix := by
-  intro x hx
-  change e.mix.op x = 0 at hx
-  have hz := congrArg (fun y => (inner ℂ x y).re) hx
-  simp only [op_mix, LinearMap.sum_apply, LinearMap.smul_apply, inner_sum, inner_smul_right,
-    Complex.re_sum, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero,
-    inner_zero_right, Complex.zero_re] at hz
-  apply ((e.state i).op.apply_eq_zero_iff_re_inner_eq_zero (e.state i).positive x).mpr
-  exact (mul_eq_zero.mp ((Finset.sum_eq_zero_iff_of_nonneg (fun j _ =>
-    mul_nonneg (e.weight_nonneg j) ((e.state j).positive.re_inner_nonneg_right x))).mp hz i
-      (Finset.mem_univ i))).resolve_left hi
-
-/-- All positive-weight components of an ensemble with pure mixture equal the mixture. -/
-lemma state_eq_of_mix_eq_pure {ι : Type*} [Fintype ι] (e : Ensemble H ι) {ψ : UnitState H}
-    (hmix : e.mix = Density.pure ψ) (i : ι) (hi : e.weight i ≠ 0) :
-    e.state i = Density.pure ψ :=
-  ((e.state i).absolutelyContinuous_pure_iff ψ).mp (hmix ▸ e.absolutelyContinuous_mix i hi)
-
 end Ensemble
 
 namespace Density

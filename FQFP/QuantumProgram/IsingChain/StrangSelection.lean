@@ -154,7 +154,7 @@ theorem selectedCircuit_spec (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : 
 /-- Every finite POVM outcome on any input density state has probability error at most `ε`. -/
 theorem selectedCircuit_probability_error_le {ι : Type*} [Fintype ι]
     (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) {ε : ℝ} (hε : 0 < ε)
-    (M : POVM (tensorPower Qubit e) ι) (ρ : Density (tensorPower Qubit e)) (i : ι) :
+    (M : POVM (tensorCopies Qubit (e + 1)) ι) (ρ : Density (tensorCopies Qubit (e + 1))) (i : ι) :
     let gs := strangCandidate (selectedLayer h J t ε) h J t ε
     |M.probability (ρ.map (program gs).denoteHom) i -
       M.probability (ρ.map (exactEvolution h J t).denoteHom) i| ≤ ε := by
@@ -167,7 +167,8 @@ theorem selectedCircuit_probability_error_le {ι : Type*} [Fintype ι]
 approximates its probability under the exact evolution on an arbitrary input density. -/
 theorem abs_postH_selectedCircuit_sub_probability_le {Store ι : Type*} [Fintype ι]
     (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) {ε : ℝ} (hε : 0 < ε)
-    (M : POVM (tensorPower Qubit e) ι) (ρ : Density (tensorPower Qubit e)) (i : ι) (σ : Store) :
+    (M : POVM (tensorCopies Qubit (e + 1)) ι) (ρ : Density (tensorCopies Qubit (e + 1)))
+    (i : ι) (σ : Store) :
     let gs := strangCandidate (selectedLayer h J t ε) h J t ε
     let c := Configuration.mk (some (command gs)) ⟨σ, ρ.op, ρ.positive⟩
     |(c.PostH ⟨fun _ => M.op i, fun _ => M.positive i⟩).toReal -

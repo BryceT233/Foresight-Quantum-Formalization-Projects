@@ -66,23 +66,24 @@ namespace QuantumChannel
 private lemma block_phase_error {Φ : QuantumChannel A B} (d : Φ.Dilation E) (ρ : Density A)
     (n k : ℕ) {δ : ℝ} (hδ : 0 < δ) :
     let m : ℝ := n + 1
-    let d' := d.tensorPower n
+    let d' := d.tensorCopies (n + 1)
     let τ := Density.maximallyMixed (std (k + 1)) (by simp [finrank_std])
-    ∃ v : UnitState (Qudit.tensorPower A n ⊗ std (k + 1)),
+    ∃ v : UnitState (Qudit.tensorCopies A (n + 1) ⊗ std (k + 1)),
       (2 * (((d'.complementary.tensor (id _)).map (Density.pure v)).traceDistance
-        (((d.complementary.map ρ).tensorPower n).tensor τ))) ^ 2 ≤
+        (((d.complementary.map ρ).tensorCopies (n + 1)).tensor τ))) ^ 2 ≤
       3 * (8 * (((d.complementary.map ρ).entropyVariance + (Φ.map ρ).entropyVariance) /
         (m * δ ^ 2)) + (k + 1 : ℝ) * Real.exp (m * (2 * δ - Φ.coherentInfo ρ))) := by
   intro m d' τ
-  let σ := ((d.complementary.map ρ).tensorPower n).tensor τ
-  let μ := (Φ.map ρ).tensorPower n
+  let σ := ((d.complementary.map ρ).tensorCopies (n + 1)).tensor τ
+  let μ := (Φ.map ρ).tensorCopies (n + 1)
   let w := m * δ
   have hm : 0 < m := by dsimp [m]; positivity
   have hw : 0 < w := mul_pos hm hδ
-  obtain ⟨v, hv⟩ := d'.exists_decoupled_input_of_typical_projections (ρ.tensorPower n) τ w
-  simp only [d', Dilation.complementary_tensorPower, map_tensorPower] at hv
+  obtain ⟨v, hv⟩ := d'.exists_decoupled_input_of_typical_projections (ρ.tensorCopies (n + 1)) τ w
+  simp only [d', Dilation.complementary_tensorCopies, map_tensorCopies] at hv
   refine ⟨v, ?_⟩
-  rw [show d'.complementary = d.complementary.tensorPower n from d.complementary_tensorPower n]
+  rw [show d'.complementary = d.complementary.tensorCopies (n + 1) from
+    d.complementary_tensorCopies (n + 1)]
   apply hv.trans
   change 3 * (8 * ((1 - σ.expectation _) + (1 - μ.expectation _)) +
     ((σ.typicalIndices w).card : ℝ) * _) ≤ _
@@ -147,7 +148,8 @@ theorem admitsDecoupledInputs_of_lt_coherentInfo (Φ : QuantumChannel A B) (ρ :
   have hk' : (k + 1 : ℝ) ≤ 2 * x := by
     linarith only [Nat.floor_le (zero_le_one.trans hx), hx]
   obtain ⟨v, hv⟩ := block_phase_error d ρ n k hδ
-  refine ⟨n, k, _, d.tensorPower n, v, (d.complementary.map ρ).tensorPower n, hn, ?_, ?_⟩
+  refine ⟨n, k, _, d.tensorCopies (n + 1), v,
+    (d.complementary.map ρ).tensorCopies (n + 1), hn, ?_, ?_⟩
   · rw [Real.logb, le_div_iff₀ (by positivity)]
     have hl := Real.log_le_log (Real.exp_pos _) hk.le
     rw [Real.log_exp] at hl
@@ -167,8 +169,8 @@ theorem admitsDecoupledInputs_of_lt_coherentInfo (Φ : QuantumChannel A B) (ρ :
     have hdist := (sq_le_sq₀ (mul_nonneg (by norm_num) (Density.traceDistance_nonneg ..))
       (mul_nonneg (by norm_num) hη.le)).mp hbound
     have hf := Density.one_sub_fidelity_le_traceDistance
-      (((d.tensorPower n).complementary.tensor (id _)).map (Density.pure v))
-      (((d.complementary.map ρ).tensorPower n).tensor (Density.maximallyMixed (std (k + 1))
+      (((d.tensorCopies (n + 1)).complementary.tensor (id _)).map (Density.pure v))
+      (((d.complementary.map ρ).tensorCopies (n + 1)).tensor (Density.maximallyMixed (std (k + 1))
         (by simp [finrank_std])))
     linarith only [hdist, hf]
 
@@ -194,7 +196,7 @@ qubits per channel use. Block inputs may be entangled across sites. -/
 theorem regularizedCoherentInfo_le_quantumCapacity (Φ : QuantumChannel A B) :
     Φ.regularizedCoherentInfo ≤ Φ.quantumCapacity :=
   Φ.regularizedCoherentInfo_le_quantumCapacity_of_block_bound fun n ρ =>
-    (Φ.tensorPower n).coherentInfo_div_log_two_le_quantumCapacity ρ
+    (Φ.tensorCopies (n + 1)).coherentInfo_div_log_two_le_quantumCapacity ρ
 
 end QuantumChannel
 

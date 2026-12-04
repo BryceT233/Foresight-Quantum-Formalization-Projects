@@ -66,6 +66,13 @@ def map (Φ : QuantumChannel H K) (ρ : Density H) : Density K where
 lemma op_map (Φ : QuantumChannel H K) (ρ : Density H) :
     (Φ.map ρ).op = Φ.toSuperoperator ρ.op := rfl
 
+/-- Repeated channel action on a density has the operator given by the superoperator power. -/
+lemma op_iterate_map (Φ : QuantumChannel H H) (n : ℕ) (ρ : Density H) :
+    (Φ.map^[n] ρ).op = (Φ.toSuperoperator ^ n) ρ.op := by
+  have h : Function.Semiconj Density.op Φ.map Φ.toSuperoperator := Φ.op_map
+  rw [pow_apply_eq_iterate]
+  exact h.iterate_right n ρ
+
 /-- The identity quantum channel. -/
 def id (H : Qudit) : QuantumChannel H H where
   toSuperoperator := LinearMap.id

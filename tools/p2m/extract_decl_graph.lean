@@ -11,7 +11,7 @@ reduction edges and inline helpers.
 Copy this file into the built source project and edit the two EDIT lines. From the
 project root, run
   lake env lean extract_decl_graph.lean
-The command writes decl_graph.jsonl in the current directory. Use the Stage 2
+The command writes scratch/p2m/decl_graph.jsonl. Use the Stage 2
 extractor, scripts/extract_sketch_info.lean, for proof boundaries and positions
 of references inside declarations.
 -/
@@ -101,5 +101,6 @@ run_meta do
     -- elimination). Never detect instances by searching source text.
     let isInst ← Lean.Meta.isInstance n
     lines := lines.push s!"\{\"name\":\"{n}\",\"module\":\"{m}\",\"kind\":\"{kind}\",\"isPrivate\":{isPriv},\"isInstance\":{isInst},\"userName\":\"{userName}\",\"startLine\":{sl},\"endLine\":{el},\"typeDeps\":[{tstr}],\"valueDeps\":[{vstr}]}"
-  IO.FS.writeFile "decl_graph.jsonl" (String.intercalate "\n" lines.toList)
+  IO.FS.createDirAll "scratch/p2m"
+  IO.FS.writeFile "scratch/p2m/decl_graph.jsonl" (String.intercalate "\n" lines.toList)
   logInfo s!"wrote {lines.size} declarations"

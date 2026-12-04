@@ -33,7 +33,7 @@ private theorem swap_local_mul_self :
 theorem cnot_mul_self (r : Fin 2 ↪ Fin n) :
     (Instruction.mk .cnot r).program.toOperator * (Instruction.mk .cnot r).program.toOperator = 1 :=
   map_mul_eq_one (orderedLift (fun _ => Qubit) r)
-    (map_mul_eq_one (tensorPowerMemoryEquiv Qubit 1) Qubit.CNOT_mul_self)
+    (map_mul_eq_one (firstPairOp Qubit 0) Qubit.CNOT_mul_self)
 
 /-- SWAP cancels on the same ordered pair of wires. -/
 theorem swap_mul_self (r : Fin 2 ↪ Fin n) :
@@ -47,7 +47,7 @@ theorem toffoli_mul_self (r : Fin 3 ↪ Fin n) :
   have hc : Qubit.controlled Qubit.CNOT ≫ Qubit.controlled Qubit.CNOT = 𝟙 _ := by
     rw [Qubit.controlled_comp, Qubit.CNOT_comp_self, Qubit.controlled_id]
   exact map_mul_eq_one (orderedLift (fun _ => Qubit) r)
-    (map_mul_eq_one (tensorPowerMemoryEquiv Qubit 2) (congrArg Hom.hom hc))
+    (map_mul_eq_one (tripleOperatorEquiv Qubit) (congrArg Hom.hom hc))
 
 /-- Recognize the common one-wire phase family of Z, S and T. -/
 def Instruction.diagonalWire? : Instruction n → Option (Fin 1 ↪ Fin n)

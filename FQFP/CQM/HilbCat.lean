@@ -6,7 +6,8 @@ Authors: Bingyu Xia
 module
 
 public import FQFP.CategoryTheory.Dagger.Basic
-public import Mathlib
+public import Mathlib.Analysis.InnerProductSpace.Adjoint
+public import Mathlib.CategoryTheory.ConcreteCategory.Basic
 
 /-!
 # The category of Hilbert spaces

@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Clock.Evolution
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Basic
+public import FQFP.Analysis.Normed.Algebra.ExponentialCalculus
 
 /-!
 # Characteristics of the physical Strang stages

@@ -1,24 +1,24 @@
 /-
-Before/after type dump for the `MonoidalCategory` -> `Measurement` merge.
+Type dump for the categorical measurement and explicit dagger-bicone modules.
 
 The script emits one JSON line per declaration from the target modules. It splits the
 type into `binders` and `body` using `forallTelescope` and `pp.funBinderTypes`, as in
 `collect_signatures.lean`. Compare the two runs with `tools/p2m/diff_merge_types.py`
 to check that each declaration keeps its type.
 
-Importing `FQFP.CQM.Category.Measurement` directly keeps the check independent of the
+Importing `FQFP.CategoryTheory.Monoidal.Measurement` directly keeps the check independent of the
 BCH build that importing `FQFP` would require.
 
 Run:  lake env lean --run tools/p2m/dump_cqm_types.lean
       (writes artifacts/data/cqm-merge-types.jsonl; rename per side before the next run)
 -/
-import FQFP.CQM.Category.Measurement
+import FQFP.CategoryTheory.Monoidal.Measurement
 open Lean Meta
 
 /-- Modules whose declarations are compared across the merge. -/
 def targetModules : List Name :=
-  [ `FQFP.CQM.Category.MonoidalCategory,
-    `FQFP.CQM.Category.Measurement ]
+  [ `FQFP.CategoryTheory.Dagger.Biproducts,
+    `FQFP.CategoryTheory.Monoidal.Measurement ]
 
 run_meta do
   let env ← getEnv

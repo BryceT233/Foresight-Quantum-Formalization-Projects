@@ -28,6 +28,11 @@ open NormedSpace
 
 namespace FQFP
 
+/-- Substitute a generator for each label and apply the factor's weight. -/
+def weightedGenerators {ι K A : Type*} [SMul K A] (H : ι → A)
+    (factors : List (ι × K)) : List A :=
+  factors.map fun (label, weight) => weight • H label
+
 /-- Evaluate an ordered list of generators at a common time. -/
 def expListProduct {A : Type*} [NormedRing A] [NormedSpace ℝ A]
     (l : List A) (t : ℝ) : A :=

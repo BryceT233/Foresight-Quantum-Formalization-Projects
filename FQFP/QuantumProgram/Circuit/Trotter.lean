@@ -35,8 +35,8 @@ def schrodingerGenerator (h : selfAdjoint (Operator S)) : Operator S :=
 
 /-- Multiplication by `-i` turns a self-adjoint Hamiltonian into a skew-adjoint generator. -/
 theorem star_schrodingerGenerator (h : selfAdjoint (Operator S)) :
-    star (schrodingerGenerator h) = -schrodingerGenerator h := by
-  simp [schrodingerGenerator, StarModule.star_smul, h.prop.star_eq]
+    star (schrodingerGenerator h) = -schrodingerGenerator h :=
+  star_hamiltonianGenerator h
 
 /-- Evolve for time `s` under a single Hamiltonian term. -/
 def hamiltonianGate (h : selfAdjoint (Operator S)) (s : ℝ) : UnitaryProgram S :=
@@ -45,6 +45,11 @@ def hamiltonianGate (h : selfAdjoint (Operator S)) (s : ℝ) : UnitaryProgram S 
     ⟨exp (s • schrodingerGenerator h),
       exp_smul_mem_unitary_of_skewAdjoint (star_schrodingerGenerator h) s⟩
   .gateHom .whole (unitaryHom U)
+
+/-- A native exponential gate denotes the corresponding Hamiltonian rotation. -/
+theorem toOperator_hamiltonianGate (h : selfAdjoint (Operator S)) (s : ℝ) :
+    (hamiltonianGate h s).toOperator = (hamiltonianRotation h s).val :=
+  (hamiltonianRotation_val h s).symm
 
 variable (h : Fin m → selfAdjoint (Operator S))
 

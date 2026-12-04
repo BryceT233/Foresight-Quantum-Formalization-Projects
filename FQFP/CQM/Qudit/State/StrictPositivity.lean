@@ -94,11 +94,9 @@ theorem isStrictlyPositive_mix {ρ σ : Density H} (p : ℝ) (hp₀ : 0 ≤ p) (
 
 /-- The maximally mixed state is strictly positive in every positive dimension. -/
 theorem isStrictlyPositive_maximallyMixed (H : Qudit) (hd : Module.finrank ℂ H.state ≠ 0) :
-    IsStrictlyPositive (maximallyMixed H hd).op := by
-  apply IsUnit.isStrictlyPositive _ (LinearMap.nonneg_iff_isPositive.mpr
-    (maximallyMixed H hd).positive)
-  rw [LinearMap.isUnit_iff_ker_eq_bot, LinearMap.ker_eq_bot']
-  simp [op_maximallyMixed, hd]
+    IsStrictlyPositive (maximallyMixed H hd).op :=
+  ((LinearMap.isUnit_iff_ker_eq_bot _).mpr (ker_op_maximallyMixed H hd)).isStrictlyPositive
+    (LinearMap.nonneg_iff_isPositive.mpr (maximallyMixed H hd).positive)
 
 /-- A trace-one state on a one-dimensional system has full support. -/
 theorem isStrictlyPositive_of_finrank_eq_one (ρ : Density H) (hd : Module.finrank ℂ H.state = 1) :

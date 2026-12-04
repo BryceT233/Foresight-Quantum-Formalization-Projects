@@ -70,14 +70,14 @@ theorem strangPlan_error_le_commutators (L : Layer) (h : Fin (e + 1) → ℝ)
       exp (phase t • (fieldHamiltonian h + interactionHamiltonian J))‖ ≤
       |t| ^ 3 * (‖⁅B, ⁅B, A⁆⁆‖ / 12 + ‖⁅A, ⁅A, B⁆⁆‖ / 24) / (r : ℝ) ^ 2 := by
   dsimp only
-  rcases subsingleton_or_nontrivial (tensorPower Qubit e).state with hS | hS
+  rcases subsingleton_or_nontrivial (tensorCopies Qubit (e + 1)).state with hS | hS
   · rw [Subsingleton.elim ((strangPlan L t r).toOperator h J) (exp _), sub_self, norm_zero]
     positivity
   let A := L.hamiltonian h J
   let B := L.other.hamiltonian h J
-  have bd := strang_pair_bound (H := tensorPower Qubit e) (phase t • A) (phase t • B)
+  have bd := strang_pair_bound (H := tensorCopies Qubit (e + 1)) (phase t • A) (phase t • B)
     (phase_skew (L.selfAdjoint h J) t) (phase_skew (L.other.selfAdjoint h J) t) hr
-  have scale (u : ℝ) (P : Operator (tensorPower Qubit e)) :
+  have scale (u : ℝ) (P : Operator (tensorCopies Qubit (e + 1))) :
       u • (phase t • P) = phase (t * u) • P := by
     rw [← Complex.coe_smul, smul_smul]
     congr 1

@@ -195,7 +195,8 @@ theorem controlled_basis (V : H ⟶ H) (i : Fin 2) (w : H.state) :
     controlled V (ZBasis 2 i ⊗ₜ[ℂ] w) = ZBasis 2 i ⊗ₜ[ℂ] (if i = 0 then w else V w) :=
   controlledOp_basis V.hom i w
 
-private lemma control_basis_ext {f g : Qubit ⊗ H ⟶ Qubit ⊗ H}
+/-- Equality on the two control bits and all target vectors determines the joint morphism. -/
+lemma control_basis_ext {f g : Qubit ⊗ H ⟶ Qubit ⊗ H}
     (h : ∀ (i : Fin 2) (w : H.state), f (ZBasis 2 i ⊗ₜ[ℂ] w) = g (ZBasis 2 i ⊗ₜ[ℂ] w)) :
     f = g := by
   let b := stdOrthonormalBasis ℂ H.state

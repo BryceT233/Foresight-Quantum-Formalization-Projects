@@ -104,10 +104,10 @@ theorem inverseCircuit_preserves_word :
   Command.preservesParameters_mapStore _ _ _ fun _ _ => rfl
 
 private abbrev stage (n : ℕ) : CounterLens (Store n) :=
-  stageCounter.pullback StoreLens.fst fun _ _ => rfl
+  stageCounter.pullback WritableStoreLens.fst
 
 private abbrev rung (n : ℕ) : CounterLens (Store n) :=
-  rungCounter.pullback StoreLens.fst fun _ _ => rfl
+  rungCounter.pullback WritableStoreLens.fst
 
 /-- The mirror network restores the stage order of the stored word's Fourier phases. -/
 theorem sourceDeriv_reversal :

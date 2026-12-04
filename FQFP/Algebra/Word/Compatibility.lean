@@ -6,7 +6,6 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Word.Table.Defs
-public import FQFP.Algebra.Word.CoeffTable
 
 /-!
 # Integer tables as general coefficient tables
@@ -29,8 +28,7 @@ namespace FQFP.WordTable
 
 /-- The two unit tables are the same list. -/
 lemma unit_eq_coeffWordTable {κ : Type*} :
-    (unit : Table κ) = CoeffWordTable.unit (R := ℤ) := by
-  simp only [unit, CoeffWordTable.unit]
+    (unit : Table κ) = CoeffWordTable.unit (R := ℤ) := rfl
 
 /-- Integer table multiplication is the specialization of coefficient multiplication. -/
 lemma mul_eq_coeffWordTable {κ : Type*} (s t : Table κ) :
@@ -42,23 +40,15 @@ lemma smul_eq_coeffWordTable {κ : Type*} (c : ℤ) (t : Table κ) :
 
 /-- Row insertion agrees as a list, including the position and value of a merged row. -/
 lemma addRow_eq_coeffWordTable {κ : Type*} [DecidableEq κ] (p : List κ × ℤ) (t : Table κ) :
-    addRow p t = CoeffWordTable.addRow p t := by
-  induction t with
-  | nil => rfl
-  | cons q t ih => simp only [addRow, CoeffWordTable.addRow, ih]
+    addRow p t = CoeffWordTable.addRow p t := rfl
 
 /-- Collection into an accumulator agrees as a list, not just after evaluation. -/
 lemma collapseAux_eq_coeffWordTable {κ : Type*} [DecidableEq κ] (t acc : Table κ) :
-    collapseAux t acc = CoeffWordTable.collapseAux t acc := by
-  induction t generalizing acc with
-  | nil => rfl
-  | cons p t ih =>
-      simp only [collapseAux, CoeffWordTable.collapseAux, addRow_eq_coeffWordTable, ih]
+    collapseAux t acc = CoeffWordTable.collapseAux t acc := rfl
 
 /-- Collection preserves the same row order and zero coefficients in both representations. -/
 lemma collapse_eq_coeffWordTable {κ : Type*} [DecidableEq κ] (t : Table κ) :
-    collapse t = CoeffWordTable.collapse t := by
-  simpa only [collapse, CoeffWordTable.collapse] using collapseAux_eq_coeffWordTable t []
+    collapse t = CoeffWordTable.collapse t := rfl
 
 variable {κ A : Type*} [Semiring A] [Algebra ℚ A]
 

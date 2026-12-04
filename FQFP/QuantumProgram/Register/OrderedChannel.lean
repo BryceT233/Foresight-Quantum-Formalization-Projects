@@ -16,7 +16,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.QuantumProgram.Register.Ordered
-public import FQFP.QuantumProgram.Semantics.Frame.Kraus
+public import FQFP.QuantumProgram.Command.Basic
 public import FQFP.CQM.Qudit.Channel.Choi
 import FQFP.CQM.Qudit.State.OperatorNorm
 import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic
@@ -319,35 +319,9 @@ def measureOnRegister {m : ℕ} (I : Instrument (tensorMemory (D ∘ r)) (tensor
     (upd : Fin m → S → S) : Command S (Fin n) (tensorMemory D) :=
   measureOnEmbedding D (fun _ => r) (fun _ => I) upd
 
-/-- A whole-memory Kraus frame follows from commutation with the acted-on register algebra. -/
-theorem KrausFrame.measureOn {m : ℕ} (I : ∀ σ, Function.Injective (cells σ) →
-    Instrument (tensorMemory (D ∘ cells σ)) (tensorMemory (D ∘ cells σ)) (Fin m))
-    (upd : Fin m → S → S) (K : S → Operator (tensorMemory D))
-    (hc : ∀ σ (hi : Function.Injective (cells σ)) X, Commute (orderedLift D ⟨cells σ, hi⟩ X) (K σ))
-    (hw : ∀ i σ, K (upd i σ) = K σ) : (Command.measureOn D cells I upd).KrausFrame K :=
-  ⟨fun σ hi i ρ => LinearMap.congr_fun (orderedSuperoperator_commute_of_commute D
-    ⟨cells σ, hi⟩ (K σ) (hc σ hi) ((I σ hi).branch i)).eq ρ, hw⟩
-
-/-- The unitary frame only checks the lifted local gate on stores with distinct operands. -/
-theorem KrausFrame.unitaryOn (U : ∀ σ, Function.Injective (cells σ) →
-    End (tensorMemory (D ∘ cells σ)))
-    [∀ σ hi, DaggerCategory.IsUnitary (U σ hi).asHom] (K : S → Operator (tensorMemory D))
-    (hc : ∀ σ (hi : Function.Injective (cells σ)),
-      Commute (orderedLift D ⟨cells σ, hi⟩ (endAlgEquiv _ (U σ hi))) (K σ)) :
-    (Command.unitaryOn D cells U).KrausFrame K :=
-  unitary_of_commute cells (fun σ hi => .liftGate (orderedLift D ⟨cells σ, hi⟩) (U σ hi)) K hc
-
 /-- Initialize the evaluated injection to its specified joint state. -/
 def initializeOn (p : S → Fin k ↪ Fin n) (τ : (σ : S) → Density (tensorMemory (D ∘ p σ))) :
     Command S (Fin n) (tensorMemory D) := channel fun σ => orderedInitialize D (p σ) (τ σ)
-
-/-- Initialization preserves any frame commuting with its selected register algebra. -/
-theorem KrausFrame.initializeOn (p : S → Fin k ↪ Fin n)
-    (τ : (σ : S) → Density (tensorMemory (D ∘ p σ))) (K : S → Operator (tensorMemory D))
-    (hc : ∀ σ X, Commute (orderedLift D (p σ) X) (K σ)) :
-    (Command.initializeOn D p τ).KrausFrame K :=
-  fun σ ρ => LinearMap.congr_fun (orderedSuperoperator_commute_of_commute D (p σ) (K σ)
-    (hc σ) (QuantumChannel.replacement _ (τ σ)).toSuperoperator).eq ρ
 
 end Command
 

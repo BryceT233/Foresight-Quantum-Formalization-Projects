@@ -102,7 +102,8 @@ private theorem exp_suffixAngle (i : Fin n) :
 def fourierState : UnitState (Memory n) :=
   product fun i => Qubit.phaseState (suffixAngle x i.rev)
 
-private theorem phase_coordinate (θ : ℝ) (b : Fin 2) :
+/-- Computational coordinate of an equatorial phase state. -/
+theorem phaseState_coordinate (θ : ℝ) (b : Fin 2) :
     inner ℂ (ZBasis 2 b) (Qubit.phaseState θ).val =
       ((Real.sqrt 2 : ℂ)⁻¹) * exp ((θ : ℂ) * I) ^ b.val := by
   rw [Qubit.phaseState_val]
@@ -114,7 +115,7 @@ theorem fourierState_amplitude (y : Fin n → Fin 2) :
       ((Real.sqrt 2 : ℂ)⁻¹) ^ n *
         exp (2 * (Real.pi : ℂ) * binaryValue x * binaryValue y / 2 ^ n * I) := by
   rw [fourierState, product, inner_registerBasis_productState]
-  simp_rw [phase_coordinate, exp_suffixAngle, ← exp_nat_mul]
+  simp_rw [phaseState_coordinate, exp_suffixAngle, ← exp_nat_mul]
   rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← exp_sum]
   congr 2
   generalize binaryValue x = a

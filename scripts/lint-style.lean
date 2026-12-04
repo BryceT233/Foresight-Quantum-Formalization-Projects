@@ -49,7 +49,7 @@ partial def modulesUnder (dir : System.FilePath) (pre : Lean.Name) :
 /-- Every Lean module of the project, derived from the source directories. -/
 def projectModules : IO (Array Lean.Name) := do
   let mut mods : Array Lean.Name := #[]
-  for dir in ["FQFP", "FQFPTest", "_spike"] do
+  for dir in ["FQFP", "FQFPTest"] do
     if ← (dir : System.FilePath).pathExists then
       mods := mods ++ (← modulesUnder dir dir.toName)
   return mods
@@ -75,8 +75,11 @@ def lintStyleCli (args : Cli.Parsed) : IO UInt32 := do
     catch _ =>
       IO.eprintln s!"warning: nolints file could not be read; treating as empty: {filename}"
       pure #[]
+  -- Allow the lowercase examples directory while checking the names of its modules.
+  let namesForCasing := mods.map fun name =>
+    name.replacePrefix `FQFPTest.example `FQFPTest.Example
   let numberErrors := (← lintModules opts nolints mods style fix)
-    + (← modulesNotUpperCamelCase opts mods).toUInt32
+    + (← modulesNotUpperCamelCase opts namesForCasing).toUInt32
     + (← modulesOSForbidden opts mods).toUInt32
   if fix then return 0 else return min numberErrors 125
 

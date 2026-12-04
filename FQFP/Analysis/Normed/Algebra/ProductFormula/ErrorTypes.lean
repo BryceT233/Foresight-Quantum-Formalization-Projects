@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.RealScalar
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Basic
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Estimates
 public import FQFP.Analysis.ODE.TimeOrderedExp
 
 import FQFP.Analysis.Calculus.ListProd

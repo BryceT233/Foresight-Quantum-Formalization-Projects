@@ -1,36 +1,32 @@
 /-
-Signature collector for the CQM upload: prints `@@<full name>\t<pp type>` for every
-declaration the platform files need an explicit signature for.
+Signature collector for the current categorical measurement and dagger-bicone APIs.
 
 The pp form of a theorem's type already spells out every type variable and instance
 binder, which is exactly what the platform's `formal_statement` requires
 (`autoImplicit false` on the server). Running the whole set through one collector keeps
 the stub signature and the solution signature textually identical.
 
-Run:  lake env lean --run tools/p2m/collect_signatures.lean > artifacts/data/cqm-signatures.tsv
+Run: lake env lean tools/p2m/collect_signatures.lean (writes artifacts/data/cqm-signatures.jsonl)
 -/
-import FQFP.CQM.Category.Measurement
+import FQFP.CategoryTheory.Monoidal.Measurement
 open Lean Meta
 
 /-- The 7 targets plus every inline helper the solutions will need. -/
 def wanted : List Name :=
-  [ -- targets
-    ``CategoryTheory.DaggerCategory.dagger_entry,
-    ``CategoryTheory.DaggerCategory.dagger_biproduct_matrix,
+  [ ``CategoryTheory.Limits.Bicone.dagger_entry,
+    ``CategoryTheory.Limits.Bicone.dagger_matrix,
     ``CategoryTheory.DaggerCategory.dagger_add,
-    ``CategoryTheory.MonoidalCategory.Effect.disjoint_iff_isIsometry_dagger,
-    ``CategoryTheory.MonoidalCategory.Effect.complete_iff_kernel_iota_eq_zero,
-    ``CategoryTheory.MonoidalCategory.Effect.isUnitary_lift_of_complete_disjoint,
-    ``CategoryTheory.MonoidalCategory.Effect.sum_probability_eq_one,
-    -- inline helpers (DaggerBiproduct)
-    ``CategoryTheory.DaggerCategory.IsDaggerBiproduct.dagger_π,
-    ``CategoryTheory.DaggerCategory.IsDaggerBinaryBiproduct.dagger_fst,
-    ``CategoryTheory.DaggerCategory.IsDaggerBinaryBiproduct.dagger_snd,
-    ``CategoryTheory.DaggerCategory.IsDaggerBinaryBiproduct.dagger_desc,
-    ``CategoryTheory.DaggerCategory.IsDaggerBinaryBiproduct.dagger_lift,
-    -- inline helpers (Measurement)
-    ``CategoryTheory.MonoidalCategory.Effect.iota_lift_dagger,
-    ``CategoryTheory.MonoidalCategory.Effect.lift_comp_dagger_eq_sum ]
+    ``CategoryTheory.MonoidalCategory.Effect.disjoint_iff_isIsometry_dagger_lift,
+    ``CategoryTheory.MonoidalCategory.Effect.complete_iff_bicone_kernel_iota_eq_zero,
+    ``CategoryTheory.MonoidalCategory.Effect.isUnitary_bicone_lift_of_complete_disjoint,
+    ``CategoryTheory.MonoidalCategory.Effect.sum_probability_eq_one_of_complete_disjoint_bicone,
+    ``CategoryTheory.Limits.Bicone.IsDagger.dagger_π,
+    ``CategoryTheory.Limits.BinaryBicone.IsDagger.dagger_fst,
+    ``CategoryTheory.Limits.BinaryBicone.IsDagger.dagger_snd,
+    ``CategoryTheory.Limits.BinaryBicone.dagger_desc,
+    ``CategoryTheory.Limits.BinaryBicone.dagger_lift,
+    ``CategoryTheory.MonoidalCategory.Effect.iota_bicone_lift_dagger,
+    ``CategoryTheory.MonoidalCategory.Effect.bicone_lift_comp_dagger_eq_sum ]
 
 run_meta do
   let mut lines : Array String := #[]

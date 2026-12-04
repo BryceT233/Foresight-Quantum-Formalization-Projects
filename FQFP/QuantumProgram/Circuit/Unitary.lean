@@ -199,6 +199,14 @@ theorem denote_append (act : ι → UnitaryProgram H) (xs ys : List ι) :
     denote act (xs ++ ys) = denote act ys * denote act xs := by
   simp [denote, program, UnitaryProgram.toOperator_sequence]
 
+/-- Replacing each instruction by a list with the same operator preserves the whole program. -/
+theorem denote_flatMap (act : ι → UnitaryProgram H) (act' : κ → UnitaryProgram H)
+    (emit : ι → List κ) (he : ∀ i, denote act' (emit i) = (act i).toOperator) (xs : List ι) :
+    denote act' (xs.flatMap emit) = denote act xs := by
+  induction xs with
+  | nil => rfl
+  | cons i xs ih => rw [List.flatMap_cons, denote_append, denote_cons, he, ih]
+
 /-- Substitute an operator-equal segment between arbitrary surrounding instructions. -/
 theorem denote_replace (act : ι → UnitaryProgram H) {xs ys : List ι}
     (h : denote act xs = denote act ys) (pre post : List ι) :

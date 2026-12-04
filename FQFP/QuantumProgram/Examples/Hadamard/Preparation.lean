@@ -24,7 +24,7 @@ import FQFP.CQM.Qudit.Channel.Choi
 We unroll the counted loop of QHL⁺'s `Qhl/Examples/ParallelHadamardTriple.lean` in the
 unitary circuit language. The prefix theorem realizes its `plusAt` invariant and the amplitude
 theorem realizes `allPlus_apply` from `Qhl/Register/Qubits.lean` (qedia/quantum-formal-verification
-revision `3dfe80b893e2ab949a0428a2e18c06153b310bd0`). The register `tensorPower Qubit n` has
+revision `3dfe80b893e2ab949a0428a2e18c06153b310bd0`). The register `tensorCopies Qubit (n + 1)` has
 `n + 1` sites. The small-step counted loop realizes the same channel on every weighted input.
 -/
 
@@ -37,7 +37,7 @@ namespace QuantumProgram
 noncomputable section
 
 /-- Execute Hadamard on sites zero through `k - 1`, in increasing order. -/
-def hadamardPrefix (n : ℕ) : (k : ℕ) → k ≤ n + 1 → UnitaryProgram (tensorPower Qubit n)
+def hadamardPrefix (n : ℕ) : (k : ℕ) → k ≤ n + 1 → UnitaryProgram (tensorCopies Qubit (n + 1))
   | 0, _ => .sequence []
   | k + 1, hk => (hadamardPrefix n k (by lia)).seq
       (.liftGate (siteOp Qubit n ⟨k, hk⟩) Qubit.H)
@@ -79,16 +79,16 @@ theorem parallelHadamard_amplitude (n : ℕ) (bits : Fin (n + 1) → Fin 2) :
   simp [inner_ZBasis_hadamardZero]
 
 /-- The register expression of the loop selects the site named by the classical counter. -/
-def hadamardBody (n : ℕ) : Command ℕ (Fin (n + 1)) (tensorPower Qubit n) :=
+def hadamardBody (n : ℕ) : Command ℕ (Fin (n + 1)) (tensorCopies Qubit (n + 1)) :=
   hadamardBodyOn (Function.Embedding.refl _) CounterLens.nat
 
 /-- Reset the counter, then apply Hadamard and increment until all sites have been visited. -/
-def hadamardLoop (n : ℕ) : Command ℕ (Fin (n + 1)) (tensorPower Qubit n) :=
+def hadamardLoop (n : ℕ) : Command ℕ (Fin (n + 1)) (tensorCopies Qubit (n + 1)) :=
   .counted CounterLens.nat (fun _ => n + 1) (hadamardBody n)
 
 /-- The loop terminates at the exact exit counter with the channel output of the unrolled circuit.
 This holds for every initial counter and every positive input operator. -/
-theorem frontier_hadamardLoop (n : ℕ) (input : CQState ℕ (tensorPower Qubit n)) :
+theorem frontier_hadamardLoop (n : ℕ) (input : CQState ℕ (tensorCopies Qubit (n + 1))) :
     (Configuration.mk (some (hadamardLoop n)) input).frontier (3 * (n + 1) + 2) =
       [⟨none, { input.map (hadamardPrefix n (n + 1) le_rfl).toChannel with store := n + 1 }⟩] := by
   let s (k : ℕ) (hk : k ≤ n + 1) :=
@@ -112,7 +112,7 @@ theorem frontier_hadamardLoop (n : ℕ) (input : CQState ℕ (tensorPower Qubit 
       rfl
 
 /-- Every input's full trace terminates in the counted Hadamard loop. -/
-theorem terminatingMass_hadamardLoop (n : ℕ) (input : CQState ℕ (tensorPower Qubit n)) :
+theorem terminatingMass_hadamardLoop (n : ℕ) (input : CQState ℕ (tensorCopies Qubit (n + 1))) :
     (Configuration.mk (some (hadamardLoop n)) input).terminatingMass = input.mass := by
   apply Configuration.terminatingMass_eq_of_frontier (frontier_hadamardLoop n input)
   exact input.mass_map _

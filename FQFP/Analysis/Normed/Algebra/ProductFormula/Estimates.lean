@@ -160,6 +160,16 @@ lemma norm_evalIndexList_prod_le {A : Type*} [NormedRing A] [NormOneClass A]
     _ = _ := by
       rw [evalIndexList_map_prod (fun i ↦ ‖g i‖), nested_prod_eq_finset_prod (fun i ↦ ‖g i‖)]
 
+/-- A bound for each differentiated factor gives a bound for their ordered product. -/
+lemma norm_derivProd_le_of_factor_le [NormedSpace ℝ 𝔸] [NormOneClass 𝔸]
+    (H : Fin Γ → 𝔸) (q : Fin Υ × Fin Γ → ℕ) (s : ℝ) (B : Fin Υ × Fin Γ → ℝ)
+    (hB : ∀ i, ‖P.generator H i ^ q i * P.evalFactor H i s‖ ≤ B i) :
+    ‖P.derivProd H q s‖ ≤ ∏ i, B i := by
+  let g : Fin Υ × Fin Γ → 𝔸 := fun i ↦ P.generator H i ^ q i * P.evalFactor H i s
+  have hprod := (norm_evalIndexList_prod_le g).trans
+    (prod_le_prod₀ (fun i _ ↦ norm_nonneg (g i)) (fun i _ ↦ hB i))
+  simpa only [g, evalIndexList_map_prod, derivProd, evalFactor, generator, mul_smul] using hprod
+
 /-- The norm of the product over the `(υ, γ)`-factors is bounded by the product of the per-factor
 bounds `‖H_π‖^q * Real.exp (t * ‖H_π‖)`. -/
 lemma norm_derivProd_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOneClass 𝔸]
@@ -168,23 +178,36 @@ lemma norm_derivProd_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOne
     ‖P.derivProd H q (u * t)‖ ≤
       ∏ i : Fin Υ × Fin Γ,
         ‖H (P.perm i.1 i.2)‖ ^ q i * Real.exp (t * ‖H (P.perm i.1 i.2)‖) := by
-  let g : Fin Υ × Fin Γ → 𝔸 := fun i =>
-    (P.generator H i) ^ q i *
-      exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))
-  have hflat : P.derivProd H q (u * t) = ((evalIndexList Υ Γ).map g).prod :=
-    (evalIndexList_map_prod g).symm
-  calc
-    ‖P.derivProd H q (u * t)‖ = ‖((evalIndexList Υ Γ).map g).prod‖ := by rw [hflat]
-    _ ≤ ∏ i : Fin Υ × Fin Γ, ‖g i‖ := norm_evalIndexList_prod_le g
-    _ ≤ ∏ i : Fin Υ × Fin Γ,
-          ‖H (P.perm i.1 i.2)‖ ^ q i * Real.exp (t * ‖H (P.perm i.1 i.2)‖) :=
-        prod_le_prod₀ (fun i _ => norm_nonneg _)
-          (fun i _ => norm_factor_le P hCoeff H i (q i) u t ht hu0 hu1)
+  apply P.norm_derivProd_le_of_factor_le
+  intro i
+  simpa only [evalFactor, generator, mul_smul] using
+    P.norm_factor_le hCoeff H i (q i) u t ht hu0 hu1
 
 /-- `∑_{i : Fin Υ × Fin Γ} ‖H_{π_{i.1}(i.2)}‖ = Υ * ∑_γ ‖H_γ‖`. -/
 lemma sum_norm_prod (H : Fin Γ → 𝔸) :
     (∑ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖) = (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := by
   simpa only [nsmul_eq_mul] using P.sum_perm (fun γ => ‖H γ‖)
+
+/-- Bounds on the Leibniz terms give a derivative bound by the multinomial identity. The
+factors `C i` are independent of how the derivatives are distributed among the factors. -/
+lemma eval_iteratedDeriv_norm_le_of_derivProd_le [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+    (H : Fin Γ → 𝔸) (p : ℕ) (s : ℝ) (B C : Fin Υ × Fin Γ → ℝ)
+    (hprod : ∀ q ∈ piAntidiag univ (p + 1),
+      ‖P.derivProd H q s‖ ≤ ∏ i, B i ^ q i * C i) :
+    ‖iteratedDeriv (p + 1) (fun t : ℝ ↦ P.eval H t) s‖ ≤
+      (∑ i, B i) ^ (p + 1) * ∏ i, C i := by
+  rw [P.eval_iteratedDeriv_succ H p s]
+  change ‖∑ q ∈ piAntidiag univ (p + 1), (Nat.multinomial univ q : ℝ) • P.derivProd H q s‖ ≤ _
+  calc
+    _ ≤ ∑ q ∈ piAntidiag univ (p + 1), ‖(Nat.multinomial univ q : ℝ) • P.derivProd H q s‖ :=
+      norm_sum_le _ _
+    _ ≤ ∑ q ∈ piAntidiag univ (p + 1),
+        (Nat.multinomial univ q : ℝ) * (∏ i, B i ^ q i * C i) := by
+      refine sum_le_sum fun q hq ↦ ?_
+      rw [norm_smul, Real.norm_of_nonneg (Nat.cast_nonneg _)]
+      exact mul_le_mul_of_nonneg_left (hprod q hq) (Nat.cast_nonneg _)
+    _ = _ := by
+      simp only [prod_mul_distrib, ← mul_assoc, ← sum_mul, ← sum_pow_eq_sum_piAntidiag]
 
 /-- The `(p + 1)`-st iterated derivative norm bound (prelim.tex:182–185):
 `‖𝒮^{(p+1)}(ut)‖ ≤ (Υ · Σ_γ ‖H_γ‖)^{p+1} · Real.exp (t · Υ · Σ_γ ‖H_γ‖)`. -/
@@ -195,56 +218,11 @@ theorem eval_iteratedDeriv_norm_le
     ‖iteratedDeriv (p + 1) (fun s : ℝ => P.eval H s) (u * t)‖ ≤
       ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
         Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-  let B : Fin Υ × Fin Γ → ℝ := fun i => ‖H (P.perm i.1 i.2)‖
-  have hB : (∑ i : Fin Υ × Fin Γ, B i) = (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := sum_norm_prod P H
-  have hE : (∑ i : Fin Υ × Fin Γ, t * B i) = t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := by
-    rw [← mul_sum, hB]; ring
-  rw [eval_iteratedDeriv_succ]
-  calc
-    ‖∑ q ∈ piAntidiag (univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-        (Nat.multinomial (univ : Finset (Fin Υ × Fin Γ)) q : ℝ) •
-          P.derivProd H q (u * t)‖
-        ≤ ∑ q ∈ piAntidiag (univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-            ‖(Nat.multinomial (univ : Finset (Fin Υ × Fin Γ)) q : ℝ) •
-              P.derivProd H q (u * t)‖ := norm_sum_le _ _
-    _ = ∑ q ∈ piAntidiag (univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-            (Nat.multinomial (univ : Finset (Fin Υ × Fin Γ)) q : ℝ) *
-              ‖P.derivProd H q (u * t)‖ := by
-            apply sum_congr rfl
-            intro q hq
-            rw [norm_smul, Real.norm_of_nonneg (Nat.cast_nonneg _)]
-    _ ≤ ∑ q ∈ piAntidiag (univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-            (Nat.multinomial (univ : Finset (Fin Υ × Fin Γ)) q : ℝ) *
-              (∏ i : Fin Υ × Fin Γ, B i ^ q i * Real.exp (t * B i)) := by
-            apply sum_le_sum
-            intro q hq
-            exact mul_le_mul_of_nonneg_left (norm_derivProd_le P hCoeff H q u t ht hu0 hu1)
-              (Nat.cast_nonneg _)
-    _ = ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
-          Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-        calc
-          (∑ q ∈ piAntidiag (univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-              (Nat.multinomial (univ : Finset (Fin Υ × Fin Γ)) q : ℝ) *
-                (∏ i : Fin Υ × Fin Γ, B i ^ q i * Real.exp (t * B i)))
-              = (∑ q ∈ piAntidiag (univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-                  (Nat.multinomial (univ : Finset (Fin Υ × Fin Γ)) q : ℝ) *
-                    (∏ i : Fin Υ × Fin Γ, B i ^ q i) *
-                      Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) := by
-                  apply sum_congr rfl
-                  intro q hq
-                  rw [prod_mul_distrib, (Real.exp_sum univ (fun i => t * B i)).symm,
-                    hE]
-                  ring
-          _ = (∑ q ∈ piAntidiag (univ : Finset (Fin Υ × Fin Γ)) (p + 1),
-                  (Nat.multinomial (univ : Finset (Fin Υ × Fin Γ)) q : ℝ) *
-                    (∏ i : Fin Υ × Fin Γ, B i ^ q i)) *
-                Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by rw [← sum_mul]
-          _ = (∑ i : Fin Υ × Fin Γ, B i) ^ (p + 1) *
-                Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-                  rw [← sum_pow_eq_sum_piAntidiag
-                    (univ : Finset (Fin Υ × Fin Γ)) B (p + 1)]
-          _ = ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) ^ (p + 1) *
-                Real.exp (t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by rw [hB]
+  let B : Fin Υ × Fin Γ → ℝ := fun i ↦ ‖H (P.perm i.1 i.2)‖
+  have h := P.eval_iteratedDeriv_norm_le_of_derivProd_le H p (u * t) B
+    (fun i ↦ Real.exp (t * B i)) (fun q _ ↦ P.norm_derivProd_le hCoeff H q u t ht hu0 hu1)
+  rw [← Real.exp_sum, ← mul_sum, show ∑ i, B i = _ from P.sum_norm_prod H, ← mul_assoc] at h
+  exact h
 
 end ProductFormulaData
 
@@ -317,30 +295,11 @@ lemma norm_eval_le [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸] [NormOneCla
     (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (s : ℝ) :
     ‖P.eval H s‖ ≤ Real.exp (|s| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
   calc
-    ‖P.eval H s‖ = ‖((evalIndexList Υ Γ).map (fun i => P.evalFactor H i s)).prod‖ := rfl
-    _ ≤ ((evalIndexList Υ Γ).map (fun i => ‖P.evalFactor H i s‖)).prod := by
-            simpa [List.map_map, Function.comp_def] using
-              List.norm_prod_le ((evalIndexList Υ Γ).map (fun i => P.evalFactor H i s))
-    _ ≤ ((evalIndexList Υ Γ).map (fun i => Real.exp (|s| * ‖H (P.perm i.1 i.2)‖))).prod := by
-            refine List.prod_map_le_prod_map₀ (f := fun i => ‖P.evalFactor H i s‖)
-              (g := fun i => Real.exp (|s| * ‖H (P.perm i.1 i.2)‖)) (s := evalIndexList Υ Γ) ?_ ?_
-            · intro i _
-              exact norm_nonneg _
-            · intro i _
-              exact P.norm_evalFactor_le hCoeff H i s
-    _ = ∏ i : Fin Υ × Fin Γ, Real.exp (|s| * ‖H (P.perm i.1 i.2)‖) := by
-            rw [evalIndexList_map_prod (fun i => Real.exp (|s| * ‖H (P.perm i.1 i.2)‖)),
-              ProductFormulaData.nested_prod_eq_finset_prod
-              (fun i => Real.exp (|s| * ‖H (P.perm i.1 i.2)‖))]
-    _ = Real.exp (|s| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-            rw [(Real.exp_sum (univ : Finset (Fin Υ × Fin Γ))
-              (fun i => |s| * ‖H (P.perm i.1 i.2)‖)).symm]
-            congr 1
-            calc
-              (∑ i : Fin Υ × Fin Γ, |s| * ‖H (P.perm i.1 i.2)‖)
-                  = |s| * ∑ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖ := by rw [← mul_sum]
-              _ = |s| * ((Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by rw [P.sum_norm_prod H]
-              _ = |s| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := by ring
+    ‖P.eval H s‖ ≤ ∏ i, ‖P.evalFactor H i s‖ :=
+      norm_evalIndexList_prod_le (fun i ↦ P.evalFactor H i s)
+    _ ≤ ∏ i, Real.exp (|s| * ‖H (P.perm i.1 i.2)‖) :=
+      prod_le_prod₀ (fun i _ ↦ norm_nonneg _) (fun i _ ↦ P.norm_evalFactor_le hCoeff H i s)
+    _ = _ := by rw [← Real.exp_sum, ← mul_sum, P.sum_norm_prod H, mul_assoc]
 
 /-- `∑_i αCommConj (orderedSummandsEval P H) (H (P.perm i.1 i.2)) p = Υ · ∑_γ …`. -/
 lemma sum_αCommConj_perm [Algebra ℝ 𝔸] (H : Fin Γ → 𝔸) (p : ℕ) :

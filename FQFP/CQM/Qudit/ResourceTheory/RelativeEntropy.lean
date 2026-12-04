@@ -97,7 +97,7 @@ variable {H : Qudit}
 /-- Divergence to the free set on `n` copies. The empty register has zero divergence. -/
 def relativeEntropy (F : FreeStateTheory H) (ρ : Density H) : ℕ → ℝ≥0
   | 0 => 0
-  | n + 1 => (F.free n).relativeEntropy (ρ.tensorPower n)
+  | n + 1 => (F.free n).relativeEntropy (ρ.tensorCopies (n + 1))
 
 /-- The per-block divergences of independent copies form a subadditive sequence. -/
 theorem subadditive_relativeEntropy (F : FreeStateTheory H) (ρ : Density H) :
@@ -109,19 +109,20 @@ theorem subadditive_relativeEntropy (F : FreeStateTheory H) (ρ : Density H) :
     cases n with
     | zero => simp [relativeEntropy]
     | succ b =>
-      have hab : a + 1 + (b + 1) = (b + a + 1) + 1 := by lia
+      have hab : a + 1 + (b + 1) = (b + 1 + a) + 1 := by lia
       rw [hab]
-      change (((F.free (b + a + 1)).relativeEntropy _) : ℝ) ≤
-        ((F.free a).relativeEntropy (ρ.tensorPower a) : ℝ) +
-          ((F.free b).relativeEntropy (ρ.tensorPower b) : ℝ)
+      change (((F.free (b + 1 + a)).relativeEntropy _) : ℝ) ≤
+        ((F.free a).relativeEntropy (ρ.tensorCopies (a + 1)) : ℝ) +
+          ((F.free b).relativeEntropy (ρ.tensorCopies (b + 1)) : ℝ)
       rw [← NNReal.coe_add, NNReal.coe_le_coe, ← ENNReal.coe_le_coe, ENNReal.coe_add]
       simp only [FreeStateSet.coe_relativeEntropy, FreeStateSet.relativeEntropyInf]
       refine ENNReal.le_iInf_add_iInf fun (σ : F.free a) (τ : F.free b) => ?_
-      let U := tensorPowerAppend H a b
-      let ω : F.free (b + a + 1) := ⟨((σ : Density _).tensor τ).map U, F.append_mem σ.2 τ.2⟩
+      let U := tensorCopiesAppend H (a + 1) (b + 1)
+      let ω : F.free (b + 1 + a) := ⟨((σ : Density _).tensor τ).map U, F.append_mem σ.2 τ.2⟩
       refine (iInf_le _ ω).trans ?_
-      change (ρ.tensorPower (b + a + 1)).relativeEntropy (((σ : Density _).tensor τ).map U) ≤ _
-      rw [← ρ.tensorPower_append a b, Density.relativeEntropy_map_unitary,
+      change (ρ.tensorCopies (b + 1 + (a + 1))).relativeEntropy
+        (((σ : Density _).tensor τ).map U) ≤ _
+      rw [← ρ.tensorCopies_append (a + 1) (b + 1), Density.relativeEntropy_map_unitary,
         Density.relativeEntropy_tensor]
 
 /-- The infimum of the per-copy relative entropies over positive block lengths. -/
@@ -143,9 +144,10 @@ theorem regularizedRelativeEntropy_le_div (F : FreeStateTheory H) (ρ : Density 
 
 /-- A free state has zero regularized relative entropy. -/
 theorem regularizedRelativeEntropy_eq_zero_of_mem (F : FreeStateTheory H) {ρ : Density H}
-    (hρ : ρ ∈ F.free 0) : F.regularizedRelativeEntropy ρ = 0 := by
+    (hρ : ρ.tensorCopies 1 ∈ F.free 0) : F.regularizedRelativeEntropy ρ = 0 := by
   apply le_antisymm ((F.regularizedRelativeEntropy_le_div ρ one_ne_zero).trans_eq ?_) zero_le
-  have h : F.relativeEntropy ρ 1 = 0 := ((F.free 0).relativeEntropy_eq_zero_iff ρ).mpr hρ
+  have h : F.relativeEntropy ρ 1 = 0 :=
+    ((F.free 0).relativeEntropy_eq_zero_iff (ρ.tensorCopies 1)).mpr hρ
   simpa only [Nat.cast_one, div_one] using h
 
 /-- The relative entropy per copy converges to the regularized relative entropy. -/
@@ -158,7 +160,7 @@ theorem tendsto_relativeEntropy_div (F : FreeStateTheory H) (ρ : Density H) :
 
 /-- The convergence also holds for the original extended divergence on positive block lengths. -/
 theorem tendsto_relativeEntropyInf_div (F : FreeStateTheory H) (ρ : Density H) :
-    Tendsto (fun n : ℕ => (F.free n).relativeEntropyInf (ρ.tensorPower n) / (n + 1 : ℝ≥0∞))
+    Tendsto (fun n : ℕ => (F.free n).relativeEntropyInf (ρ.tensorCopies (n + 1)) / (n + 1 : ℝ≥0∞))
       atTop (𝓝 (F.regularizedRelativeEntropy ρ : ℝ≥0∞)) := by
   have ht := (ENNReal.tendsto_coe.mpr (F.tendsto_relativeEntropy_div ρ)).comp
     (tendsto_add_atTop_nat 1)

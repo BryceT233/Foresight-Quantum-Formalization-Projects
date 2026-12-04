@@ -60,23 +60,23 @@ lemma apply_tmul_eq_zero_of_partialTraceRight (ρ : Density (H ⊗ K))
     _ = 0 := by simp only [TensorProduct.tmul_sum, TensorProduct.tmul_smul,
       map_sum, map_smul, hz, smul_zero, Finset.sum_const_zero]
 
+/-- A vector is in the left marginal's kernel exactly when all tensors with it are annihilated. -/
+lemma partialTraceRight_apply_eq_zero_iff (ρ : Density (H ⊗ K)) (x : H.state) :
+    ρ.partialTraceRight.op x = 0 ↔ ∀ y : K.state, ρ.op (x ⊗ₜ[ℂ] y) = 0 := by
+  refine ⟨fun hx y => ρ.apply_tmul_eq_zero_of_partialTraceRight x y hx, fun hx => ?_⟩
+  rw [ρ.partialTraceRight.op.apply_eq_zero_iff_re_inner_eq_zero ρ.partialTraceRight.positive,
+    op_partialTraceRight, Operator.inner_partialTraceRight (stdOrthonormalBasis ℂ K.state)]
+  simp only [hx, inner_zero_right, Finset.sum_const_zero, Complex.zero_re]
+
 /-- A right marginal kernel vector annihilates every tensor containing that vector. -/
 lemma apply_tmul_eq_zero_of_partialTraceLeft (ρ : Density (H ⊗ K))
     (x : H.state) (y : K.state) (hy : ρ.partialTraceLeft.op y = 0) :
     ρ.op (x ⊗ₜ[ℂ] y) = 0 := by
-  let b := stdOrthonormalBasis ℂ H.state
-  have hs := congrArg Complex.re (Operator.inner_partialTraceLeft b ρ.op y y)
-  change (inner ℂ y (ρ.partialTraceLeft.op y)).re = _ at hs
-  rw [hy, inner_zero_right, Complex.zero_re, Complex.re_sum] at hs
-  have hn (i) : 0 ≤ (inner ℂ (b i ⊗ₜ[ℂ] y) (ρ.op (b i ⊗ₜ[ℂ] y))).re :=
-    ρ.positive.re_inner_nonneg_right _
-  have hz (i) : ρ.op (b i ⊗ₜ[ℂ] y) = 0 := by
-    apply (ρ.op.apply_eq_zero_iff_re_inner_eq_zero ρ.positive _).mpr
-    exact (Finset.sum_eq_zero_iff_of_nonneg (fun j _ => hn j)).mp hs.symm i (Finset.mem_univ i)
-  calc
-    _ = ρ.op ((∑ i, b.repr x i • b i) ⊗ₜ[ℂ] y) := by rw [b.sum_repr]
-    _ = 0 := by simp only [TensorProduct.sum_tmul, ← TensorProduct.smul_tmul',
-      map_sum, map_smul, hz, smul_zero, Finset.sum_const_zero]
+  rw [← ρ.partialTraceRight_map_braiding] at hy
+  have hz := (ρ.map (β_ H K).hom).apply_tmul_eq_zero_of_partialTraceRight y x hy
+  change (ρ.map (β_ H K).hom).op ((β_ H K).hom.hom (x ⊗ₜ[ℂ] y)) = 0 at hz
+  rw [op_map_apply] at hz
+  exact hom_injective_of_isIsometry (β_ H K).hom (hz.trans (map_zero _).symm)
 
 /-- Every bipartite state is supported on the tensor product of its marginals. -/
 lemma absolutelyContinuous_tensor_marginals (ρ : Density (H ⊗ K)) :
@@ -95,49 +95,27 @@ lemma absolutelyContinuous_tensor_marginals (ρ : Density (H ⊗ K)) :
 
 /-- Discarding the right system preserves absolute continuity. -/
 lemma AbsolutelyContinuous.partialTraceRight {ρ σ : Density (H ⊗ K)}
-    (h : ρ.AbsolutelyContinuous σ) :
-    ρ.partialTraceRight.AbsolutelyContinuous σ.partialTraceRight := by
-  intro x hx
-  apply (ρ.partialTraceRight.op.apply_eq_zero_iff_re_inner_eq_zero
-    ρ.partialTraceRight.positive x).mpr
-  change (inner ℂ x (Operator.partialTraceRight ρ.op x)).re = 0
-  rw [Operator.inner_partialTraceRight (stdOrthonormalBasis ℂ K.state)]
-  have hz (y : K.state) : ρ.op (x ⊗ₜ[ℂ] y) = 0 :=
-    h (σ.apply_tmul_eq_zero_of_partialTraceRight x y hx)
-  simp only [hz, inner_zero_right, Finset.sum_const_zero, Complex.zero_re]
+    (h : ρ.AbsolutelyContinuous σ) : ρ.partialTraceRight.AbsolutelyContinuous σ.partialTraceRight :=
+  fun x hx => (ρ.partialTraceRight_apply_eq_zero_iff x).mpr
+    fun y => h (σ.apply_tmul_eq_zero_of_partialTraceRight x y hx)
 
 /-- Discarding the left system preserves absolute continuity. -/
 lemma AbsolutelyContinuous.partialTraceLeft {ρ σ : Density (H ⊗ K)}
     (h : ρ.AbsolutelyContinuous σ) :
     ρ.partialTraceLeft.AbsolutelyContinuous σ.partialTraceLeft := by
-  intro y hy
-  apply (ρ.partialTraceLeft.op.apply_eq_zero_iff_re_inner_eq_zero
-    ρ.partialTraceLeft.positive y).mpr
-  change (inner ℂ y (Operator.partialTraceLeft ρ.op y)).re = 0
-  rw [Operator.inner_partialTraceLeft (stdOrthonormalBasis ℂ H.state)]
-  have hz (x : H.state) : ρ.op (x ⊗ₜ[ℂ] y) = 0 :=
-    h (σ.apply_tmul_eq_zero_of_partialTraceLeft x y hy)
-  simp only [hz, inner_zero_right, Finset.sum_const_zero, Complex.zero_re]
+  rw [← ρ.partialTraceRight_map_braiding, ← σ.partialTraceRight_map_braiding]
+  exact ((ρ.absolutelyContinuous_map_iff σ (β_ H K).hom).mpr h).partialTraceRight
 
 /-- Tensoring two absolutely continuous pairs preserves absolute continuity. -/
 lemma AbsolutelyContinuous.tensor {ρ σ : Density H} {τ ω : Density K}
     (hρ : ρ.AbsolutelyContinuous σ) (hτ : τ.AbsolutelyContinuous ω) :
     (ρ.tensor τ).AbsolutelyContinuous (σ.tensor ω) := by
-  rw [absolutelyContinuous_iff_of_right_eigenbasis (ρ.tensor τ) (σ.tensor ω)
-    (σ.eigenbasis.tensorProduct ω.eigenbasis)
-    (fun i => σ.eigenvalue i.1 * ω.eigenvalue i.2) (σ.tensor_apply_eigenbasis ω)]
-  rintro ⟨i, j⟩ hij
-  rw [OrthonormalBasis.tensorProduct_apply σ.eigenbasis ω.eigenbasis i j,
-    op_tensor, Operator.tensor_apply]
-  rcases mul_eq_zero.mp hij with hi | hj
-  · have hz : ρ.op (σ.eigenbasis i) = 0 := hρ (by
-      change σ.op (σ.eigenbasis i) = 0
-      rw [σ.apply_eigenbasis, hi, Complex.ofReal_zero, zero_smul])
-    rw [hz, TensorProduct.zero_tmul]
-  · have hz : τ.op (ω.eigenbasis j) = 0 := hτ (by
-      change ω.op (ω.eigenbasis j) = 0
-      rw [ω.apply_eigenbasis, hj, Complex.ofReal_zero, zero_smul])
-    rw [hz, TensorProduct.tmul_zero]
+  rw [absolutelyContinuous_iff_support_le]
+  change LinearMap.range (TensorProduct.map ρ.op τ.op) ≤
+    LinearMap.range (TensorProduct.map σ.op ω.op)
+  simp only [TensorProduct.range_map]
+  exact Submodule.map₂_le_map₂ ((ρ.absolutelyContinuous_iff_support_le σ).mp hρ)
+    ((τ.absolutelyContinuous_iff_support_le ω).mp hτ)
 
 /-- Tensor support inclusion holds exactly when it holds in both factors. -/
 lemma absolutelyContinuous_tensor_iff (ρ σ : Density H) (τ ω : Density K) :

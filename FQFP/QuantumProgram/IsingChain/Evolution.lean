@@ -14,7 +14,6 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
-import FQFP.QuantumProgram.Examples.TransverseFieldIsing
 public import FQFP.QuantumProgram.IsingChain.Circuit
 
 /-!
@@ -35,22 +34,22 @@ noncomputable section
 variable {e : ℕ}
 
 /-- Pauli X on one site, expressed in the qudit operator algebra. -/
-def siteX (i : Fin (e + 1)) : Operator (tensorPower Qubit e) :=
+def siteX (i : Fin (e + 1)) : Operator (tensorCopies Qubit (e + 1)) :=
   siteOp Qubit e i Qubit.pauliX.asHom.hom
 
 /-- Pauli Z on one site. -/
-def siteZ (i : Fin (e + 1)) : Operator (tensorPower Qubit e) :=
+def siteZ (i : Fin (e + 1)) : Operator (tensorCopies Qubit (e + 1)) :=
   siteOp Qubit e i Qubit.pauliZ.asHom.hom
 
 /-- The interaction on an open edge has one Pauli Z on each endpoint. -/
-def edgeZZ (j : Fin e) : Operator (tensorPower Qubit e) := siteZ j.castSucc * siteZ j.succ
+def edgeZZ (j : Fin e) : Operator (tensorCopies Qubit (e + 1)) := siteZ j.castSucc * siteZ j.succ
 
 /-- Transverse field with independent signed coefficients. -/
-def fieldHamiltonian (h : Fin (e + 1) → ℝ) : Operator (tensorPower Qubit e) :=
+def fieldHamiltonian (h : Fin (e + 1) → ℝ) : Operator (tensorCopies Qubit (e + 1)) :=
   ∑ i, (h i : ℂ) • siteX i
 
 /-- Open-chain interaction with independent signed nearest-neighbor couplings. -/
-def interactionHamiltonian (J : Fin e → ℝ) : Operator (tensorPower Qubit e) :=
+def interactionHamiltonian (J : Fin e → ℝ) : Operator (tensorCopies Qubit (e + 1)) :=
   ∑ j, (J j : ℂ) • edgeZZ j
 
 private theorem commute_same_pauli (A : Operator Qubit) (i j : Fin (e + 1)) :
@@ -64,9 +63,9 @@ private theorem commute_edges (j k : Fin e) : Commute (edgeZZ j) (edgeZZ k) :=
     ((commute_same_pauli _ _ _).mul_right (commute_same_pauli _ _ _))
 
 private theorem adjacent_zz (j : Fin e) :
-    adjacentOp Qubit e j TransverseFieldIsing.zz.val = edgeZZ j := by
+    adjacentOp Qubit e j pauliZZHamiltonian.val = edgeZZ j := by
   let Z := Qubit.pauliZ.asHom.hom
-  have h : TransverseFieldIsing.zz.val =
+  have h : pauliZZHamiltonian.val =
       Operator.tensor Z (1 : Operator Qubit) * Operator.tensor (1 : Operator Qubit) Z := by
     apply TensorProduct.ext'
     intros
@@ -100,7 +99,7 @@ private theorem edge_rotation (j : Fin e) (c δ : ℝ) :
   let R := endAlgEquiv Qubit (QuantumProgram.rz (2 * c * δ))
   let C := Qubit.CNOT.hom
   have ht := adjacentOp_right Qubit e j R
-  have h := congrArg F (TransverseFieldIsing.controlledNot_rz_controlledNot c δ)
+  have h := congrArg F (cnot_rz_cnot_eq_exp_pauliZZ c δ)
   rw [lift_exp, adjacent_zz] at h
   simp only [program, edgeGates, List.map_cons, List.map_nil,
     UnitaryProgram.toOperator_sequence, List.reverse_cons, List.reverse_nil,
@@ -115,11 +114,11 @@ private theorem amplitude_empty :
 
 /-- A list of commuting local evolutions realizes the exponential of their sum. -/
 private theorem amplitude_layer {m : ℕ} (gs : Fin m → List (Gate e))
-    (A : Fin m → Operator (tensorPower Qubit e))
+    (A : Fin m → Operator (tensorCopies Qubit (e + 1)))
     (hgate : ∀ i, (program (gs i)).toOperator = exp (A i))
     (hc : ∀ i j, Commute (A i) (A j)) :
     (program (List.ofFn gs).flatten).toOperator = exp (∑ i, A i) := by
-  let : NormedAlgebra ℚ (Operator (tensorPower Qubit e)) :=
+  let : NormedAlgebra ℚ (Operator (tensorCopies Qubit (e + 1))) :=
     .restrictScalars ℚ ℂ _
   induction m with
   | zero => simp [amplitude_empty]

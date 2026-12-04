@@ -7,7 +7,9 @@ module
 
 public import FQFP.CQM.Qudit.Error.UnitaryEvolution
 public import FQFP.CQM.Qudit.Error.Channel
+public import FQFP.CQM.Qudit.Channel.RandomUnitary
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.ErrorBounds
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.OneNormScaling
 
 /-!
 # Product-formula simulation errors for density states and POVMs
@@ -42,6 +44,23 @@ def exactEvolution (A : Fin Γ → Operator H)
     (hA : ∀ i, star (A i) = -(A i)) (t : ℝ) : unitary (Operator H) :=
   letI : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
   ⟨exp (t • ∑ i, A i), exp_smul_mem_unitary_of_skewAdjoint (sum_skewAdjoint A hA) t⟩
+
+/-- Exact evolution over equal time slices composes to the full-time unitary. -/
+lemma exactEvolution_eq_pow_of_div (A : Fin Γ → Operator H)
+    (hA : ∀ i, star (A i) = -(A i)) (t : ℝ) {r : ℕ} (hr : 0 < r) :
+    exactEvolution A hA t = exactEvolution A hA (t / r) ^ r := by
+  let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
+  apply Subtype.ext
+  exact exp_smul_eq_pow_of_div (∑ i, A i) t hr
+
+/-- The ideal full-time channel is the composition of its exact slice channels. -/
+lemma toSuperoperator_exactEvolution_eq_pow_of_div (A : Fin Γ → Operator H)
+    (hA : ∀ i, star (A i) = -(A i)) (t : ℝ) {r : ℕ} (hr : 0 < r) :
+    (QuantumChannel.ofUnitary (exactEvolution A hA t)).toSuperoperator =
+      (QuantumChannel.ofUnitary (exactEvolution A hA (t / r))).toSuperoperator ^ r :=
+  (congrArg (fun U => (QuantumChannel.ofUnitary U).toSuperoperator)
+    (exactEvolution_eq_pow_of_div A hA t hr)).trans
+      (QuantumChannel.toSuperoperator_ofUnitary_pow _ _)
 
 /-- The unitary obtained by evaluating a product formula on skew-adjoint Hilbert operators. -/
 def productFormulaEvolution (P : ProductFormulaData Υ Γ)

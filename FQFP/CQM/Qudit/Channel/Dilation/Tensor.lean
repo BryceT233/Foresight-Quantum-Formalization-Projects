@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.Dilation.Complementary
-public import FQFP.CQM.Qudit.Channel.Capacity
+public import FQFP.CQM.Qudit.Channel.TensorPower
 
 /-!
 # Parallel Stinespring dilations
@@ -72,16 +72,20 @@ lemma complementary_tensor (d : Φ.Dilation E) (e : Ψ.Dilation E') :
     (d.tensor e).complementary = d.complementary.tensor e.complementary :=
   (hasMarginals_iff.mp (hasMarginals_tensor d e)).2
 
-/-- Independent dilations of all `n + 1` uses of a memoryless channel. -/
-def tensorPower (d : Φ.Dilation E) : (n : ℕ) → (Φ.tensorPower n).Dilation (Qudit.tensorPower E n)
-  | 0 => d
-  | n + 1 => d.tensor (d.tensorPower n)
+/-- Independent dilations of all `n` uses of a memoryless channel. -/
+def tensorCopies (d : Φ.Dilation E) : (n : ℕ) → (Φ.tensorCopies n).Dilation (Qudit.tensorCopies E n)
+  | 0 => by
+      change (id (𝟙_ Qudit)).Dilation (𝟙_ Qudit)
+      simpa only [ofIsometry_id] using isometryDilation (𝟙 (𝟙_ Qudit))
+  | n + 1 => d.tensor (d.tensorCopies n)
 
 /-- A product dilation has the exact block complementary channel on all joint inputs. -/
-lemma complementary_tensorPower (d : Φ.Dilation E) (n : ℕ) :
-    (d.tensorPower n).complementary = d.complementary.tensorPower n := by
+lemma complementary_tensorCopies (d : Φ.Dilation E) (n : ℕ) :
+    (d.tensorCopies n).complementary = d.complementary.tensorCopies n := by
   induction n with
-  | zero => rfl
-  | succ n ih => exact (d.complementary_tensor (d.tensorPower n)).trans (congrArg _ ih)
+  | zero =>
+    exact (CausalQudit.eq_discard (H := 𝟙_ CausalQudit) _).trans
+      (CausalQudit.eq_discard (H := 𝟙_ CausalQudit) _).symm
+  | succ n ih => exact (d.complementary_tensor (d.tensorCopies n)).trans (congrArg _ ih)
 
 end Qudit.QuantumChannel.Dilation

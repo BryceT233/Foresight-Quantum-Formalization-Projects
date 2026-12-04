@@ -10,6 +10,7 @@ public import FQFP.Algebra.Word.CentralBinaryTable
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Palindromic
 public import FQFP.Algebra.Lie.BCH.SuzukiTerms
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Parameter
+import FQFP.Algebra.Word.SuzukiCubicTable
 
 /-!
 # Quintic Suzuki coefficient matching
@@ -34,7 +35,7 @@ open Finset Finset.Nat
 
 namespace FQFP.BCH
 
-private abbrev ParamTable := CoeffWordTable.Table ℤ (Option (Fin 2))
+open SuzukiSepticCertificate (ParamTable cubicRelationTable evaluate_cubicRelationTable)
 
 private def argumentTables : List ParamTable :=
   [[([none, some 0], 1)], [([none, some 1], 2)],
@@ -117,9 +118,6 @@ private def targetTable : ℕ → ParamTable
   | 5 => CentralBinaryWordTable.collect ((List.finRange 8).flatMap fun i ↦
       CoeffWordTable.mul (betaTables i) (childsTables i))
   | _ => []
-
-private def relationTable : ParamTable :=
-  [([], 1), ([none], -12), ([none, none], 48), ([none, none, none], -60)]
 
 /-- Integral quotient witnesses for the Suzuki relation at letter scale `120`. -/
 private def suzukiQuotientTable : ℕ → ParamTable
@@ -225,7 +223,7 @@ private def suzukiQuotientTable : ℕ → ParamTable
 
 private def residualTable (n : ℕ) : ParamTable :=
   CentralBinaryWordTable.collect (tableLog n ++ CoeffWordTable.smul (-60) (targetTable n) ++
-    CoeffWordTable.smul (-60) (CoeffWordTable.mul relationTable (suzukiQuotientTable n)))
+    CoeffWordTable.smul (-60) (CoeffWordTable.mul cubicRelationTable (suzukiQuotientTable n)))
 
 private lemma coefficients_match (n : Fin 6) :
     (residualTable n).all (fun row ↦ row.2 == 0) = true := by
@@ -261,6 +259,7 @@ private lemma eval_argumentTables :
     (argumentTables.map fun t ↦ (60 : ℝ) • E t) =
       fiveStageStrangArguments a b p 1 := by
   norm_num [argumentTables, parameterLetters, CoeffWordTable.eval, fiveStageStrangArguments,
+    fiveStageStrangFactors, FQFP.weightedGenerators,
     smul_mul_assoc, mul_smul_comm, smul_smul]
   repeat' constructor
   all_goals module
@@ -311,12 +310,6 @@ private lemma eval_targetTable_five :
   congr 1
   norm_num
   ring
-
-private lemma eval_relationTable :
-    E relationTable = suzukiCubicCoeff p • (1 : A) := by
-  norm_num [relationTable, parameterLetters, CoeffWordTable.eval, suzukiCubicCoeff,
-    smul_mul_assoc, smul_smul]
-  module
 
 variable [Algebra ℚ A] [IsScalarTower ℚ ℝ A]
 
@@ -376,11 +369,13 @@ private lemma log_coefficient_eq_target (hp : IsSuzukiCubic p) (n : Fin 6) :
     expListLogCoeff (fiveStageStrangArguments a b p 1) n = E (targetTable n) := by
   have hz := CoeffWordTable.eval_eq_zero_of_all (Int.castRingHom ℝ)
     (parameterLetters a b p) (residualTable n) (coefficients_match n)
+  have hc : E cubicRelationTable = suzukiCubicCoeff p • (1 : A) :=
+    evaluate_cubicRelationTable (fun i ↦ (120 : ℝ)⁻¹ • (![a, b] : Fin 2 → A) i) p
   rw [residualTable, eval_collect, CoeffWordTable.eval_append, CoeffWordTable.eval_append,
     CoeffWordTable.eval_smul, CoeffWordTable.eval_smul, CoeffWordTable.eval_mul,
     eval_tableLog a b p n (by
       have := n.isLt
-      lia), eval_relationTable] at hz
+      lia), hc] at hz
   change suzukiCubicCoeff p = 0 at hp
   rw [hp, zero_smul, zero_mul, smul_zero, add_zero] at hz
   norm_num only [map_neg, map_ofNat, neg_smul] at hz

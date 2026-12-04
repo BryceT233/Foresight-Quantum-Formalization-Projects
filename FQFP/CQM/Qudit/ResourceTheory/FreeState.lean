@@ -148,34 +148,36 @@ end FreeStateSet
 /-- Compatible free sets on all positive tensor powers of one system. -/
 structure FreeStateTheory (H : Qudit) where
   /-- The free states on a block of `n + 1` sites. -/
-  free (n : ℕ) : FreeStateSet (tensorPower H n)
+  free (n : ℕ) : FreeStateSet (tensorCopies H (n + 1))
   /-- Appending two independent free blocks gives a free state on the joint register. -/
-  append_mem {a b : ℕ} {ρ : Density (tensorPower H a)} {σ : Density (tensorPower H b)} :
-    ρ ∈ free a → σ ∈ free b → (ρ.tensor σ).map (tensorPowerAppend H a b) ∈ free (b + a + 1)
+  append_mem {a b : ℕ} {ρ : Density (tensorCopies H (a + 1))}
+      {σ : Density (tensorCopies H (b + 1))} :
+    ρ ∈ free a → σ ∈ free b →
+      (ρ.tensor σ).map (tensorCopiesAppend H (a + 1) (b + 1)) ∈ free (b + 1 + a)
 
 namespace FreeStateTheory
 
 variable {H K : Qudit}
 
 /-- Independent copies of a free one-site state are free at every block length. -/
-lemma tensorPower_mem (F : FreeStateTheory H) {ρ : Density H} (hρ : ρ ∈ F.free 0) (n : ℕ) :
-    ρ.tensorPower n ∈ F.free n := by
+lemma tensorPower_mem (F : FreeStateTheory H) {ρ : Density H} (hρ : ρ.tensorCopies 1 ∈ F.free 0)
+    (n : ℕ) : ρ.tensorCopies (n + 1) ∈ F.free n := by
   induction n with
   | zero => exact hρ
   | succ n ih =>
-    simpa only [Density.tensorPower_append, Nat.add_zero] using
-      F.append_mem (ρ := ρ.tensorPower 0) hρ ih
+    simpa only [Density.tensorCopies_append, Nat.add_zero] using
+      F.append_mem (ρ := ρ.tensorCopies 1) hρ ih
 
 /-- A sequence of channels is asymptotically nongenerating if every sequence of free inputs yields
 outputs whose global robustness tends to zero. -/
 def IsAsymptoticallyNongenerating (F : FreeStateTheory H) (G : FreeStateTheory K)
-    (Φ : (n : ℕ) → QuantumChannel (tensorPower H n) (tensorPower K n)) : Prop :=
-  ∀ ρ : (n : ℕ) → Density (tensorPower H n), (∀ n, ρ n ∈ F.free n) →
+    (Φ : (n : ℕ) → QuantumChannel (tensorCopies H (n + 1)) (tensorCopies K (n + 1))) : Prop :=
+  ∀ ρ : (n : ℕ) → Density (tensorCopies H (n + 1)), (∀ n, ρ n ∈ F.free n) →
     Tendsto (fun n => (G.free n).globalRobustness ((Φ n).map (ρ n))) atTop (𝓝 0)
 
 /-- Free-preserving channels on each block are asymptotically nongenerating. -/
 lemma isAsymptoticallyNongenerating_of_mapsTo (F : FreeStateTheory H) (G : FreeStateTheory K)
-    {Φ : (n : ℕ) → QuantumChannel (tensorPower H n) (tensorPower K n)}
+    {Φ : (n : ℕ) → QuantumChannel (tensorCopies H (n + 1)) (tensorCopies K (n + 1))}
     (h : ∀ n, Set.MapsTo (Φ n).map (F.free n) (G.free n)) :
     F.IsAsymptoticallyNongenerating G Φ := by
   intro ρ hρ

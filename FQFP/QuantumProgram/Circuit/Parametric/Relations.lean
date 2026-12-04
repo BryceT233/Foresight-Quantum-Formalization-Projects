@@ -67,33 +67,44 @@ def targetWire (r : Fin 2 ↪ Fin n) : Fin 1 ↪ Fin n := (Fin.succEmb 1).trans 
 /-- Embed a two-qubit operator on an ordered pair of wires. -/
 abbrev pairLift (r : Fin 2 ↪ Fin n) :
     Operator (Qubit ⊗ Qubit) →⋆ₐ[ℂ] Operator (qubitMemory n) :=
-  (orderedLift (fun _ => Qubit) r).comp (tensorPowerMemoryEquiv Qubit 1).toStarAlgHom
+  (orderedLift (fun _ => Qubit) r).comp (firstPairOp Qubit 0)
 
-private theorem pairLift_site (r : Fin 2 ↪ Fin n) (s : Fin 1 ↪ Fin 2) (A : End Qubit) :
-    StraightLine.singleSiteLift (fun _ => Qubit) (s.trans r) A =
-      pairLift r (siteOp Qubit 1 (s 0) A.asHom.hom) := by
-  change _ = orderedLift (fun _ => Qubit) r (tensorPowerMemoryEquiv Qubit 1 _)
-  rw [← orderedLift_tensorPowerMemoryEquiv_single s]
-  refine Eq.trans ?_ (orderedLift_trans (fun _ => Qubit) r s _)
-  exact congrArg (orderedLift (fun _ => Qubit) (s.trans r))
-    (tensorPowerMemoryEquiv_siteOp (H := Qubit) 0 0 A.asHom.hom).symm
+private theorem singleSiteLift_eq (r : Fin 1 ↪ Fin n) (A : End Qubit) :
+    StraightLine.singleSiteLift (fun _ => Qubit) r A =
+      (Register.site (fun _ => Qubit) (r 0)).liftOperator A.asHom.hom :=
+  orderedLift_site (fun _ => Qubit) r 0 A.asHom.hom
+
+private theorem pairLift_control (r : Fin 2 ↪ Fin n) (A : End Qubit) :
+    StraightLine.singleSiteLift (fun _ => Qubit) (controlWire r) A =
+      pairLift r (Operator.tensor A.asHom.hom 1) := by
+  rw [singleSiteLift_eq]
+  exact ((orderedLift_firstPairOp_tensor r A.asHom.hom 1).trans
+    (by rw [map_one, mul_one]; rfl)).symm
+
+private theorem pairLift_target (r : Fin 2 ↪ Fin n) (A : End Qubit) :
+    StraightLine.singleSiteLift (fun _ => Qubit) (targetWire r) A =
+      pairLift r (Operator.tensor 1 A.asHom.hom) := by
+  rw [singleSiteLift_eq]
+  exact ((orderedLift_firstPairOp_tensor r 1 A.asHom.hom).trans
+    (by rw [map_one, one_mul]; rfl)).symm
 
 private theorem pairLift_control_phase (r : Fin 2 ↪ Fin n) (a : PhaseAngle) :
     (Instruction.phaseGate a (controlWire r)).program.toOperator =
       pairLift r (Operator.tensor (Qubit.phaseShift a.value).asHom.hom 1) :=
-  pairLift_site r Fin.castSuccEmb _
+  pairLift_control r _
 
 private theorem pairLift_target_phase (r : Fin 2 ↪ Fin n) (a : PhaseAngle) :
     (Instruction.phaseGate a (targetWire r)).program.toOperator =
       pairLift r (Operator.tensor 1 (Qubit.phaseShift a.value).asHom.hom) :=
-  pairLift_site r (Fin.succEmb 1) _
+  pairLift_target r _
 
 private theorem pairLift_target_h (r : Fin 2 ↪ Fin n) :
     (Instruction.h (targetWire r)).program.toOperator =
       pairLift r (Operator.tensor 1 Qubit.H.asHom.hom) :=
-  pairLift_site r (Fin.succEmb 1) _
+  pairLift_target r _
 
-private theorem pairLift_cnot (r : Fin 2 ↪ Fin n) :
+/-- A CNOT instruction acts by the ordered lift of the two-qubit CNOT operator. -/
+theorem pairLift_cnot (r : Fin 2 ↪ Fin n) :
     (Instruction.cnot r).program.toOperator = pairLift r Qubit.CNOT.hom := rfl
 
 /-- Conjugating any phase on the control by CNOT preserves it (C). -/
@@ -229,23 +240,15 @@ private abbrev swapOp : Operator (Qubit ⊗ Qubit) :=
 
 /-- Structural wire crossing on the selected pair, interpreted by tensor symmetry. -/
 def wireSwapOperator (r : Fin 2 ↪ Fin n) : Operator (qubitMemory n) :=
-  orderedLift (fun _ => Qubit) r (tensorPowerMemoryEquiv Qubit 1
+  orderedLift (fun _ => Qubit) r (firstPairOp Qubit 0
     (TensorProduct.comm ℂ Qubit.state Qubit.state).toLinearMap)
 
 /-- Tensor factors embed separately on the two selected sites. -/
 theorem pairLift_tensor (r : Fin 2 ↪ Fin n) (A B : Operator Qubit) :
     pairLift r (Operator.tensor A B) =
       (Register.site (fun _ => Qubit) (r 0)).liftOperator A *
-      (Register.site (fun _ => Qubit) (r 1)).liftOperator B := by
-  have site (i : Fin 2) (X : Operator Qubit) :
-      pairLift r (siteOp Qubit 1 i X) =
-        (Register.site (fun _ => Qubit) (r i)).liftOperator X := by
-    change orderedLift (fun _ => Qubit) r (tensorPowerMemoryEquiv Qubit 1 _) = _
-    rw [tensorPowerMemoryEquiv_siteOp]
-    exact orderedLift_site (fun _ => Qubit) r i X
-  rw [← site 0 A, ← site 1 B]
-  change _ = pairLift r (Operator.tensor A 1) * pairLift r (Operator.tensor 1 B)
-  rw [← map_mul, Operator.tensor_mul_tensor, mul_one, one_mul]
+      (Register.site (fun _ => Qubit) (r 1)).liftOperator B :=
+  orderedLift_firstPairOp_tensor r A B
 
 private theorem pairLift_reverse (r : Fin 2 ↪ Fin n) (X : Operator (Qubit ⊗ Qubit)) :
     pairLift (reverseWires r) X = pairLift r (swapOp * X * swapOp) := by

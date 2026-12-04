@@ -44,6 +44,17 @@ lemma exp_mul_neg_self {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
     exp x * exp (-x) = 1 := by
   simpa using (exp_add_of_commute (Commute.refl x).neg_right).symm
 
+/-- `exp (t • x) = exp ((t / (r : ℝ)) • x) ^ r` for `r > 0`. -/
+lemma exp_smul_eq_pow_of_div {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+    [NormedSpace ℝ 𝔸] (x : 𝔸) (t : ℝ) {r : ℕ} (hr : 0 < r) :
+    exp (t • x) = exp ((t / (r : ℝ)) • x) ^ r := by
+  have hr' : (r : ℝ) ≠ 0 := by positivity
+  have hsmul : t • x = r • ((t / (r : ℝ)) • x) := by
+    rw [← Nat.cast_smul_eq_nsmul (R := ℝ) r ((t / (r : ℝ)) • x), smul_smul,
+      mul_div_cancel₀ t hr']
+  rw [hsmul]
+  exact NormedSpace.exp_nsmul r ((t / (r : ℝ)) • x)
+
 end TrotterError
 
 namespace FQFP
@@ -174,6 +185,23 @@ A factorial-geometric majorant controls every real exponential tail on `[0, 1)`.
 Its low-order specializations give polynomial bounds on smaller intervals.
 
 These are statements about `Real.exp` alone, so they carry no algebra variables. -/
+
+/-- The first omitted term times the exponential bounds the entire tail on `[0, ∞)`. -/
+lemma real_exp_sub_sum_le_mul_exp {s : ℝ} (hs : 0 ≤ s) (n : ℕ) :
+    Real.exp s - ∑ i ∈ range n, s ^ i / Nat.factorial i ≤
+      (s ^ n / Nat.factorial n) * Real.exp s := by
+  have ht := hasSum_real_exp_tail s n
+  have he := (hasSum_real_exp s).mul_left (s ^ n / Nat.factorial n)
+  simp only [div_eq_inv_mul] at he ⊢
+  rw [← ht.tsum_eq, ← he.tsum_eq]
+  refine ht.summable.tsum_le_tsum (fun k => ?_) he.summable
+  have hf : (Nat.factorial k : ℝ) * Nat.factorial n ≤ Nat.factorial (k + n) := by
+    exact_mod_cast Nat.le_of_dvd (Nat.factorial_pos _)
+      (Nat.factorial_mul_factorial_dvd_factorial_add k n)
+  calc
+    _ ≤ ((Nat.factorial k : ℝ) * Nat.factorial n)⁻¹ * s ^ (k + n) :=
+      mul_le_mul_of_nonneg_right (inv_anti₀ (by positivity) hf) (pow_nonneg hs _)
+    _ = _ := by rw [pow_add, mul_inv_rev]; ring
 
 /-- A factorial-geometric majorant for the real exponential tail. -/
 theorem real_exp_sub_sum_le_geometric {s : ℝ} (hs : 0 ≤ s) (hs1 : s < 1) (n : ℕ) :

@@ -29,21 +29,15 @@ def dynamicCircuit (gs : List (Gate e)) :
     DynamicCircuit Store (RegisterReadout Store (fun _ : Fin (e + 1) => Qubit)) Gate.operands :=
   .ofList gs
 
-/-- The compiled list executes the original Ising instructions in ordered-memory coordinates. -/
+/-- The compiled list executes the original Ising instructions. -/
 theorem compile_dynamicCircuit (gs : List (Gate e)) :
     (dynamicCircuit (Store := Store) gs).compile Gate.localProgram (fun _ I => I) =
-      .forList gs (fun g => .checkedGlobalUnitary (fun _ => g.operands.2) (fun _ _ =>
-        .liftGate (tensorPowerMemoryEquiv Qubit e).toStarAlgHom g.program.denoteEnd)) := by
+      command gs := by
   induction gs with
   | nil => rfl
   | cons g gs ih =>
     change Command.seq _ _ = Command.seq _ _
-    apply congrArg₂ Command.seq _ ih
-    rw [DynamicCircuit.compile, Command.unitaryOnRegister, Command.unitaryOnEmbedding,
-      Command.unitaryOn]
-    congr 1
-    funext σ hi
-    exact UnitaryProgram.liftGate_eq_of_operator_eq _ _ _ _ g.orderedLift_localProgram
+    exact congrArg (Command.seq g.command) ih
 
 /-- Counting CNOTs through the circuit API agrees with the native count on every list. -/
 theorem gateCountBound_dynamicCircuit (gs : List (Gate e)) :

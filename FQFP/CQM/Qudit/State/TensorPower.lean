@@ -14,13 +14,14 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.CQM.Qudit.TensorPower
+public import FQFP.CQM.Qudit.Channel.Superoperator
+public import FQFP.CQM.Qudit.TensorRegister
 
 /-!
 # Independent states on tensor powers
 
-The register index counts the sites following the first. The append map concatenates two
-consecutive nonempty blocks, preserving their order.
+The power counts physical sites. The append map concatenates two
+consecutive blocks, preserving their order.
 -/
 
 @[expose] public noncomputable section
@@ -29,22 +30,20 @@ open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace Qudit
 
-/-- Reassociate two consecutive blocks into a single right-associated register. -/
-def tensorPowerAppend (H : Qudit) : (a b : ℕ) →
-    tensorPower H a ⊗ tensorPower H b ⟶ tensorPower H (b + a + 1)
-  | 0, b => 𝟙 (H ⊗ tensorPower H b)
-  | a + 1, b => (α_ H (tensorPower H a) (tensorPower H b)).hom ≫
-      (𝟙 H ⊗ₘ tensorPowerAppend H a b)
+/-- Concatenate consecutive blocks, preserving site order. -/
+def tensorCopiesAppend (H : Qudit) : (a b : ℕ) →
+    tensorCopies H a ⊗ tensorCopies H b ⟶ tensorCopies H (b + a)
+  | 0, b => (λ_ (tensorCopies H b)).hom
+  | a + 1, b => (α_ H (tensorCopies H a) (tensorCopies H b)).hom ≫
+      (𝟙 H ⊗ₘ tensorCopiesAppend H a b)
 
-instance (H : Qudit) (a b : ℕ) : IsUnitary (tensorPowerAppend H a b) := by
+instance (H : Qudit) (a b : ℕ) : IsUnitary (tensorCopiesAppend H a b) := by
   induction a with
-  | zero =>
-    change IsUnitary (𝟙 (H ⊗ tensorPower H b))
-    infer_instance
+  | zero => change IsUnitary (λ_ (tensorCopies H b)).hom; infer_instance
   | succ a ih =>
-    have : IsUnitary (tensorPowerAppend H a b) := ih
-    change IsUnitary ((α_ H (tensorPower H a) (tensorPower H b)).hom ≫
-      (𝟙 H ⊗ₘ tensorPowerAppend H a b))
+    have : IsUnitary (tensorCopiesAppend H a b) := ih
+    change IsUnitary ((α_ H (tensorCopies H a) (tensorCopies H b)).hom ≫
+      (𝟙 H ⊗ₘ tensorCopiesAppend H a b))
     infer_instance
 
 namespace Density
@@ -70,15 +69,21 @@ lemma map_associator_tensor (ρ : Density H) (σ : Density K) (τ : Density L) :
   exact (DFunLike.congr_fun (Superoperator.relabel_eq_conjugate _).symm _).trans
     (Superoperator.relabel_assoc_tensor _ _ _)
 
-/-- The independent input on exactly `n` sites. The empty register carries its unit state. -/
-def tensorCopies (ρ : Density H) : (n : ℕ) → Density (Qudit.tensorCopies H n)
-  | 0 => Density.pure ⟨(1 : ℂ), by change inner ℂ (1 : ℂ) 1 = 1; simp⟩
-  | n + 1 => ρ.tensor (ρ.tensorCopies n)
+/-- The unique normalized state on the empty register. -/
+def tensorUnit : Density (𝟙_ Qudit) :=
+  Density.pure ⟨(1 : ℂ), by change inner ℂ (1 : ℂ) 1 = 1; simp⟩
 
-/-- The independent input on a block of `n + 1` sites. -/
-def tensorPower (ρ : Density H) : (n : ℕ) → Density (Qudit.tensorPower H n)
-  | 0 => ρ
-  | n + 1 => ρ.tensor (ρ.tensorPower n)
+/-- The operator of the empty register state is the identity. -/
+lemma op_tensorUnit : tensorUnit.op = 1 := by
+  apply LinearMap.ext
+  intro z
+  change Operator.outer (H := 𝟙_ Qudit) (1 : ℂ) (1 : ℂ) z = z
+  simp [Operator.outer_apply]
+
+/-- The independent input on exactly the given number of sites. -/
+def tensorCopies (ρ : Density H) : (n : ℕ) → Density (Qudit.tensorCopies H n)
+  | 0 => tensorUnit
+  | n + 1 => ρ.tensor (ρ.tensorCopies n)
 
 private lemma map_identity (ρ : Density H) : ρ.map (𝟙 H) = ρ := by
   apply Density.ext
@@ -89,16 +94,51 @@ private lemma map_composition (f : H ⟶ K) (g : K ⟶ L) [IsIsometry f] [IsIsom
   apply Density.ext
   exact DFunLike.congr_fun (Superoperator.conjugate_comp f.hom g.hom) ρ.op
 
+/-- Removing the unit from a one-site register recovers its density state. -/
+lemma tensorCopies_one_map (ρ : Density H) : (ρ.tensorCopies 1).map (ρ_ H).hom = ρ := by
+  apply Density.ext
+  change Superoperator.conjugate (ρ_ H).hom.hom (Operator.tensor ρ.op tensorUnit.op) = _
+  rw [hom_hom_rightUnitor, ← TensorProduct.toLinearEquiv_ridIsometry, op_tensorUnit]
+  exact (DFunLike.congr_fun (Superoperator.relabel_eq_conjugate _).symm _).trans
+    (by simp [Superoperator.relabel_rid_tensor])
+
+private lemma map_rightUnitor_cancel (ρ : Density (H ⊗ (𝟙_ Qudit))) :
+    (ρ.map (ρ_ H).hom).map (ρ_ H).inv = ρ := by
+  apply Density.ext
+  change Superoperator.conjugate (ρ_ H).inv.hom
+    (Superoperator.conjugate (ρ_ H).hom.hom ρ.op) = ρ.op
+  rw [← LinearMap.comp_apply, ← Superoperator.conjugate_comp, ← hom_comp, Iso.hom_inv_id,
+    hom_id, Superoperator.conjugate_id]
+  rfl
+
+/-- Adding the tensor unit to a one-site state is unitary transport. -/
+lemma tensorCopies_one_eq_map (ρ : Density H) : ρ.tensorCopies 1 = ρ.map (ρ_ H).inv := by
+  calc
+    _ = ((ρ.tensorCopies 1).map (ρ_ H).hom).map (ρ_ H).inv :=
+      (map_rightUnitor_cancel (ρ.tensorCopies 1)).symm
+    _ = _ := congrArg (fun σ => σ.map (ρ_ H).inv) ρ.tensorCopies_one_map
+
+/-- Reinserting the unit after unitarily removing it recovers the register state. -/
+lemma tensorCopies_one_of_map (ρ : Density (Qudit.tensorCopies H 1)) :
+    (ρ.map (ρ_ H).hom).tensorCopies 1 = ρ := by
+  exact (ρ.map (ρ_ H).hom).tensorCopies_one_eq_map.trans (map_rightUnitor_cancel ρ)
+
 /-- Appending adjacent blocks of an independent state gives the larger independent state. -/
-lemma tensorPower_append (ρ : Density H) (a b : ℕ) :
-    ((ρ.tensorPower a).tensor (ρ.tensorPower b)).map (tensorPowerAppend H a b) =
-      ρ.tensorPower (b + a + 1) := by
+lemma tensorCopies_append (ρ : Density H) (a b : ℕ) :
+    ((ρ.tensorCopies a).tensor (ρ.tensorCopies b)).map (tensorCopiesAppend H a b) =
+      ρ.tensorCopies (b + a) := by
   induction a with
-  | zero => exact map_identity (ρ.tensor (ρ.tensorPower b))
+  | zero =>
+    apply Density.ext
+    change Superoperator.conjugate (λ_ (Qudit.tensorCopies H b)).hom.hom
+      (Operator.tensor tensorUnit.op (ρ.tensorCopies b).op) = _
+    rw [hom_hom_leftUnitor, ← TensorProduct.toLinearEquiv_lidIsometry, op_tensorUnit]
+    exact (DFunLike.congr_fun (Superoperator.relabel_eq_conjugate _).symm _).trans
+      (by simp [Superoperator.relabel_lid_tensor])
   | succ a ih =>
-    change (((ρ.tensor (ρ.tensorPower a)).tensor (ρ.tensorPower b)).map
-      ((α_ H (Qudit.tensorPower H a) (Qudit.tensorPower H b)).hom ≫
-        (𝟙 H ⊗ₘ tensorPowerAppend H a b))) = ρ.tensor (ρ.tensorPower (b + a + 1))
+    change (((ρ.tensor (ρ.tensorCopies a)).tensor (ρ.tensorCopies b)).map
+      ((α_ H (Qudit.tensorCopies H a) (Qudit.tensorCopies H b)).hom ≫
+        (𝟙 H ⊗ₘ tensorCopiesAppend H a b))) = ρ.tensor (ρ.tensorCopies (b + a))
     rw [map_composition, map_associator_tensor, map_tensor, map_identity, ih]
 
 end Density
