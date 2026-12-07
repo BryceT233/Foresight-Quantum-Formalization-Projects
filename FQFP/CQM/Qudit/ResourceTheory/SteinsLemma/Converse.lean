@@ -85,36 +85,6 @@ private lemma renyi_ne_top {K : Qudit} {ρ σ : Density K}
     ρ.sandwichedRenyiRelativeEntropy σ α ≠ ⊤ :=
   fun ht => ((ρ.sandwichedRenyiRelativeEntropy_eq_top_iff σ α).mp ht) h
 
-private lemma renyi_tensor_toReal {K : Qudit} (ρ σ : Density H) (τ ω : Density K)
-    (h₁ : ρ.AbsolutelyContinuous σ) (h₂ : τ.AbsolutelyContinuous ω) (α : Set.Ioi (1 : ℝ)) :
-    ((ρ.tensor τ).sandwichedRenyiRelativeEntropy (σ.tensor ω) α).toReal =
-      (ρ.sandwichedRenyiRelativeEntropy σ α).toReal +
-        (τ.sandwichedRenyiRelativeEntropy ω α).toReal := by
-  rw [Density.sandwichedRenyiRelativeEntropy_tensor, ENNReal.toReal_add
-    (renyi_ne_top h₁ α) (renyi_ne_top h₂ α)]
-
-private lemma support_tensorPower {ρ σ : Density H} (h : ρ.AbsolutelyContinuous σ) (n : ℕ) :
-    (ρ.tensorCopies (n + 1)).AbsolutelyContinuous (σ.tensorCopies (n + 1)) := by
-  induction n with
-  | zero => exact h.tensor (Density.AbsolutelyContinuous.refl _)
-  | succ n ih => exact h.tensor ih
-
-private lemma renyi_tensorPower (ρ σ : Density H) (h : ρ.AbsolutelyContinuous σ)
-    (α : Set.Ioi (1 : ℝ)) (n : ℕ) :
-    ((ρ.tensorCopies (n + 1)).sandwichedRenyiRelativeEntropy (σ.tensorCopies (n + 1)) α).toReal =
-      (n + 1 : ℝ) * (ρ.sandwichedRenyiRelativeEntropy σ α).toReal := by
-  induction n with
-  | zero =>
-    simpa only [Nat.cast_zero, zero_add, one_mul] using
-      (show ((ρ.tensorCopies 1).sandwichedRenyiRelativeEntropy (σ.tensorCopies 1) α).toReal =
-        (ρ.sandwichedRenyiRelativeEntropy σ α).toReal from
-          congrArg ENNReal.toReal (ρ.sandwichedRenyiRelativeEntropy_tensor_right σ _ α))
-  | succ n ih =>
-    change ((ρ.tensor (ρ.tensorCopies (n + 1))).sandwichedRenyiRelativeEntropy
-      (σ.tensor (σ.tensorCopies (n + 1))) α).toReal = _
-    rw [renyi_tensor_toReal _ _ _ _ h (support_tensorPower h n), ih, Nat.cast_succ]
-    ring
-
 /-- Given a supported free block, every register admits a supported free alternative with
 Rényi divergence at most the rate of that block times the register length, plus a fixed
 error for the remaining sites. -/
@@ -140,8 +110,9 @@ theorem exists_free_sandwichedRenyi_le_of_block (F : FreeStateTheory H) (ρ : De
   induction n using Nat.strong_induction_on with
   | ind n ih =>
     rcases lt_trichotomy n m with hnm | rfl | hmn
-    · refine ⟨τ.tensorCopies (n + 1), F.tensorPower_mem hτ n, support_tensorPower ht n, ?_⟩
-      rw [renyi_tensorPower ρ τ ht α]
+    · refine ⟨τ.tensorCopies (n + 1), F.tensorPower_mem hτ n, ht.tensorCopies (n + 1), ?_⟩
+      rw [Density.sandwichedRenyiRelativeEntropy_tensorCopies, ENNReal.toReal_nsmul,
+        nsmul_eq_mul, Nat.cast_add_one]
       exact (mul_le_mul_of_nonneg_right (by exact_mod_cast Nat.succ_le_succ hnm.le) hc).trans
         (le_add_of_nonneg_left (mul_nonneg (by positivity) hr))
     · exact ⟨σ, hσ, ha, hmr ▸ le_add_of_nonneg_right (mul_nonneg hm.le hc)⟩
@@ -158,7 +129,8 @@ theorem exists_free_sandwichedRenyi_le_of_block (F : FreeStateTheory H) (ρ : De
           ((σ.tensor ω).map U) α).toReal ≤ _
         rw [← ρ.tensorCopies_append (m + 1) (k + 1),
           Density.sandwichedRenyiRelativeEntropy_map_isometry,
-          renyi_tensor_toReal _ _ _ _ ha haw]
+          Density.sandwichedRenyiRelativeEntropy_tensor,
+          ENNReal.toReal_add (renyi_ne_top ha α) (renyi_ne_top haw α)]
         change d + ((ρ.tensorCopies (k + 1)).sandwichedRenyiRelativeEntropy ω α).toReal ≤ _
         have hcast : (↑(k + 1 + m) : ℝ) + 1 = (↑k + 1) + (↑m + 1) := by push_cast; ring
         rw [hcast, add_mul, hmr]
@@ -180,8 +152,7 @@ theorem exists_free_block_sandwichedRenyiRate_lt (F : FreeStateTheory H) (ρ : D
   have hne : (ρ.tensorCopies (m + 1)).relativeEntropy σ ≠ ⊤ := he.trans_ne ENNReal.coe_ne_top
   have ha := ((ρ.tensorCopies (m + 1)).relativeEntropy_ne_top_iff σ).mp hne
   have hD : ((ρ.tensorCopies (m + 1)).relativeEntropy σ).toReal / (m + 1 : ℝ) < R := by
-    rw [he, ENNReal.coe_toReal]
-    exact hm
+    rwa [he, ENNReal.coe_toReal]
   have hlim := ((ENNReal.tendsto_toReal hne).comp
     ((ρ.tensorCopies (m + 1)).tendsto_sandwichedRenyiRelativeEntropy_one σ)).div_const (m + 1 : ℝ)
   obtain ⟨α, hα⟩ := (hlim.eventually (gt_mem_nhds hD)).exists
@@ -234,7 +205,7 @@ theorem eventually_typeIIErrorExponent_lt (F : FreeStateTheory H) (ρ : Density 
 /-- The converse bound for the generalized quantum Stein lemma. -/
 theorem limsup_typeIIErrorExponent_le_regularizedRelativeEntropy (F : FreeStateTheory H)
     (ρ : Density H) {ε : unitInterval} (hε : ε < 1) :
-    atTop.limsup (F.typeIIErrorExponent ρ ε) ≤ F.regularizedRelativeEntropy ρ := by
-  exact (limsup_le_iff).mpr fun _ hR => F.eventually_typeIIErrorExponent_lt ρ hε hR
+    atTop.limsup (F.typeIIErrorExponent ρ ε) ≤ F.regularizedRelativeEntropy ρ :=
+  (limsup_le_iff).mpr fun _ hR => F.eventually_typeIIErrorExponent_lt ρ hε hR
 
 end Qudit.FreeStateTheory

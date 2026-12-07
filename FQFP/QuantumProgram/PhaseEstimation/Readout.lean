@@ -7,7 +7,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Measurement.POVM
-public import FQFP.QuantumProgram.Examples.Fourier.Inverse
+public import FQFP.QuantumProgram.Circuit.Fourier.Inverse
 public import FQFP.QuantumProgram.PhaseEstimation.Kernel
 
 /-!

@@ -20,7 +20,7 @@ namespace Qudit
 
 noncomputable section
 
-open QuantumChannel
+open CategoryTheory MonoidalCategory QuantumChannel
 
 /-- Number of independent draws for total strength `Λ`, signed time `t` and tolerance `ε`. -/
 def qDriftSteps (Λ t ε : ℝ) : ℕ := ⌈2 * (Λ * t) ^ 2 / ε⌉₊
@@ -34,12 +34,16 @@ lemma qDriftSteps_pos {Λ t ε : ℝ} (ha : Λ * t ≠ 0) (hε : 0 < ε) :
     0 < qDriftSteps Λ t ε :=
   Nat.ceil_pos.mpr (div_pos (mul_pos (by norm_num) (sq_pos_of_ne_zero ha)) hε)
 
+/-- The rounded count is at least the continuous quadratic budget. -/
+lemma le_qDriftSteps (Λ t ε : ℝ) : 2 * (Λ * t) ^ 2 / ε ≤ (qDriftSteps Λ t ε : ℝ) :=
+  Nat.le_ceil _
+
 /-- The chosen positive count meets the quadratic error budget. -/
 lemma qDriftSteps_error_le {Λ t ε : ℝ} (ha : Λ * t ≠ 0) (hε : 0 < ε) :
     2 * (Λ * t) ^ 2 / qDriftSteps Λ t ε ≤ ε := by
   apply (div_le_iff₀ (Nat.cast_pos.mpr (qDriftSteps_pos ha hε))).mpr
   rw [mul_comm ε]
-  exact (div_le_iff₀ hε).mp (Nat.le_ceil _)
+  exact (div_le_iff₀ hε).mp (le_qDriftSteps Λ t ε)
 
 /-- The additive rounding cost is at most one gate. -/
 lemma qDriftSteps_le {Λ t ε : ℝ} (hε : 0 < ε) :
@@ -99,12 +103,11 @@ variable (K : ι → selfAdjoint (Operator H)) (h : ι → ℝ) (hh : ∀ i, 0 �
 /-- The paths of the precision-selected length form a normalized distribution. -/
 lemma sum_qDriftPathWeight (t ε : ℝ) :
     ∑ ω : Fin (qDriftSteps (∑ i, h i) t ε) → ι, qDriftPathWeight h ω = 1 := by
+  unfold qDriftPathWeight
+  rw [← Fintype.sum_pow (fun i => h i / ∑ j, h j), ← Finset.sum_div]
   by_cases hz : ∑ i, h i = 0
-  · rw [qDriftSteps_eq_zero (Λ := ∑ i, h i) (t := t) (by rw [hz, zero_mul]) ε]
-    simp only [qDriftPathWeight, Finset.univ_unique, Finset.univ_eq_empty, Finset.prod_empty,
-      Finset.sum_singleton]
-  · have hs : ∑ i, h i / ∑ j, h j = 1 := by rw [← Finset.sum_div, div_self hz]
-    exact (Fintype.sum_pow (fun i => h i / ∑ j, h j) _).symm.trans (by rw [hs, one_pow])
+  · rw [qDriftSteps_eq_zero (Λ := ∑ i, h i) (t := t) (by rw [hz, zero_mul]) ε, pow_zero]
+  · rw [div_self hz, one_pow]
 
 include hh in
 /-- Nonnegative term strengths give nonnegative path probabilities. -/
@@ -141,12 +144,12 @@ theorem qDriftAverage_eq_id_of_steps_zero (t ε : ℝ) (hn : qDriftSteps (∑ i,
     one_smul, Finset.univ_unique, Finset.sum_singleton]
   exact Superoperator.conjugate_id H
 
-/-- Precision of the compiled channel for every nonnegative strength family and real time. -/
-theorem half_diamondNorm_qDriftAverage_sub_le (hK : ∀ i, ‖(K i).val‖ ≤ 1) (t : ℝ) {ε : ℝ}
-    (hε : 0 < ε) :
-    ((qDriftAverage K h hh t ε).toSuperoperator -
-      (ofUnitary (hamiltonianRotation (∑ i, h i • K i) t)).toSuperoperator).diamondNorm / 2 ≤
-        ε := by
+/-- The compiled qDRIFT error on an arbitrary operator with any finite reference system. -/
+theorem traceNorm_amplify_qDriftAverage_sub_le (hK : ∀ i, ‖(K i).val‖ ≤ 1) (t : ℝ) {ε : ℝ}
+    (hε : 0 < ε) (R : Qudit) (X : Operator (H ⊗ R)) :
+    LinearMap.traceNorm (((qDriftAverage K h hh t ε).toSuperoperator -
+      (ofUnitary (hamiltonianRotation (∑ i, h i • K i) t)).toSuperoperator).amplify R X) ≤
+        2 * ε * LinearMap.traceNorm X := by
   by_cases ha : (∑ i, h i) * t = 0
   · have hn := qDriftSteps_eq_zero ha ε
     have hU : hamiltonianRotation (∑ i, h i • K i) t = 1 := by
@@ -160,15 +163,41 @@ theorem half_diamondNorm_qDriftAverage_sub_le (hK : ∀ i, ‖(K i).val‖ ≤ 1
         simp [hamiltonianRotation_val, hamiltonianGenerator]
       · apply Subtype.ext
         simp [hamiltonianRotation_val]
-    rw [qDriftAverage_eq_id_of_steps_zero K h hh t ε hn, hU]
-    change (1 - Superoperator.conjugate (1 : Operator H)).diamondNorm / 2 ≤ ε
-    rw [show Superoperator.conjugate (1 : Operator H) = 1 from Superoperator.conjugate_id H,
-      sub_self, Superoperator.diamondNorm_zero, zero_div]
-    exact hε.le
+    have hid : ofUnitary (1 : unitary (Operator H)) = QuantumChannel.id H :=
+      QuantumChannel.ext (Superoperator.conjugate_id H)
+    rw [qDriftAverage_eq_id_of_steps_zero K h hh t ε hn, hU, hid,
+      Superoperator.amplify_sub_apply, sub_self, LinearMap.traceNorm_zero]
+    exact mul_nonneg (by positivity) (LinearMap.traceNorm_nonneg X)
   · have hp := lt_of_le_of_ne (Finset.sum_nonneg fun i _ => hh i) (left_ne_zero_of_mul ha).symm
-    rw [toSuperoperator_qDriftAverage_eq_pow K h hh t ε hp]
-    exact (half_diamondNorm_qDriftStep_pow_sub_le K h hh hp hK t (qDriftSteps_pos ha hε)).trans
-      (qDriftSteps_error_le ha hε)
+    rw [Superoperator.amplify_sub_apply, toSuperoperator_qDriftAverage_eq_pow K h hh t ε hp]
+    refine (traceNorm_amplify_qDriftStep_pow_sub_le K h hh hp hK t
+      (qDriftSteps_pos ha hε) R X).trans ?_
+    apply mul_le_mul_of_nonneg_right _ (LinearMap.traceNorm_nonneg X)
+    calc
+      _ = 2 * (2 * ((∑ i, h i) * t) ^ 2 / (qDriftSteps (∑ i, h i) t ε : ℝ)) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left (qDriftSteps_error_le ha hε) (by norm_num)
+
+/-- Precision of the compiled channel for every nonnegative strength family and real time. -/
+theorem half_diamondNorm_qDriftAverage_sub_le (hK : ∀ i, ‖(K i).val‖ ≤ 1) (t : ℝ) {ε : ℝ}
+    (hε : 0 < ε) :
+    ((qDriftAverage K h hh t ε).toSuperoperator -
+      (ofUnitary (hamiltonianRotation (∑ i, h i • K i) t)).toSuperoperator).diamondNorm / 2 ≤
+        ε := by
+  apply (div_le_iff₀ (by norm_num : (0 : ℝ) < 2)).mpr
+  rw [mul_comm ε 2]
+  exact Superoperator.diamondNorm_le _ fun X hX =>
+    (traceNorm_amplify_qDriftAverage_sub_le K h hh hK t hε H X).trans
+      (mul_le_of_le_one_right (by positivity) hX)
+
+/-- The qDRIFT tolerance bounds output trace distance even with an entangled reference. -/
+theorem traceDistance_qDriftAverage_tensor_id_map_le (hK : ∀ i, ‖(K i).val‖ ≤ 1)
+    (t : ℝ) {ε : ℝ} (hε : 0 < ε) (R : Qudit) (ρ : Density (H ⊗ R)) :
+    (((qDriftAverage K h hh t ε).tensor (QuantumChannel.id R)).map ρ).traceDistance
+      (((ofUnitary (hamiltonianRotation (∑ i, h i • K i) t)).tensor
+        (QuantumChannel.id R)).map ρ) ≤ ε := by
+  have htrace := traceNorm_amplify_qDriftAverage_sub_le K h hh hK t hε R ρ.op
+  rw [Superoperator.amplify_sub_apply, ρ.traceNorm_op, mul_one, mul_comm 2 ε] at htrace
+  exact (div_le_iff₀ (by norm_num : (0 : ℝ) < 2)).mpr htrace
 
 end
 

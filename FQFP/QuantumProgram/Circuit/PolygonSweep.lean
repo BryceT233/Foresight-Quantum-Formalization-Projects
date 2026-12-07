@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.Finite
 public import FQFP.QuantumProgram.Circuit.Structured
 public import FQFP.QuantumProgram.Circuit.Trotter
+import FQFP.QuantumProgram.Circuit.StraightLine
 
 /-!
 # Native exponential circuits for polygon sweeps
@@ -62,8 +63,7 @@ def exponentialCount {ι : Type*} (p : StructuredCircuit (ExponentialGate ι)) :
 /-- Expanding a circuit emits exactly one instruction per counted exponential. -/
 theorem length_expand_exponentialGates {ι : Type*} (p : StructuredCircuit (ExponentialGate ι)) :
     (p.expand fun g => [g]).length = exponentialCount p := by
-  simpa [StraightLine.weightedCost, List.map_const', exponentialCount] using
-    p.weightedCost_expand (fun (_ : ExponentialGate ι) => (1 : ℕ)) (fun g => [g])
+  simpa only [List.length_singleton, exponentialCount] using p.length_expand (fun g => [g])
 
 /-- Reversal and time negation preserve native gate count. -/
 theorem exponentialCount_invertExponentials {ι : Type*}
@@ -257,20 +257,11 @@ theorem toOperator_exponentialProgram {S : Qudit} {m : ℕ}
       ↑(p.denote
         (exponentialGate (schrodingerGenerator ∘ h)
           (fun i => star_schrodingerGenerator (h i)))) := by
-  rw [exponentialProgram, StraightLine.program, UnitaryProgram.toOperator_sequence,
-    ← List.map_reverse, List.map_map, StructuredCircuit.denote_expand]
-  let K := schrodingerGenerator ∘ h
-  let hK (i : Fin m) := star_schrodingerGenerator (h i)
-  let act := exponentialGate K hK
-  change p.denote (fun g => ((act g : Qudit.Operator S) * 1)) = _
-  simp only [mul_one]
-  induction p with
-  | skip => rfl
-  | gate g => rfl
-  | seq p q hp hq => simp only [StructuredCircuit.denote, Submonoid.coe_mul, hp, hq]
-  | «repeat» n p hp =>
-    simp only [StructuredCircuit.denote, hp]
-    exact (map_pow (unitary (Qudit.Operator S)).subtype _ n).symm
+  change StraightLine.denote (fun g => hamiltonianGate (h g.1) g.2) (p.expand fun g => [g]) = _
+  rw [StraightLine.denote_expand]
+  simp only [StraightLine.denote_singleton]
+  exact (p.map_denote (unitary (Qudit.Operator S)).subtype
+    (exponentialGate (schrodingerGenerator ∘ h) (fun i => star_schrodingerGenerator (h i)))).symm
 
 /-- Specialize the native exponential circuit to qudit Hamiltonian gates. -/
 def polygonProgram {S : Qudit} {m : ℕ} (h : Fin m → selfAdjoint (Qudit.Operator S))

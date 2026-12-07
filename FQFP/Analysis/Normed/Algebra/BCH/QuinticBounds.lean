@@ -146,11 +146,10 @@ private def quinticRemainderNumerator : Fin 3 → ℕ := ![1680, 720, 30]
 private lemma quintic_taylorWeight_le (i : Fin 3) :
     taylorWeight coefficientScale bchQuinticTermTable 0 (i + 2 : ℕ) ≤
       (quinticRemainderNumerator i : ℝ) / 720 := by
-  simp only [taylorWeight, card_wordPositions_get, List.sum_map_norm_mul_natCast]
-  have h : (bchQuinticTermTable.map fun p ↦
-      |(p.2 : ℚ) / coefficientScale ^ p.1.length| * (p.1.count 0).choose (i + 2 : ℕ)).sum ≤
+  have h : taylorWeightRat coefficientScale bchQuinticTermTable 0 (i + 2 : ℕ) ≤
       (quinticRemainderNumerator i : ℚ) / 720 := by
     fin_cases i <;> decide +kernel
+  rw [taylorWeight_eq_ratCast]
   simpa only [Rat.cast_div, Rat.cast_natCast, Rat.cast_ofNat] using (Rat.cast_le (K := ℝ)).2 h
 
 private lemma norm_quinticSubsetPiece_le_of_le {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]

@@ -7,6 +7,7 @@ module
 
 public import FQFP.QuantumProgram.Register.Ordered
 public import FQFP.QuantumProgram.Circuit.Unitary
+public import FQFP.QuantumProgram.Circuit.Structured
 
 /-!
 # Straight-line programs on ordered registers
@@ -19,6 +20,13 @@ List semantics uses ordered operands and retains global phase.
 open CategoryTheory Qudit
 
 namespace QuantumProgram.StraightLine
+
+/-- Executing the expanded instruction list agrees with interpreting each block as a program. -/
+theorem denote_expand {Gate Target : Type*} {H : Qudit} (act : Target → UnitaryProgram H)
+    (emit : Gate → List Target) (c : StructuredCircuit Gate) :
+    denote act (c.expand emit) = c.denote (fun g => denote act (emit g)) := by
+  simp only [denote, program, UnitaryProgram.toOperator_sequence, ← List.map_reverse,
+    List.map_map, StructuredCircuit.denote_expand]
 
 variable {n k : ℕ} {Gate : Type*} {D : Fin n → Qudit}
 

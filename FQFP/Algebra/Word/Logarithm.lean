@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Algebra.Word.CoeffTable
+public import FQFP.Algebra.Word.PositivePower
 public import FQFP.RingTheory.PowerSeries.Noncommutative.ExponentialListCoefficients
 public import Mathlib.Data.Nat.Choose.Sum
 
@@ -31,10 +31,11 @@ def exponentialTerms : List ι → ℕ → Table ℚ ι
     mul [(List.replicate i a, (i.factorial : ℚ)⁻¹)] (exponentialTerms l (n - i))
 
 /-- Associative coefficients in a power of the positive-degree part of an exponential product. -/
-def positiveTerms (l : List ι) : ℕ → ℕ → Table ℚ ι
-  | 0, n => if n = 0 then unit else []
-  | k + 1, n => (List.range (n - k)).flatMap fun i ↦
-    mul (exponentialTerms l (i + 1)) (positiveTerms l k (n - (i + 1)))
+def positiveTerms (l : List ι) : ℕ → ℕ → Table ℚ ι := positivePowerTable (exponentialTerms l) id
+
+lemma positiveTerms_succ (l : List ι) (k n : ℕ) :
+    positiveTerms l (k + 1) n = (List.range (n - k)).flatMap fun i ↦
+      mul (exponentialTerms l (i + 1)) (positiveTerms l k (n - (i + 1))) := rfl
 
 /-- Associative word table for a logarithm coefficient. -/
 def logarithmTerms (l : List ι) (n : ℕ) : Table ℚ ι :=
@@ -55,12 +56,8 @@ theorem eval_exponentialTerms (x : ι → A) (l : List ι) (n : ℕ) :
 /-- Word evaluation recovers a homogeneous positive power coefficient. -/
 theorem eval_positiveTerms (x : ι → A) (l : List ι) (k n : ℕ) :
     eval (RingHom.id ℚ) x (positiveTerms l k n) =
-      positivePowerCoeff (expListTerm (l.map x)) k n := by
-  induction k generalizing n with
-  | zero =>
-    by_cases hn : n = 0 <;> simp [positiveTerms, positivePowerCoeff, hn, eval_nil, eval_unit]
-  | succ k ih => simp [positiveTerms, positivePowerCoeff, eval_flatMap_range,
-      eval_mul, eval_exponentialTerms, ih]
+      positivePowerCoeff (expListTerm (l.map x)) k n :=
+  eval_positivePowerTable _ x _ id (fun _ => rfl) _ k n (fun i _ _ => eval_exponentialTerms x l i)
 
 /-- The same homogeneous table represents the logarithm in every rational algebra. -/
 theorem eval_logarithmTerms (x : ι → A) (l : List ι) (n : ℕ) :
@@ -97,7 +94,7 @@ private theorem exponential_rows (l : List ι) (n : ℕ) : RowsBounded n (expone
 
 private theorem positive_rows (l : List ι) (k n : ℕ) : RowsBounded n (positiveTerms l k n) := by
   induction k generalizing n with
-  | zero => by_cases hn : n = 0 <;> simp [RowsBounded, positiveTerms, hn, unit]
+  | zero => by_cases hn : n = 0 <;> simp [RowsBounded, positiveTerms, positivePowerTable, hn, unit]
   | succ k ih =>
     intro p hp
     obtain ⟨i, hi, hmem⟩ := List.mem_flatMap.mp hp
@@ -162,9 +159,9 @@ private theorem sum_choose_column (n k : ℕ) :
 private theorem length_positiveTerms (l : List ι) (k n : ℕ) :
     (positiveTerms l k n).length ≤ (2 ^ l.length) ^ n * n.choose k := by
   induction k generalizing n with
-  | zero => by_cases hn : n = 0 <;> simp [positiveTerms, hn, unit]
+  | zero => by_cases hn : n = 0 <;> simp [positiveTerms, positivePowerTable, hn, unit]
   | succ k ih =>
-    rw [positiveTerms, length_flatMap_range]
+    rw [positiveTerms_succ, length_flatMap_range]
     calc
       _ ≤ ∑ i ∈ range (n - k), (2 ^ l.length) ^ n * (n - (i + 1)).choose k := by
         apply sum_le_sum

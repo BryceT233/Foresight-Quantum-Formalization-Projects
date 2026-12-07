@@ -77,21 +77,26 @@ def bitAmplitude (x : ℝ) (b : Fin 2) : ℂ := (1 + (if b = 0 then 1 else -1) *
 theorem readout_feedback {n : ℕ} (hn : 0 < n) (φ : ℝ) (r : ℕ) (b : Fin 2) :
     readout (2 * n) φ (r + (b : ℕ) * n : ℕ) =
       readout n (2 * φ) r * ‖bitAmplitude (φ - r / (2 * n)) b‖ ^ 2 := by
+  let x := φ - r / (2 * n)
   have hn' : (n : ℝ) ≠ 0 := by positivity
-  unfold readout
-  rw [kernel_double]
-  push_cast
-  fin_cases b
-  · simp only [CharP.cast_eq_zero, zero_mul, add_zero, Complex.norm_mul, Complex.norm_div,
-      Complex.norm_ofNat, Fin.zero_eta, Fin.isValue]
-    rw [show 2 * (φ - r / (2 * n)) = 2 * φ - r / n by field_simp, mul_pow]
-    simp [bitAmplitude]
-  · simp only [Nat.cast_one, one_mul, bitAmplitude]
-    have h₁ : 2 * (φ - (r + n) / (2 * n)) = (2 * φ - r / n) - (1 : ℤ) := by
-      push_cast; field_simp; ring
-    have h₂ : φ - (r + n) / (2 * n) = (φ - r / (2 * n)) + -(1 / 2) := by field_simp; ring
-    rw [h₁, kernel_sub_int, h₂, turn_add, turn_neg_half, norm_mul, mul_pow]
-    simp
+  have hshift : φ - ((r + b.val * n : ℕ) : ℝ) / ((2 * n : ℕ) : ℝ) = x - (b.val : ℝ) / 2 := by
+    dsimp [x]
+    push_cast
+    field_simp
+    ring
+  have hphase : 2 * x = 2 * φ - r / n := by
+    dsimp [x]
+    field_simp
+  have hdouble : 2 * (x - (b.val : ℝ) / 2) = (2 * φ - r / n) - (b.val : ℤ) := by
+    rw [mul_sub, hphase, Int.cast_natCast]
+    ring
+  have hbit : (1 + turn (x - (b.val : ℝ) / 2)) / 2 = bitAmplitude x b := by
+    fin_cases b
+    · simp [bitAmplitude]
+    · simp [bitAmplitude, sub_eq_add_neg, turn_add,
+        show turn (-(2 : ℝ)⁻¹) = -1 by simpa using turn_neg_half]
+  simp only [readout, Int.cast_natCast, hshift, kernel_double (n := n)]
+  rw [hdouble, kernel_sub_int, hbit, norm_mul, mul_pow]
 
 lemma bit_probability_sum (x : ℝ) :
     ‖bitAmplitude x 0‖ ^ 2 + ‖bitAmplitude x 1‖ ^ 2 = 1 := by

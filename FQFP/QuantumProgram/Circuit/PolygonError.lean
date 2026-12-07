@@ -233,14 +233,10 @@ private theorem polygonCircuit_error_cost_aux (H : Fin m → A) (hH : ∀ i, sta
   let X := (-Complex.I) • H
   have hs : generatorNormSum X ≤ (q : ℝ) ^ (2 / 3 : ℝ) ∨
       commutatorGrowth X ≤ polygonGrowthThreshold m := by
-    rcases hsmall with hnorm | hJ
-    · exact .inl (by simpa [X, generatorNormSum, norm_smul] using hnorm)
-    · exact .inr (by simpa only [X, commutatorGrowth_smul, norm_neg, Complex.norm_I, one_mul]
-                       using hJ)
+    simpa only [X, generatorNormSum_neg_I_smul, commutatorGrowth_neg_I_smul] using hsmall
   have hp := norm_polygonMap_sweepRelativeEvolution_le X
     (star_neg_I_smul_of_selfAdjoint hH) hq hs hδ.le hδr
-  simp only [X, pairCommutatorNormSum_smul, commutatorGrowth_smul, norm_neg, Complex.norm_I,
-    one_pow, one_mul] at hp
+  simp only [X, pairCommutatorNormSum_neg_I_smul, commutatorGrowth_neg_I_smul] at hp
   have he := norm_polygonCircuit_sub_exp_le H hH hq (polygonUniformRadius_pos m)
     ((min_le_left ..).trans (polygonRadius_le_uniform m)) hδ hδr
     (hsmall.imp_right fun h ↦ h.trans (min_le_left ..))

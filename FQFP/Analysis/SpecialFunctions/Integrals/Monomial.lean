@@ -17,6 +17,7 @@ explicit formulas.
 
 ## Main results
 
+* `TrotterError.integral_sum_mul_pow`.
 * `TrotterError.abs_integral_sum_mul_abs_pow`.
 * `TrotterError.iteratedIntegralMonomial`.
 * `TrotterError.monomialConstant`.
@@ -30,6 +31,17 @@ namespace TrotterError
 
 open Asymptotics Finset
 open scoped Topology BigOperators
+
+/-- Integrating a finite sum of monomials from zero raises each exponent by one. -/
+theorem integral_sum_mul_pow {ι : Type*} (s : Finset ι) (p : ι → ℕ) (c : ι → ℝ) (t : ℝ) :
+    (∫ x in 0..t, ∑ i ∈ s, c i * x ^ p i) =
+      ∑ i ∈ s, c i / ((p i : ℝ) + 1) * t ^ (p i + 1) := by
+  rw [intervalIntegral.integral_finsetSum (fun i _ ↦
+    ((by fun_prop : Continuous (fun x : ℝ ↦ c i * x ^ p i)).intervalIntegrable 0 t))]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  simp only [intervalIntegral.integral_const_mul, integral_pow, zero_pow (Nat.succ_ne_zero _),
+    sub_zero]
+  ring
 
 /-- Integrating a finite nonnegative sum of normalized absolute powers raises each exponent by
 one. Taking the absolute value accounts for either orientation of the interval. -/

@@ -123,8 +123,7 @@ lemma norm_finiteSweep_sub_infiniteSweep_le_hamiltonian [StarModule ℂ A] (H : 
       infiniteSweep ((-Complex.I) • H) (star_neg_I_smul_of_selfAdjoint hH) δ hδ‖ ≤
       ((2 * (m : ℝ) + 1) / 3) * pairCommutatorNormSum H * commutatorGrowth H *
         sweepTail δ r ^ 3 := by
-  simpa only [pairCommutatorNormSum_smul, commutatorGrowth_smul, norm_neg, Complex.norm_I,
-    one_pow, one_mul] using
+  simpa only [pairCommutatorNormSum_neg_I_smul, commutatorGrowth_neg_I_smul] using
     norm_finiteSweep_sub_infiniteSweep_le_commutatorGrowth ((-Complex.I) • H)
       (star_neg_I_smul_of_selfAdjoint hH) hδ r
 

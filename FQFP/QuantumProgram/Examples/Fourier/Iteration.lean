@@ -14,6 +14,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
+public import FQFP.QuantumProgram.Circuit.Fourier.Stages
 public import FQFP.QuantumProgram.Examples.Fourier.Ladder
 public import FQFP.QuantumProgram.Logic.Iteration.CountedUnitary
 
@@ -36,9 +37,6 @@ noncomputable section
 /-- Classical store containing the stage and rung counters, in that order. -/
 abbrev Store := ℕ × ℕ
 
-/-- The ordered register of qubits used by both loops. -/
-abbrev Memory (n : ℕ) := tensorMemory (fun _ : Fin n => Qubit)
-
 /-- The stage index in the first classical coordinate. -/
 def stageCounter : CounterLens (ℕ × ℕ) := ⟨Prod.fst, fun σ k => (k, σ.2), fun _ _ => rfl⟩
 
@@ -46,23 +44,6 @@ def stageCounter : CounterLens (ℕ × ℕ) := ⟨Prod.fst, fun σ k => (k, σ.2
 def rungCounter : CounterLens (ℕ × ℕ) := ⟨Prod.snd, fun σ k => (σ.1, k), fun _ _ => rfl⟩
 
 variable (n : ℕ) [NeZero n]
-
-/-- Control wire of stage `k`. -/
-def control (k : ℕ) := Fin.ofNat n k
-
-/-- Target wire of rung `t` in stage `k`. -/
-def target (k t : ℕ) := Fin.ofNat n (k + 1 + t)
-
-/-- Controlled phase angle of the zero-indexed rung. -/
-def angle (t : ℕ) : ℝ := 2 * Real.pi / 2 ^ (t + 2)
-
-/-- Hadamard on the wire selected by the stage counter. -/
-def hadamardGate (k : ℕ) : UnitaryProgram (Memory n) :=
-  .gate (Register.site (fun _ => Qubit) (control n k)) Qubit.H
-
-/-- Controlled phase selected by the stage and rung counters. -/
-def rungGate (k t : ℕ) : UnitaryProgram (Memory n) :=
-  FourierLadder.phaseGate (control n k) (target n k t) (angle t)
 
 /-- Read the stage counter and execute the corresponding Hadamard gate. -/
 def hadamard : Command Store (Fin n) (Memory n) :=
@@ -84,64 +65,12 @@ def iteration : Command Store (Fin n) (Memory n) :=
 
 variable {n} (x : Fin n → Fin 2)
 
-/-- Big-endian Fourier angle of the input suffix starting at wire `i`. -/
-def suffixAngle (i : Fin n) : ℝ :=
-  FourierLadder.basisAngle fun t : Fin (n - 1 - i.val + 1) => x (Fin.ofNat n (i.val + t.val))
-
-/-- Phase on wire `k` after its Hadamard and first `t` rungs. -/
-def partialAngle (k t : ℕ) : ℝ :=
-  (if x (control n k) = 0 then 0 else Real.pi) +
-    ∑ j ∈ Finset.range t, if x (target n k j) = 0 then 0 else angle j
-
-/-- At the ladder bound the accumulated phase is the full binary suffix angle. -/
-theorem partialAngle_full (k : ℕ) (hk : k < n) :
-    partialAngle x k (n - 1 - k) = suffixAngle x (control n k) := by
-  have hc : (control n k).val = k := Nat.mod_eq_of_lt hk
-  rw [suffixAngle, hc, FourierLadder.basisAngle, Fin.sum_univ_succ]
-  simp only [Fin.val_zero, Nat.add_zero, zero_add, pow_one, Fin.val_succ]
-  rw [show 2 * Real.pi / 2 = Real.pi by ring]
-  unfold partialAngle control target angle
-  congr 1
-  rw [← Fin.sum_univ_eq_sum_range]
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [show k + 1 + i.val = k + (i.val + 1) by lia]
-
-/-- Local factors before the stage with index `k`. -/
-def factors (k : ℕ) (i : Fin n) : UnitState Qubit :=
-  if i.val < k then Qubit.phaseState (suffixAngle x i) else UnitState.ofBasis (ZBasis 2) (x i)
-
-/-- Local factors after the Hadamard and `t` rungs of stage `k`. -/
-def mid (k t : ℕ) : Fin n → UnitState Qubit :=
-  Function.update (factors x k) (control n k) (Qubit.phaseState (partialAngle x k t))
-
-private theorem mid_full (k : ℕ) (hk : k < n) :
-    mid x k (n - 1 - k) = factors x (k + 1) := by
-  have hc : (control n k).val = k := Nat.mod_eq_of_lt hk
-  funext i
-  by_cases hi : i = control n k
-  · subst i
-    simp [mid, factors, hc, partialAngle_full x k hk]
-  · have hne : i.val ≠ k := fun h => hi (Fin.ext (h.trans hc.symm))
-    simp only [mid, Function.update_of_ne hi, factors, show i.val < k + 1 ↔ i.val < k by lia]
-
-/-- Each active rung targets a wire strictly to the right of its control. -/
-theorem control_lt_target {k t : ℕ} (ht : t < n - 1 - k) :
-    control n k < target n k t := by
-  change k % n < (k + 1 + t) % n
-  rw [Nat.mod_eq_of_lt (by lia : k < n), Nat.mod_eq_of_lt (by lia : k + 1 + t < n)]
-  lia
-
 /-- The rung addresses different wires whenever its guard is true. -/
 theorem rung_injective {σ : Store} (ht : σ.2 < n - 1 - σ.1) :
     Function.Injective ![control n σ.1, target n σ.1 σ.2] := by
   have hne := (control_lt_target ht).ne
   intro a b hab
   fin_cases a <;> fin_cases b <;> simp_all
-
-/-- Tensor product of the qubit factors in register order. -/
-abbrev product {n : ℕ} (v : Fin n → UnitState Qubit) :=
-  registerProductState (fun _ => Qubit) v
 
 /-- Iterate a family of rung effects under a predicate stable under rung-counter writes. -/
 theorem count_rungs (P : Store → Prop) (hP : ∀ σ t, P (rungCounter.set σ t) ↔ P σ)
@@ -155,55 +84,6 @@ theorem count_rungs (P : Store → Prop) (hP : ∀ σ t, P (rungCounter.set σ t
     (fun _ _ => rfl) (fun t σ => J σ.1 t) (fun _ _ _ => rfl) _ _
     (fun _ _ ht => rung_injective ht) step
 
-/-- Product state after the first `k` stages. Earlier wires hold their suffix phases and
-the remaining wires still hold the input basis bits. -/
-def stageState (k : ℕ) : UnitState (Memory n) := product (factors x k)
-
-/-- All sites still carry the input basis bits at the first stage. -/
-theorem stageState_zero :
-    stageState x 0 = product (fun i => UnitState.ofBasis (ZBasis 2) (x i)) := by
-  apply congrArg product
-  funext i
-  simp [factors]
-
-/-- Every site carries its suffix phase after the last stage. -/
-theorem stageState_full :
-    stageState x n = product (fun i => Qubit.phaseState (suffixAngle x i)) := by
-  apply congrArg product
-  funext i
-  simp [factors]
-
-/-- Product state at rung `t` of the stage currently selected by the first counter. -/
-def ladderState (k t : ℕ) : UnitState (Memory n) := product (mid x k t)
-
-/-- The Hadamard pass initializes the ladder vector, with its exact phase. -/
-theorem hadamardGate_stageState (k : ℕ) (hk : k < n) :
-    (hadamardGate n k).toOperator (stageState x k).val = (ladderState x k 0).val := by
-  change ((Register.site (fun _ => Qubit) (control n k)).liftEnd Qubit.H).asHom
-    (product (factors x k)).val = (product (mid x k 0)).val
-  rw [Register.liftEnd_site_productState]
-  have hc : (control n k).val = k := Nat.mod_eq_of_lt hk
-  have hv : factors x k (control n k) = UnitState.ofBasis (ZBasis 2) (x (control n k)) := by
-    simp [factors, hc]
-  simp [mid, hv, Qubit.hadamard_basis_phaseState, partialAngle, product]
-
-/-- Each controlled phase advances the ladder vector by one rung. -/
-theorem rungGate_ladderState (k t : ℕ) (ht : t < n - 1 - k) :
-    (rungGate n k t).toOperator (ladderState x k t).val = (ladderState x k (t + 1)).val := by
-  change (FourierLadder.phaseGate (control n k) (target n k t) (angle t)).toOperator
-    (product (mid x k t)).val = (product (mid x k (t + 1))).val
-  have hlt := control_lt_target ht
-  have hj : (target n k t).val = k + 1 + t := Nat.mod_eq_of_lt (by lia)
-  have hv : mid x k t (target n k t) = UnitState.ofBasis (ZBasis 2) (x (target n k t)) := by
-    simp [mid, Function.update_of_ne hlt.ne', factors, hj, show ¬k + 1 + t < k by lia]
-  rw [FourierLadder.phaseGate_productState _ _ hlt _ (partialAngle x k t) _ _ (by simp [mid]) hv]
-  simp only [mid, Function.update_idem, partialAngle, Finset.sum_range_succ, add_assoc]
-
-/-- The last ladder vector is the entry vector of the next stage. -/
-theorem ladderState_full (k : ℕ) (hk : k < n) :
-    ladderState x k (n - 1 - k) = stageState x (k + 1) :=
-  congrArg product (mid_full x k hk)
-
 /-- Starting just after the Hadamard, the counted ladder completes the selected stage
 and exits with the rung counter equal to its stage-dependent bound. -/
 theorem sourceDeriv_ladder (P : Store → Prop) (hP : ∀ σ t, P (rungCounter.set σ t) ↔ P σ)
@@ -216,8 +96,8 @@ theorem sourceDeriv_ladder (P : Store → Prop) (hP : ∀ σ t, P (rungCounter.s
   · exact SourceDerivTot.unitary_pure _ _ _ _ (fun _ h => rung_injective h.2)
       (fun σ h => rungGate_ladderState x σ.1 σ.2 h.2)
   · intro σ h
-    exact ⟨h, le_of_eq (congrArg (fun v => (Assertion.pure (product v) σ).val)
-      (mid_full x σ.1 (hk σ h.1)))⟩
+    exact ⟨h, le_of_eq (congrArg (fun v => (Assertion.pure v σ).val)
+      (ladderState_full x σ.1 (hk σ h.1)))⟩
 
 /-- A Hadamard and its counted ladder advance the stage invariant by one. -/
 theorem sourceDeriv_stage (P : ℕ → Prop) (hP : ∀ k, P k → k < n) :

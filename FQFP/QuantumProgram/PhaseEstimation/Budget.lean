@@ -30,13 +30,11 @@ def weight (j : ℕ) : ℝ := 2 ^ (j + 1)
 def weightSum (m : ℕ) : ℝ := ∑ j : Fin m, weight j
 
 lemma weightSum_eq (m : ℕ) : weightSum m = 2 * (2 ^ m - 1) := by
-  induction m with
-  | zero => simp [weightSum]
-  | succ m ih =>
-    rw [weightSum, Fin.sum_univ_castSucc]
-    change weightSum m + weight m = _
-    rw [ih, weight, pow_succ]
-    ring
+  rw [weightSum, Fin.sum_univ_eq_sum_range]
+  simp only [weight, pow_succ', ← Finset.mul_sum]
+  have h := geom_sum_mul (2 : ℝ) m
+  norm_num at h
+  rw [h]
 
 lemma weightSum_pos {m : ℕ} (hm : 0 < m) : 0 < weightSum m := by
   let i : Fin m := ⟨0, hm⟩
@@ -94,23 +92,23 @@ theorem continuousRotations_allocation {m : ℕ} (hm : 0 < m) {E : ℝ} (hE : 0 
 /-- Rounding contributes fewer than two rotations per stage, with a weak upper endpoint. -/
 theorem rotations_bounds {m : ℕ} (ε : Fin m → ℝ) (hε : ∀ j, 0 < ε j) :
     continuousRotations ε ≤ rotations ε ∧ (rotations ε : ℝ) ≤ continuousRotations ε + 2 * m := by
-  unfold rotations continuousRotations
-  push_cast
+  have stage (j : Fin m) :
+      let t := Real.pi * weight j
+      t ^ 2 / ε j ≤ 2 * (qDriftSteps (1 / 2) t (ε j) : ℝ) ∧
+        2 * (qDriftSteps (1 / 2) t (ε j) : ℝ) ≤ t ^ 2 / ε j + 2 := by
+    let t := Real.pi * weight j
+    have hlo := le_qDriftSteps (1 / 2) t (ε j)
+    have hhi := qDriftSteps_le (Λ := 1 / 2) (t := t) (hε j)
+    have hscale : 2 * ((1 / 2 : ℝ) * t) ^ 2 / ε j = (t ^ 2 / ε j) / 2 := by ring
+    rw [hscale] at hlo hhi
+    change t ^ 2 / ε j ≤ _ ∧ _ ≤ t ^ 2 / ε j + 2
+    exact ⟨by linarith only [hlo], by linarith only [hhi]⟩
+  simp only [rotations, continuousRotations, Nat.cast_sum, Nat.cast_mul, Nat.cast_ofNat]
   constructor
-  · apply Finset.sum_le_sum
-    intro j _
-    have hb := Nat.le_ceil (2 * ((1 / 2 : ℝ) * (Real.pi * weight j)) ^ 2 / ε j)
-    change _ ≤ 2 * (qDriftSteps _ _ _ : ℝ)
-    exact (by ring : (Real.pi * weight j) ^ 2 / ε j =
-      2 * (2 * ((1 / 2 : ℝ) * (Real.pi * weight j)) ^ 2 / ε j)) ▸
-        mul_le_mul_of_nonneg_left hb (by norm_num)
+  · exact Finset.sum_le_sum fun j _ => (stage j).1
   · calc
-      _ ≤ ∑ j : Fin m, ((Real.pi * weight j) ^ 2 / ε j + 2) := by
-        apply Finset.sum_le_sum
-        intro j _
-        refine (mul_le_mul_of_nonneg_left (qDriftSteps_le (hε j))
-          (by norm_num : (0 : ℝ) ≤ 2)).trans_eq ?_
-        ring
+      _ ≤ ∑ j : Fin m, ((Real.pi * weight j) ^ 2 / ε j + 2) :=
+        Finset.sum_le_sum fun j _ => (stage j).2
       _ = _ := by simp [Finset.sum_add_distrib, mul_comm]
 
 /-- End-to-end integer rounding bound for the optimal continuous allocation. -/
@@ -122,16 +120,21 @@ theorem rotations_allocation_le {m : ℕ} (hm : 0 < m) {E : ℝ} (hE : 0 < E) :
 /-- Minimum nonnegative integer bit count for a real lower bound on register size. -/
 def bitsForSize (x : ℝ) : ℕ := Nat.clog 2 ⌈x⌉₊
 
-lemma le_pow_bitsForSize (x : ℝ) : x ≤ (2 : ℝ) ^ bitsForSize x := by
-  exact (Nat.le_ceil x).trans (by exact_mod_cast Nat.le_pow_clog (by decide : 1 < 2) ⌈x⌉₊)
+lemma le_pow_bitsForSize (x : ℝ) : x ≤ (2 : ℝ) ^ bitsForSize x :=
+  (Nat.le_ceil x).trans (by exact_mod_cast Nat.le_pow_clog (by decide : 1 < 2) ⌈x⌉₊)
+
+/-- The register needs a positive number of bits exactly when size one is insufficient. -/
+lemma bitsForSize_pos_iff {x : ℝ} : 0 < bitsForSize x ↔ 1 < x := by
+  rw [bitsForSize, Nat.lt_clog_iff_pow_lt (by decide : 1 < 2), pow_zero, Nat.lt_ceil, Nat.cast_one]
 
 lemma pow_bitsForSize_lt {x : ℝ} (hx : 1 < x) : (2 : ℝ) ^ bitsForSize x < 2 * x := by
-  have hn : 1 < ⌈x⌉₊ := Nat.lt_ceil.mpr (by simpa using hx)
-  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.clog_pos (by decide : 1 < 2) hn).ne'
-  have h := Nat.pow_lt_of_lt_clog (b := 2) (x := ⌈x⌉₊) (y := k) (by lia)
-  have hkx : (2 : ℝ) ^ k < x := by exact_mod_cast (Nat.lt_ceil.mp h)
-  rw [bitsForSize, hk, pow_succ]
-  linarith
+  have hn : 1 < ⌈x⌉₊ := Nat.lt_ceil.mpr (by exact_mod_cast hx)
+  have h : (2 : ℝ) ^ (bitsForSize x).pred < x := by
+    exact_mod_cast Nat.lt_ceil.mp (Nat.pow_pred_clog_lt_self 2 hn)
+  calc
+    (2 : ℝ) ^ bitsForSize x = 2 * 2 ^ (bitsForSize x).pred := by
+      rw [← pow_succ', ← Nat.succ_eq_add_one, Nat.succ_pred_eq_of_pos (bitsForSize_pos_iff.mpr hx)]
+    _ < 2 * x := mul_lt_mul_of_pos_left h (by norm_num)
 
 /-- The reported integer cost counts target rotations in the actual half-angle paths.
 The path label can depend on the stage, and no restriction on the sampled labels is needed. -/

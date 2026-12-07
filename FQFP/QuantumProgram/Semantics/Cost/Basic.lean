@@ -85,8 +85,7 @@ theorem expectedCost_unitary {k : ℕ} (r : Store → Fin k → Cell)
     expectedCost model (.checkedGlobalUnitary r U) s = (open Classical in
       if hr : Function.Injective (r s.store) then (model.unitaryCost (U s.store hr) : ℝ≥0∞)
       else 0) * s.mass := by
-  classical
-  by_cases hr : Function.Injective (r s.store) <;> simp [expectedCost, hr]
+  simp only [expectedCost, dite_mul, zero_mul]
 
 /-- The measurement price is charged once on valid addresses, before branching on the outcome. -/
 theorem expectedCost_measure {k m : ℕ} (r : Store → Fin k → Cell)
@@ -94,8 +93,7 @@ theorem expectedCost_measure {k m : ℕ} (r : Store → Fin k → Cell)
     expectedCost model (.checkedGlobalMeasure r I upd) s = (open Classical in
       if hr : Function.Injective (r s.store) then (model.measurementCost (I s.store hr) : ℝ≥0∞)
       else 0) * s.mass := by
-  classical
-  by_cases hr : Function.Injective (r s.store) <;> simp [expectedCost, hr]
+  simp only [expectedCost, dite_mul, zero_mul]
 
 /-- A sequence charges its first command and continues charging at each terminal occurrence. -/
 theorem expectedCost_seq (q : Command Store Cell H) :

@@ -5,5 +5,5 @@
 -- `ERR_WIN` (Windows line ending), `ERR_UNICODE`, `ERR_UNICODE_VARIANT`.
 -- Only the path components and the error code are compared; the line number is ignored.
 --
--- `lake exe lint-style` runs these linters over every module of `FQFP` and `_spike`.
+-- `lake exe lint-style` runs these linters over the modules in `FQFP/` by default.
 -- There are currently no exceptions.

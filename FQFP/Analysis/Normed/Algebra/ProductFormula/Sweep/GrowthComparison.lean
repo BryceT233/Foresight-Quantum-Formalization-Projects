@@ -50,12 +50,6 @@ variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] 
 variable [NormOneClass A] {m : ℕ}
 attribute [local instance] clockRealAlgebra
 
-private theorem inverse_of_pair {R : Type*} [MonoidWithZero R] {a b : R}
-    (h : a * b = 1) (h' : b * a = 1) :
-    IsUnit a ∧ Ring.inverse a = b := by
-  let u : Rˣ := ⟨a, b, h, h'⟩
-  exact ⟨u.isUnit, Ring.inverse_unit u⟩
-
 private theorem cell_logDeriv_bound (H : Fin m → A) (q : ℕ) (s : ℝ) {r : ℝ}
     (hJ : 0 < commutatorGrowth H) (hJ₁ : commutatorGrowth H ≤ 1)
     (hc : 2 * Real.exp 1 * commutatorGrowth H ≤ 1) (hr : 0 ≤ r) (hr₁ : r ≤ 1 / 8)
@@ -67,53 +61,41 @@ private theorem cell_logDeriv_bound (H : Fin m → A) (q : ℕ) (s : ℝ) {r : �
     {z : ℂ} (hz : ‖z‖ ≤ r) :
     let l := List.ofFn H
     let U := sweepComplexCell l q s
-    let S (v : ℂ) := complexStrang H (complexSweepTime (s + v) - complexSweepTime s)
+    let S := sweepComplexStrang H s
     ‖deriv U z * Ring.inverse (U z) - deriv S z * Ring.inverse (S z)‖ ≤
       sweepCellGrowthConstant m * pairCommutatorNormSum H * commutatorGrowth H * r ^ 2 *
         sweepWeight s := by
   let l := List.ofFn H
-  let G := segmentGenerator (fun h u ↦ sweepComparisonGenerator l q u h) s z
-  let τ (v : ℂ) := complexSweepTime (s + v) - complexSweepTime s
+  let τ := complexSweepTime (s + z) - complexSweepTime s
   let U := sweepComplexCell l q s
-  let S (v : ℂ) := complexStrang H (τ v)
+  let S := sweepComplexStrang H s
   let g := sweepDensity (s + z)
   let B := 4 * Real.exp (1 / 4)
-  have hcG : Continuous G := ((differentiable_sweepComparisonGenerator l q z).continuous.comp
-    (continuous_const.add (Complex.continuous_ofReal.mul continuous_const))).const_smul z
-  have hU₁ := timeOrderedExp_mul_inv_self G hcG 0 1
-  have hU₂ := timeOrderedExp_inv_mul_self G hcG 0 1
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at hU₁ hU₂
-  have hu : Ring.inverse (U z) = timeOrderedExp G 1 0 := (inverse_of_pair hU₁ hU₂).2
-  have hs : Ring.inverse (S z) = complexStrang H (-τ z) := (inverse_of_pair
-    (complexStrang_mul_neg H (τ z)) (by simpa using complexStrang_mul_neg H (-τ z))).2
-  have ht : HasDerivAt τ g z := by
-    simpa [τ, g, Function.comp_def] using (((hasDerivAt_complexSweepTime (s + z)).comp z
-      ((hasDerivAt_id z).const_add (s : ℂ))).sub_const (complexSweepTime s))
-  have hd : deriv S z = g • deriv (complexStrang H) (τ z) :=
-    (((differentiable_complexStrang H (τ z)).hasDerivAt).scomp z ht).deriv
-  have hμ : sweepWeight s ≤ 1 := Real.exp_le_one_iff.mpr (by linarith [Real.exp_pos s])
+  have hs : Ring.inverse (S z) = complexStrang H (-τ) := inverse_complexStrang H τ
+  have hd : deriv S z = g • deriv (complexStrang H) τ :=
+    (hasDerivAt_sweepComplexStrang H s z).deriv
   have hg : ‖g‖ ≤ B * sweepWeight s := norm_sweepDensity_le s (by
     simp only [add_sub_cancel_left]; linarith [hz.trans hr₁])
-  have hτ : ‖τ z‖ ≤ r * B := (norm_complexSweepTime_sub_le s (hz.trans hr₁)).trans
-    ((mul_le_of_le_one_right (by positivity) hμ).trans (by gcongr))
+  have hτ : ‖τ‖ ≤ r * B := (norm_complexSweepTime_sub_le s (hz.trans hr₁)).trans
+    ((mul_le_of_le_one_right (by positivity) (sweepWeight_le_one s)).trans (by gcongr))
   have hstr' := norm_deriv_complexStrang_mul_neg_sub_le H
-    (isCommutatorGrowthBound_commutatorGrowth H) (τ z) (le_trans (by
+    (isCommutatorGrowthBound_commutatorGrowth H) τ (le_trans (by
       gcongr) hstr)
   have hS : ‖deriv S z * Ring.inverse (S z) - g • l.sum‖ ≤
       (4 * m ^ 3 * B ^ 3) * pairCommutatorNormSum H * commutatorGrowth H * r ^ 2 *
         sweepWeight s := by
     rw [hd, hs, smul_mul_assoc, ← smul_sub, norm_smul]
     apply (mul_le_mul hg hstr' (norm_nonneg _) (by
-      dsimp [B]; positivity [show 0 ≤ sweepWeight s from (Real.exp_pos _).le])).trans
+      dsimp [B]; positivity [sweepWeight_nonneg s])).trans
     calc
       _ ≤ (B * sweepWeight s) *
           (4 * m ^ 3 * pairCommutatorNormSum H * commutatorGrowth H * (r * B) ^ 2) := by
-        gcongr <;> positivity [show 0 ≤ sweepWeight s from (Real.exp_pos _).le,
+        gcongr <;> positivity [sweepWeight_nonneg s,
           pairCommutatorNormSum_nonneg H, hJ.le, show 0 ≤ B by dsimp [B]; positivity]
       _ = _ := by ring
   have hU := norm_deriv_sweepComplexCell_mul_reverse_sub_le H q hJ hJ₁ hc hr hr₁ hqr hL s hz
   change ‖deriv U z * Ring.inverse (U z) - deriv S z * Ring.inverse (S z)‖ ≤ _
-  rw [hu]
+  rw [inverse_sweepComplexCell l q s z]
   apply (norm_sub_le_norm_sub_add_norm_sub _ (g • l.sum) _).trans
   rw [norm_sub_rev (g • l.sum)]
   exact (add_le_add hU hS).trans_eq (by dsimp only [sweepCellGrowthConstant, B]; ring)
@@ -133,47 +115,49 @@ private theorem radius_conditions (m : ℕ) {q : ℕ} (hq : 2 ≤ q) {K : ℝ} (
       (m * (r * G)) * (2 * K) ≤ 1 / 2 ∧
       r * (m * G * (2 * Real.exp 1 * K) +
         4 * C ^ 3 * (6 * (2 * Real.exp 1 * K) ^ 3) * r ^ 2) ≤ 1 / 2 := by
-  let r := sweepUniformRadius m / q
+  let R := sweepUniformRadius m
+  let r := R / q
   let C := 2 * sweepCoefficientBase m
   let G := 4 * Real.exp (1 / 4)
-  let D := 64 * (1 + C + m * G + 24 * C ^ 3)
+  let B := 1 + C + m * G + 24 * C ^ 3
   have hC : 0 ≤ C := by dsimp [C]; positivity [sweepCoefficientBase_pos m]
   have hG : 0 ≤ G := by dsimp [G]; positivity
-  have hD : 0 < D := by dsimp [D]; positivity
+  have hmG : 0 ≤ (m : ℝ) * G := by positivity
+  have hC₃ : 0 ≤ 24 * C ^ 3 := by positivity
+  obtain ⟨hB₁, hBC, hBG, hBsum⟩ :
+      (1 : ℝ) ≤ B ∧ C ≤ B ∧ m * G ≤ B ∧ m * G + 24 * C ^ 3 ≤ B := by
+    dsimp only [B]
+    refine ⟨?_, ?_, ?_, ?_⟩ <;> linarith only [hC, hmG, hC₃]
+  have hscale {x : ℝ} (hx : x ≤ B) : R * x ≤ 1 / 64 := by
+    change (1 / (64 * B)) * x ≤ _
+    rw [one_div_mul_eq_div, div_le_iff₀ (by linarith only [hB₁] : 0 < 64 * B)]
+    linarith only [hx]
   have hq' : (1 : ℝ) ≤ q := by exact_mod_cast (by lia : 1 ≤ q)
-  have hq₀ : (0 : ℝ) < q := by linarith
-  have hr : 0 < r := div_pos (sweepUniformRadius_pos m) hq₀
-  have hrD : r ≤ 1 / D := div_le_self (sweepUniformRadius_pos m).le hq'
-  have h64 : 1 / D ≤ (1 / 64 : ℝ) := by
-    apply one_div_le_one_div_of_le (by norm_num)
-    dsimp [D]
-    linarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) m) hG, pow_nonneg hC 3]
-  have hr₁ : r ≤ 1 := by linarith [hrD.trans h64]
+  have hq₀ : (0 : ℝ) < q := zero_lt_one.trans_le hq'
+  have hR : 0 < R := sweepUniformRadius_pos m
+  have hr : 0 < r := div_pos hR hq₀
+  have hrR : r ≤ R := div_le_self hR.le hq'
+  have hrq : r * q = R := div_mul_cancel₀ _ hq₀.ne'
+  have hR₆₄ : R ≤ 1 / 64 := by simpa only [mul_one] using hscale hB₁
+  have hr₁ : r ≤ 1 / 8 := hrR.trans (hR₆₄.trans (by norm_num))
   have hc : 2 * Real.exp 1 * K ≤ 1 := by
     rw [mul_comm]
     exact (le_div_iff₀ (by positivity)).mp (hsmall.trans (min_le_right ..))
   have hk₁ : K ≤ 1 := hsmall.trans (min_le_left ..)
-  refine ⟨hr, (hrD.trans h64).trans (by norm_num), hk₁, hc, ?_, ?_, ?_⟩
-  · have he : C * (4 * q) * r = 4 * C / D := by
-      change C * (4 * (q : ℝ)) * ((1 / D) / q) = _
-      field_simp
-    rw [he, div_le_iff₀ hD]
-    dsimp [D]
-    linarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) m) hG, pow_nonneg hC 3]
+  refine ⟨hr, hr₁, hk₁, hc, ?_, ?_, ?_⟩
   · calc
-      _ ≤ (m * ((1 / D) * G)) * (2 * 1) := by gcongr
-      _ = 2 * (m * G) / D := by ring
-      _ ≤ _ := by
-        rw [div_le_iff₀ hD]; dsimp [D]
-        linarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) m) hG, pow_nonneg hC 3]
+      _ = 4 * (R * C) := by rw [← hrq]; ring
+      _ ≤ _ := by linarith only [hscale hBC]
+  · calc
+      _ ≤ (m * (R * G)) * (2 * 1) := by gcongr
+      _ = 2 * (R * (m * G)) := by ring
+      _ ≤ _ := by linarith only [hscale hBG]
   · have he₃ : (2 * Real.exp 1 * K) ^ 3 ≤ 1 := pow_le_one₀ (by positivity) hc
-    have hr₂ : r ^ 2 ≤ 1 := pow_le_one₀ hr.le hr₁
+    have hr₂ : r ^ 2 ≤ 1 := pow_le_one₀ hr.le (hr₁.trans (by norm_num))
     calc
-      _ ≤ (1 / D) * (m * G * 1 + 4 * C ^ 3 * (6 * 1) * 1) := by gcongr
-      _ = (m * G + 24 * C ^ 3) / D := by ring
-      _ ≤ _ := by
-        rw [div_le_iff₀ hD]; dsimp [D]
-        linarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) m) hG, pow_nonneg hC 3]
+      _ ≤ R * (m * G * 1 + 4 * C ^ 3 * (6 * 1) * 1) := by gcongr
+      _ = R * (m * G + 24 * C ^ 3) := by ring
+      _ ≤ _ := (hscale hBsum).trans (by norm_num)
 
 section Cell
 
@@ -190,38 +174,26 @@ private theorem growth_cell_le (H : Fin m → A) (hH : ∀ i, star (H i) = -H i)
   let r := sweepUniformRadius m / q
   let l := List.ofFn H
   let U := sweepComplexCell l q s
-  let τ (z : ℂ) := complexSweepTime (s + z) - complexSweepTime s
-  let S (z : ℂ) := complexStrang H (τ z)
-  have hSr (t : ℝ) : S t = suzuki2 H (sweepTime (s + t) - sweepTime s) := by
-    simp only [S, τ, ← Complex.ofReal_add, complexSweepTime_real, ← Complex.ofReal_sub,
-      complexStrang_real]
+  let S := sweepComplexStrang H s
+  have hSr (t : ℝ) : S t = suzuki2 H (sweepTime (s + t) - sweepTime s) :=
+    sweepComplexStrang_real H s t
   have hUr (t : ℝ) : U t = sweepComparisonCell l q s t := sweepComplexCell_real l q s t
-  have ht : Differentiable ℂ complexSweepTime :=
-    fun z ↦ (hasDerivAt_complexSweepTime z).differentiableAt
-  have hS : Differentiable ℂ S := (differentiable_complexStrang H).comp
-    ((ht.comp ((differentiable_const _).add differentiable_id)).sub_const _)
-  have huS (z : ℂ) : IsUnit (S z) := (inverse_of_pair (complexStrang_mul_neg H (τ z))
-    (by simpa using complexStrang_mul_neg H (-τ z))).1
-  have huU (z : ℂ) : IsUnit (U z) := by
-    have hc : Continuous (segmentGenerator (fun h u ↦ sweepComparisonGenerator l q u h) s z) :=
-      ((differentiable_sweepComparisonGenerator l q z).continuous.comp
-        (continuous_const.add (Complex.continuous_ofReal.mul continuous_const))).const_smul _
-    have hh := isUnit_timeOrderedExp _ hc 0 1
-    rw [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at hh
-    exact hh
-  have huSr (t : ℝ) : S t ∈ unitary A := by rw [hSr]; exact (suzuki2Unitary H hH _).property
+  have huS (z : ℂ) : IsUnit (S z) := isUnit_complexStrang H _
+  have huSr (t : ℝ) : S t ∈ unitary A := by
+    rw [hSr]
+    exact (suzuki2Unitary H hH _).property
   have hl : ∀ a ∈ l, star a = -a := by simpa [l, List.mem_ofFn] using hH
   have huUr (t : ℝ) : U t ∈ unitary A := by
     rw [hUr]
     let : @StarModule ℝ A _ _ (sweepCellRealAlgebra (A := A)).toSMul := by
       rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra]
       infer_instance
-    have hh := sweepComparisonCell_mem_unitary l hl q s t
-    exact hh
+    exact sweepComparisonCell_mem_unitary l hl q s t
   obtain ⟨hr, hr₁, hJ₁, hc, hqr, hstr, hL⟩ := radius_conditions m hq hJ.le hsmall
   have hmatch := (suzuki2_sub_sweepComparisonCell_isBigO H q s).neg_left
-  have hh := norm_sub_le_of_logDeriv_sub_le (S := S) (U := U) hS
-    (differentiable_sweepComplexCell l q s) huS huU huSr huUr (2 * q)
+  have hh := norm_sub_le_of_logDeriv_sub_le (S := S) (U := U)
+    (differentiable_sweepComplexStrang H s) (differentiable_sweepComplexCell l q s)
+    huS (isUnit_sweepComplexCell l q s) huSr huUr (2 * q)
     (by simpa only [hUr, hSr, neg_sub, Pi.neg_apply] using hmatch)
     hr (fun z hz ↦ cell_logDeriv_bound H q s hJ hJ₁ hc hr.le hr₁ hqr hstr hL
       (show ‖z‖ ≤ r by exact le_of_eq (by simpa [mem_sphere] using hz))) ⟨hδ.le, hδr⟩
@@ -349,15 +321,11 @@ theorem norm_infiniteSweep_sub_sweepFullEvolution_le_hamiltonian (H : Fin m → 
         r ^ 2 / (2 * q + 1) * (δ / r) ^ (2 * q) := by
   have hh : generatorNormSum ((-Complex.I) • H) ≤ q ∨
       commutatorGrowth ((-Complex.I) • H) ≤ sweepGrowthThreshold := by
-    rcases hsmall with h | h
-    · left
-      have hq' : (1 : ℝ) ≤ q := by exact_mod_cast (by lia : 1 ≤ q)
-      simpa [generatorNormSum, norm_smul] using h.trans
-        (Real.rpow_le_rpow_of_exponent_le hq' (by norm_num : (2 / 3 : ℝ) ≤ 1))
-    · right
-      simpa only [commutatorGrowth_smul, norm_neg, Complex.norm_I, one_mul] using h
-  simpa only [pairCommutatorNormSum_smul, commutatorGrowth_smul, norm_neg, Complex.norm_I,
-    one_pow, one_mul] using norm_infiniteSweep_sub_sweepFullEvolution_le
+    have hq₁ : (1 : ℝ) ≤ q := by exact_mod_cast (show 1 ≤ q by lia)
+    simpa only [generatorNormSum_neg_I_smul, commutatorGrowth_neg_I_smul] using
+      hsmall.imp_left (fun h ↦ h.trans (Real.rpow_le_self_of_one_le hq₁ (by norm_num)))
+  simpa only [pairCommutatorNormSum_neg_I_smul, commutatorGrowth_neg_I_smul] using
+    norm_infiniteSweep_sub_sweepFullEvolution_le
       ((-Complex.I) • H) (star_neg_I_smul_of_selfAdjoint hH) hq hh hδ hδr
 
 end TrotterError

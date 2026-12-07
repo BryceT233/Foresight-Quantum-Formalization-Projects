@@ -35,7 +35,8 @@ lemma sum_even_pow_smul_eq_quartic_add_sextic {E : Type*} [AddCommGroup E] [Modu
     (h4 : c 4 = (5 / 2 : ℝ) • L) (h6 : c 6 = (7 / 2 : ℝ) • M) (x : ℝ) :
     (∑ k ∈ range 8, (x ^ k + (-x) ^ k) • c k) =
       (5 * x ^ 4) • L + (7 * x ^ 6) • M := by
-  simp only [sum_range_succ, sum_range_zero, h0, h2, h4, h6]
+  rw [sum_range_succ (n := 7), sum_range_succ (n := 6),
+    sum_even_pow_smul_eq_quartic c L h0 h2 h4 x, h6]
   module
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
@@ -51,9 +52,8 @@ theorem norm_halfDefect_add_sub_quartic_sub_sextic_le {s : ℕ} (Z : Fin s → A
     ‖halfDefect (List.ofFn Z) G x + halfDefect (List.ofFn Z) G (-x) -
       (5 * x ^ 4) • L - (7 * x ^ 6) • M‖ ≤
         2 * |x| ^ 8 * groupedConjBound (fun i ↦ -Z i) Z (-(1 / 2 : ℝ) • G) 8 := by
-  have hb := norm_halfDefect_add_sub_sum_le Z G hZ 8 (by norm_num) x
-  rw [sum_even_pow_smul_eq_quartic_add_sextic _ L M h0 h2 h4 h6, sub_add_eq_sub_sub] at hb
-  exact hb
+  simpa only [sum_even_pow_smul_eq_quartic_add_sextic _ L M h0 h2 h4 h6, sub_add_eq_sub_sub] using
+    norm_halfDefect_add_sub_sum_le Z G hZ 8 (by norm_num) x
 
 /-- Integrating the three even defect powers gives their three odd local-error powers. -/
 lemma abs_integral_septicError_polynomial_le (ℓ μ C h : ℝ) (hℓ : 0 ≤ ℓ)
@@ -76,19 +76,12 @@ theorem norm_symmetricExpProduct_sub_exp_le_septic (l : List A) (G L M : A) (C :
   calc
     _ ≤ |∫ x in 0..h, 5 * |x| ^ 4 * ‖L‖ + 7 * |x| ^ 6 * ‖M‖ +
         9 * C * |x| ^ 8| := by
-      apply norm_symmetricExpProduct_sub_exp_le_abs_integral l G hZ hG h
-      · apply Continuous.intervalIntegrable
-        fun_prop
-      intro x _
-      calc
-        _ ≤ ‖halfDefect l G x + halfDefect l G (-x) -
-              ((5 * x ^ 4) • L + (7 * x ^ 6) • M)‖ +
-            ‖(5 * x ^ 4) • L + (7 * x ^ 6) • M‖ := norm_le_norm_sub_add _ _
-        _ ≤ 9 * C * |x| ^ 8 + (5 * |x| ^ 4 * ‖L‖ + 7 * |x| ^ 6 * ‖M‖) := by
-          apply add_le_add
-          · simpa only [sub_add_eq_sub_sub] using hT x
-          · exact (norm_add_le _ _).trans_eq (by simp [norm_smul, Real.norm_eq_abs])
-        _ = _ := add_comm _ _
+      refine norm_symmetricExpProduct_sub_exp_le_abs_integral_add l G hZ hG h
+        (P := fun x ↦ (5 * x ^ 4) • L + (7 * x ^ 6) • M) (by fun_prop) (by fun_prop) ?_ ?_
+      · intro x _
+        exact (norm_add_le _ _).trans_eq (by simp [norm_smul, Real.norm_eq_abs])
+      · intro x _
+        simpa only [sub_add_eq_sub_sub] using hT x
     _ ≤ _ := abs_integral_septicError_polynomial_le _ _ _ _ (norm_nonneg _) (norm_nonneg _) hC
 
 end FQFP

@@ -27,11 +27,8 @@ variable {H K : Qudit}
 
 /-- Conjugating an outer product applies the process to both vectors. -/
 lemma conjugate_outer (f : H.state →ₗ[ℂ] K.state) (x y : H.state) :
-    conjugate f (Operator.outer x y) = Operator.outer (f x) (f y) := by
-  have h := congrArg Hom.hom
-    (State.dagger_comp_outerHom_comp (ketArrow x) (ketArrow y) (ofHom f) (ofHom f))
-  simpa only [hom_dagger_comp_comp, ketArrow_comp, hom_ofHom, ofHom_apply,
-    Operator.hom_outerHom_ketArrow, Operator.outer_eq_ket_comp_bra] using h
+    conjugate f (Operator.outer x y) = Operator.outer (f x) (f y) :=
+  Operator.comp_outer_comp_adjoint f x y
 
 /-- A single Kraus operator `|u⟩⟨v|` extracts the matrix coefficient at `v` and prepares
 the outer square of `u`. The input operator is arbitrary. -/

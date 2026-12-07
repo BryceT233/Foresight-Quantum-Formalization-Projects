@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.SepticLocalError
+import FQFP.Analysis.SpecialFunctions.Integrals.Monomial
 
 /-!
 # Centered ninth-order remainder with both leading coefficients
@@ -161,30 +162,16 @@ lemma integral_septicCentered_majorant (ℓ μ C R4 R2 h : ℝ) :
     (∫ x in 0..h, (9 * C + 5 * R4 + 7 * R2) * x ^ 8 +
       (5 * x ^ 4 * ℓ + 7 * x ^ 6 * μ) * septicStepBound ℓ μ C x) =
         septicCenteredRemainder ℓ μ C (C + 5 * R4 / 9 + 7 * R2 / 9) h := by
-  let D := C + 5 * R4 / 9 + 7 * R2 / 9
-  let F : ℝ → ℝ := fun u ↦ u ^ 9 * D + u ^ 10 * (ℓ ^ 2 / 2) +
-    u ^ 12 * (ℓ * μ) + u ^ 14 * ((5 * ℓ * C + 7 * μ ^ 2) / 14) +
-      u ^ 16 * (7 * μ * C / 16)
-  have hd (x : ℝ) : HasDerivAt F
-      ((9 * C + 5 * R4 + 7 * R2) * x ^ 8 +
-        (5 * x ^ 4 * ℓ + 7 * x ^ 6 * μ) * septicStepBound ℓ μ C x) x := by
-    convert ((((((hasDerivAt_id x).pow 9).mul_const D).add
-      (((hasDerivAt_id x).pow 10).mul_const (ℓ ^ 2 / 2))).add
-      (((hasDerivAt_id x).pow 12).mul_const (ℓ * μ))).add
-      (((hasDerivAt_id x).pow 14).mul_const ((5 * ℓ * C + 7 * μ ^ 2) / 14))).add
-      (((hasDerivAt_id x).pow 16).mul_const (7 * μ * C / 16)) using 1
-    · rfl
-    · dsimp [D, septicStepBound]
-      norm_num
-      ring
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ ↦ hd x)
-    ((by
-      unfold septicStepBound
-      fun_prop : Continuous
-      (fun x : ℝ ↦ (9 * C + 5 * R4 + 7 * R2) * x ^ 8 +
-      (5 * x ^ 4 * ℓ + 7 * x ^ 6 * μ) * septicStepBound ℓ μ C x)).intervalIntegrable 0 h)]
-  dsimp [F, D, septicCenteredRemainder]
-  ring
+  have hpoly := integral_sum_mul_pow univ ![8, 9, 11, 13, 15]
+    ![9 * C + 5 * R4 + 7 * R2, 5 * ℓ ^ 2, 12 * ℓ * μ, 5 * ℓ * C + 7 * μ ^ 2, 7 * μ * C] h
+  norm_num [Fin.sum_univ_succ] at hpoly
+  convert hpoly using 1
+  · congr 1
+    funext x
+    unfold septicStepBound
+    ring
+  · unfold septicCenteredRemainder
+    ring
 
 /-- **Centered ninth-order local bound.** The complete septic coefficient and
 every nonlinear remainder term are retained. -/

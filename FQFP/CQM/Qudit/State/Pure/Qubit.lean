@@ -20,6 +20,7 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.CQM.Qudit.Qubit.Gates
 public import FQFP.CQM.Qudit.State.Composite.Basic
 
 /-!

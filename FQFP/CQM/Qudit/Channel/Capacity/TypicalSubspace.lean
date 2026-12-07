@@ -70,16 +70,7 @@ theorem entropyVariance_tensor (ρ : Density H) (σ : Density K) :
 /-- Independent copies have extensive entropy. -/
 theorem vonNeumannEntropy_tensorPower (ρ : Density H) (n : ℕ) :
     (ρ.tensorCopies (n + 1)).vonNeumannEntropy = (n + 1 : ℝ) * ρ.vonNeumannEntropy := by
-  induction n with
-  | zero =>
-    change (ρ.tensor Density.tensorUnit).vonNeumannEntropy = _
-    have h : ρ.tensor Density.tensorUnit = ρ.map (ρ_ H).inv := ρ.tensorCopies_one_eq_map
-    rw [h, vonNeumannEntropy_map_unitary]
-    norm_num
-  | succ n ih =>
-    change (ρ.tensor (ρ.tensorCopies (n + 1))).vonNeumannEntropy = _
-    rw [vonNeumannEntropy_tensor, ih, Nat.cast_succ]
-    ring
+  simpa only [Nat.cast_add_one] using ρ.vonNeumannEntropy_tensorCopies (n + 1)
 
 /-- The variance of the total surprisal grows linearly in the number of copies. -/
 theorem entropyVariance_tensorPower (ρ : Density H) (n : ℕ) :

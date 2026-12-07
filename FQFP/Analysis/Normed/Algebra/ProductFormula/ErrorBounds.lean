@@ -342,6 +342,55 @@ lemma eval_sub_exp_eq_integral_residual
     exp ((t - τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ
   rw [mul_assoc, additiveResidual_eq_eval_mul_kernel P H τ]
 
+private lemma norm_intervalIntegral_le_commScaling [NormedAlgebra ℝ 𝔸]
+    (H : Fin Γ → 𝔸) (f : ℝ → 𝔸) (p : ℕ) (M t : ℝ) (hM : 0 ≤ M) (ht : 0 ≤ t)
+    (hf : ∀ τ ∈ Set.Ioc (0 : ℝ) t,
+      ‖f τ‖ ≤ 2 * (Υ : ℝ) * (∑ γ, αCommConj (orderedSummandsEval P H) (H γ) p) *
+        |τ| ^ p / (Nat.factorial p : ℝ) * M) :
+    ‖∫ τ in 0..t, f τ‖ ≤
+      2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) * M := by
+  let C : ℝ := 2 * (Υ : ℝ) * ∑ γ, αCommConj (orderedSummandsEval P H) (H γ) p
+  refine (norm_intervalIntegral_le_const_mul_abs_pow_div_factorial_mul f C M p t ht hf).trans ?_
+  calc
+    _ = (C / (Nat.factorial p : ℝ)) * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ) * M) := by ring
+    _ ≤ (2 * (Υ : ℝ) ^ (p + 1) * αComm p H) * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ) * M) :=
+      mul_le_mul_of_nonneg_right (two_mul_commScaling_div_factorial_le P H p) (by positivity)
+    _ = _ := by ring
+
+private lemma norm_integral_exp_smul_mul_additiveResidual_le
+    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p)
+    (h_order : P.IsOrderOf p H) (hΥ : 0 < Υ) (t : ℝ) (ht : 0 ≤ t)
+    (u : ℝ → ℝ) (hu : ∀ τ ∈ Set.Ioc (0 : ℝ) t, |u τ| ≤ t) :
+    ‖∫ τ in 0..t, exp (u τ • (∑ γ, H γ)) * additiveResidual P H τ‖ ≤
+      2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
+        Real.exp (2 * t * (Υ : ℝ) * ∑ γ, ‖H γ‖) := by
+  let S : 𝔸 := ∑ γ, H γ
+  let N : ℝ := ∑ γ, ‖H γ‖
+  let C : ℝ := 2 * (Υ : ℝ) * ∑ γ, αCommConj (orderedSummandsEval P H) (H γ) p
+  have hS : ‖S‖ ≤ N := norm_sum_le univ H
+  have hN : 0 ≤ N := sum_nonneg fun γ _ => norm_nonneg (H γ)
+  have hC : 0 ≤ C := mul_nonneg (by positivity) (sum_nonneg fun γ _ => αCommConj_nonneg _ _ _)
+  have hΥ₁ : 1 ≤ (Υ : ℝ) := by exact_mod_cast hΥ
+  apply norm_intervalIntegral_le_commScaling P H _ p _ t (Real.exp_pos _).le ht
+  intro τ hτ
+  have hexp : ‖exp (u τ • S)‖ ≤ Real.exp (t * (Υ : ℝ) * N) := by
+    refine (FQFP.norm_exp_le _).trans (Real.exp_le_exp.mpr ?_)
+    rw [norm_smul, Real.norm_eq_abs]
+    exact (mul_le_mul (hu τ hτ) hS (norm_nonneg S) ht).trans
+      (mul_le_mul_of_nonneg_right (le_mul_of_one_le_right ht hΥ₁) hN)
+  have hres : ‖additiveResidual P H τ‖ ≤
+      C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (t * (Υ : ℝ) * N) := by
+    refine (norm_additiveResidual_le P hCoeff H p hp h_order hΥ τ hτ.1.le).trans ?_
+    refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr ?_) (by positivity)
+    have hτt : |τ| ≤ t := (abs_of_nonneg hτ.1.le).trans_le hτ.2
+    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hτt (Nat.cast_nonneg _)) hN
+  change ‖exp (u τ • S) * additiveResidual P H τ‖ ≤
+    C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * t * (Υ : ℝ) * N)
+  refine (norm_mul_le_of_le hexp hres).trans_eq ?_
+  rw [show 2 * t * (Υ : ℝ) * N = (t * (Υ : ℝ) * N) + (t * (Υ : ℝ) * N) by ring, Real.exp_add]
+  ac_rfl
+
 /-- `thm:trotter_error_comm_scaling` (general branch): the explicit pointwise commuting-scaling
 bound with the exponential prefactor `exp (2 t Υ Σ ‖H_γ‖)`. -/
 theorem trotter_error_bound_comm_scaling
@@ -353,77 +402,12 @@ theorem trotter_error_bound_comm_scaling
         2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
           Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  let S : 𝔸 := ∑ γ : Fin Γ, H γ
-  let N : ℝ := ∑ γ : Fin Γ, ‖H γ‖
-  let sAlpha : ℝ := ∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p
-  let C : ℝ := 2 * (Υ : ℝ) * sAlpha
-  have hS_le : ‖S‖ ≤ N := norm_sum_le univ H
-  have hR3 : ∀ τ, 0 ≤ τ → ‖additiveResidual P H τ‖ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) *
-      Real.exp (|τ| * (Υ : ℝ) * N) := by
-    intro τ hτ
-    simpa [C, sAlpha, N] using norm_additiveResidual_le P hCoeff H p hp h_order hΥ τ hτ
   intro t ht
-  calc
-    ‖P.eval H t - exp (t • S)‖
-        = ‖∫ τ in 0..t, exp ((t - τ) • S) * additiveResidual P H τ‖ := by
-            rw [eval_sub_exp_eq_integral_residual P H t]
-    _ ≤ (C / (Nat.factorial p : ℝ)) * Real.exp (2 * t * (Υ : ℝ) * N) *
-          (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := by
-      have hpoint : ∀ τ ∈ Set.Ioc (0 : ℝ) t,
-          ‖exp ((t - τ) • S) * additiveResidual P H τ‖ ≤
-            C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * t * (Υ : ℝ) * N) := by
-        intro τ hτ
-        have hτpos : 0 ≤ τ := le_of_lt hτ.1
-        have hexpS : ‖exp ((t - τ) • S)‖ ≤ Real.exp (|t - τ| * N) := by
-          calc
-            ‖exp ((t - τ) • S)‖ ≤ Real.exp (‖(t - τ) • S‖) := FQFP.norm_exp_le _
-            _ = Real.exp (|t - τ| * ‖S‖) := by rw [norm_smul, Real.norm_eq_abs]
-            _ ≤ Real.exp (|t - τ| * N) :=
-                Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hS_le (abs_nonneg _))
-        have hres : ‖additiveResidual P H τ‖ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) *
-            Real.exp (|τ| * (Υ : ℝ) * N) := hR3 τ hτpos
-        have harg : |t - τ| * N + |τ| * (Υ : ℝ) * N ≤ 2 * t * (Υ : ℝ) * N := by
-          have hN : 0 ≤ N := sum_nonneg (fun γ _ => norm_nonneg _)
-          have hΥR : 1 ≤ (Υ : ℝ) := by exact_mod_cast (Nat.succ_le_of_lt hΥ)
-          have harg' : |t - τ| + |τ| * (Υ : ℝ) ≤ 2 * t * (Υ : ℝ) := by
-            rw [abs_of_nonneg hτpos, abs_of_nonneg (sub_nonneg.mpr hτ.2)]
-            nlinarith [hτ.1.le, hτ.2, hΥR, ht]
-          nlinarith [mul_le_mul_of_nonneg_left harg' hN]
-        calc
-          ‖exp ((t - τ) • S) * additiveResidual P H τ‖
-              ≤ ‖exp ((t - τ) • S)‖ * ‖additiveResidual P H τ‖ := norm_mul_le _ _
-          _ ≤ Real.exp (|t - τ| * N) * (C * |τ| ^ p / (Nat.factorial p : ℝ) *
-                Real.exp (|τ| * (Υ : ℝ) * N)) :=
-                mul_le_mul hexpS hres (norm_nonneg _) (Real.exp_pos _).le
-          _ = C * |τ| ^ p / (Nat.factorial p : ℝ) * (Real.exp (|t - τ| * N) *
-                Real.exp (|τ| * (Υ : ℝ) * N)) := by ring
-          _ = C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (|t - τ| * N +
-                |τ| * (Υ : ℝ) * N) := by rw [← Real.exp_add]
-          _ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * t * (Υ : ℝ) * N) := by
-                refine mul_le_mul_of_nonneg_left ?_ ?_
-                · exact Real.exp_le_exp.mpr harg
-                · have hC_nonneg : 0 ≤ C := mul_nonneg
-                    (mul_nonneg zero_le_two (Nat.cast_nonneg _))
-                      (sum_nonneg (fun γ _ => αCommConj_nonneg _ _ _))
-                  positivity
-      exact norm_intervalIntegral_le_const_mul_abs_pow_div_factorial_mul _ C
-        (Real.exp (2 * t * (Υ : ℝ) * N)) p t ht hpoint
-    _ ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
-          Real.exp (2 * t * (Υ : ℝ) * N) := by
-            have hC_le : C / (Nat.factorial p : ℝ) ≤ 2 * (Υ : ℝ) ^ (p + 1) * αComm p H := by
-              simpa [C, sAlpha] using two_mul_commScaling_div_factorial_le P H p
-            have hnonneg : 0 ≤ (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) *
-                Real.exp (2 * t * (Υ : ℝ) * N) := by positivity
-            have h1 := mul_le_mul_of_nonneg_right hC_le hnonneg
-            calc
-              (C / (Nat.factorial p : ℝ)) * Real.exp (2 * t * (Υ : ℝ) * N) *
-                  (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ))
-                  = (C / (Nat.factorial p : ℝ)) * ((t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) *
-                      Real.exp (2 * t * (Υ : ℝ) * N)) := by ring
-              _ ≤ (2 * (Υ : ℝ) ^ (p + 1) * αComm p H) * ((t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) *
-                    Real.exp (2 * t * (Υ : ℝ) * N)) := h1
-              _ = 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
-                    Real.exp (2 * t * (Υ : ℝ) * N) := by ring
+  rw [eval_sub_exp_eq_integral_residual P H t]
+  refine norm_integral_exp_smul_mul_additiveResidual_le P hCoeff H p hp h_order hΥ t ht
+    (t - ·) (fun τ hτ => ?_)
+  rw [abs_of_nonneg (sub_nonneg.mpr hτ.2)]
+  exact sub_le_self t hτ.1.le
 
 /-- `thm:trotter_error_comm_scaling` (general branch): the commuting-scaling bound as `t → ∞`. -/
 theorem trotter_error_comm_scaling
@@ -459,46 +443,21 @@ theorem trotter_error_bound_comm_scaling_of_skewAdjoint
       ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖ ≤
         2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  let S : 𝔸 := ∑ γ : Fin Γ, H γ
-  let sAlpha : ℝ := ∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p
-  let C : ℝ := 2 * (Υ : ℝ) * sAlpha
-  have hS_skew : star S = -S := sum_skewAdjoint H h_skew
-  have hR3 : ∀ τ, ‖additiveKernel P H τ‖ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) := by
-    intro τ
-    simpa [C, sAlpha] using
-      norm_additiveKernel_le_of_skewAdjoint P hCoeff H h_skew p hp h_order hΥ τ
+  let S : 𝔸 := ∑ γ, H γ
+  have hS : star S = -S := sum_skewAdjoint H h_skew
   intro t ht
-  calc
-    ‖P.eval H t - exp (t • S)‖
-        = ‖exp (t • S) * ∫ τ in 0..t, (exp ((-τ) • S) * P.eval H τ) * additiveKernel P H τ‖ := by
-            rw [eval_sub_exp_eq_exp_mul_integral P H t]
-    _ = ‖∫ τ in 0..t, (exp ((-τ) • S) * P.eval H τ) * additiveKernel P H τ‖ :=
-          CStarRing.norm_mem_unitary_mul _ (exp_smul_mem_unitary_of_skewAdjoint hS_skew t)
-    _ ≤ (C / (Nat.factorial p : ℝ)) * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := by
-      have hpoint : ∀ τ ∈ Set.Ioc (0 : ℝ) t,
-          ‖(exp ((-τ) • S) * P.eval H τ) * additiveKernel P H τ‖ ≤
-            C * |τ| ^ p / (Nat.factorial p : ℝ) := by
-        intro τ _
-        calc
-          ‖(exp ((-τ) • S) * P.eval H τ) * additiveKernel P H τ‖
-              = ‖additiveKernel P H τ‖ := CStarRing.norm_mem_unitary_mul _
-                ((unitary 𝔸).mul_mem (exp_smul_mem_unitary_of_skewAdjoint hS_skew (-τ))
-                  (P.eval_mem_unitary_of_skewAdjoint H h_skew τ))
-          _ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) := hR3 τ
-      simpa only [mul_one] using
-        norm_intervalIntegral_le_const_mul_abs_pow_div_factorial_mul _ C 1 p t ht
-          (by simpa only [mul_one] using hpoint)
-    _ ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) := by
-            have hC_le : C / (Nat.factorial p : ℝ) ≤ 2 * (Υ : ℝ) ^ (p + 1) * αComm p H := by
-              simpa [C, sAlpha] using two_mul_commScaling_div_factorial_le P H p
-            have hnonneg : 0 ≤ t ^ (p + 1) / ((p + 1 : ℕ) : ℝ) := by positivity
-            have h1 := mul_le_mul_of_nonneg_right hC_le hnonneg
-            calc
-              C / (Nat.factorial p : ℝ) * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ))
-                  ≤ 2 * (Υ : ℝ) ^ (p + 1) * αComm p H *
-                      (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := h1
-              _ = 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) := by
-                      ring
+  rw [eval_sub_exp_eq_exp_mul_integral P H t,
+    CStarRing.norm_mem_unitary_mul _ (exp_smul_mem_unitary_of_skewAdjoint hS t)]
+  have hpoint (τ : ℝ) :
+      ‖(exp ((-τ) • S) * P.eval H τ) * additiveKernel P H τ‖ ≤
+        2 * (Υ : ℝ) * (∑ γ, αCommConj (orderedSummandsEval P H) (H γ) p) *
+          |τ| ^ p / (Nat.factorial p : ℝ) * 1 := by
+    have hu := (unitary 𝔸).mul_mem (exp_smul_mem_unitary_of_skewAdjoint hS (-τ))
+      (P.eval_mem_unitary_of_skewAdjoint H h_skew τ)
+    rw [CStarRing.norm_mem_unitary_mul _ hu, mul_one]
+    exact norm_additiveKernel_le_of_skewAdjoint P hCoeff H h_skew p hp h_order hΥ τ
+  simpa only [mul_one] using norm_intervalIntegral_le_commScaling P H _ p 1 t zero_le_one ht
+    (fun τ _ => hpoint τ)
 
 /-- `thm:trotter_error_comm_scaling` (anti-Hermitian): the commuting-scaling bound as `t → ∞`. -/
 theorem trotter_error_comm_scaling_of_skewAdjoint
@@ -570,78 +529,10 @@ theorem multiplicative_error_bound_comm_scaling
         2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
           Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  let S : 𝔸 := ∑ γ : Fin Γ, H γ
-  let N : ℝ := ∑ γ : Fin Γ, ‖H γ‖
-  let sAlpha : ℝ := ∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p
-  let C : ℝ := 2 * (Υ : ℝ) * sAlpha
-  have hS_le : ‖S‖ ≤ N := norm_sum_le univ H
-  have hres : ∀ τ, 0 ≤ τ → ‖additiveResidual P H τ‖ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) *
-      Real.exp (|τ| * (Υ : ℝ) * N) := by
-    intro τ hτ
-    simpa [C, sAlpha, N] using norm_additiveResidual_le P hCoeff H p hp h_order hΥ τ hτ
   intro t ht
-  calc
-    ‖multiplicativeError P H t‖
-        = ‖∫ τ in 0..t, exp ((-τ) • S) * additiveResidual P H τ‖ := by
-            rw [multiplicativeError_eq_integral_residual P H t]
-    _ ≤ (C / (Nat.factorial p : ℝ)) * Real.exp (2 * t * (Υ : ℝ) * N) *
-          (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := by
-      have hpoint : ∀ τ ∈ Set.Ioc (0 : ℝ) t,
-          ‖exp ((-τ) • S) * additiveResidual P H τ‖ ≤
-            C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * t * (Υ : ℝ) * N) := by
-        intro τ hτ
-        have hτpos : 0 ≤ τ := le_of_lt hτ.1
-        have hexpS : ‖exp ((-τ) • S)‖ ≤ Real.exp (|τ| * N) := by
-          calc
-            ‖exp ((-τ) • S)‖ ≤ Real.exp (‖(-τ) • S‖) := FQFP.norm_exp_le _
-            _ = Real.exp (|τ| * ‖S‖) := by rw [norm_smul, Real.norm_eq_abs, abs_neg]
-            _ ≤ Real.exp (|τ| * N) :=
-                Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hS_le (abs_nonneg _))
-        have hresτ : ‖additiveResidual P H τ‖ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) *
-            Real.exp (|τ| * (Υ : ℝ) * N) := hres τ hτpos
-        have harg : |τ| * N + |τ| * (Υ : ℝ) * N ≤ 2 * t * (Υ : ℝ) * N := by
-          have hN : 0 ≤ N := sum_nonneg (fun γ _ => norm_nonneg _)
-          have hΥR : 1 ≤ (Υ : ℝ) := mod_cast (Nat.succ_le_of_lt hΥ)
-          have harg' : |τ| + |τ| * (Υ : ℝ) ≤ 2 * t * (Υ : ℝ) := by
-            rw [abs_of_nonneg hτpos]
-            nlinarith [hτ.1.le, hτ.2, hΥR, ht]
-          nlinarith [mul_le_mul_of_nonneg_left harg' hN]
-        calc
-          ‖exp ((-τ) • S) * additiveResidual P H τ‖
-              ≤ ‖exp ((-τ) • S)‖ * ‖additiveResidual P H τ‖ := norm_mul_le _ _
-          _ ≤ Real.exp (|τ| * N) * (C * |τ| ^ p / (Nat.factorial p : ℝ) *
-                Real.exp (|τ| * (Υ : ℝ) * N)) :=
-                mul_le_mul hexpS hresτ (norm_nonneg _) (Real.exp_pos _).le
-          _ = C * |τ| ^ p / (Nat.factorial p : ℝ) * (Real.exp (|τ| * N) *
-                Real.exp (|τ| * (Υ : ℝ) * N)) := by ring
-          _ = C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (|τ| * N +
-                |τ| * (Υ : ℝ) * N) := by rw [← Real.exp_add]
-          _ ≤ C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * t * (Υ : ℝ) * N) := by
-                refine mul_le_mul_of_nonneg_left ?_ ?_
-                · exact Real.exp_le_exp.mpr harg
-                · have hC_nonneg : 0 ≤ C := mul_nonneg
-                    (mul_nonneg zero_le_two (Nat.cast_nonneg _))
-                      (sum_nonneg (fun γ _ => αCommConj_nonneg _ _ _))
-                  exact div_nonneg (mul_nonneg hC_nonneg (pow_nonneg (abs_nonneg τ) p))
-                    (Nat.cast_nonneg _)
-      exact norm_intervalIntegral_le_const_mul_abs_pow_div_factorial_mul _ C
-        (Real.exp (2 * t * (Υ : ℝ) * N)) p t ht hpoint
-    _ ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
-          Real.exp (2 * t * (Υ : ℝ) * N) := by
-            have hC_le : C / (Nat.factorial p : ℝ) ≤ 2 * (Υ : ℝ) ^ (p + 1) * αComm p H := by
-              simpa [C, sAlpha] using two_mul_commScaling_div_factorial_le P H p
-            have hnonneg : 0 ≤ (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) *
-                Real.exp (2 * t * (Υ : ℝ) * N) := by positivity
-            have h1 := mul_le_mul_of_nonneg_right hC_le hnonneg
-            calc
-              (C / (Nat.factorial p : ℝ)) * Real.exp (2 * t * (Υ : ℝ) * N) *
-                  (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ))
-                  = (C / (Nat.factorial p : ℝ)) * ((t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) *
-                      Real.exp (2 * t * (Υ : ℝ) * N)) := by ring
-              _ ≤ (2 * (Υ : ℝ) ^ (p + 1) * αComm p H) * ((t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) *
-                    Real.exp (2 * t * (Υ : ℝ) * N)) := h1
-              _ = 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
-                    Real.exp (2 * t * (Υ : ℝ) * N) := by ring
+  rw [multiplicativeError_eq_integral_residual P H t]
+  exact norm_integral_exp_smul_mul_additiveResidual_le P hCoeff H p hp h_order hΥ t ht
+    (fun τ => -τ) (fun τ hτ => by simpa only [abs_neg, abs_of_nonneg hτ.1.le] using hτ.2)
 
 /-- `thm:trotter_error_comm_scaling` (general branch, multiplicative): the multiplicative-error
 commuting-scaling bound as `t → ∞`. -/
@@ -741,18 +632,9 @@ theorem trotter_error_bound_comm_scaling_pow
     ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ, H γ)‖ ≤
       (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) *
         αComm p H * t ^ (p + 1) / (r : ℝ) ^ p := by
-  let C := 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H
-  have hstep := trotter_error_bound_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp
-    h_order hΥ (t / (r : ℝ)) (div_nonneg ht (Nat.cast_nonneg r))
-  calc
-    ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ, H γ)‖
-        ≤ (r : ℝ) * ‖P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • ∑ γ, H γ)‖ :=
-          norm_eval_pow_sub_exp_le_of_skewAdjoint P H h_skew t hr
-    _ ≤ (r : ℝ) * (C * (t / (r : ℝ)) ^ (p + 1)) :=
-          mul_le_mul_of_nonneg_left hstep (Nat.cast_nonneg r)
-    _ = C * t ^ (p + 1) / (r : ℝ) ^ p := by
-          rw [mul_left_comm (r : ℝ) C, natCast_mul_pow_div_pow_succ t r p (by positivity)]
-          simp only [div_eq_mul_inv, mul_assoc]
+  exact norm_eval_pow_sub_exp_le_of_step_bound P H h_skew t hr
+    (trotter_error_bound_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp
+      h_order hΥ (t / r) (div_nonneg ht (Nat.cast_nonneg r)))
 
 /-- A real `p`-th root of the explicit commutator bound gives a sufficient step threshold
 for accuracy `ε`. The dependence on the summands, time, stages, and accuracy is explicit. -/

@@ -61,11 +61,8 @@ theorem traceNorm_amplify_qDriftStep_sub_le (s : ℝ) (R : Qudit) (X : Operator 
     field_simp [hpos.ne']
   have hmix : (qDriftStep K h hh hpos s).toSuperoperator.amplify R X =
       ∑ i, p i • F (K i) (L * s) := by
-    rw [← Superoperator.amplifyLinear_apply, toSuperoperator_qDriftStep, map_sum,
-      LinearMap.sum_apply]
-    simp only [map_smul, LinearMap.smul_apply]
-    simp only [Complex.coe_smul, Superoperator.amplifyLinear_apply]
-    rfl
+    simpa only [qDriftStep, Complex.coe_smul, F, p, L] using
+      amplify_randomUnitary_apply p hp hs (fun i => hamiltonianRotation (K i) (L * s)) R X
   have hdiff : (qDriftStep K h hh hpos s).toSuperoperator.amplify R X - F total s =
       (∑ i, p i • rem (K i) (L * s)) - rem total s := by
     rw [hmix]

@@ -7,6 +7,7 @@ module
 
 public import FQFP.RingTheory.PowerSeries.Noncommutative.ExponentialListCoefficients
 public import FQFP.Algebra.Word.CentralBinaryTable
+public import FQFP.Algebra.Word.PositivePower
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Palindromic
 public import FQFP.Algebra.Lie.BCH.SuzukiTerms
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Parameter
@@ -56,10 +57,8 @@ private def tableExp : List ParamTable → ℕ → ParamTable
       CoeffWordTable.smul (60 ^ i / Nat.factorial i : ℕ)
         (CoeffWordTable.mul (tablePow t i) (tableExp ts (n - i))))
 
-private def tablePower : ℕ → ℕ → ParamTable
-  | 0, n => if n = 0 then CoeffWordTable.unit else []
-  | k + 1, n => CentralBinaryWordTable.collect ((List.range (n - k)).flatMap fun i ↦
-      CoeffWordTable.mul (tableExp argumentTables (i + 1)) (tablePower k (n - (i + 1))))
+private def tablePower : ℕ → ℕ → ParamTable :=
+  CoeffWordTable.positivePowerTable (tableExp argumentTables) CentralBinaryWordTable.collect
 
 private def logWeights : ℕ → ℤ
   | 1 => 60
@@ -340,17 +339,9 @@ private lemma eval_tableExp (ts : List ParamTable) (n : ℕ) :
 private lemma eval_tablePower (k n : ℕ) (hn : n ≤ 5) :
     E (tablePower k n) =
       positivePowerCoeff (expListTerm (fiveStageStrangArguments a b p 1)) k n := by
-  induction k generalizing n with
-  | zero => by_cases h : n = 0 <;>
-      simp [tablePower, positivePowerCoeff, h, CoeffWordTable.eval_unit,
-        CoeffWordTable.eval_nil]
-  | succ k ih =>
-      rw [tablePower, eval_collect, CoeffWordTable.eval_flatMap_range, positivePowerCoeff]
-      apply sum_congr rfl
-      intro i hi
-      rw [CoeffWordTable.eval_mul, eval_tableExp a b p argumentTables (i + 1) (by
-        have := mem_range.mp hi
-        lia), eval_argumentTables, ih _ (by lia)]
+  apply CoeffWordTable.eval_positivePowerTable _ _ _ _ (eval_collect a b p)
+  intro i _ hi
+  rw [eval_tableExp a b p _ i (hi.trans hn), eval_argumentTables]
 
 private lemma eval_tableLog (n : ℕ) (hn : n ≤ 5) :
     E (tableLog n) =

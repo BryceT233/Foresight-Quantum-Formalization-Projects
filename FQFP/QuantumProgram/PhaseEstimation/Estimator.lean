@@ -66,17 +66,15 @@ private lemma idealStage_pure {e : ℝ} (v : UnitState H)
     change Operator.tensor (phaseShift (t / 2)).asHom.hom (1 : Operator H)
       (U.val ((phaseState 0).val ⊗ₜ[ℂ] v.val)) = _
     dsimp [U]
-    rw [ideal_residual]
-    exact he
+    rwa [ideal_residual]
   simp only [hom_comp, LinearMap.comp_apply, hom_tensorHom, hom_id, hom_inv_leftUnitor,
     LinearEquiv.coe_coe, TensorProduct.lid_symm_apply, ketArrow, hom_ofHom, hom_inv_associator]
   have hin : TensorProduct.map (ket (phaseState 0).val)
       (LinearMap.id : Operator (H ⊗ R)) ((1 : ℂ) ⊗ₜ[ℂ] (v.val ⊗ₜ[ℂ] r.val)) =
         (phaseState 0).val ⊗ₜ[ℂ] (v.val ⊗ₜ[ℂ] r.val) := by
     rw [TensorProduct.map_tmul, hom_ket_apply, one_smul, LinearMap.id_apply]
-  rw [hin, TensorProduct.assoc_symm_tmul]
-  rw [TensorProduct.map_tmul, LinearMap.comp_apply, hx, LinearMap.id_apply]
-  rw [TensorProduct.map_tmul, LinearMap.id_apply]
+  rw [hin, TensorProduct.assoc_symm_tmul, TensorProduct.map_tmul, LinearMap.comp_apply, hx,
+    LinearMap.id_apply, TensorProduct.map_tmul, LinearMap.id_apply]
   rfl
 
 /-- Normalized scalar representing a register with no controls. -/
@@ -109,8 +107,7 @@ private lemma register_succ (m : ℕ) (e : ℝ) :
   · congr 2
     simp [weight, pow_succ]
     ring
-  · congr 2
-    funext i
+  · funext i
     simp [Fin.tail, Fin.val_rev]
 
 private def exactPower (j : ℕ) : QuantumChannel (H ⊗ Memory j) (H ⊗ Memory (j + 1)) :=
@@ -145,7 +142,7 @@ private lemma ideal_trajectory {e : ℝ} (v : UnitState H)
   exact initial_pure v _
 
 /-- Trace-distance certificate against the explicit ideal eigenphase register at every depth. -/
-theorem estimate_eigen_le (hw : ∀ i, 0 ≤ w i) (hs : 0 < ∑ i, w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
+theorem estimate_eigen_le (hw : ∀ i, 0 ≤ w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
     (ε : ℕ → ℝ) (he : ∀ j, 0 < ε j) {e : ℝ} (v : UnitState H)
     (hv : (∑ i, w i • K i).val v.val = (e : ℂ) • v.val) (m : ℕ) :
     (estimate K w hw ε (Density.pure v) m).traceDistance
@@ -157,8 +154,7 @@ theorem estimate_eigen_le (hw : ∀ i, 0 ≤ w i) (hs : 0 < ∑ i, w i) (hK : �
   let Ψ := exactPower K w
   let ρ := initial (Density.pure v)
   have per (j : ℕ) (τ : Density (S j)) : ((Φ j).map τ).traceDistance ((Ψ j).map τ) ≤ ε j :=
-    appendStage_error _ _ _ (stage_traceDistance_le K w hw hK hs _ (t := t j)
-      (mul_pos Real.pi_pos (pow_pos (by norm_num) _)) (he j)) τ
+    appendStage_error _ _ _ (stage_traceDistance_le K w hw hK _ (t := t j) (he j)) τ
   have h := traceDistance_trajectory_le Φ Ψ ε per ρ ρ m
   rw [ideal_trajectory K w v hv, Density.traceDistance_self, zero_add] at h
   exact h
@@ -186,7 +182,7 @@ private lemma ideal_badWords {m : ℕ} [NeZero m] (φ δ : ℝ) (v : UnitState H
 
 /-- Single-run success for the averaged compiler at any depth satisfying the proven tail bound.
 The output event is measured on the decoded register and the initial state is an eigenstate. -/
-theorem estimate_success (hw : ∀ i, 0 ≤ w i) (hs : 0 < ∑ i, w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
+theorem estimate_success (hw : ∀ i, 0 ≤ w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
     (ε : ℕ → ℝ) (he : ∀ j, 0 < ε j) {e δ p P : ℝ} (v : UnitState H)
     (hv : (∑ i, w i • K i).val v.val = (e : ℂ) • v.val)
     (hd : 0 < δ) (hδ : δ ≤ 1 / 2) (hp : 0 < p)
@@ -203,14 +199,14 @@ theorem estimate_success (hw : ∀ i, 0 ≤ w i) (hs : 0 < ∑ i, w i) (hK : ∀
   let out := (decode H m).map (estimate K w hw ε (Density.pure v) m)
   let bad := badWords m φ δ
   have ht := ((decode H m).traceDistance_map_le _ _).trans
-    (estimate_eigen_le K w hw hs hK ε he v hv m)
-  have hevent := (abs_le.mp ((M.abs_sum_probability_sub_le_traceDistance _ _ bad).trans ht)).2
+    (estimate_eigen_le K w hw hK ε he v hv m)
+  have hevent := (M.sum_probability_le_add_traceDistance _ _ bad).trans (add_le_add_right ht _)
   have hideal := (ideal_badWords (m := m) φ δ v).le.trans (failure_confidenceBits_le hd hδ hp φ)
   have hall := bad.sum_add_sum_compl (M.probability out)
   rw [M.sum_probability] at hall
   have hn := Finset.sum_nonneg (s := Finset.range m) (fun j _ => (he j).le)
   change 1 - P ≤ ∑ y ∈ badᶜ, M.probability out y
-  change _ - _ ≤ ∑ j ∈ Finset.range m, ε j at hevent
+  change _ ≤ _ + ∑ j ∈ Finset.range m, ε j at hevent
   change p + 2 * ∑ j ∈ Finset.range m, ε j ≤ P at hb
   linarith only [hevent, hideal, hall, hb, hn]
 
@@ -241,7 +237,6 @@ theorem estimate_energy_success (h : ι → ℝ) (hh : ∀ i, 0 ≤ h i) (hs : 0
   have hd' : 0 < δ := div_pos hd (by dsimp [Λ]; positivity)
   have hw : δ ≤ 1 / 2 := by dsimp [δ, Λ]; linarith
   have hm : 0 < m := confidenceBits_pos hd' hw
-  have hnorm := sum_strengths h hs
   have hn : ∀ i, 0 ≤ strengths h i := fun i => div_nonneg (hh i) (by positivity)
   have he (j : ℕ) : 0 < tolerance m (P / 6) j :=
     div_pos (mul_pos (by positivity) (pow_pos (by norm_num) _)) (weightSum_pos hm)
@@ -249,7 +244,7 @@ theorem estimate_energy_success (h : ι → ℝ) (hh : ∀ i, 0 ≤ h i) (hs : 0
     rw [sum_tolerance hm]
     dsimp [p]
     linarith
-  have hsuccess := estimate_success K (strengths h) hn (hnorm ▸ (by norm_num)) hK _
+  have hsuccess := estimate_success K (strengths h) hn hK _
     he v (normalized_eigen K h hv) hd' hw (show 0 < p by dsimp [p]; positivity) hb
   apply hsuccess.trans
   apply Finset.sum_le_sum_of_subset_of_nonneg _ (fun y _ _ => POVM.probability_nonneg _ _ _)

@@ -24,7 +24,7 @@ The interval integral carries the orientation, so the definition is automaticall
   `∂/∂t₂ exp_T = H·exp_T` and `∂/∂t₁ exp_T = -exp_T·H` (`prelim.tex:44-49`).
 * `timeOrderedExp_mul`: the multiplicative property
   `exp_T H t₁ t₃ = exp_T H t₂ t₃ · exp_T H t₁ t₂` (`prelim.tex:52`).
-* `timeOrderedExp_mul_inv_self`, `timeOrderedExp_inv_mul_self`, `isUnit_timeOrderedExp`:
+* `timeOrderedExp_mul_inv_self`, `isUnit_timeOrderedExp`, `inverse_timeOrderedExp`:
   every `exp_T H t₁ t₂` is a unit with inverse `exp_T H t₂ t₁`.
 * `timeOrderedExp_eq_integral`: the integral equation `U = 1 + ∫ H·U` (`eq:int_eq`).
 * `timeOrderedExp_duhamel`: the variation-of-parameters formula (`lem:td_Duhamel`).
@@ -308,15 +308,21 @@ lemma timeOrderedExp_mul_inv_self (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t
 
 /-- The inverse evolution, other side: `exp_T H t₂ t₁ · exp_T H t₁ t₂ = 1`. -/
 lemma timeOrderedExp_inv_mul_self (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
-    timeOrderedExp H t₂ t₁ * timeOrderedExp H t₁ t₂ = 1 := by
-  have h := timeOrderedExp_mul H hH t₁ t₂ t₁
-  rw [timeOrderedExp_initial H t₁] at h
-  exact h.symm
+    timeOrderedExp H t₂ t₁ * timeOrderedExp H t₁ t₂ = 1 :=
+  timeOrderedExp_mul_inv_self H hH t₂ t₁
+
+private noncomputable def timeOrderedExpUnit (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) : 𝔸ˣ :=
+  ⟨timeOrderedExp H t₁ t₂, timeOrderedExp H t₂ t₁,
+    timeOrderedExp_mul_inv_self H hH t₁ t₂, timeOrderedExp_inv_mul_self H hH t₁ t₂⟩
 
 /-- Every time-ordered exponential is a unit. -/
 lemma isUnit_timeOrderedExp (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
-    IsUnit (timeOrderedExp H t₁ t₂) := isUnit_iff_exists.mpr ⟨timeOrderedExp H t₂ t₁,
-  timeOrderedExp_mul_inv_self H hH t₁ t₂, timeOrderedExp_inv_mul_self H hH t₁ t₂⟩
+    IsUnit (timeOrderedExp H t₁ t₂) := (timeOrderedExpUnit H hH t₁ t₂).isUnit
+
+/-- Inverting a time-ordered exponential exchanges its initial and final times. -/
+lemma inverse_timeOrderedExp (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
+    Ring.inverse (timeOrderedExp H t₁ t₂) = timeOrderedExp H t₂ t₁ :=
+  Ring.inverse_unit (timeOrderedExpUnit H hH t₁ t₂)
 
 /-! ### Constant generator -/
 
@@ -366,21 +372,17 @@ derivative of the (ring) inversion `hasFDerivAt_ringInverse` composed with the u
 derivative `timeOrderedExp_hasDerivAt`. -/
 lemma timeOrderedExp_hasDerivAt_lower (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
     HasDerivAt (fun s => timeOrderedExp H s t₂) (-(timeOrderedExp H t₁ t₂ * H t₁)) t₁ := by
-  let u : ℝ → 𝔸ˣ := fun s =>
-    ⟨timeOrderedExp H t₂ s, timeOrderedExp H s t₂,
-      timeOrderedExp_mul_inv_self H hH t₂ s, timeOrderedExp_inv_mul_self H hH t₂ s⟩
+  let u := timeOrderedExpUnit H hH t₂ t₁
   have hderiv : HasDerivAt (Ring.inverse ∘ fun s => timeOrderedExp H t₂ s)
       (-(timeOrderedExp H t₁ t₂ * H t₁)) t₁ := by
-    have H₁ : HasFDerivAt Ring.inverse _ (u t₁ : 𝔸) := hasFDerivAt_ringInverse (𝕜 := ℝ) (u t₁)
+    have H₁ : HasFDerivAt Ring.inverse _ (u : 𝔸) := hasFDerivAt_ringInverse (𝕜 := ℝ) u
     have H₂ : HasDerivAt (fun s => timeOrderedExp H t₂ s) (H t₁ * timeOrderedExp H t₂ t₁) t₁ :=
       timeOrderedExp_hasDerivAt H hH t₂ t₁
-    have hu_inv : (((u t₁)⁻¹ : 𝔸ˣ) : 𝔸) = timeOrderedExp H t₁ t₂ := rfl
+    have hu_inv : ((u⁻¹ : 𝔸ˣ) : 𝔸) = timeOrderedExp H t₁ t₂ := rfl
     simpa [hu_inv, mul_assoc, timeOrderedExp_inv_mul_self H hH t₁ t₂] using
       (H₁.comp_hasDerivAt t₁ H₂)
-  have hfun : (fun s => timeOrderedExp H s t₂) = Ring.inverse ∘ fun s => timeOrderedExp H t₂ s := by
-    funext s
-    have h := Ring.inverse_unit (u s)
-    simpa [u] using h.symm
+  have hfun : (fun s => timeOrderedExp H s t₂) = Ring.inverse ∘ fun s => timeOrderedExp H t₂ s :=
+    funext fun s => (inverse_timeOrderedExp H hH t₂ s).symm
   rwa [hfun]
 
 /-! ### Continuity in the lower limit -/
@@ -479,6 +481,13 @@ lemma timeOrderedExp_duhamel (H R : ℝ → 𝔸) (hH : Continuous H) (hR : Cont
     simpa [F] using timeOrderedExp_duhamel_initial H R U₀
   simpa [F] using congr_fun
     (ode_inhomogeneous_solution_unique H R hH hU hF 0 (hU0.trans hF0.symm)) t
+
+/-- Variation of parameters for a constant generator, expressed using ordinary exponentials. -/
+lemma exp_duhamel (H : 𝔸) {R U : ℝ → 𝔸} {U₀ : 𝔸} (hR : Continuous R)
+    (hU : ∀ t, HasDerivAt U (H * U t + R t) t) (hU0 : U 0 = U₀) (t : ℝ) :
+    U t = exp (t • H) * U₀ + ∫ τ in 0..t, exp ((t - τ) • H) * R τ := by
+  simpa only [timeOrderedExp_const, sub_zero] using
+    timeOrderedExp_duhamel (fun _ => H) R continuous_const hR U₀ hU hU0 t
 
 /-! ### Interaction picture -/
 

@@ -355,13 +355,16 @@ theorem Assertion.mandNot_of_true (A : Assertion Store H) {b : Store → Bool} {
     (h : b σ = true) : (A.mandNot b σ : Operator H) = 0 :=
   A.mask_of_neg (φ := fun s => b s = false) (by simp [h])
 
-/-- The projector onto a unit state, used as a store-independent sharp assertion. -/
-noncomputable def Assertion.pure (v : UnitState H) : Assertion Store H := fun _ =>
+/-- The rank-one projector onto a unit state as an effect between zero and one. -/
+noncomputable def pureEffect (v : UnitState H) : Set.Icc (0 : Operator H) 1 :=
   let ρ := Density.pure v
   have hp : IsIdempotentElem ρ.op := Density.pure_mul_self v
   ⟨ρ.op, LinearMap.nonneg_iff_isPositive.mpr ρ.positive, LinearMap.le_def.mpr
     (LinearMap.IsSymmetricProjection.isPositive
       ⟨hp.one_sub, LinearMap.IsSymmetric.one.sub ρ.positive.isSymmetric⟩)⟩
+
+/-- The projector onto a unit state, used as a store-independent sharp assertion. -/
+noncomputable def Assertion.pure (v : UnitState H) : Assertion Store H := fun _ => pureEffect v
 
 /-- A predicate and its complement partition the terminal contribution of any assertion. -/
 theorem Configuration.PostH_mask_split (c : Configuration Store Cell H) (A : Assertion Store H)

@@ -9,14 +9,14 @@ Qhl source for product states and the action of a gate on one site.
 qedia/quantum-formal-verification @ 3dfe80b893e2ab949a0428a2e18c06153b310bd0
 Qhl/HSpace/LocalGate.lean
 Qhl/Logic/ForRule.lean
+Qhl/Program/LocalConjugation.lean (operator lifting along a register path)
 
 Copyright 2026 Qedia contributors.
 Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
-public import FQFP.CQM.Qudit.State.Composite.Basic
-public import FQFP.CQM.Qudit.TensorRegister
+public import FQFP.CQM.Qudit.State.Composite.Register
 public import FQFP.QuantumProgram.Circuit.Basic
 
 /-!
@@ -48,33 +48,58 @@ def Register.site : {n : ℕ} → (D : Fin n → Qudit) → (i : Fin n) → Regi
   | _ + 1, D, i => Fin.cases (.left .whole) (fun j => .right (site (Fin.tail D) j)) i
 
 /-- Assemble a family of normalized local vectors in the same order as the register. -/
-def registerProductState : {n : ℕ} → (D : Fin n → Qudit) →
-    ((i : Fin n) → UnitState (D i)) → UnitState (tensorMemory D)
-  | 0, _, _ => ⟨(1 : ℂ), by change inner ℂ (1 : ℂ) 1 = 1; simp⟩
-  | _ + 1, D, v => (v 0).tensor (registerProductState (Fin.tail D) (Fin.tail v))
+def registerProductState {n : ℕ} (D : Fin n → Qudit) (v : (i : Fin n) → UnitState (D i)) :
+    UnitState (tensorMemory D) := UnitState.registerProduct D v
+
+/-- The first site's state tensors with the product of the remaining sites. -/
+theorem registerProductState_succ {n : ℕ} (D : Fin (n + 1) → Qudit) (v : (i : Fin (n + 1)) →
+    UnitState (D i)) : registerProductState D v =
+      (v 0).tensor (registerProductState (Fin.tail D) (Fin.tail v)) := rfl
+
+namespace Register
+
+variable {H A : Qudit}
+
+/-- Extend an operator by identities along the register path, preserving its star algebra. -/
+def liftOperator : {H A : Qudit} → Register H A → Operator A →⋆ₐ[ℂ] Operator H
+  | _, _, .whole => StarAlgHom.id ℂ _
+  | _, _, .left r => (Operator.tensorOneHom _ _).comp r.liftOperator
+  | _, _, .right r => (Operator.oneTensorHom _ _).comp r.liftOperator
+
+/-- The operator embedding acts on a morphism by the circuit's register extension. -/
+theorem liftOperator_hom (r : Register H A) (f : A ⟶ A) :
+    r.liftOperator f.hom = (r.liftHom f).hom := by
+  induction r with
+  | whole => rfl
+  | left r ih => exact congrArg (Operator.tensorOneHom _ _) (ih f)
+  | right r ih => exact congrArg (Operator.oneTensorHom _ _) (ih f)
+
+/-- Lifting along a site's register path agrees with its tensor-factor embedding. -/
+theorem liftOperator_site {n : ℕ} (D : Fin n → Qudit) (i : Fin n) (A : Operator (D i)) :
+    (site D i).liftOperator A = registerSiteOp D i A := by
+  induction n with
+  | zero => exact i.elim0
+  | succ n ih =>
+    cases i using Fin.cases with
+    | zero => rfl
+    | succ j => exact congrArg (Operator.oneTensorHom _ _) (ih (Fin.tail D) j A)
+
+end Register
 
 /-- A one-site isometry transports precisely its local factor of a product state. -/
 theorem Register.liftHom_site_productState {n : ℕ} (D : Fin n → Qudit) (i : Fin n)
     (U : D i ⟶ D i) [IsIsometry U] (v : (j : Fin n) → UnitState (D j)) :
     ((site D i).liftHom U) (registerProductState D v).val =
       (registerProductState D (Function.update v i (UnitState.map U (v i)))).val := by
-  induction n with
-  | zero => exact i.elim0
-  | succ n ih =>
-    cases i using Fin.cases with
-    | zero =>
-      change (TensorProduct.map U.hom LinearMap.id) (_ ⊗ₜ[ℂ] _) =
-        ((Function.update v 0 _ 0).val ⊗ₜ[ℂ]
-          (registerProductState (Fin.tail D) (Fin.tail (Function.update v 0 _))).val)
-      rw [TensorProduct.map_tmul, LinearMap.id_apply, Function.update_self, Fin.tail_update_zero]
-      rfl
-    | succ j =>
-      change (TensorProduct.map LinearMap.id ((site (Fin.tail D) j).liftHom U).hom)
-        (_ ⊗ₜ[ℂ] _) = ((Function.update v j.succ _ 0).val ⊗ₜ[ℂ]
-          (registerProductState (Fin.tail D) (Fin.tail (Function.update v j.succ _))).val)
-      rw [TensorProduct.map_tmul, LinearMap.id_apply,
-        Function.update_of_ne (Ne.symm (Fin.succ_ne_zero j)), Fin.tail_update_succ]
-      exact congrArg (fun x => (v 0).val ⊗ₜ[ℂ] x) (ih (fun l => D l.succ) j U (Fin.tail v))
+  change ((site D i).liftHom U).hom (registerVector D _) = registerVector D _
+  rw [← liftOperator_hom, liftOperator_site]
+  refine (registerSiteOp_registerVector D i U.hom (fun j => (v j).val)).trans ?_
+  congr 1
+  funext j
+  by_cases h : j = i
+  · subst j
+    simp
+  · simp [Function.update_of_ne h]
 
 /-- A lifted isometric endomorphism acts on the selected factor of a product state. -/
 theorem Register.liftEnd_site_productState {n : ℕ} (D : Fin n → Qudit) (i : Fin n)
@@ -88,22 +113,12 @@ theorem Register.liftHom_site_productState_eigen {n : ℕ} (D : Fin n → Qudit)
     (U : D i ⟶ D i) (v : (j : Fin n) → UnitState (D j)) {z : ℂ}
     (hv : U (v i).val = z • (v i).val) :
     ((site D i).liftHom U) (registerProductState D v).val = z • (registerProductState D v).val := by
-  induction n with
-  | zero => exact i.elim0
-  | succ n ih =>
-    cases i using Fin.cases with
-    | zero =>
-      change (TensorProduct.map U.hom LinearMap.id) (_ ⊗ₜ[ℂ] _) = _
-      rw [TensorProduct.map_tmul, LinearMap.id_apply]
-      change U (v 0).val ⊗ₜ[ℂ] _ = _
-      rw [hv]
-      exact TensorProduct.smul_tmul' ..
-    | succ j =>
-      change (TensorProduct.map LinearMap.id ((site (Fin.tail D) j).liftHom U).hom)
-        (_ ⊗ₜ[ℂ] _) = _
-      rw [TensorProduct.map_tmul, LinearMap.id_apply]
-      exact (congrArg (fun w => (v 0).val ⊗ₜ[ℂ] w)
-        (ih (Fin.tail D) j U (Fin.tail v) hv)).trans (TensorProduct.tmul_smul ..)
+  change ((site D i).liftHom U).hom (registerVector D _) = z • registerVector D _
+  rw [← liftOperator_hom, liftOperator_site]
+  refine (registerSiteOp_registerVector D i U.hom (fun j => (v j).val)).trans ?_
+  change registerVector D (Function.update (fun j => (v j).val) i (U (v i).val)) = _
+  rw [hv]
+  exact registerVector_update_smul D i (fun j => (v j).val) z
 
 /-- Extending a local operator preserves its eigenvalue on a product with spectator factors. -/
 theorem Register.liftEnd_site_productState_eigen {n : ℕ} (D : Fin n → Qudit) (i : Fin n)

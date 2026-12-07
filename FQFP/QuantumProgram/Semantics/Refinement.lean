@@ -33,8 +33,8 @@ module
 public import FQFP.QuantumProgram.Semantics.Output.WhileFixedPoint
 public import FQFP.QuantumProgram.Semantics.Output.Process
 public import FQFP.QuantumProgram.Semantics.Precondition.Liberal
-import Mathlib.Analysis.CStarAlgebra.SpecialFunctions.PosPart
 import Mathlib.Analysis.Normed.Module.Normalize
+import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic
 
 /-!
 # Refinement of terminating quantum outputs
@@ -171,19 +171,15 @@ private theorem terminalOp_le_of_refines [DecidableEq Store] (h : q.Refines p)
   let v : UnitState H := ⟨NormedSpace.normalize x,
     inner_self_eq_one_of_norm_eq_one (NormedSpace.norm_normalize hx)⟩
   let E : Assertion Store H := Assertion.pure v
-  have hm := ENNReal.ofReal_le_ofReal (s.expectation_mono (h (E.mask (· = τ)) s.store))
-  rw [expectation_wp, expectation_wp, Configuration.PostH_mask_singleton,
-    Configuration.PostH_mask_singleton] at hm
+  have hm := wp_le_iff_postH_le.mp (h (E.mask (· = τ))) s
+  rw [Configuration.PostH_mask_singleton, Configuration.PostH_mask_singleton] at hm
   have he := (ENNReal.ofReal_le_ofReal_iff (Complex.nonneg_iff.mp
     ((E.isPositive τ).trace_mul_nonneg (d.isPositive_terminalOp τ))).1).mp hm
+  have htrace (A : Operator H) : ((Density.pure v).op * A).trace = inner ℂ v.val (A v.val) :=
+    (LinearMap.trace_mul_comm ℂ _ _).trans (Density.expectationComplex_pure v A)
   change ((Density.pure v).op * c.terminalOp τ).trace.re ≤
     ((Density.pure v).op * d.terminalOp τ).trace.re at he
-  simp only [Operator.trace] at he
-  rw [LinearMap.trace_mul_comm ℂ _ (c.terminalOp τ),
-    LinearMap.trace_mul_comm ℂ _ (d.terminalOp τ)] at he
-  change (c.terminalOp τ * (Density.pure v).op).trace.re ≤
-    (d.terminalOp τ * (Density.pure v).op).trace.re at he
-  simp only [Density.pure, Operator.trace_mul_outer] at he
+  simp only [htrace] at he
   have hv : (‖x‖ : ℂ) • v.val = x := by
     simpa only [Complex.coe_smul] using NormedSpace.norm_smul_normalize x
   rw [inner_re_symm]
@@ -196,11 +192,9 @@ private theorem terminalOp_le_of_refines [DecidableEq Store] (h : q.Refines p)
 /-- Refinement is exactly the pointwise Löwner order of the terminal-output kernels. -/
 theorem command_refines_iff_outputBound_le [DecidableEq Store] :
     q.Refines p ↔ p.outputBound ≤ q.outputBound := by
-  refine ⟨terminalOp_le_of_refines, fun h B => Assertion.le_iff_expectation.mpr fun s => ?_⟩
+  refine ⟨terminalOp_le_of_refines, fun h B => wp_le_iff_postH_le.mpr fun s => ?_⟩
   let c : Configuration Store Cell H := ⟨some p, s⟩
   let d : Configuration Store Cell H := ⟨some q, s⟩
-  apply (ENNReal.ofReal_le_ofReal_iff (s.expectation_nonneg ((wp q B).isPositive _))).mp
-  rw [expectation_wp, expectation_wp]
   change c.PostH B.toPositive ≤ d.PostH B.toPositive
   rw [c.PostH_eq_tsum_trace_mul_terminalOp B.isPositive,
     d.PostH_eq_tsum_trace_mul_terminalOp B.isPositive]
@@ -232,7 +226,10 @@ private theorem tensor_sub_left {R : Qudit} (F G : Superoperator H H) :
   simp only [Superoperator.tensor_apply, LinearMap.sub_apply]
   simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_sub, LinearMap.sub_apply]
 
-open CategoryTheory MonoidalCategory in
+section Reference
+
+open CategoryTheory MonoidalCategory
+
 /-- Complete refinement is exactly the output order on every quantum reference extension. -/
 theorem completelyRefines_iff_amplified_le [DecidableEq Store] :
     q.CompletelyRefines p ↔ ∀ (σ τ : Store) (R : Qudit) (A : Operator (H ⊗ R)), 0 ≤ A →
@@ -242,7 +239,6 @@ theorem completelyRefines_iff_amplified_le [DecidableEq Store] :
     Superoperator.IsPositive, ← LinearMap.nonneg_iff_isPositive, tensor_sub_left,
     LinearMap.sub_apply, sub_nonneg]
 
-open CategoryTheory MonoidalCategory in
 /-- Complete refinement increases every output of the reference-extended kernel. -/
 theorem Command.CompletelyRefines.withReference_le [DecidableEq Store]
     (h : q.CompletelyRefines p) (R : Qudit) (s : CQState Store (H ⊗ R)) (τ : Store) :
@@ -250,6 +246,8 @@ theorem Command.CompletelyRefines.withReference_le [DecidableEq Store]
       ((q.outputKernel.withReference R).process s.store τ).toSuperoperator s.op :=
   completelyRefines_iff_amplified_le.mp h s.store τ R s.op
     (LinearMap.nonneg_iff_isPositive.mpr s.positive)
+
+end Reference
 
 /-- Every complete refinement is a refinement on the original memory. -/
 theorem Command.CompletelyRefines.refines [DecidableEq Store] (h : q.CompletelyRefines p) :
@@ -268,16 +266,13 @@ theorem wp_eq_iff_outputProcess_eq [DecidableEq Store] :
   · intro h
     funext σ τ
     apply CPMap.ext
-    apply LinearMap.ext
-    intro A
-    obtain ⟨parts, hparts, _, rfl⟩ := CStarAlgebra.exists_sum_four_nonneg A
-    simp only [map_sum, map_smul]
-    apply Finset.sum_congr rfl
-    intro i _
-    let s : CQState Store H := ⟨σ, parts i, LinearMap.nonneg_iff_isPositive.mp (hparts i)⟩
-    exact congrArg (fun x => Complex.I ^ (i : ℕ) • x)
-      ((p.outputProcess_apply s τ).trans ((congrArg (fun F : OutputBound Store H => F.val s τ)
-        h).trans (q.outputProcess_apply s τ).symm))
+    apply LinearMap.ext_on CStarAlgebra.span_nonneg
+    intro A hA
+    let s : CQState Store H := ⟨σ, A, LinearMap.nonneg_iff_isPositive.mp hA⟩
+    change (p.outputProcess s.store τ).toSuperoperator s.op =
+      (q.outputProcess s.store τ).toSuperoperator s.op
+    rw [p.outputProcess_apply, q.outputProcess_apply]
+    exact congrArg (fun F : OutputBound Store H => F.val s τ) h
   · intro h
     apply Subtype.ext
     funext s τ

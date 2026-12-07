@@ -84,7 +84,7 @@ private theorem diskNorm_le (b : ι → ℚ) (hb : ∀ i, |b i| ≤ 1) (l : List
     gcongr <;> norm_num
   have he : p.factor.derivatives = n - p.word.length := by lia
   have hsum : p.factor.degree + p.factor.derivatives = n := by lia
-  have hμ : 0 ≤ sweepWeight s := (exp_pos _).le
+  have hμ := sweepWeight_nonneg s
   grw [hG]
   rw [← pow_add, hsum, he]
 
@@ -106,15 +106,17 @@ theorem sum_diskNorm_logRows_le (b : ι → ℚ) (hb : ∀ i, |b i| ≤ 1) (l : 
   have hc : (v.length : ℝ) ≤ (2 ^ l.length * 4 : ℝ) ^ n := by
     exact_mod_cast (List.length_filter_le ..).trans (length_logRows_le b l n)
   have he : exp 1 ≤ exp 1 ^ n := le_self_pow₀ (by simp) (by lia)
-  have hB : 0 ≤ B := by dsimp [B, sweepWeight]; positivity
+  have hμ := sweepWeight_nonneg s
+  have hB : 0 ≤ B := by
+    dsimp [B]
+    positivity
   refine h.trans ((mul_le_mul_of_nonneg_right hc hB).trans ?_)
   dsimp only [B]
   nth_rw 1 [mul_pow ((2 ^ l.length * 4 : ℝ) * (8 * exp 1)) (exp 1)]
   rw [mul_pow (2 ^ l.length * 4 : ℝ) (8 * exp 1)]
-  unfold sweepWeight
   calc
     _ ≤ (2 ^ l.length * 4 : ℝ) ^ n * ((8 * exp 1) ^ n * (exp 1 ^ n) *
-        (n - d).factorial * exp (-exp s / 4)) := by gcongr
+        (n - d).factorial * sweepWeight s) := by gcongr
     _ = _ := by ring
 
 end TrotterError.ClockBracketTerm

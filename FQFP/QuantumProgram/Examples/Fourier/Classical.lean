@@ -65,7 +65,7 @@ theorem fourierAssertion_expectation (σ : Store n) :
       (product fun i => UnitState.ofBasis (ZBasis 2) (σ.2 i)))).expectation
         (fourierAssertion n σ) = 1 := by
   simp only [Density.expectation, Density.expectationComplex, fourierAssertion, Assertion.pure,
-    Density.pure_mul_self, Density.trace_one, Complex.one_re]
+    pureEffect, Density.pure_mul_self, Density.trace_one, Complex.one_re]
 
 variable [NeZero n]
 

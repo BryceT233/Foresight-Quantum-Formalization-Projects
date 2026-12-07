@@ -62,6 +62,24 @@ variable [b.IsDagger]
 lemma IsDagger.dagger_π (i : ι) : (b.π i)† = b.ι i := by
   simpa only [involutive_dagger] using (congrArg dagger (IsDagger.dagger_ι (b := b) i)).symm
 
+/-- Dagger turns the limiting projections of a dagger bicone into colimiting injections. -/
+def isBilimitOfIsLimit (ht : IsLimit b.toCone) : b.IsBilimit := by
+  refine ⟨ht, Cofan.IsColimit.mk _ (fun s => (Fan.IsLimit.lift ht fun i => (s.inj i)†)†) ?_ ?_⟩
+  · intro s i
+    change b.ι i ≫ (Fan.IsLimit.lift ht (fun j => (s.inj j)†))† = s.inj i
+    have h : Fan.IsLimit.lift ht (fun j => (s.inj j)†) ≫ b.π i = (s.inj i)† :=
+      Fan.IsLimit.fac ht _ i
+    simpa only [dagger_comp, IsDagger.dagger_π, involutive_dagger] using congrArg dagger h
+  · intro s m hm
+    apply (daggerEquiv b.pt s.pt).injective
+    change m† = (Fan.IsLimit.lift ht (fun i => (s.inj i)†))††
+    rw [involutive_dagger]
+    refine ht.uniq (Fan.mk s.pt fun i => (s.inj i)†) m† ?_
+    intro i
+    have h : b.ι i.as ≫ m = s.inj i.as := hm i.as
+    change m† ≫ b.π i.as = (s.inj i.as)†
+    simpa only [dagger_comp, IsDagger.dagger_ι] using congrArg dagger h
+
 end Dagger
 
 variable (hb : b.IsBilimit)
@@ -224,6 +242,17 @@ theorem isUnitary_iso : IsUnitary (b.iso hb c hc).hom :=
 end Comparison
 
 end CategoryTheory.Limits.BinaryBicone
+
+namespace CategoryTheory.Limits.Bicone
+
+/-- Taking the binary view of a dagger bicone preserves its dagger normalization. -/
+theorem isDagger_toBinaryBicone {C : Type u} [Category.{v} C] [HasZeroMorphisms C]
+    [DaggerCategory C] {X Y : C} (b : Bicone (pairFunction X Y)) [b.IsDagger] :
+    b.toBinaryBicone.IsDagger where
+  dagger_inl := IsDagger.dagger_ι (b := b) WalkingPair.left
+  dagger_inr := IsDagger.dagger_ι (b := b) WalkingPair.right
+
+end CategoryTheory.Limits.Bicone
 
 namespace CategoryTheory.DaggerCategory
 

@@ -37,12 +37,10 @@ private def firstDictionaryEquiv (N : ℕ) :
       lia
   left_inv d := by
     apply Subtype.ext
-    ext i
-    fin_cases i
-    · have hodd : d.val 0 % 2 = 1 := d.property.1
-      have hdiv : 2 * (d.val 0 / 2) + 1 = d.val 0 := by lia
-      simp [hdiv]
-    · simp
+    have hodd : d.val 0 % 2 = 1 := d.property.1
+    have hdiv : 2 * (d.val 0 / 2) + 1 = d.val 0 := by lia
+    change Finsupp.single 0 (2 * (d.val 0 / 2) + 1) + Finsupp.single 1 (d.val 1) = d.val
+    rw [hdiv, ← index_decompose d.val]
   right_inv p := by
     obtain ⟨r, j⟩ := p
     have hrow : (2 * r.val + 1) / 2 = r.val := by lia
@@ -58,23 +56,12 @@ private lemma odd_row_sum (N : ℕ) :
   | one => norm_num
   | more N ih =>
     have hm : (N + 3) / 2 = (N + 1) / 2 + 1 := by lia
-    rw [hm, Finset.sum_range_succ]
-    have hsum :
-        (∑ r ∈ Finset.range ((N + 1) / 2), (N + 2 - 2 * r)) =
-          (∑ r ∈ Finset.range ((N + 1) / 2), (N - 2 * r)) +
-            2 * ((N + 1) / 2) := by
-      calc
-        _ = ∑ r ∈ Finset.range ((N + 1) / 2), ((N - 2 * r) + 2) := by
-          apply Finset.sum_congr rfl
-          intro r hr
-          have hr' := Finset.mem_range.mp hr
-          lia
-        _ = _ := by simp [Finset.sum_add_distrib, mul_comm]
-    rw [hsum, ih]
-    have hlast : N + 2 - 2 * ((N + 1) / 2) +
-        2 * ((N + 1) / 2) = N + 2 := by lia
+    rw [hm, Finset.sum_range_succ']
+    -- Removing the first row leaves exactly the rows for the smaller cutoff.
+    have hrow (r : ℕ) : N + 2 - 2 * (r + 1) = N - 2 * r := by lia
+    simp_rw [hrow, ih, mul_zero, Nat.sub_zero]
     have hsq : (N + 3) ^ 2 = (N + 1) ^ 2 + 4 * (N + 2) := by ring
-    rw [hsq, Nat.add_mul_div_left] <;> lia
+    rw [hsq, Nat.add_mul_div_left _ _ (by decide : 0 < 4)]
 
 private lemma firstDictionary_finite (N : ℕ) : (firstDictionary N).Finite :=
   (Finsupp.finite_of_degree_le N).subset fun _ hd ↦ hd.2
@@ -93,39 +80,29 @@ private lemma positiveEvenIndices_finite (N : ℕ) : (positiveEvenIndices N).Fin
 
 private def evenTailEquiv (N : ℕ) : positiveEvenIndices N ≃ firstDictionary (N - 1) where
   toFun d := by
-    refine ⟨Finsupp.single 0 (d.val 0 - 1) + Finsupp.single 1 (d.val 1), ?_⟩
+    refine ⟨d.val.update 0 (d.val 0 - 1), ?_⟩
     have hpos : 0 < d.val 0 := d.property.1
     have heven : d.val 0 % 2 = 0 := d.property.2.1
     have hdegree : d.val 0 + d.val 1 ≤ N := by
       simpa only [index_degree] using d.property.2.2
-    constructor
-    · simp
-      lia
-    · simp only [index_degree]
-      simp
-      lia
+    simp only [firstDictionary, Set.mem_ofPred_eq, index_degree, Finsupp.update_apply,
+      ite_eq_right (by decide : (1 : Fin 2) ≠ 0)]
+    exact ⟨by lia, by lia⟩
   invFun d := by
-    refine ⟨Finsupp.single 0 (d.val 0 + 1) + Finsupp.single 1 (d.val 1), ?_⟩
+    refine ⟨d.val.update 0 (d.val 0 + 1), ?_⟩
     have hodd : d.val 0 % 2 = 1 := d.property.1
     have hdegree : d.val 0 + d.val 1 ≤ N - 1 := by
       simpa only [index_degree] using d.property.2
-    refine ⟨by simp, ?_, ?_⟩
-    · simp
-      lia
-    · simp only [index_degree]
-      simp
-      lia
+    simp only [positiveEvenIndices, Set.mem_ofPred_eq, index_degree, Finsupp.update_apply,
+      ite_eq_right (by decide : (1 : Fin 2) ≠ 0)]
+    exact ⟨by lia, by lia, by lia⟩
   left_inv d := by
     apply Subtype.ext
-    ext i
-    fin_cases i
-    · have hpos : 0 < d.val 0 := d.property.1
-      simp [Nat.sub_add_cancel hpos]
-    · simp
+    have hpos : 0 < d.val 0 := d.property.1
+    simp [Finsupp.update_apply, Nat.sub_add_cancel hpos]
   right_inv d := by
     apply Subtype.ext
-    ext i
-    fin_cases i <;> simp
+    simp [Finsupp.update_apply]
 
 private lemma positiveEvenIndices_ncard (N : ℕ) : (positiveEvenIndices N).ncard = N ^ 2 / 4 := by
   rw [Set.ncard_congr' (evenTailEquiv N), firstDictionary_ncard]

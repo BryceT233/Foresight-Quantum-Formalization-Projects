@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.State.Operator
 public import Mathlib.Analysis.CStarAlgebra.ContinuousLinearMap
+public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 import Mathlib.Analysis.InnerProductSpace.StarOrder
 import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.Basic
 
@@ -61,6 +62,19 @@ def continuousLinearMapEquiv : Operator H ≃ₗᵢ[ℂ] (H.state →L[ℂ] H.st
 @[simp] theorem norm_toContinuousLinearMap {H : Qudit} (A : Operator H) :
     ‖LinearMap.toContinuousLinearMap A‖ = ‖A‖ := rfl
 
+/-- Taking the real part of the trace preserves the sum of an operator series. -/
+theorem hasSum_re_trace {H : Qudit} {ι : Type*} {f : ι → Operator H} {A : Operator H}
+    (h : HasSum f A) : HasSum (fun i => (f i).trace.re) A.trace.re :=
+  Complex.reCLM.hasSum ((LinearMap.trace ℂ H.state).toContinuousLinearMap.hasSum h)
+
+/-- The extended nonnegative real trace of a sum is the sum of the traces when each is
+nonnegative. -/
+theorem ofReal_trace_eq_tsum {H : Qudit} {ι : Type*} {f : ι → Operator H} {A : Operator H}
+    (h : HasSum f A) (hn : ∀ i, 0 ≤ (f i).trace.re) :
+    ENNReal.ofReal A.trace.re = ∑' i, ENNReal.ofReal (f i).trace.re := by
+  have hs := hasSum_re_trace h
+  rw [← hs.tsum_eq, ENNReal.ofReal_tsum_of_nonneg hn hs.summable]
+
 /-- The operator norm of a positive operator is bounded by its real trace. -/
 theorem norm_le_re_trace_of_isPositive {H : Qudit} {A : Operator H} (hA : A.IsPositive) :
     ‖A‖ ≤ A.trace.re := by
@@ -72,6 +86,21 @@ theorem norm_le_re_trace_of_isPositive {H : Qudit} {A : Operator H} (hA : A.IsPo
   rw [← trace, trace_outer, inner_self_eq_norm_sq_to_K]
   change ‖InnerProductSpace.rankOne ℂ (v i) (v i)‖ ≤ _
   simp [InnerProductSpace.norm_rankOne, pow_two]
+
+/-- A series of positive operators with summable traces is absolutely summable in operator norm. -/
+theorem summable_norm_of_summable_re_trace {H : Qudit} {ι : Type*} {f : ι → Operator H}
+    (hf : ∀ i, (f i).IsPositive) (h : Summable fun i => (f i).trace.re) :
+    Summable fun i => ‖f i‖ :=
+  Summable.of_nonneg_of_le (fun _ => norm_nonneg _)
+    (fun i => norm_le_re_trace_of_isPositive (hf i)) h
+
+/-- A finite total trace guarantees absolute summability of a family of positive operators. -/
+theorem summable_norm_of_tsum_ofReal_trace_ne_top {H : Qudit} {ι : Type*} {f : ι → Operator H}
+    (hf : ∀ i, (f i).IsPositive) (h : (∑' i, ENNReal.ofReal (f i).trace.re) ≠ ⊤) :
+    Summable fun i => ‖f i‖ := by
+  apply summable_norm_of_summable_re_trace hf
+  have hn i := (norm_nonneg (f i)).trans (norm_le_re_trace_of_isPositive (hf i))
+  simpa only [ENNReal.toReal_ofReal (hn _)] using ENNReal.summable_toReal h
 
 end
 

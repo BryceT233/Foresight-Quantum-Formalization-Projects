@@ -70,7 +70,7 @@ theorem whileActiveMass_succ_eq_whileEntryWeight (n : ℕ) :
 theorem LoopBodyContraction.whileActiveMass_succ_le {q : ℝ≥0}
     (hc : LoopBodyContraction b p Assertion.identity q) (n : ℕ) (s : CQState Store H) :
     whileActiveMass b p (n + 1) s ≤ q * whileActiveMass b p n s := by
-  rw [whileActiveMass_succ_eq_whileEntryWeight, whileActiveMass, ← whileEntryWeight_const_mul]
+  rw [whileActiveMass_succ_eq_whileEntryWeight, ← whileEntryWeight_const_mul_mass]
   refine whileEntryWeight_mono b p (fun t ht => ?_) n s
   simpa only [Assertion.identity, CQState.expectation_one, ENNReal.ofReal_coe_nnreal] using hc t ht
 
@@ -80,7 +80,7 @@ theorem whileActiveMass_succ_eq_of_return {q : ℝ≥0∞}
       (Configuration.mk (some p) t).PostH ((Assertion.identity (H := H)).mand b).toPositive =
         q * t.mass) (n : ℕ) (s : CQState Store H) :
     whileActiveMass b p (n + 1) s = q * whileActiveMass b p n s := by
-  rw [whileActiveMass_succ_eq_whileEntryWeight, whileActiveMass, ← whileEntryWeight_const_mul]
+  rw [whileActiveMass_succ_eq_whileEntryWeight, ← whileEntryWeight_const_mul_mass]
   exact congrFun (whileEntryWeight_congr b p h n) s
 
 /-- Uniform contraction geometrically bounds the mass entering the `(n + 1)`st iteration. -/

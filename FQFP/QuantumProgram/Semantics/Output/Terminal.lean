@@ -48,21 +48,14 @@ theorem ofReal_trace_mul_terminalOpAt (n : ℕ) (σ : Store) {A : Operator H} (h
 
 /-- The sum over depths of the norms of the output at a given store is finite. -/
 theorem summable_norm_terminalOpAt (σ : Store) : Summable fun n => ‖c.terminalOpAt n σ‖ := by
-  have hm : Summable fun n => (c.terminalMassAt n : ℝ) := by
-    simpa only [ENNReal.coe_toReal] using
-      (ENNReal.summable_toReal (f := fun n => (c.terminalMassAt n : ℝ≥0∞))
-        (c.terminatingMass_le.trans_lt ENNReal.coe_lt_top).ne)
-  apply Summable.of_nonneg_of_le (fun _ => norm_nonneg _) _ hm
-  intro n
-  apply (Operator.norm_le_re_trace_of_isPositive (c.isPositive_terminalOpAt n σ)).trans
-  apply (ENNReal.ofReal_le_ofReal_iff (c.terminalMassAt n).coe_nonneg).mp
-  rw [ENNReal.ofReal_coe_nnreal, ← c.terminalWeightAt_mass]
-  have h := c.ofReal_trace_mul_terminalOpAt n σ LinearMap.isPositive_one
-  rw [one_mul] at h
-  rw [h]
-  apply c.terminalWeightAt_mono
-  intro s
-  split <;> simp [CQState.expectation_one]
+  apply Operator.summable_norm_of_tsum_ofReal_trace_ne_top (fun n => c.isPositive_terminalOpAt n σ)
+  have htrace (n : ℕ) : ENNReal.ofReal (c.terminalOpAt n σ).trace.re ≤ c.terminalMassAt n := by
+    rw [← c.terminalWeightAt_mass, ← one_mul (c.terminalOpAt n σ),
+      c.ofReal_trace_mul_terminalOpAt n σ LinearMap.isPositive_one]
+    apply c.terminalWeightAt_mono
+    intro s
+    split <;> simp [CQState.expectation_one]
+  exact ((tsum_le_tsum htrace).trans_lt (c.terminatingMass_le.trans_lt ENNReal.coe_lt_top)).ne
 
 /-- The unnormalized output at a classical store, summed over all terminating depths. -/
 noncomputable def terminalOp (σ : Store) : Operator H := ∑' n, c.terminalOpAt n σ
@@ -120,12 +113,11 @@ noncomputable def terminalState (σ : Store) : CQState Store H :=
 theorem ofReal_trace_mul_terminalOp (σ : Store) {A : Operator H} (hA : A.IsPositive) :
     ENNReal.ofReal (A * c.terminalOp σ).trace.re = ∑' n, c.terminalWeightAt n
       (fun s => if s.store = σ then ENNReal.ofReal (s.expectation A) else 0) := by
-  let φ := LinearMap.toContinuousLinearMap ((LinearMap.trace ℂ H.state) ∘ₗ LinearMap.mulLeft ℂ A)
-  have h : HasSum (fun n => (A * c.terminalOpAt n σ).trace.re) (A * c.terminalOp σ).trace.re :=
-    Complex.reCLM.hasSum (φ.hasSum (c.hasSum_terminalOpAt σ))
-  rw [← h.tsum_eq, ENNReal.ofReal_tsum_of_nonneg _ h.summable]
-  · exact tsum_congr fun n => c.ofReal_trace_mul_terminalOpAt n σ hA
-  · exact fun n => (Complex.nonneg_iff.mp (hA.trace_mul_nonneg (c.isPositive_terminalOpAt n σ))).1
+  have h : HasSum (fun n => A * c.terminalOpAt n σ) (A * c.terminalOp σ) :=
+    (LinearMap.mulLeft ℂ A).toContinuousLinearMap.hasSum (c.hasSum_terminalOpAt σ)
+  have hn n := (Complex.nonneg_iff.mp (hA.trace_mul_nonneg (c.isPositive_terminalOpAt n σ))).1
+  rw [Operator.ofReal_trace_eq_tsum h hn]
+  exact tsum_congr fun n => c.ofReal_trace_mul_terminalOpAt n σ hA
 
 /-- Pairing the output at each store with its positive post-observable gives the history-based
 post-expectation. The classical store type may be infinite. -/

@@ -71,7 +71,7 @@ theorem sum_sweepCorrection_growthWeight_le (m q : ℕ) {r : ℝ} (hr : 0 ≤ r)
   let b := C ^ 3 * W * r ^ 2 * sweepWeight s
   have hC : 0 ≤ C := mul_nonneg (by norm_num) (sweepCoefficientBase_pos _).le
   have hW : 0 ≤ W := by dsimp [W]; positivity
-  have hμ : 0 ≤ sweepWeight s := (Real.exp_pos _).le
+  have hμ := sweepWeight_nonneg s
   have hb : 0 ≤ b := by dsimp [b]; positivity
   calc
     _ ≤ ∑ j ∈ range (q - 1), (2 * b) * (1 / 2 : ℝ) ^ j := by
@@ -94,8 +94,9 @@ theorem sum_sweepCorrection_growthWeight_le (m q : ℕ) {r : ℝ} (hr : 0 ≤ r)
           rw [show (1 / 2 : ℝ) = 2 * (1 / 4) by norm_num, mul_pow]; ring
         _ ≤ _ := mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one (by norm_num) (by norm_num)
           (by lia)) (by positivity)
-    _ ≤ (2 * b) * 2 := by rw [← mul_sum]; exact mul_le_mul_of_nonneg_left
-                            (sum_geometric_two_le _) (by positivity)
+    _ ≤ (2 * b) * 2 := by
+      simpa only [mul_sum] using mul_le_mul_of_nonneg_left (sum_geometric_two_le (q - 1))
+        (show 0 ≤ 2 * b by positivity)
     _ = _ := by dsimp only [b, C, W]; ring
 
 end TrotterError

@@ -77,11 +77,8 @@ theorem norm_eval_le_of_radius (p : ClockCoefficient) (s : ℝ) {h : ℝ} (hh : 
     exact hc.trans_eq (by simp only [degree, derivatives, pow_succ, div_eq_mul_inv]; ring)
   | multiply p ih =>
     simp only [derivatives] at hu
-    have hbound := norm_sweepDensity_le s (z := u)
+    have hg := norm_sweepDensity_le_four_mul_exp s (z := u)
       (by linarith [mul_nonneg (Nat.cast_nonneg p.derivatives) hh.le])
-    have hw : sweepWeight s ≤ 1 := Real.exp_le_one_iff.mpr (by linarith [exp_pos s])
-    have hg : ‖sweepDensity u‖ ≤ 4 * exp (1 / 4) :=
-      hbound.trans ((mul_le_mul_of_nonneg_left hw (by positivity)).trans_eq (mul_one _))
     simpa only [eval, norm_mul, degree, derivatives, pow_succ, mul_assoc, mul_left_comm, mul_comm]
       using mul_le_mul hg (ih hu) (norm_nonneg _) (by positivity)
 

@@ -86,6 +86,18 @@ theorem norm_symmetricExpProduct_sub_exp_le_abs_integral (l : List A) (G : A)
     norm_symmetricDefect_eq_of_le_one l G hZ]
   exact hbound x hx
 
+/-- Separate majorants for a leading defect and its remainder add under the local-error integral. -/
+theorem norm_symmetricExpProduct_sub_exp_le_abs_integral_add (l : List A) (G : A)
+    (hZ : ∀ Z ∈ l, ∀ t : ℝ, ‖exp (t • Z)‖ ≤ 1) (hG : ∀ t : ℝ, ‖exp (t • G)‖ ≤ 1)
+    (h : ℝ) {P : ℝ → A} {g e : ℝ → ℝ} (hg : Continuous g) (he : Continuous e)
+    (hP : ∀ x ∈ Set.uIoc 0 h, ‖P x‖ ≤ g x)
+    (hT : ∀ x ∈ Set.uIoc 0 h, ‖halfDefect l G x + halfDefect l G (-x) - P x‖ ≤ e x) :
+    ‖symmetricExpProduct l h - exp (h • G)‖ ≤ |∫ x in 0..h, g x + e x| := by
+  apply norm_symmetricExpProduct_sub_exp_le_abs_integral l G hZ hG h
+    ((hg.add he).intervalIntegrable 0 h)
+  intro x hx
+  exact (norm_le_norm_add_norm_sub' _ _).trans (add_le_add (hP x hx) (hT x hx))
+
 /-- Integrating the positive even polynomial gives the two local error powers,
 with an absolute value accounting for either interval orientation. -/
 lemma abs_integral_localError_polynomial_le (N C : ℝ) (hN : 0 ≤ N) (hC : 0 ≤ C) (h : ℝ) :
@@ -106,15 +118,10 @@ theorem norm_symmetricExpProduct_sub_exp_le (l : List A) (G L : A) (C : ℝ)
     ‖symmetricExpProduct l h - exp (h • G)‖ ≤ |h| ^ 5 * ‖L‖ + |h| ^ 7 * C := by
   calc
     _ ≤ |∫ x in 0..h, 5 * |x| ^ 4 * ‖L‖ + 7 * C * |x| ^ 6| := by
-      apply norm_symmetricExpProduct_sub_exp_le_abs_integral l G hZ hG h
-      · apply Continuous.intervalIntegrable
-        fun_prop
+      refine norm_symmetricExpProduct_sub_exp_le_abs_integral_add l G hZ hG h
+        (P := fun x ↦ (5 * x ^ 4) • L) (by fun_prop) (by fun_prop) ?_ (fun x _ ↦ hT x)
       intro x _
-      calc
-        _ ≤ ‖halfDefect l G x + halfDefect l G (-x) - (5 * x ^ 4) • L‖ +
-            ‖(5 * x ^ 4) • L‖ := norm_le_norm_sub_add _ _
-        _ ≤ 7 * C * |x| ^ 6 + ‖(5 * x ^ 4) • L‖ := add_le_add_left (hT x) _
-        _ = _ := by simp [norm_smul, Real.norm_eq_abs, add_comm]
+      simp [norm_smul, Real.norm_eq_abs]
     _ ≤ _ := abs_integral_localError_polynomial_le ‖L‖ C (norm_nonneg _) hC h
 
 /-- The grouped finite remainder controls the even middle defect without

@@ -15,7 +15,8 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.QuantumProgram.Command.CountedLoop
-public import FQFP.QuantumProgram.Examples.RUS.HeraldedBlock
+public import FQFP.QuantumProgram.Logic.RepeatUntilSuccess.Effects
+public import FQFP.QuantumProgram.Logic.Soundness
 
 /-!
 # Bounded repeat until a heralded gate succeeds
@@ -92,7 +93,7 @@ def scale {H : Qudit} (p : Set.Icc (0 : ℝ) 1) (E : Set.Icc (0 : Operator H) 1)
 
 /-- The input effect observes the original data and accepts every ancilla. -/
 def pre (ψ : UnitState Qubit) : Assertion Store Memory :=
-  fun _ => RepeatUntilSuccess.pre ψ (false, true)
+  fun _ => RepeatUntilSuccess.dataEffect ψ
 
 /-- Both outcomes spend one unit of the remaining budget. -/
 theorem remaining_succ (cap : ℕ → ℕ) (σ : Store) (hk : σ.attempts < cap σ.bound) :
@@ -112,7 +113,7 @@ theorem expectation_pre (σ : Store) (ρ : Density Qubit) (ψ : UnitState Qubit)
     (p : Set.Icc (0 : ℝ) 1) :
     (inputState σ ρ ψ).expectation (scale p (pre ψ σ)) = p.val := by
   have h : (inputState σ ρ ψ).expectation (pre ψ σ) = 1 :=
-    RepeatUntilSuccess.expectation_pre_tensor (false, true) ρ ψ
+    RepeatUntilSuccess.expectation_dataEffect_tensor σ ρ ψ
   change (((p.val : ℂ) • (pre ψ σ).val) * _).trace.re = _
   rw [smul_mul_assoc, Operator.trace, map_smul, smul_eq_mul, Complex.re_ofReal_mul]
   change p.val * (inputState σ ρ ψ).expectation (pre ψ σ) = p.val
@@ -170,7 +171,7 @@ theorem bodyPre_identity (σ : Store) : (bodyPre W Assertion.identity σ).val = 
 
 /-- The success effect observes ancilla zero and the transformed data. -/
 def successEffect (ψ : UnitState Qubit) : Assertion Store Memory :=
-  fun _ => RepeatUntilSuccess.post V ψ (true, false)
+  fun _ => RepeatUntilSuccess.targetEffect V ψ
 
 /-- Only stores reporting a successful measurement contribute to this postcondition. -/
 def successPost (ψ : UnitState Qubit) : Assertion Store Memory :=
@@ -231,11 +232,11 @@ theorem pull_invariant (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) (ψ : 
     show (1 : Fin 2) ≠ 0 by decide, ite_false]
   change Operator.oneTensorHom Qubit Qubit
     (((‖α‖ ^ 2 : ℝ) : ℂ) • Superoperator.conjugate (outputMap V 0).hom.adjoint
-      ((win.val : ℂ) • (RepeatUntilSuccess.post V ψ (true, false)).val) +
+      ((win.val : ℂ) • (RepeatUntilSuccess.targetEffect V ψ).val) +
      ((‖β‖ ^ 2 : ℝ) : ℂ) • Superoperator.conjugate (outputMap V 1).hom.adjoint
       (((retry (cap σ.bound - (σ.attempts + 1))).val : ℂ) •
-        (RepeatUntilSuccess.pre ψ (false, true)).val)) = _
-  rw [map_smul, map_smul, RepeatUntilSuccess.pull_success, RepeatUntilSuccess.pull_retry,
+        (RepeatUntilSuccess.dataEffect ψ).val)) = _
+  rw [map_smul, map_smul, RepeatUntilSuccess.pull_targetEffect, RepeatUntilSuccess.pull_dataEffect,
     smul_smul, smul_smul, ← add_smul, map_smul]
   have hn := remaining_succ cap σ hk
   have hc := congrArg Complex.ofReal (rec (cap σ.bound - (σ.attempts + 1)))

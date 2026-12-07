@@ -48,6 +48,15 @@ def denote [Monoid M] (act : Gate → M) : StructuredCircuit Gate → M
   | .seq p q => denote act q * denote act p
   | .repeat n p => denote act p ^ n
 
+/-- Applying a monoid homomorphism to a circuit operator agrees with applying it at each gate. -/
+theorem map_denote {M' : Type*} [Monoid M] [Monoid M'] (f : M →* M') (act : Gate → M)
+    (c : StructuredCircuit Gate) : f (c.denote act) = c.denote (f ∘ act) := by
+  induction c with
+  | skip => exact map_one f
+  | gate => rfl
+  | seq p q hp hq => simp only [denote, map_mul, hp, hq]
+  | «repeat» n p hp => simp only [denote, map_pow, hp]
+
 /-- Additive resource interpretation, retaining repetition as scalar multiplication. -/
 def weightedCost [AddMonoid R] (price : Gate → R) : StructuredCircuit Gate → R
   | .skip => 0
@@ -110,6 +119,18 @@ theorem weightedCost_expand [AddMonoid R] (price : Target → R) (emit : Gate �
         StraightLine.weightedCost_append] at ih ⊢
       rw [hp, ih]
       exact (succ_nsmul' _ _).symm
+
+/-- Counting selected instructions after expansion is the sum of their counts in the blocks. -/
+theorem countP_expand (select : Target → Bool) (emit : Gate → List Target)
+    (c : StructuredCircuit Gate) :
+    (c.expand emit).countP select = c.weightedCost (fun g => (emit g).countP select) := by
+  simpa only [StraightLine.weightedCost_indicator, Nat.nsmul_eq_mul, Nat.mul_one] using
+    c.weightedCost_expand (fun g => if select g then (1 : ℕ) else 0) emit
+
+/-- The length of an expanded circuit is the additive cost of the block lengths. -/
+theorem length_expand (emit : Gate → List Target) (c : StructuredCircuit Gate) :
+    (c.expand emit).length = c.weightedCost (fun g => (emit g).length) := by
+  simpa only [List.countP_true] using c.countP_expand (fun _ => true) emit
 
 end StructuredCircuit
 

@@ -45,22 +45,8 @@ def schmidtCoefficients (ψ : UnitState (H ⊗ K)) : Multiset ℝ :=
 lemma schmidtCoefficients_eq_map_sqrt (ψ : UnitState (H ⊗ K)) :
     ψ.schmidtCoefficients =
       (Density.pure ψ).partialTraceRight.nonzeroEigenvalues.map Real.sqrt := by
-  classical
-  unfold schmidtCoefficients schmidtCoefficient
-  rw [show (fun i : ψ.SchmidtIndex => Real.sqrt
-    ((Density.pure ψ).partialTraceRight.eigenvalue i.val)) =
-    Subtype.restrict (fun i => 0 < (Density.pure ψ).partialTraceRight.eigenvalue i)
-      (fun i => Real.sqrt ((Density.pure ψ).partialTraceRight.eigenvalue i)) from rfl,
-    Finset.univ_val_map_subtype_restrict]
-  simp only [Density.nonzeroEigenvalues, Multiset.filter_map, Multiset.map_map,
-    Function.comp_def]
-  congr 1
-  change (Finset.univ.filter _).val = (Finset.univ.filter _).val
-  congr 1
-  apply Finset.filter_congr
-  intro i _
-  exact (lt_iff_le_and_ne).trans (by
-    simp [(Density.pure ψ).partialTraceRight.eigenvalue_nonneg i, ne_comm])
+  rw [← Density.map_positiveEigenIndex_eigenvalue, Multiset.map_map]
+  rfl
 
 /-- The Schmidt coefficient multiset has cardinality the Schmidt rank. -/
 lemma card_schmidtCoefficients (ψ : UnitState (H ⊗ K)) :
@@ -71,13 +57,10 @@ lemma card_schmidtCoefficients (ψ : UnitState (H ⊗ K)) :
 lemma map_sq_schmidtCoefficients (ψ : UnitState (H ⊗ K)) :
     ψ.schmidtCoefficients.map (fun s => s ^ 2) =
       (Density.pure ψ).partialTraceRight.nonzeroEigenvalues := by
-  classical
-  rw [schmidtCoefficients_eq_map_sqrt, Multiset.map_map]
-  conv_rhs => rw [← Multiset.map_id (Density.pure ψ).partialTraceRight.nonzeroEigenvalues]
+  rw [← Density.map_positiveEigenIndex_eigenvalue, schmidtCoefficients, Multiset.map_map]
   apply Multiset.map_congr rfl
-  intro r hr
-  obtain ⟨i, _, rfl⟩ := Multiset.mem_map.mp (Multiset.mem_filter.mp hr).1
-  exact Real.sq_sqrt ((Density.pure ψ).partialTraceRight.eigenvalue_nonneg i)
+  intro i _
+  exact Real.sq_sqrt i.property.le
 
 /-- Equality of Schmidt coefficients is equivalent to equality of nonzero marginal spectra. -/
 lemma schmidtCoefficients_eq_iff_nonzeroEigenvalues_eq (ψ φ : UnitState (H ⊗ K)) :
@@ -115,13 +98,9 @@ lemma schmidtCoefficients_map_localUnitary {H' K' : Qudit} (ψ : UnitState (H �
       (b.map (LIEquivOfIsUnitary f)) = (Density.pure ψ).partialTraceRight.toMatrix b := by
     rw [Density.toMatrix_partialTraceRight_pure _ _ (c.map (LIEquivOfIsUnitary g)),
       coefficientMatrix_map_localUnitary, Density.toMatrix_partialTraceRight_pure ψ b c]
-  have hp := congrArg Matrix.charpoly hm
-  change (LinearMap.toMatrix (b.map (LIEquivOfIsUnitary f)).toBasis
-    (b.map (LIEquivOfIsUnitary f)).toBasis _).charpoly =
-    (LinearMap.toMatrix b.toBasis b.toBasis _).charpoly at hp
-  rw [LinearMap.charpoly_toMatrix, LinearMap.charpoly_toMatrix] at hp
   apply Multiset.map_injective Complex.ofReal_injective
-  rw [← Density.roots_charpoly_filter_ne_zero, ← Density.roots_charpoly_filter_ne_zero, hp]
+  rw [← Density.roots_charpoly_toMatrix_filter_ne_zero _ (b.map (LIEquivOfIsUnitary f)),
+    ← Density.roots_charpoly_toMatrix_filter_ne_zero _ b, hm]
 
 /-- Local unitary equivalence uses dagger-unitary morphisms and exact vector equality. -/
 def LocallyUnitaryEquivalent (ψ φ : UnitState (H ⊗ K)) : Prop :=

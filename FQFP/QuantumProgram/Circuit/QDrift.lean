@@ -38,9 +38,8 @@ lemma length_qDriftGates (t : ℝ) {n : ℕ} (ω : Fin n → ι) :
 lemma toOperator_sequence_qDriftGates (t : ℝ) {n : ℕ} (ω : Fin n → ι) :
     (UnitaryProgram.sequence (qDriftGates K h t ω)).toOperator =
       (qDriftPathUnitary K h t ω).val := by
-  simp only [UnitaryProgram.toOperator_sequence, qDriftGates, qDriftPathUnitary, unitaryPath,
-    SubmonoidClass.coe_list_prod, List.map_reverse, List.map_ofFn, Function.comp_def,
-    toOperator_hamiltonianGate]
+  simp only [UnitaryProgram.toOperator_sequence, qDriftGates, qDriftPathUnitary, coe_unitaryPath,
+    List.map_reverse, List.map_ofFn, Function.comp_def, toOperator_hamiltonianGate]
 
 /-- The compiler's channel is the probability-weighted mixture of the actual program denotations. -/
 lemma toSuperoperator_qDriftAverage_eq_sum_programs (hh : ∀ i, 0 ≤ h i) (t ε : ℝ) :

@@ -110,6 +110,26 @@ noncomputable def maxGeneratorNorm [Fintype ι] (H : ι → A) : ℝ :=
 noncomputable def generatorNormSum [Fintype ι] (H : ι → A) : ℝ := ∑ i, ‖H i‖
 
 omit [NormedAlgebra ℂ A] in
+/-- The sum of generator norms is nonnegative. -/
+lemma generatorNormSum_nonneg [Fintype ι] (H : ι → A) : 0 ≤ generatorNormSum H :=
+  sum_nonneg fun _ _ ↦ norm_nonneg _
+
+/-- Scaling the generators multiplies their norm sum by the norm of the scalar. -/
+lemma generatorNormSum_smul [Fintype ι] (H : ι → A) (u : ℂ) :
+    generatorNormSum (u • H) = ‖u‖ * generatorNormSum H := by
+  simp only [generatorNormSum, Pi.smul_apply, norm_smul, mul_sum]
+
+/-- Real time scaling multiplies the generator norm sum by the absolute time. -/
+lemma generatorNormSum_real_smul [Fintype ι] (H : ι → A) (t : ℝ) :
+    generatorNormSum ((t : ℂ) • H) = |t| * generatorNormSum H := by
+  rw [generatorNormSum_smul, Complex.norm_real, Real.norm_eq_abs]
+
+/-- Passing from Hamiltonians to their skew-adjoint generators preserves the norm sum. -/
+lemma generatorNormSum_neg_I_smul [Fintype ι] (H : ι → A) :
+    generatorNormSum ((-Complex.I) • H) = generatorNormSum H := by
+  simp only [generatorNormSum_smul, norm_neg, Complex.norm_I, one_mul]
+
+omit [NormedAlgebra ℂ A] in
 /-- Each generator norm is bounded by the maximum. -/
 lemma norm_le_maxGeneratorNorm [Fintype ι] (H : ι → A) (i : ι) :
     ‖H i‖ ≤ maxGeneratorNorm H := Finset.le_sup (f := fun j => ‖H j‖₊) (mem_univ i)
@@ -139,8 +159,8 @@ omit [NormedAlgebra ℂ A] in
 /-- The maximum is bounded by the sum of the nonnegative generator norms. -/
 lemma maxGeneratorNorm_le_generatorNormSum [Fintype ι] (H : ι → A) :
     maxGeneratorNorm H ≤ generatorNormSum H := by
-  have h : (univ.sup fun i => ‖H i‖₊) ≤ ∑ i, ‖H i‖₊ := by
-    exact Finset.sup_le fun i hi => single_le_sum (f := fun j => ‖H j‖₊) (fun _ _ => zero_le) hi
+  have h : (univ.sup fun i => ‖H i‖₊) ≤ ∑ i, ‖H i‖₊ :=
+    Finset.sup_le fun i hi => single_le_sum (f := fun j => ‖H j‖₊) (fun _ _ => zero_le) hi
   simpa only [maxGeneratorNorm, generatorNormSum, NNReal.coe_sum, coe_nnNorm] using
     (NNReal.coe_le_coe.mpr h)
 
@@ -171,6 +191,11 @@ lemma commutatorGrowth_real_smul [Finite ι] (H : ι → A) (u : ℝ) :
     commutatorGrowth ((u : ℂ) • H) = |u| * commutatorGrowth H := by
   rw [commutatorGrowth_smul, Complex.norm_real, Real.norm_eq_abs]
 
+/-- Passing from Hamiltonians to their skew-adjoint generators preserves the growth scale. -/
+lemma commutatorGrowth_neg_I_smul [Finite ι] (H : ι → A) :
+    commutatorGrowth ((-Complex.I) • H) = commutatorGrowth H := by
+  simp only [commutatorGrowth_smul, norm_neg, Complex.norm_I, one_mul]
+
 /-- A family of zero generators has zero growth scale. -/
 @[simp] lemma commutatorGrowth_zero [Finite ι] : commutatorGrowth (0 : ι → A) = 0 := by
   simpa using commutatorGrowth_smul (0 : ι → A) 0
@@ -196,6 +221,11 @@ lemma pairCommutatorNormSum_smul {m : ℕ} (H : Fin m → A) (u : ℂ) :
 lemma pairCommutatorNormSum_real_smul {m : ℕ} (H : Fin m → A) (u : ℝ) :
     pairCommutatorNormSum ((u : ℂ) • H) = u ^ 2 * pairCommutatorNormSum H := by
   rw [pairCommutatorNormSum_smul, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+
+/-- Passing from Hamiltonians to their skew-adjoint generators preserves the commutator sum. -/
+lemma pairCommutatorNormSum_neg_I_smul {m : ℕ} (H : Fin m → A) :
+    pairCommutatorNormSum ((-Complex.I) • H) = pairCommutatorNormSum H := by
+  simp only [pairCommutatorNormSum_smul, norm_neg, Complex.norm_I, one_pow, one_mul]
 
 omit [NormedAlgebra ℂ A] in
 /-- Every ordered generator pair is controlled by the unordered commutator sum. -/

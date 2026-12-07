@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.Basic
 public import Mathlib.Analysis.InnerProductSpace.PiL2
+public import Mathlib.CategoryTheory.Preadditive.Basic
 
 /-!
 # Additive and dagger structure on `Qudit`

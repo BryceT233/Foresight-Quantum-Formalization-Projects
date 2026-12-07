@@ -44,18 +44,28 @@ theorem total_bracket (P Q : Interaction D) :
   simp only [lie_sum, smul_sum]
 
 omit [StarModule ℂ A] in
+/-- Local terms with disjoint supports have zero Lie bracket. -/
+theorem lie_term_eq_zero_of_disjoint (P Q : Interaction D) {i : P.Label} {j : Q.Label}
+    (h : Disjoint (P.support i) (Q.support j)) : ⁅P.term i, Q.term j⁆ = 0 := by
+  rw [Ring.lie_def, (D.commute h (P.supported i) (Q.supported j)).eq, sub_self]
+
+omit [StarModule ℂ A] in
+private theorem norm_lie_term_le (P Q : Interaction D) (i : P.Label) (j : Q.Label) :
+    ‖⁅P.term i, Q.term j⁆‖ ≤ if Disjoint (P.support i) (Q.support j) then 0
+      else 2 * ‖P.term i‖ * ‖Q.term j‖ := by
+  split
+  · rename_i h
+    rw [P.lie_term_eq_zero_of_disjoint Q h, norm_zero]
+  · exact norm_commutator_le ..
+
+omit [StarModule ℂ A] in
 private theorem row_le (P Q : Interaction D) (i : P.Label) {k : ℕ} {g : ℝ}
     (hs : (P.support i).card ≤ k) (hg : 0 ≤ g) (hq : ∀ a, Q.strength a ≤ g) :
     ∑ j, ‖⁅P.term i, Q.term j⁆‖ ≤ 2 * ‖P.term i‖ * (k * g) := by
   apply le_trans _ (mul_le_mul_of_nonneg_left ((Q.overlap_le (P.support i) hq).trans
     (mul_le_mul_of_nonneg_right (by exact_mod_cast hs) hg)) (by positivity))
   rw [mul_sum]
-  apply sum_le_sum
-  intro j _
-  split
-  · rename_i h
-    simp [Ring.lie_def, (D.commute h (P.supported i) (Q.supported j)).eq]
-  · exact norm_commutator_le ..
+  exact sum_le_sum fun j _ => by simpa only [mul_ite, mul_zero] using norm_lie_term_le P Q i j
 
 /-- Intersecting supports give locality `k+l` and site strength `2(k+l)gh`. -/
 theorem bounded_bracket (P Q : Interaction D) {k l : ℕ} {g h : ℝ} (hg : 0 ≤ g) (hh : 0 ≤ h)
@@ -63,42 +73,23 @@ theorem bounded_bracket (P Q : Interaction D) {k l : ℕ} {g h : ℝ} (hg : 0 �
     (P.bracket Q).Bounded (k + l) (2 * (k + l : ℝ) * g * h) := by
   classical
   refine ⟨fun ij ↦ (card_union_le _ _).trans (Nat.add_le_add (hp.1 _) (hq.1 _)), fun a ↦ ?_⟩
-  let b (i : P.Label) (j : Q.Label) := ‖⁅P.term i, Q.term j⁆‖
-  have hr : ∑ i, ∑ j, (if a ∈ P.support i then b i j else 0) ≤
-      2 * (k * h) * g := by
-    calc
-      _ ≤ ∑ i, 2 * (k * h) * (if a ∈ P.support i then ‖P.term i‖ else 0) := by
-        apply sum_le_sum
-        intro i _
-        by_cases hi : a ∈ P.support i
-        · simpa [hi, b, mul_assoc, mul_comm, mul_left_comm] using row_le P Q i (hp.1 i) hh hq.2
-        · simp [hi]
-      _ ≤ _ := by rw [← mul_sum]; exact mul_le_mul_of_nonneg_left (hp.2 a) (by positivity)
-  have hc : ∑ i, ∑ j, (if a ∈ Q.support j then b i j else 0) ≤
-      2 * (l * g) * h := by
-    rw [sum_comm]
-    calc
-      _ ≤ ∑ j, 2 * (l * g) * (if a ∈ Q.support j then ‖Q.term j‖ else 0) := by
-        apply sum_le_sum
-        intro j _
-        by_cases hj : a ∈ Q.support j
-        · simp only [hj, ↓reduceIte, b]
-          simpa only [← lie_skew (Q.term j), norm_neg, mul_assoc, mul_left_comm, mul_comm] using
-            row_le Q P j (hq.1 j) hg hp.2
-        · simp [hj]
-      _ ≤ _ := by rw [← mul_sum]; exact mul_le_mul_of_nonneg_left (hq.2 a) (by positivity)
   change ∑ ij : P.Label × Q.Label, (if a ∈ P.support ij.1 ∪ Q.support ij.2 then
     ‖Complex.I • ⁅P.term ij.1, Q.term ij.2⁆‖ else 0) ≤ _
   rw [Fintype.sum_prod_type]
   simp only [norm_smul, Complex.norm_I, one_mul]
-  apply le_trans _ ((add_le_add hr hc).trans_eq (by ring))
-  rw [← sum_add_distrib]
-  apply sum_le_sum
-  intro i _
-  rw [← sum_add_distrib]
-  apply sum_le_sum
-  intro j _
-  by_cases hi : a ∈ P.support i <;> by_cases hj : a ∈ Q.support j <;> simp [hi, hj, b]
+  calc
+    _ ≤ 2 * ∑ i, ∑ j, (if a ∈ P.support i ∪ Q.support j then
+        if Disjoint (P.support i) (Q.support j) then 0 else ‖P.term i‖ * ‖Q.term j‖ else 0) := by
+      simp only [mul_sum, mul_ite, mul_zero, ← mul_assoc]
+      exact sum_le_sum fun i _ => sum_le_sum fun j _ => by
+        split
+        · exact norm_lie_term_le P Q i j
+        · rfl
+    _ ≤ _ := by
+      have h := sum_overlap_mul_incident_le P.support Q.support (fun i => ‖P.term i‖)
+        (fun j => ‖Q.term j‖) (fun _ => norm_nonneg _) (fun _ => norm_nonneg _)
+        hp.1 hq.1 hg hh hp.2 hq.2 a
+      simpa only [mul_assoc] using mul_le_mul_of_nonneg_left h (by norm_num : (0 : ℝ) ≤ 2)
 
 omit [StarModule ℂ A] in
 /-- A pair of disjoint contraction layers contributes at most `2 k N` to the pair sum. -/
@@ -140,5 +131,54 @@ theorem pairCommutatorNormSum_le_of_layers {m k : ℕ} (P : Fin m → Interactio
     _ = _ := by
       simp only [sum_const, pairs, Fintype.card_product_filter_lt, Fintype.card_fin, nsmul_eq_mul]
       ring
+
+/-- Local interaction decomposition for a nested bracket, with a factor of `I` per bracket. -/
+def nestedBracket {q : ℕ} (P : Fin (q + 1) → Interaction D) : Interaction D :=
+  match q with
+  | 0 => P 0
+  | q + 1 => (P (Fin.last (q + 1))).bracket (nestedBracket (fun i ↦ P i.castSucc))
+termination_by structural q
+
+/-- Each layer adds at most the support size of its selected term. -/
+theorem card_support_nestedBracket_le {q k : ℕ} (P : Fin (q + 1) → Interaction D)
+    (hc : ∀ j i, ((P j).support i).card ≤ k) (i : (nestedBracket P).Label) :
+    ((nestedBracket P).support i).card ≤ (q + 1) * k := by
+  induction q with
+  | zero => simpa [nestedBracket] using hc 0 i
+  | succ q ih =>
+    obtain ⟨j, l⟩ := i
+    exact (Finset.card_union_le ..).trans ((Nat.add_le_add (hc _ j)
+      (ih (fun t ↦ P t.castSucc) (fun t ↦ hc t.castSucc) l)).trans_eq (by ring))
+
+/-- The Hermitian interaction realizes the usual nested commutator up to its phase. -/
+theorem total_nestedBracket {q : ℕ} (P : Fin (q + 1) → Interaction D) :
+    (nestedBracket P).total = Complex.I ^ q • nestedComm (fun i ↦ (P i).total) := by
+  induction q with
+  | zero => simp [nestedBracket, nestedComm]
+  | succ q ih =>
+    rw [nestedBracket, total_bracket, ih, nestedComm, lie_smul, smul_smul, pow_succ']
+    rfl
+
+/-- Each local term in a nested bracket is indexed by one label from each interaction. -/
+def nestedLabelEquiv {q : ℕ} (P : Fin (q + 1) → Interaction D) :
+    (∀ i, (P i).Label) ≃ (nestedBracket P).Label :=
+  match q with
+  | 0 => Equiv.piUnique (α := Fin 1) (fun i ↦ (P i).Label)
+  | q + 1 => (Fin.snocEquiv (fun i ↦ (P i).Label)).symm.trans
+      ((Equiv.refl _).prodCongr (nestedLabelEquiv (fun i : Fin (q + 1) ↦ P i.castSucc)))
+termination_by structural q
+
+/-- The selected local term is the nested commutator on the label tuple, up to phase. -/
+theorem nestedBracket_term {q : ℕ} (P : Fin (q + 1) → Interaction D) (a : ∀ i, (P i).Label) :
+    (nestedBracket P).term (nestedLabelEquiv P a) =
+      Complex.I ^ q • nestedComm (fun i ↦ (P i).term (a i)) := by
+  induction q with
+  | zero => rw [pow_zero, one_smul]; rfl
+  | succ q ih =>
+    let j := Fin.last (q + 1)
+    change Complex.I • ⁅(P j).term (a j),
+      (nestedBracket _).term (nestedLabelEquiv _ (fun i ↦ a i.castSucc))⁆ = _
+    rw [ih, nestedComm, lie_smul, smul_smul, pow_succ']
+    rfl
 
 end TrotterError.Interaction

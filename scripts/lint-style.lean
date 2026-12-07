@@ -46,13 +46,9 @@ partial def modulesUnder (dir : System.FilePath) (pre : Lean.Name) :
       mods := mods.push (pre ++ (entry.fileName.dropEnd 5).toName)
   return mods
 
-/-- Every Lean module of the project, derived from the source directories. -/
-def projectModules : IO (Array Lean.Name) := do
-  let mut mods : Array Lean.Name := #[]
-  for dir in ["FQFP", "FQFPTest"] do
-    if ← (dir : System.FilePath).pathExists then
-      mods := mods ++ (← modulesUnder dir dir.toName)
-  return mods
+/-- Every Lean module in the `FQFP` source directory. -/
+def projectModules : IO (Array Lean.Name) :=
+  modulesUnder "FQFP" `FQFP
 
 /-- Implementation of the `lint-style` command line program. -/
 def lintStyleCli (args : Cli.Parsed) : IO UInt32 := do

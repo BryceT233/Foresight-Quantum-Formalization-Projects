@@ -17,6 +17,7 @@ module
 
 public import FQFP.CQM.Qudit.Entropy.Basic
 public import FQFP.CQM.Qudit.State.Composite.Schmidt
+public import FQFP.CQM.Qudit.State.TensorPower
 
 /-!
 # Entropy of composite systems
@@ -54,6 +55,17 @@ lemma vonNeumannEntropy_tensor (ρ : Density H) (σ : Density K) :
   simp only [Fintype.sum_prod_type, Real.negMulLog_mul, Finset.sum_add_distrib,
     ← Finset.mul_sum, ← Finset.sum_mul, ρ.sum_eigenvalue, σ.sum_eigenvalue,
     one_mul, vonNeumannEntropy_eq_sum]
+
+/-- The entropy of independent copies is the number of copies times the single-state entropy. -/
+lemma vonNeumannEntropy_tensorCopies (ρ : Density H) (n : ℕ) :
+    (ρ.tensorCopies n).vonNeumannEntropy = (n : ℝ) * ρ.vonNeumannEntropy := by
+  induction n with
+  | zero =>
+    change tensorUnit.vonNeumannEntropy = _
+    rw [tensorUnit, vonNeumannEntropy_pure, Nat.cast_zero, zero_mul]
+  | succ n ih =>
+    change (ρ.tensor (ρ.tensorCopies n)).vonNeumannEntropy = _
+    rw [vonNeumannEntropy_tensor, ih, Nat.cast_succ, add_mul, one_mul, add_comm]
 
 /-- Pure bipartite states have marginals with the same entropy. -/
 lemma vonNeumannEntropy_partialTraceRight_eq_partialTraceLeft (ψ : UnitState (H ⊗ K)) :

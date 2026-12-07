@@ -53,7 +53,6 @@ lemma exp_mul_exp_sub_exp_add_eq_integral {𝔸 : Type*} [NormedRing 𝔸] [Norm
     exp (t • B) * exp (t • A) - exp (t • (A + B)) =
       ∫ τ in 0..t,
         exp ((t - τ) • (A + B)) * (expSMulConj B A τ - A) * exp (τ • B) * exp (τ • A) := by
-  have hH : Continuous (fun _ : ℝ => A + B) := continuous_const
   have hR : Continuous (fun τ : ℝ => (expSMulConj B A τ - A) * exp (τ • B) * exp (τ • A)) := by
     unfold expSMulConj
     fun_prop
@@ -88,25 +87,8 @@ lemma exp_mul_exp_sub_exp_add_eq_integral {𝔸 : Type*} [NormedRing 𝔸] [Norm
                 exp (s • B) * exp (s • A) := by noncomm_ring
     simpa [hkey] using hderiv
   have hU0 : exp ((0 : ℝ) • B) * exp ((0 : ℝ) • A) = 1 := by simp
-  have hduhamel := timeOrderedExp_duhamel (fun _ : ℝ => A + B)
-    (fun τ : ℝ => (expSMulConj B A τ - A) * exp (τ • B) * exp (τ • A)) hH hR
-    (U := fun τ => exp (τ • B) * exp (τ • A)) 1 hU hU0 t
-  calc
-    exp (t • B) * exp (t • A) - exp (t • (A + B))
-        = (timeOrderedExp (fun _ : ℝ => A + B) 0 t * 1 +
-            ∫ τ in 0..t, timeOrderedExp (fun _ : ℝ => A + B) τ t *
-              ((expSMulConj B A τ - A) * exp (τ • B) * exp (τ • A))) - exp (t • (A + B)) := by
-            rw [hduhamel]
-    _ = ∫ τ in 0..t,
-          exp ((t - τ) • (A + B)) * (expSMulConj B A τ - A) * exp (τ • B) * exp (τ • A) := by
-        rw [timeOrderedExp_const (A + B) 0 t]
-        simp only [sub_zero, mul_one]
-        abel_nf
-        refine intervalIntegral.integral_congr_uIoo ?_
-        intro τ hτ
-        simp only [mul_assoc]
-        rw [timeOrderedExp_const (A + B) τ t]
-        simp only [smul_add, Int.reduceNeg, neg_smul, one_smul, sub_eq_add_neg]
+  rw [sub_eq_iff_eq_add']
+  simpa only [mul_one, mul_assoc] using exp_duhamel (A + B) hR hU hU0 t
 
 /-! ### First-order two-summand bound -/
 
@@ -265,7 +247,6 @@ lemma secondOrder_sub_eq_integral {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebr
     rw [← mul_smul]
     congr 1
     ring
-  have hH : Continuous (fun _ : ℝ => A + B) := continuous_const
   have hR : Continuous (fun τ : ℝ =>
       exp (τ • Aₕ) * secondOrderKernel A B τ * exp (τ • B) * exp (τ • Aₕ)) := by
     unfold secondOrderKernel expSMulConj
@@ -330,27 +311,8 @@ lemma secondOrder_sub_eq_integral {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebr
       abel
     simpa [hkey] using hderiv
   have hU0 : exp ((0 : ℝ) • Aₕ) * exp ((0 : ℝ) • B) * exp ((0 : ℝ) • Aₕ) = 1 := by simp
-  have hduhamel := timeOrderedExp_duhamel (fun _ : ℝ => A + B)
-    (fun τ : ℝ => exp (τ • Aₕ) * secondOrderKernel A B τ * exp (τ • B) * exp (τ • Aₕ)) hH hR
-    (U := fun τ => exp (τ • Aₕ) * exp (τ • B) * exp (τ • Aₕ)) 1 hU hU0 t
-  calc
-    exp ((t / 2) • A) * exp (t • B) * exp ((t / 2) • A) - exp (t • (A + B))
-        = exp (t • Aₕ) * exp (t • B) * exp (t • Aₕ) - exp (t • (A + B)) := by
-            rw [hhalf t]
-    _ = (timeOrderedExp (fun _ : ℝ => A + B) 0 t * 1 +
-            ∫ τ in 0..t, timeOrderedExp (fun _ : ℝ => A + B) τ t *
-              (exp (τ • Aₕ) * secondOrderKernel A B τ * exp (τ • B) * exp (τ • Aₕ))) -
-          exp (t • (A + B)) := by rw [hduhamel]
-    _ = ∫ τ in 0..t, exp ((t - τ) • (A + B)) * exp ((τ / 2) • A) * secondOrderKernel A B τ *
-          exp (τ • B) * exp ((τ / 2) • A) := by
-        rw [timeOrderedExp_const (A + B) 0 t]
-        simp only [sub_zero, mul_one]
-        abel_nf
-        refine intervalIntegral.integral_congr_uIoo ?_
-        intro τ hτ
-        simp only [mul_assoc]
-        rw [timeOrderedExp_const (A + B) τ t, hhalf τ]
-        simp only [smul_add, Int.reduceNeg, neg_smul, one_smul, sub_eq_add_neg]
+  rw [sub_eq_iff_eq_add']
+  simpa only [hhalf, mul_one, mul_assoc] using exp_duhamel (A + B) hR hU hU0 t
 
 /-! ### Taylor expansion of the second-order kernel -/
 

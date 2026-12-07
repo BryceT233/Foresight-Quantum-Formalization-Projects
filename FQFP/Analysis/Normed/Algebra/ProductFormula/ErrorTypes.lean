@@ -571,24 +571,14 @@ lemma continuous_exponentiatedError (H : Fin Γ → 𝔸) : Continuous (exponent
 theorem errorType_additive (H : Fin Γ → 𝔸) (t : ℝ) :
     P.eval H t = exp (t • (∑ γ, H γ)) + ∫ τ in 0..t,
       exp ((t - τ) • (∑ γ, H γ)) * P.eval H τ * additiveKernel P H τ := by
-  have hH : Continuous (fun _ : ℝ => (∑ γ, H γ)) := continuous_const
   have hR : Continuous (fun τ : ℝ => P.eval H τ * additiveKernel P H τ) :=
     (continuous_eval P H).mul (continuous_additiveKernel P H)
-  have hU : ∀ s : ℝ, HasDerivAt (fun r : ℝ => P.eval H r)
-      ((fun _ : ℝ => (∑ γ, H γ)) s * P.eval H s +
-        (fun τ : ℝ => P.eval H τ * additiveKernel P H τ) s) s := by
+  have hU : ∀ s : ℝ, HasDerivAt (P.eval H)
+      ((∑ γ, H γ) * P.eval H s + P.eval H s * additiveKernel P H s) s := by
     intro s
-    have hderiv := eval_hasDerivAt_additive P H s
-    have hkey : (∑ γ, H γ) * P.eval H s + P.eval H s * additiveKernel P H s =
-        (∑ γ, H γ) * P.eval H s + additiveResidual P H s := by
-      rw [additiveResidual_eq_eval_mul_kernel P H s]
-    simpa using (hkey ▸ hderiv)
-  have hU0 : P.eval H 0 = (1 : 𝔸) := ProductFormulaData.eval_zero P H
-  have hduhamel := timeOrderedExp_duhamel (fun _ : ℝ => (∑ γ, H γ))
-    (fun τ : ℝ => P.eval H τ * additiveKernel P H τ) hH hR (U := fun τ => P.eval H τ) 1 hU hU0 t
-  simp only [hduhamel, timeOrderedExp_const ((∑ γ, H γ)), sub_zero, mul_one]
-  congr 1; refine intervalIntegral.integral_congr ?_
-  intro τ _; simp [mul_assoc]
+    simpa only [additiveResidual_eq_eval_mul_kernel] using eval_hasDerivAt_additive P H s
+  simpa only [mul_one, mul_assoc] using
+    exp_duhamel (∑ γ, H γ) hR hU (ProductFormulaData.eval_zero P H) t
 
 /-- `thm:error_type` (exponentiated): `𝒮(t) = exp_T(∫₀ᵗ (H + ℰ(τ)) dτ)`. -/
 theorem errorType_exponentiated (H : Fin Γ → 𝔸) (t : ℝ) :

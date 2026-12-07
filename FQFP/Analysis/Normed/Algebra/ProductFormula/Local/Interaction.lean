@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Growth
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Local.Overlap
 
 /-!
 # Finite local interaction decompositions
@@ -87,21 +88,8 @@ theorem total_mem (P : Interaction D) {k : ℕ} (hk : ∀ i, (P.support i).card 
 /-- The total norm meeting a given support is bounded by the sum of its site strengths. -/
 theorem overlap_le (P : Interaction D) (s : Finset (Fin N)) {g : ℝ}
     (hg : ∀ a, P.strength a ≤ g) :
-    ∑ i, (if Disjoint s (P.support i) then 0 else ‖P.term i‖) ≤ s.card * g := by
-  classical
-  calc
-    _ ≤ ∑ i, ∑ a ∈ s, if a ∈ P.support i then ‖P.term i‖ else 0 := by
-      apply sum_le_sum
-      intro i _
-      split
-      · exact sum_nonneg fun _ _ ↦ by positivity
-      · rename_i h
-        obtain ⟨a, ha, hi⟩ := Finset.not_disjoint_iff.mp h
-        simpa [hi] using (single_le_sum (f := fun a ↦ if a ∈ P.support i then ‖P.term i‖ else 0)
-          (fun _ _ ↦ by positivity) ha)
-    _ = ∑ a ∈ s, P.strength a := sum_comm
-    _ ≤ ∑ _a ∈ s, g := sum_le_sum fun a _ ↦ hg a
-    _ = _ := by simp
+    ∑ i, (if Disjoint s (P.support i) then 0 else ‖P.term i‖) ≤ s.card * g :=
+  Finset.sum_intersecting_le s P.support (fun i ↦ ‖P.term i‖) (fun _ ↦ norm_nonneg _) hg
 
 /-- Disjoint nonempty supports inject the labels into the sites. -/
 theorem card_le_sites (P : Interaction D) (hne : ∀ i, (P.support i).Nonempty)

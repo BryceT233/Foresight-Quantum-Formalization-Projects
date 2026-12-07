@@ -76,10 +76,9 @@ theorem forList {ι : ℕ → Type*} (l : ∀ n, List (ι n))
     (hlen : ∀ᶠ n : ℕ in atTop, ((l n).length : ℝ≥0) ≤ k.eval n)
     (hbody : ∀ᶠ n : ℕ in atTop, ∀ i ∈ l n, CostBound (model n) (body n i) (m.eval n)) :
     PowerLawCostBound model (fun n => .forList (l n) (body n)) (k.product m) := by
-  refine forList_of_sum_le l body (fun n _ => m.eval n) hbody ?_
-  filter_upwards [hlen] with n hn
-  simpa [List.map_const', nsmul_eq_mul, PowerLawCost.eval_product] using
-    mul_le_mul_left hn (m.eval n)
+  filter_upwards [hlen, hbody] with n hn hc
+  rw [PowerLawCost.eval_product]
+  exact (CostBound.forList_const (l n) hc).mono (mul_le_mul_left hn (m.eval n))
 
 /-- A power law for the body cost and one for the expected entry count multiply. -/
 theorem whileDo {b : ∀ n, Store n → Bool} (hp : PowerLawCostBound model p m)
@@ -98,13 +97,11 @@ theorem whileDo_of_exit_probability {b : ∀ n, Store n → Bool} (hp : PowerLaw
         (Assertion.identity.mandNot (b n)))
     (hinv : ∀ᶠ n : ℕ in atTop, (e n)⁻¹ ≤ k.eval n) :
     PowerLawCostBound model (fun n => .whileDo (b n) (p n)) (m.product k) := by
-  refine hp.whileDo ?_
-  filter_upwards [hexit, hinv] with n he hk
+  filter_upwards [hp, hexit, hinv] with n hc he hk
   obtain ⟨_, hpos, hwp⟩ := he
-  intro s
-  exact (expectedIterations_le_inv_mul_of_exit_probability hpos hwp
-    (whileActiveMass_le_mass (b n) (p n) 0 s)).trans
-    (mul_le_mul_left (ENNReal.coe_le_coe.mpr hk) _)
+  rw [PowerLawCost.eval_product]
+  exact (hc.whileDo_of_exit_probability hpos hwp).mono
+    (by simpa only [div_eq_mul_inv] using mul_le_mul_right hk (m.eval n))
 
 end PowerLawCostBound
 

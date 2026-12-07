@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Polygon.Analytic
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.ComplexCell
+import FQFP.Analysis.Calculus.ListProd
 import Mathlib.Analysis.Calculus.Deriv.Star
 import Mathlib.Analysis.Complex.AbsMax
 
@@ -84,12 +85,8 @@ theorem norm_polygonMap_sq_sub_one_le [NormOneClass A] {F : ℂ → A} (hF : Dif
     split
     · exact fun z ↦ differentiableAt_star_conj_iff.mpr (hd j (conj z))
     · exact hd j
-  have hP : Differentiable ℂ P := by
-    change Differentiable ℂ (fun z ↦ (l.map fun j ↦ a j z).prod - 1)
-    apply Differentiable.sub_const
-    induction l with
-    | nil => exact differentiable_const _
-    | cons j l ih => exact (ha j).mul ih
+  have hP : Differentiable ℂ P :=
+    (TrotterError.List.differentiable_list_prod l a (fun j _ ↦ ha j)).sub_const 1
   have he (t : ℝ) : P t = polygonMap q F ((t : ℂ) ^ 2) - 1 := by
     apply congrArg (· - 1)
     apply congrArg List.prod

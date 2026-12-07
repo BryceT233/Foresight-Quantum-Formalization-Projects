@@ -54,16 +54,9 @@ inductive Instruction (n : ℕ) where
   | cnot (wires : Fin 2 ↪ Fin n)
   | globalPhase (angle : ℝ)
 
-/-- Phase gate at a real angle. Literal quarter turns retain their exact syntax.
-The optional certificate also permits a caller to supply a proved angle identity. -/
-@[macro_inline] def Instruction.phase (a : ℝ) (r : Fin 1 ↪ Fin n)
-    (angle : { p : PhaseAngle // p.value = a } := by
-      first
-      | exact ⟨.halfPi, by change Real.pi / 2 = _; with_reducible rfl⟩
-      | exact ⟨.negHalfPi, by change -Real.pi / 2 = _; with_reducible rfl⟩
-      | exact ⟨.negHalfPi, by change -Real.pi / 2 = _; with_reducible exact neg_div ..⟩
-      | exact ⟨.radians _, rfl⟩) :
-    Instruction n := .phaseGate angle.val r
+/-- Phase gate with a real-valued angle. Use `.phaseGate .halfPi` or `.phaseGate .negHalfPi`
+to record an exact quarter turn for the circuit optimizer. -/
+def Instruction.phase (a : ℝ) (r : Fin 1 ↪ Fin n) : Instruction n := .phaseGate (.radians a) r
 
 /-- Ordered register selected by an instruction. -/
 def Instruction.operands : Instruction n → (k : ℕ) × (Fin k ↪ Fin n)

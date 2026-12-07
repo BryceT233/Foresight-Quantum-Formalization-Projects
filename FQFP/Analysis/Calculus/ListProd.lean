@@ -18,6 +18,7 @@ ordered product rule and preserves differentiability classes.
 ## Main results
 
 * `TrotterError.List.hasDerivAt_list_prod_at` gives the ordered product rule at a point.
+* `TrotterError.List.differentiable_list_prod` preserves differentiability over a normed field.
 * `TrotterError.List.contDiff_list_prod` shows that finite ordered products preserve smoothness.
 -/
 
@@ -39,6 +40,13 @@ lemma contDiffAt_list_prod {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
       exact ContDiffAt.mul (hf a (by simp)) (ih (fun i hi => hf i (by simp [hi])))
 
 namespace List
+
+/-- An ordered list product is differentiable if every factor in the list is differentiable. -/
+lemma differentiable_list_prod {𝕜 E A ι : Type*} [NontriviallyNormedField 𝕜]
+    [NormedAddCommGroup E] [NormedSpace 𝕜 E] [NormedRing A] [NormedAlgebra 𝕜 A]
+    (l : List ι) (f : ι → E → A) (hf : ∀ i ∈ l, Differentiable 𝕜 (f i)) :
+    Differentiable 𝕜 (fun x ↦ (l.map (f · x)).prod) :=
+  fun x ↦ (HasFDerivAt.list_prod' fun i hi ↦ (hf i hi x).hasFDerivAt).differentiableAt
 
 /-- The ordered product rule, assuming derivatives only at the evaluation point. -/
 lemma hasDerivAt_list_prod_at {ι 𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]

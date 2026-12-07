@@ -54,20 +54,8 @@ theorem registerBasis_apply {n : ℕ} (x : Fin n → ι) :
 theorem inner_registerBasis_productState {n : ℕ} (x : Fin n → ι) (v : Fin n → UnitState H) :
     inner ℂ (registerBasis b n x) (registerProductState (fun _ => H) v).val =
       ∏ i, inner ℂ (b (x i)) (v i).val := by
-  induction n with
-  | zero =>
-    change inner ℂ (((OrthonormalBasis.singleton Unit ℂ).reindex
-      (Equiv.ofUnique Unit (Fin 0 → ι))) x) (1 : ℂ) = _
-    rw [OrthonormalBasis.reindex_apply, OrthonormalBasis.singleton_apply]
-    simp
-  | succ n ih =>
-    rw [Fin.prod_univ_succ]
-    change inner ℂ (((b.tensorProduct (registerBasis b n)).reindex
-      (Fin.consEquiv (fun _ : Fin (n + 1) => ι))) x)
-      ((v 0).val ⊗ₜ[ℂ] (registerProductState (fun _ => H) (Fin.tail v)).val) = _
-    rw [OrthonormalBasis.reindex_apply, OrthonormalBasis.tensorProduct_apply,
-      TensorProduct.inner_tmul]
-    exact congrArg (_ * ·) (ih (Fin.tail x) (Fin.tail v))
+  rw [registerBasis_apply]
+  exact inner_registerVector (fun _ => H) (fun i => b (x i)) (fun i => (v i).val)
 
 /-- Move each tensor factor to its image under a permutation of the sites. -/
 def UnitaryProgram.permuteSites (b : OrthonormalBasis ι ℂ H.state) {n : ℕ}

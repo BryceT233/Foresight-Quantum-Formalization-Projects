@@ -309,6 +309,14 @@ section
 private abbrev edge : Fin 2 ↪ Fin 3 := Fin.castSuccEmb
 private abbrev spare : Fin 1 ↪ Fin 3 := ⟨fun _ => 2, Function.injective_of_subsingleton _⟩
 
+-- Real angles retain the same representation through a parameterized circuit builder.
+private def realPhase (a : ℝ) : Instruction 3 := .phase a spare
+
+example : optimize [.phase (Real.pi / 2) spare, .phase (-Real.pi / 2) spare] =
+    optimize [realPhase (Real.pi / 2), realPhase (-Real.pi / 2)] := rfl
+
+example : (optimize [realPhase (Real.pi / 2), realPhase (-Real.pi / 2)]).length = 1 := rfl
+
 -- Both signed orders cancel even with a commuting CNOT between them.
 example :
     let p := Instruction.phaseGate .halfPi (controlWire edge)
@@ -363,8 +371,8 @@ example (a b : ℝ) : optimize [Instruction.globalPhase (n := 0) a, .globalPhase
 -- The CZ circuit shrinks from five gates to three and saves exactly one CNOT.
 example :
     let xs : List (Instruction 3) :=
-      [.phase (Real.pi / 2) (controlWire edge), .phase (Real.pi / 2) (targetWire edge),
-        .cnot edge, .phase (-Real.pi / 2) (targetWire edge), .cnot edge]
+      [.phaseGate .halfPi (controlWire edge), .phaseGate .halfPi (targetWire edge),
+        .cnot edge, .phaseGate .negHalfPi (targetWire edge), .cnot edge]
     optimize xs = [.h (targetWire edge), .cnot edge, .h (targetWire edge)] ∧
       (xs.length, cnotCount xs) = (5, 2) ∧
       ((optimize xs).length, cnotCount (optimize xs)) = (3, 1) :=
@@ -372,8 +380,8 @@ example :
 
 -- An arbitrary middle angle does not qualify as a negative quarter turn.
 example (a : ℝ) :
-    let xs := [Instruction.phase (Real.pi / 2) (controlWire edge),
-      .phase (Real.pi / 2) (targetWire edge), .cnot edge, .phase a (targetWire edge), .cnot edge]
+    let xs := [Instruction.phaseGate .halfPi (controlWire edge),
+      .phaseGate .halfPi (targetWire edge), .cnot edge, .phase a (targetWire edge), .cnot edge]
     optimize xs = xs := rfl
 
 -- All three pair rules fire across a spectator wire. The two CNOTs keep their operand order.

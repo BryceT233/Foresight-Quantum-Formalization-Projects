@@ -23,31 +23,36 @@ namespace TrotterError
 open Filter MeasureTheory Set Finset
 open scoped Topology
 
+/-- The first grid sample plus the rescaled integral bounds the clock envelope sum
+on any positive mesh. -/
+theorem sum_sweepWeight_grid_le_add_integral_div {δ : ℝ} (hδ : 0 < δ) (r : ℕ) :
+    (∑ i ∈ range r, sweepWeight (i * δ)) ≤
+      sweepWeight 0 + (∫ s in Ioi (0 : ℝ), sweepWeight s) / δ := by
+  cases r with
+  | zero =>
+    have hI : 0 ≤ ∫ s in Ioi (0 : ℝ), sweepWeight s := integral_nonneg sweepWeight_nonneg
+    simpa using add_nonneg (sweepWeight_nonneg 0) (div_nonneg hI hδ.le)
+  | succ r =>
+    have ha := antitone_sweepWeight.comp_monotone (monotone_mul_right_of_nonneg hδ.le)
+    have hs := (ha.antitoneOn (s := Icc 0 (0 + (r : ℝ)))).sum_le_integral
+      (x₀ := 0) (a := r)
+    simp only [Function.comp_apply, zero_add, intervalIntegral.integral_comp_mul_right _ hδ.ne',
+      zero_mul, smul_eq_mul] at hs
+    have hR : 0 ≤ (r : ℝ) * δ := by positivity
+    rw [intervalIntegral.integral_of_le hR] at hs
+    have hb := setIntegral_mono_set integrableOn_sweepWeight (ae_of_all _ sweepWeight_nonneg)
+      (show Ioc (0 : ℝ) ((r : ℝ) * δ) ⊆ Ioi 0 from Ioc_subset_Ioi_self).eventuallySubset
+    rw [sum_range_succ', Nat.cast_zero, zero_mul, add_comm (sweepWeight 0), div_eq_inv_mul]
+    exact add_le_add (hs.trans (mul_le_mul_of_nonneg_left hb (inv_nonneg.mpr hδ.le))) le_rfl
+
 /-- Uniform left Riemann sum bound for the clock envelope on meshes of width at most one. -/
 theorem sum_sweepWeight_grid_le {δ : ℝ} (hδ : 0 < δ) (hδ₁ : δ ≤ 1) (r : ℕ) :
     (∑ i ∈ range r, sweepWeight (i * δ)) ≤
       (sweepWeight 0 + ∫ s in Ioi (0 : ℝ), sweepWeight s) / δ := by
-  have hμ : ∀ s, 0 ≤ sweepWeight s := fun s ↦ (Real.exp_pos _).le
-  have hI : 0 ≤ ∫ s in Ioi (0 : ℝ), sweepWeight s := integral_nonneg hμ
-  cases r with
-  | zero => simpa using div_nonneg (add_nonneg (hμ 0) hI) hδ.le
-  | succ r =>
-    have ha : Antitone (fun t : ℝ ↦ sweepWeight (t * δ)) := by
-      intro x y hxy
-      apply Real.exp_le_exp.mpr
-      gcongr
-    have hs := (ha.antitoneOn (s := Icc 0 (0 + (r : ℝ)))).sum_le_integral
-      (x₀ := 0) (a := r)
-    simp only [zero_add, intervalIntegral.integral_comp_mul_right _ hδ.ne', zero_mul,
-      smul_eq_mul] at hs
-    have hR : 0 ≤ (r : ℝ) * δ := by positivity
-    rw [intervalIntegral.integral_of_le hR] at hs
-    have hb := setIntegral_mono_set integrableOn_sweepWeight (ae_of_all _ hμ)
-      (show Ioc (0 : ℝ) ((r : ℝ) * δ) ⊆ Ioi 0 from Ioc_subset_Ioi_self).eventuallySubset
-    rw [sum_range_succ', Nat.cast_zero, zero_mul, le_div_iff₀ hδ, add_mul]
-    have hm := mul_le_mul_of_nonneg_right hs hδ.le
-    rw [mul_right_comm _ _ δ, inv_mul_cancel₀ hδ.ne', one_mul] at hm
-    linarith [mul_le_mul_of_nonneg_left hδ₁ (hμ 0)]
+  refine (sum_sweepWeight_grid_le_add_integral_div hδ r).trans ?_
+  rw [add_div]
+  exact add_le_add ((le_div_iff₀ hδ).mpr
+    (mul_le_of_le_one_right (sweepWeight_nonneg 0) hδ₁)) le_rfl
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
 attribute [local instance] sweepCellRealAlgebra

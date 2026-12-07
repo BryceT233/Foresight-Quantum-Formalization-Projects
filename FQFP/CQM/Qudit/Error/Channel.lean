@@ -38,11 +38,11 @@ noncomputable section
 /-- The diamond norm controls the unamplified output trace norm on density operators. -/
 lemma Superoperator.traceNorm_apply_density_le_diamondNorm {H J : Qudit}
     (Φ : Superoperator H J) (ρ : Density H) : LinearMap.traceNorm (Φ ρ.op) ≤ Φ.diamondNorm := by
-  have hb : LinearMap.traceNorm (Operator.tensor ρ.op ρ.op) ≤ 1 := by
-    simp [Operator.traceNorm_tensor, ρ.traceNorm_op]
+  have hb : LinearMap.traceNorm (Operator.tensor ρ.op ρ.op) = 1 := by
+    rw [Operator.traceNorm_tensor, ρ.traceNorm_op, mul_one]
   simpa only [Superoperator.amplify, Superoperator.tensor_apply, LinearMap.id_apply,
     Operator.traceNorm_tensor, ρ.traceNorm_op, mul_one] using
-    Φ.traceNorm_amplify_le_diamondNorm _ hb
+    Φ.traceNorm_amplify_le_diamondNorm _ hb.le
 
 namespace QuantumChannel
 
@@ -123,6 +123,12 @@ theorem traceDistance_partialTraceLeft_le (ρ σ : Density (H ⊗ K)) :
 end Density
 
 namespace POVM
+
+/-- An event's probability is at most its probability on another state plus their trace distance. -/
+theorem sum_probability_le_add_traceDistance {H : Qudit} {ι : Type*} [Fintype ι]
+    (M : POVM H ι) (ρ σ : Density H) (s : Finset ι) :
+    (∑ i ∈ s, M.probability ρ i) ≤ (∑ i ∈ s, M.probability σ i) + ρ.traceDistance σ :=
+  sub_le_iff_le_add'.mp ((le_abs_self _).trans (M.abs_sum_probability_sub_le_traceDistance ρ σ s))
 
 /-- Any common channel before measurement preserves a trace-distance error bound. -/
 theorem abs_probability_channel_sub_le_traceDistance {H K : Qudit}

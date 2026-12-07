@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.LocalError
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.HalfDefectConjugation
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Quadratic
+import FQFP.Analysis.SpecialFunctions.Integrals.Monomial
 
 /-!
 # Centered local errors of symmetric exponential products
@@ -358,18 +359,11 @@ theorem norm_centered_symmetricExpProduct_sub_quintic_le (l : List A) (G L : A) 
       dsimp [P, alpha]
       ring
     _ = _ := by
-      dsimp [P]
-      rw [intervalIntegral.integral_add
-        ((by fun_prop : Continuous (fun x : ℝ ↦ (7 * C + 5 / 2 * alpha) * x ^ 6 +
-          5 * ‖L‖ ^ 2 * x ^ 9)).intervalIntegrable 0 h)
-        ((by fun_prop : Continuous (fun x : ℝ ↦ 5 * ‖L‖ * C * x ^ 11)).intervalIntegrable 0 h),
-        intervalIntegral.integral_add
-          ((by fun_prop : Continuous
-            (fun x : ℝ ↦ (7 * C + 5 / 2 * alpha) * x ^ 6)).intervalIntegrable 0 h)
-          ((by fun_prop : Continuous (fun x : ℝ ↦ 5 * ‖L‖ ^ 2 * x ^ 9)).intervalIntegrable 0 h)]
-      simp only [intervalIntegral.integral_const_mul, integral_pow]
-      norm_num
-      dsimp [alpha]
-      ring
+      have hmonomials := integral_sum_mul_pow univ ![6, 9, 11]
+        ![7 * C + 5 / 2 * alpha, 5 * ‖L‖ ^ 2, 5 * ‖L‖ * C] h
+      norm_num [Fin.sum_univ_three] at hmonomials
+      simpa only [P, add_assoc] using hmonomials.trans (by
+        dsimp [alpha]
+        ring)
 
 end FQFP

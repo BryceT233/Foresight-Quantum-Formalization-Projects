@@ -46,6 +46,23 @@ theorem complexSweepTime_real (s : ℝ) : complexSweepTime s = (sweepTime s : �
 def sweepComplexCell (H : List A) (q : ℕ) (s z : ℂ) : A :=
   timeOrderedExp (segmentGenerator (fun h u ↦ sweepComparisonGenerator H q u h) s z) 0 1
 
+private theorem continuous_sweepComparisonGenerator_segment (H : List A) (q : ℕ) (s z : ℂ) :
+    Continuous (segmentGenerator (fun h u ↦ sweepComparisonGenerator H q u h) s z) :=
+  continuous_segmentGenerator (differentiable_sweepComparisonGenerator H q z).continuous s
+
+/-- The complex comparison cell is invertible at every complex displacement. -/
+theorem isUnit_sweepComplexCell (H : List A) (q : ℕ) (s z : ℂ) :
+    IsUnit (sweepComplexCell H q s z) := by
+  have h := isUnit_timeOrderedExp _ (continuous_sweepComparisonGenerator_segment H q s z) 0 1
+  rwa [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at h
+
+/-- The inverse comparison cell propagates backward along the same segment. -/
+theorem inverse_sweepComplexCell (H : List A) (q : ℕ) (s z : ℂ) :
+    Ring.inverse (sweepComplexCell H q s z) =
+      timeOrderedExp (segmentGenerator (fun h u ↦ sweepComparisonGenerator H q u h) s z) 1 0 := by
+  have h := inverse_timeOrderedExp _ (continuous_sweepComparisonGenerator_segment H q s z) 0 1
+  rwa [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at h
+
 /-- The comparison cell is entire in the displacement even though its endpoint moves. -/
 theorem differentiable_sweepComplexCell (H : List A) (q : ℕ) (s : ℂ) :
     Differentiable ℂ (sweepComplexCell H q s) := by
@@ -88,8 +105,7 @@ theorem sweepComplexCell_real (H : List A) (q : ℕ) (s h : ℝ) :
   rw [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at hd'
   have hu := ode_solution_unique G hg hd' hd 0 (by simp [timeOrderedExp_initial])
   unfold sweepComplexCell sweepComparisonCell
-  rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra]
-  rw [funext he]
+  rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra, funext he]
   simpa only [one_mul] using congrFun hu 1
 
 /-- A real-axis order estimate detects a zero of an entire Banach-valued function.

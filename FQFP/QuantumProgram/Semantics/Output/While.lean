@@ -94,17 +94,14 @@ theorem ofReal_trace_whileOpApprox (n : ℕ) (s : CQState Store H) (τ : Store) 
       have hf (σ) := whileOpApprox_mem_Icc b p n (c.terminalState σ) τ
       have hs : Summable f := summable_of_mem_Icc
         (c.hasSum_terminalOp_seqWith (.whileDo b p) τ).summable hf
-      have ht : HasSum (fun σ => (f σ).trace.re) (∑' σ, f σ).trace.re :=
-        Complex.reCLM.hasSum ((LinearMap.toContinuousLinearMap (LinearMap.trace ℂ H.state)).hasSum
-          hs.hasSum)
+      have hn (σ : Store) : 0 ≤ (f σ).trace.re :=
+        (Complex.nonneg_iff.mp (LinearMap.nonneg_iff_isPositive.mp (hf σ).1).trace_nonneg).1
       simp only [whileOpApprox, whileWpApprox, whileWpStep, OrderHom.coe_mk, hb, ite_true]
       change ENNReal.ofReal (∑' σ, f σ).trace.re = ENNReal.ofReal
         (s.expectation (wp p (whileWpApprox b p B n) s.store))
-      rw [← ht.tsum_eq, ENNReal.ofReal_tsum_of_nonneg _ ht.summable, expectation_wp,
+      rw [Operator.ofReal_trace_eq_tsum hs.hasSum hn, expectation_wp,
         c.PostH_eq_tsum_trace_mul_terminalOp (whileWpApprox b p B n).isPositive]
-      · exact tsum_congr fun σ => ih (c.terminalState σ)
-      · exact fun σ => (Complex.nonneg_iff.mp
-          (LinearMap.nonneg_iff_isPositive.mp (hf σ).1).trace_nonneg).1
+      exact tsum_congr fun σ => ih (c.terminalState σ)
 
 /-- At a fixed final store the uncollected trace bounds the error in operator norm. -/
 theorem norm_whileOpApprox_sub_terminalOp_le (n : ℕ) (s : CQState Store H) (τ : Store) :

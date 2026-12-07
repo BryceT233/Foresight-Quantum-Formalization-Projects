@@ -139,7 +139,7 @@ theorem sum_sweepWordCoefficient_mul_le {q n : ℕ} (h₃ : 3 ≤ n) (hn : n ≤
     exact_mod_cast (show T.card ≤ 2 ^ n by
       rw [Nat.card_Icc]
       exact (by have := Nat.lt_two_pow_self (n := n); lia))
-  have hμ : 0 ≤ sweepWeight s := (Real.exp_pos _).le
+  have hμ := sweepWeight_nonneg s
   calc
     _ ≤ 2 ^ n * (sweepCoefficientBase m ^ n * D ^ (n - 3) * a * sweepWeight s) :=
       mul_le_mul_of_nonneg_right hcard (by positivity)
@@ -184,7 +184,7 @@ theorem norm_sweepComparisonGenerator_sub_le (H : Fin m → A) (q : ℕ)
   have ha : 0 ≤ a := by
     dsimp [a]
     positivity [pairCommutatorNormSum_nonneg H, commutatorGrowth_nonneg H]
-  have hμ : 0 ≤ sweepWeight s := (Real.exp_pos _).le
+  have hμ := sweepWeight_nonneg s
   have hb : 0 ≤ b := by dsimp [b]; positivity
   simp only [sweepComparisonGenerator, add_sub_cancel_left]
   apply (norm_sum_le _ _).trans
@@ -204,7 +204,8 @@ theorem norm_sweepComparisonGenerator_sub_le (H : Fin m → A) (q : ℕ)
           gcongr
           apply (pow_le_pow_left₀ (by positivity : 0 ≤ C * (4 * q) * r) hrq _).trans
           exact pow_le_pow_of_le_one (by norm_num) (by norm_num) (by lia)
-    _ ≤ b * 2 := by rw [← mul_sum]; exact mul_le_mul_of_nonneg_left (sum_geometric_two_le _) hb
+    _ ≤ b * 2 := by
+      simpa only [mul_sum] using mul_le_mul_of_nonneg_left (sum_geometric_two_le (q - 1)) hb
     _ = _ := by dsimp [b, C, a]; ring
 
 end TrotterError

@@ -28,6 +28,12 @@ def unitaryPath (U : ι → unitary (Operator H)) {n : ℕ} (ω : Fin n → ι) 
     unitary (Operator H) :=
   (List.ofFn fun k => U (ω k)).reverse.prod
 
+/-- The operator of a path is the product of its operators in reverse execution order. -/
+lemma coe_unitaryPath (U : ι → unitary (Operator H)) {n : ℕ} (ω : Fin n → ι) :
+    (unitaryPath U ω).val = (List.ofFn fun k => (U (ω k)).val).reverse.prod := by
+  simp only [unitaryPath, SubmonoidClass.coe_list_prod, List.map_reverse, List.map_ofFn,
+    Function.comp_def]
+
 /-- Appending a label multiplies its unitary on the left. -/
 lemma unitaryPath_snoc (U : ι → unitary (Operator H)) {n : ℕ} (ω : Fin n → ι) (i : ι) :
     unitaryPath U (Fin.snoc ω i) = U i * unitaryPath U ω := by

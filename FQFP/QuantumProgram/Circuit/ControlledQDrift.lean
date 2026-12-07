@@ -32,8 +32,8 @@ theorem qDriftPathUnitary_controlled (t : ℝ) {n : ℕ} (ω : Fin n → ι) :
     (qDriftPathUnitary (controlledHamiltonian H ∘ K) h t ω).val =
       controlledOp (qDriftPathUnitary K h t ω).val := by
   rw [← controlledOpHom_apply]
-  simp only [qDriftPathUnitary, unitaryPath, SubmonoidClass.coe_list_prod, map_list_prod,
-    List.map_reverse, List.map_ofFn, Function.comp_def, controlledOpHom_apply,
+  simp only [qDriftPathUnitary, coe_unitaryPath, map_list_prod, List.map_reverse, List.map_ofFn,
+    Function.comp_def, controlledOpHom_apply,
     hamiltonianRotation_controlledHamiltonian]
 
 /-- At the original step count, native controlled paths have the original precision and length. -/

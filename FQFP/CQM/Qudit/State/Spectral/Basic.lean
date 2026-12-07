@@ -41,7 +41,7 @@ singular states and zero eigenvalues. This is the coordinate-free counterpart of
 
 @[expose] public section
 
-open scoped BigOperators
+open scoped BigOperators TensorProduct
 open CategoryTheory MonoidalCategory
 
 namespace Qudit.Density
@@ -71,6 +71,13 @@ lemma expectation_eq_sum_eigenvalue_mul_re_inner (ρ : Density H) (A : Operator 
   simp only [mul_apply_eq_comp, apply_eigenbasis, map_smul, inner_smul_right, Complex.re_sum,
     Complex.re_ofReal_mul]
 
+/-- Tensoring eigenvectors with real eigenvalues multiplies the eigenvalues. -/
+lemma _root_.Qudit.Operator.tensor_apply_of_eigenvectors {K : Qudit}
+    {A : Operator H} {B : Operator K} {x : H.state} {y : K.state} {a b : ℝ}
+    (hx : A x = (a : ℂ) • x) (hy : B y = (b : ℂ) • y) :
+    Operator.tensor A B (x ⊗ₜ[ℂ] y) = (↑(a * b) : ℂ) • (x ⊗ₜ[ℂ] y) := by
+  rw [Operator.tensor_apply, hx, hy, TensorProduct.smul_tmul_smul, Complex.ofReal_mul]
+
 /-- Product eigenbases diagonalize tensor products of density operators. -/
 lemma tensor_apply_eigenbasis {K : Qudit} (ρ : Density H) (σ : Density K)
     (i : Fin (Module.finrank ℂ H.state) × Fin (Module.finrank ℂ K.state)) :
@@ -78,9 +85,8 @@ lemma tensor_apply_eigenbasis {K : Qudit} (ρ : Density H) (σ : Density K)
       (↑(ρ.eigenvalue i.1 * σ.eigenvalue i.2) : ℂ) •
         (ρ.eigenbasis.tensorProduct σ.eigenbasis) i := by
   rcases i with ⟨i, j⟩
-  rw [OrthonormalBasis.tensorProduct_apply ρ.eigenbasis σ.eigenbasis i j]
-  simp only [op_tensor, Operator.tensor_apply, apply_eigenbasis,
-    ← TensorProduct.smul_tmul', TensorProduct.tmul_smul, smul_smul, Complex.ofReal_mul, mul_comm]
+  rw [op_tensor, OrthonormalBasis.tensorProduct_apply]
+  exact Operator.tensor_apply_of_eigenvectors (ρ.apply_eigenbasis i) (σ.apply_eigenbasis j)
 
 /-- All eigenvalues of a density operator are nonnegative. -/
 lemma eigenvalue_nonneg (ρ : Density H) (i : Fin (Module.finrank ℂ H.state)) :
@@ -167,18 +173,25 @@ lemma sum_eigenvalue_eq_sum_nonzeroEigenvalues (ρ : Density H) (f : ℝ → ℝ
 abbrev PositiveEigenIndex (ρ : Density H) :=
   {i : Fin (Module.finrank ℂ H.state) // 0 < ρ.eigenvalue i}
 
-/-- Positive eigenbasis labels count the nonzero eigenvalues with multiplicity. -/
-lemma card_positiveEigenIndex_eq_card_nonzeroEigenvalues (ρ : Density H) :
-    Fintype.card ρ.PositiveEigenIndex = ρ.nonzeroEigenvalues.card := by
+/-- Enumerating the positive eigenbasis labels gives the nonzero spectrum with multiplicities. -/
+lemma map_positiveEigenIndex_eigenvalue (ρ : Density H) :
+    Finset.univ.val.map (fun i : ρ.PositiveEigenIndex => ρ.eigenvalue i.val) =
+      ρ.nonzeroEigenvalues := by
   classical
-  simp only [PositiveEigenIndex, Fintype.card_subtype, nonzeroEigenvalues,
-    Multiset.filter_map, Multiset.card_map]
-  change (Finset.univ.filter (fun i => 0 < ρ.eigenvalue i)).card =
-    (Finset.univ.filter (fun i => ρ.eigenvalue i ≠ 0)).card
+  change Finset.univ.val.map (Subtype.restrict _ ρ.eigenvalue) = _
+  rw [Finset.univ_val_map_subtype_restrict, nonzeroEigenvalues, Multiset.filter_map]
+  congr 1
+  change (Finset.univ.filter _).val = (Finset.univ.filter _).val
   congr 1
   apply Finset.filter_congr
   intro i _
-  exact (lt_iff_le_and_ne).trans (by simp [ρ.eigenvalue_nonneg i, ne_comm])
+  exact (ρ.eigenvalue_nonneg i).lt_iff_ne.trans ne_comm
+
+/-- Positive eigenbasis labels count the nonzero eigenvalues with multiplicity. -/
+lemma card_positiveEigenIndex_eq_card_nonzeroEigenvalues (ρ : Density H) :
+    Fintype.card ρ.PositiveEigenIndex = ρ.nonzeroEigenvalues.card := by
+  rw [← ρ.map_positiveEigenIndex_eigenvalue, Multiset.card_map]
+  rfl
 
 /-- The number of nonzero eigenvalues, with multiplicity, is the operator's rank. -/
 lemma card_nonzeroEigenvalues (ρ : Density H) :
@@ -226,6 +239,13 @@ lemma roots_charpoly_filter_ne_zero (ρ : Density H) :
   change (Finset.univ.val.map (Complex.ofReal ∘ ρ.eigenvalue)).filter (· ≠ 0) = _
   rw [← Multiset.map_map]
   simp only [Multiset.filter_map, nonzeroEigenvalues, Function.comp_def, Complex.ofReal_ne_zero]
+
+/-- The nonzero characteristic roots of any orthonormal coordinate matrix give the spectrum. -/
+lemma roots_charpoly_toMatrix_filter_ne_zero {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (ρ : Density H) (b : OrthonormalBasis ι ℂ H.state) :
+    (ρ.toMatrix b).charpoly.roots.filter (· ≠ 0) = ρ.nonzeroEigenvalues.map Complex.ofReal := by
+  change (LinearMap.toMatrix b.toBasis b.toBasis ρ.op).charpoly.roots.filter (· ≠ 0) = _
+  rw [LinearMap.charpoly_toMatrix, ρ.roots_charpoly_filter_ne_zero]
 
 /-- The spectral probability distribution; zero eigenvalues are retained. -/
 def spectrum (ρ : Density H) : Convexity.StdSimplex ℝ (Fin (Module.finrank ℂ H.state)) :=

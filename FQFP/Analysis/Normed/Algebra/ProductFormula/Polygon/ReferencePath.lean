@@ -205,9 +205,7 @@ theorem timeOrderedExp_generator [NormOneClass A] (H : List A) (q : ℕ) {T : �
   obtain ⟨hz, ho, _, _⟩ := compactSweepClock_endpoints T
   by_cases hj : (j + 1) % 2 = 0
   · simp only [clock, hj, ite_true, sub_zero, sub_self, hz, ho]
-    let u : Aˣ := ⟨timeOrderedExp G 0 T, timeOrderedExp G T 0, timeOrderedExp_mul_inv_self G hG 0 T,
-      timeOrderedExp_inv_mul_self G hG 0 T⟩
-    exact (Ring.inverse_unit u).symm
+    exact (inverse_timeOrderedExp G hG 0 T).symm
   · simp [clock, hj, hz, ho, dressedSweepEvolution, G, y]
 
 end TrotterError.PolygonPath

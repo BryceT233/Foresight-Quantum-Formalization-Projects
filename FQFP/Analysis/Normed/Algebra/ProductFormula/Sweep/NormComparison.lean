@@ -33,6 +33,17 @@ theorem sweepComparisonRadius_pos (m : ℕ) : 0 < sweepComparisonRadius m := by
   unfold sweepComparisonRadius
   positivity [sweepCoefficientBase_pos m]
 
+private theorem sweepComparisonRadius_le_one_div_32 (m : ℕ) :
+    sweepComparisonRadius m ≤ 1 / 32 := by
+  unfold sweepComparisonRadius
+  apply one_div_le_one_div_of_le (by norm_num)
+  linarith only [sweepCoefficientBase_pos m]
+
+private theorem sweepComparisonRadius_div_le_one_div_32 (m : ℕ) {q : ℕ} (hq : 1 ≤ q) :
+    sweepComparisonRadius m / q ≤ 1 / 32 :=
+  (div_le_self (sweepComparisonRadius_pos m).le (by exact_mod_cast hq)).trans
+    (sweepComparisonRadius_le_one_div_32 m)
+
 /-- Cubic disk prefactor obtained from the two individual cell estimates. -/
 def sweepCellNormConstant (m : ℕ) : ℝ :=
   let G := 4 * Real.exp (1 / 4)
@@ -48,9 +59,8 @@ def sweepNormComparisonConstant (m : ℕ) : ℝ :=
   (sweepWeight 0 + ∫ s in Ioi (0 : ℝ), sweepWeight s) * (32 * sweepCellNormConstant m)
 
 /-- Positivity of the arity-dependent error prefactor. -/
-theorem sweepNormComparisonConstant_pos (m : ℕ) : 0 < sweepNormComparisonConstant m := by
-  exact mul_pos (add_pos_of_pos_of_nonneg (Real.exp_pos _)
-    (integral_nonneg (fun _ ↦ (Real.exp_pos _).le)))
+theorem sweepNormComparisonConstant_pos (m : ℕ) : 0 < sweepNormComparisonConstant m :=
+  mul_pos (add_pos_of_pos_of_nonneg (sweepWeight_pos 0) (integral_nonneg sweepWeight_nonneg))
     (mul_pos (by norm_num) (sweepCellNormConstant_pos _))
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
@@ -69,15 +79,10 @@ private theorem norm_cell_le [NormOneClass A] (X : Fin m → A) {q : ℕ} (hq : 
   let a := 4 * pairCommutatorNormSum X * commutatorGrowth X
   have hq₀ : (0 : ℝ) < q := by exact_mod_cast (by lia : 0 < q)
   have hρ : 0 < ρ := div_pos (sweepComparisonRadius_pos _) hq₀
-  have hrad : sweepComparisonRadius m ≤ 1 / 32 := by
-    unfold sweepComparisonRadius
-    gcongr
-    linarith [sweepCoefficientBase_pos m]
+  have hrad := sweepComparisonRadius_le_one_div_32 m
   have hρq : ρ * q = sweepComparisonRadius m := div_mul_cancel₀ _ hq₀.ne'
-  have hr : 2 * ρ ≤ 1 / 8 := by
-    have hh : ρ ≤ sweepComparisonRadius m := div_le_self (sweepComparisonRadius_pos _).le
-      (by exact_mod_cast (by lia : 1 ≤ q))
-    linarith
+  have hρ' : ρ ≤ 1 / 32 := sweepComparisonRadius_div_le_one_div_32 m (by lia)
+  have hr : 2 * ρ ≤ 1 / 8 := by linarith only [hρ']
   have hqr : (2 * sweepCoefficientBase m) * (4 * q) * (2 * ρ) ≤ 1 / 2 := by
     calc
       _ = 16 * sweepCoefficientBase m * sweepComparisonRadius m := by rw [← hρq]; ring
@@ -90,19 +95,13 @@ private theorem norm_cell_le [NormOneClass A] (X : Fin m → A) {q : ℕ} (hq : 
   have hs : 2 * ρ * generatorNormSum X ≤ 1 := by
     calc
       _ ≤ 2 * (ρ * q) := by rw [← mul_assoc]; gcongr
-      _ ≤ 1 := by rw [hρq]; linarith
-  let f (z : ℂ) := complexStrang X (complexSweepTime (s + z) - complexSweepTime s) -
-    sweepComplexCell (List.ofFn X) q s z
-  have hf : Differentiable ℂ f := by
-    have ht : Differentiable ℂ complexSweepTime :=
-      fun z ↦ (hasDerivAt_complexSweepTime z).differentiableAt
-    exact ((differentiable_complexStrang X).comp
-      ((ht.comp (differentiable_const _ |>.add differentiable_id)).sub_const _)).sub
-        (differentiable_sweepComplexCell (List.ofFn X) q s)
+      _ ≤ 1 := by rw [hρq]; linarith only [hrad]
+  let f (z : ℂ) := sweepComplexStrang X s z - sweepComplexCell (List.ofFn X) q s z
+  have hf : Differentiable ℂ f :=
+    (differentiable_sweepComplexStrang X s).sub (differentiable_sweepComplexCell (List.ofFn X) q s)
   have he (t : ℝ) : f t = @suzuki2 A _ clockRealAlgebra m X (sweepTime (s + t) - sweepTime s) -
       sweepComparisonCell (List.ofFn X) q s t := by
-    simp only [f, ← Complex.ofReal_add, complexSweepTime_real, ← Complex.ofReal_sub,
-      complexStrang_real, sweepComplexCell_real]
+    simp only [f, sweepComplexStrang_real, sweepComplexCell_real]
   obtain ⟨g, hg, hfg⟩ := exists_differentiable_factor_of_isBigO_real hf k (by
     simp_rw [he]
     exact suzuki2_sub_sweepComparisonCell_isBigO X q s)
@@ -123,7 +122,7 @@ private theorem norm_cell_le [NormOneClass A] (X : Fin m → A) {q : ℕ} (hq : 
   have ha : 0 ≤ a := by
     dsimp [a]
     positivity [pairCommutatorNormSum_nonneg X, commutatorGrowth_nonneg X]
-  have hμ : 0 ≤ sweepWeight s := (Real.exp_pos _).le
+  have hμ := sweepWeight_nonneg s
   rw [← he, hfg, norm_smul, norm_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hδ]
   apply (mul_le_mul_of_nonneg_left hgδ (pow_nonneg hδ.le _)).trans
   let b := 8 * sweepCellNormConstant m * a * ρ ^ 3 * (δ / ρ) ^ k * sweepWeight s
@@ -147,12 +146,8 @@ theorem norm_infiniteSweep_sub_sweepFullEvolution_le_of_norm [StarRing A] [CStar
       sweepNormComparisonConstant m * pairCommutatorNormSum X * commutatorGrowth X *
         ρ ^ 2 / (2 * q + 1) * (δ / ρ) ^ (2 * q) := by
   have hq₀ : (0 : ℝ) < q := by exact_mod_cast (by lia : 0 < q)
-  have hρ₁ : sweepComparisonRadius m / q ≤ 1 := by
-    apply (div_le_iff₀ hq₀).mpr
-    unfold sweepComparisonRadius
-    rw [one_mul, div_le_iff₀ (by positivity [sweepCoefficientBase_pos m])]
-    have hq' : (1 : ℝ) ≤ q := by exact_mod_cast (by lia : 1 ≤ q)
-    nlinarith [sweepCoefficientBase_pos m, mul_nonneg hq₀.le (sweepCoefficientBase_pos m).le]
+  have hρ₁ : sweepComparisonRadius m / q ≤ 1 :=
+    (sweepComparisonRadius_div_le_one_div_32 m (q := q) (by lia)).trans (by norm_num)
   apply (norm_infiniteSweep_sub_sweepFullEvolution_le_of_cell_bound X hX q hδ (hδρ.trans hρ₁)
     (div_pos (sweepComparisonRadius_pos _) hq₀)
     (B := 32 * sweepCellNormConstant m * pairCommutatorNormSum X * commutatorGrowth X)
@@ -178,11 +173,11 @@ theorem norm_infiniteSweep_sub_sweepFullEvolution_le_hamiltonian_of_norm
       sweepNormComparisonConstant m * pairCommutatorNormSum H * commutatorGrowth H *
         ρ ^ 2 / (2 * q + 1) * (δ / ρ) ^ (2 * q) := by
   have hh : generatorNormSum ((-Complex.I) • H) ≤ q := by
-    have hq' : (1 : ℝ) ≤ q := by exact_mod_cast (by lia : 1 ≤ q)
-    simpa [generatorNormSum, norm_smul] using hN.trans
-      (Real.rpow_le_rpow_of_exponent_le hq' (by norm_num : (2 / 3 : ℝ) ≤ 1))
-  simpa only [pairCommutatorNormSum_smul, commutatorGrowth_smul, norm_neg, Complex.norm_I,
-    one_pow, one_mul] using norm_infiniteSweep_sub_sweepFullEvolution_le_of_norm
+    rw [generatorNormSum_neg_I_smul]
+    have hq₁ : (1 : ℝ) ≤ q := by exact_mod_cast (show 1 ≤ q by lia)
+    exact hN.trans (Real.rpow_le_self_of_one_le hq₁ (by norm_num))
+  simpa only [pairCommutatorNormSum_neg_I_smul, commutatorGrowth_neg_I_smul] using
+    norm_infiniteSweep_sub_sweepFullEvolution_le_of_norm
       ((-Complex.I) • H) (star_neg_I_smul_of_selfAdjoint hH) hq hh hδ hδρ
 
 end TrotterError

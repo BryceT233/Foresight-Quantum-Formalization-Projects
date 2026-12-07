@@ -81,23 +81,13 @@ theorem count_ofBlocks (optimized : Bool) (select : Instruction n → Bool)
 
 /-- The native emitter agrees with the structured operator semantics. -/
 theorem denote_emit (optimized : Bool) (c : BlockCircuit n) :
-    denote (c.emit optimized) = c.toOperator optimized := by
-  change StraightLine.denote Instruction.program _ = _
-  rw [StraightLine.denote, StraightLine.program, UnitaryProgram.toOperator_sequence,
-    ← List.map_reverse, List.map_map]
-  rw [emit, StructuredCircuit.denote_expand]
-  unfold toOperator
-  congr 1
-  funext b
-  simp only [denote, program, StraightLine.program, UnitaryProgram.toOperator_sequence,
-    ← List.map_reverse, List.map_map]
+    denote (c.emit optimized) = c.toOperator optimized :=
+  StraightLine.denote_expand Instruction.program (lowerBlock optimized) c
 
 /-- The count is that of the emitted native gates, not an oracle price. -/
 theorem count_emit (optimized : Bool) (select : Instruction n → Bool) (c : BlockCircuit n) :
-    (c.emit optimized).countP select = c.count optimized select := by
-  have h := c.weightedCost_expand (fun g => if select g then (1 : ℕ) else 0)
-    (lowerBlock optimized)
-  simpa only [emit, count, StraightLine.weightedCost_indicator, smul_eq_mul, mul_one] using h
+    (c.emit optimized).countP select = c.count optimized select :=
+  c.countP_expand select (lowerBlock optimized)
 
 end BlockCircuit
 

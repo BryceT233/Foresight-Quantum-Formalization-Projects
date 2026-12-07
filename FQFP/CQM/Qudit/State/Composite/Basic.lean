@@ -214,15 +214,15 @@ lemma partialTraceLeft_outer_sum_basis {ι : Type*} [Fintype ι]
     (b : OrthonormalBasis ι ℂ H.state) :
     partialTraceLeft (outer (∑ i, b i ⊗ₜ[ℂ] b i) (∑ i, b i ⊗ₜ[ℂ] b i)) =
       (1 : Operator H) := by
-  classical
-  apply b.toBasis.ext
-  intro j
-  apply ext_inner_left ℂ
-  intro x
-  rw [inner_partialTraceLeft b]
-  simp only [outer_apply, inner_smul_right, sum_inner, inner_sum]
-  simp [TensorProduct.inner_tmul (𝕜 := ℂ) (E := H.state) (F := H.state),
-    b.inner_eq_ite, ite_mul]
+  let v : (H ⊗ H).state := ∑ i, b i ⊗ₜ[ℂ] b i
+  let e := TensorProduct.commIsometry ℂ H.state H.state
+  have hv : e.toLinearMap v = v := by
+    change e v = v
+    simp [e, v, map_sum]
+  change partialTraceRight (e.toLinearMap ∘ₗ outer v v ∘ₗ e.symm.toLinearMap) = _
+  rw [← LinearIsometryEquiv.adjoint_toLinearMap_eq_symm,
+    comp_outer_comp_adjoint (H := H ⊗ H) (K := H ⊗ H) e.toLinearMap v v, hv]
+  exact partialTraceRight_outer_sum_basis b
 
 end Operator
 
@@ -280,9 +280,7 @@ lemma op_partialTraceLeft (ρ : Density (H ⊗ K)) :
 lemma partialTraceRight_map_braiding (ρ : Density (H ⊗ K)) :
     (ρ.map (β_ H K).hom).partialTraceRight = ρ.partialTraceLeft := by
   apply Density.ext
-  rw [op_partialTraceRight, op_map, op_partialTraceLeft]
-  change Operator.partialTraceRight _ =
-    Operator.partialTraceRight ((TensorProduct.comm ℂ H.state K.state).conj ρ.op)
+  rw [op_partialTraceRight, op_map, op_partialTraceLeft, LinearMap.partialTraceLeft_apply]
   congr 1
   change (TensorProduct.commIsometry ℂ H.state K.state).toLinearMap ∘ₗ ρ.op ∘ₗ
     (TensorProduct.commIsometry ℂ H.state K.state).toLinearMap.adjoint = _

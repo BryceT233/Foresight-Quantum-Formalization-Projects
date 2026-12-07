@@ -147,10 +147,8 @@ lemma ker_op_maximallyMixed (H : Qudit) (hn : Module.finrank ℂ H.state ≠ 0) 
 
 /-- Every state is absolutely continuous with respect to the maximally mixed state. -/
 lemma absolutelyContinuous_maximallyMixed (ρ : Density H)
-    (hn : Module.finrank ℂ H.state ≠ 0) : ρ.AbsolutelyContinuous (maximallyMixed H hn) := by
-  change LinearMap.ker (maximallyMixed H hn).op ≤ LinearMap.ker ρ.op
-  rw [ker_op_maximallyMixed]
-  exact bot_le
+    (hn : Module.finrank ℂ H.state ≠ 0) : ρ.AbsolutelyContinuous (maximallyMixed H hn) :=
+  (ker_op_maximallyMixed H hn).le.trans bot_le
 
 /-- A state supported on a pure state must equal that pure state. -/
 lemma absolutelyContinuous_pure_iff (ρ : Density H) (ψ : UnitState H) :
@@ -160,24 +158,21 @@ lemma absolutelyContinuous_pure_iff (ρ : Density H) (ψ : UnitState H) :
   rw [range_pure]
   exact ⟨ρ.eq_pure_of_range_le ψ, fun h => by rw [h, range_pure]⟩
 
+/-- The support of an isometric image is the image of the original support. -/
+lemma support_map {K : Qudit} (ρ : Density H) (U : H ⟶ K) [IsIsometry U] :
+    (ρ.map U).support = ρ.support.map U.hom := by
+  have hU : LinearMap.range U.hom.adjoint = ⊤ := LinearMap.range_eq_top.mpr fun x =>
+    ⟨U.hom x, hom_adjoint_apply_of_isIsometry U x⟩
+  change LinearMap.range (U.hom ∘ₗ (ρ.op ∘ₗ U.hom.adjoint)) = _
+  rw [LinearMap.range_comp, LinearMap.range_comp_of_range_eq_top _ hU]
+  rfl
+
 /-- Isometric embeddings preserve and reflect absolute continuity. -/
 lemma absolutelyContinuous_map_iff {K : Qudit} (ρ σ : Density H)
     (U : H ⟶ K) [IsIsometry U] :
     (ρ.map U).AbsolutelyContinuous (σ.map U) ↔ ρ.AbsolutelyContinuous σ := by
-  constructor
-  · intro h v hz
-    have he : U.hom (ρ.op v) = 0 := by
-      have he := h (x := U.hom v)
-      simpa only [LinearMap.mem_ker, op_map, LinearMap.comp_apply,
-        hom_adjoint_apply_of_isIsometry, hz, map_zero]
-        using he (by simp [LinearMap.mem_ker, hom_adjoint_apply_of_isIsometry,
-          show σ.op v = 0 from hz])
-    exact (hom_injective_of_isIsometry U) (he.trans U.hom.map_zero.symm)
-  · intro h v hz
-    have he : σ.op (U.hom.adjoint v) = 0 :=
-      (hom_injective_of_isIsometry U) (hz.trans U.hom.map_zero.symm)
-    change U.hom (ρ.op (U.hom.adjoint v)) = 0
-    rw [show ρ.op (U.hom.adjoint v) = 0 from h he, map_zero]
+  simp only [absolutelyContinuous_iff_support_le, support_map]
+  exact Submodule.map_le_map_iff_of_injective (hom_injective_of_isIsometry U) _ _
 
 /-- The first component is supported on a binary mixture whenever its weight is positive. -/
 lemma absolutelyContinuous_mix_left (ρ σ : Density H) (p : ℝ)

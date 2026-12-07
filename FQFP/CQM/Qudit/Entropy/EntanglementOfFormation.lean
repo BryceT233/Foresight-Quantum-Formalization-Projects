@@ -7,10 +7,10 @@ Authors: Leonardo A Lessa
 /-
 leanprover-community/physlib @ adccea9195c7c347a5f8cde1ddf6874f89ea6a9a
 QuantumInfo/States/Entanglement.lean: entanglement of formation, its value on separable
-states and on the maximally entangled state, and the latter's reduced density.
+states and on the maximally entangled state.
 
-QuantumInfo/States/Pure/Braket.lean: the normalized maximally entangled vector in a basis
-and its entanglement in local dimension at least two.
+QuantumInfo/States/Pure/Braket.lean: entanglement of the maximally entangled vector
+in local dimension at least two.
 Copyright (c) 2025 Alex Meiburg. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alex Meiburg, Rodolfo Soldati
@@ -22,9 +22,9 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Composite
+public import FQFP.CQM.Qudit.State.Composite.MaximallyEntangled
 public import FQFP.CQM.Qudit.State.Composite.Separable
 public import FQFP.CQM.Qudit.State.ConvexRoof
-public import FQFP.CQM.Qudit.State.Purification.Mixture
 
 /-!
 # Entanglement of formation
@@ -36,43 +36,11 @@ pure convex roof gives its entanglement of formation for arbitrary mixed states.
 @[expose] public noncomputable section
 
 open CategoryTheory MonoidalCategory
-open scoped NNReal TensorProduct
+open scoped NNReal
 
 namespace Qudit
 
 variable {H K : Qudit}
-
-namespace UnitState
-
-variable {ι : Type*} [Fintype ι] [Nonempty ι]
-
-/-- The normalized sum of equally labelled basis tensors of two copies of a qudit. -/
-def maximallyEntangled (b : OrthonormalBasis ι ℂ H.state) : UnitState (H ⊗ H) :=
-  purifyMixture b (fun _ => (Fintype.card ι : ℝ)⁻¹) (fun _ => by positivity)
-    (by simp [Fintype.card_ne_zero]) (ofBasis b)
-
-/-- In the defining basis the common diagonal amplitude is the inverse square root of dimension. -/
-lemma coe_maximallyEntangled (b : OrthonormalBasis ι ℂ H.state) :
-    (maximallyEntangled b).val =
-      ((Real.sqrt (Fintype.card ι) : ℂ)⁻¹) • ∑ i, b i ⊗ₜ[ℂ] b i := by
-  simp only [maximallyEntangled, purifyMixture, coe_ofBasis, Real.sqrt_inv, Complex.ofReal_inv,
-    TensorProduct.smul_tmul', Finset.smul_sum]
-
-/-- Discarding one half of the maximally entangled vector gives the maximally mixed state. -/
-lemma partialTraceRight_pure_maximallyEntangled (b : OrthonormalBasis ι ℂ H.state) :
-    (Density.pure (maximallyEntangled b)).partialTraceRight =
-      Density.maximallyMixed H (by
-        rw [Module.finrank_eq_card_basis b.toBasis]
-        exact Fintype.card_ne_zero) := by
-  rw [maximallyEntangled, partialTraceRight_pure_purifyMixture]
-  apply Density.ext
-  rw [Density.op_mixture, Density.op_maximallyMixed, Module.finrank_eq_card_basis b.toBasis]
-  simp only [Density.op_pure, coe_ofBasis, Complex.ofReal_inv, Complex.ofReal_natCast,
-    ← Finset.smul_sum]
-  congr 1
-  simpa using Operator.sum_outer_basis b (1 : Operator H)
-
-end UnitState
 
 namespace Density
 

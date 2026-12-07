@@ -116,6 +116,12 @@ lemma endAlgEquiv_outer (v w : H.state) :
 lemma adjoint_outer (v w : H.state) : (outer v w).adjoint = outer w v := by
   rw [← endAlgEquiv_outer, ← endAlgEquiv_star, End.star_outer, endAlgEquiv_outer]
 
+/-- Conjugating an outer product by a linear map applies the map to both vectors. -/
+lemma comp_outer_comp_adjoint {K : Qudit} (f : H.state →ₗ[ℂ] K.state) (v w : H.state) :
+    f ∘ₗ outer v w ∘ₗ f.adjoint = outer (f v) (f w) := by
+  ext x
+  simp only [LinearMap.comp_apply, outer_apply, map_smul, LinearMap.adjoint_inner_right]
+
 /-- The trace of an outer product is the corresponding inner product. -/
 @[simp]
 lemma trace_outer (v w : H.state) : (outer v w).trace = inner ℂ w v :=

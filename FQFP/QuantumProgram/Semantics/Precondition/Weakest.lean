@@ -162,6 +162,14 @@ theorem validTot_iff_le_wp {A B : Assertion Store H} {p : Command Store Cell H} 
   simp only [validTot, ← expectation_wp, Assertion.le_iff_expectation,
     ENNReal.ofReal_le_ofReal_iff (CQState.expectation_nonneg _ ((wp p B).isPositive _))]
 
+/-- Weakest preconditions compare exactly when the corresponding terminal expectations compare. -/
+theorem wp_le_iff_postH_le {p q : Command Store Cell H} {A B : Assertion Store H} :
+    wp p A ≤ wp q B ↔ ∀ s : CQState Store H,
+      (Configuration.mk (some p) s).PostH A.toPositive ≤
+        (Configuration.mk (some q) s).PostH B.toPositive := by
+  rw [← validTot_iff_le_wp]
+  simp only [validTot, expectation_wp]
+
 /-- A precondition representing all terminal post-expectations is the weakest precondition. -/
 theorem wp_eq_of_expectation {p : Command Store Cell H} {A B : Assertion Store H}
     (h : ∀ s : CQState Store H, (Configuration.mk (some p) s).PostH B.toPositive =
@@ -176,10 +184,7 @@ theorem wp_eq_of_expectation {p : Command Store Cell H} {A B : Assertion Store H
 /-- The weakest precondition is monotone in the postcondition. -/
 theorem wp_mono (p : Command Store Cell H) : Monotone (wp p) := by
   intro A B h
-  apply validTot_iff_le_wp.mp
-  intro s
-  rw [expectation_wp]
-  exact Configuration.PostH_mono _ h
+  exact wp_le_iff_postH_le.mpr fun s => Configuration.PostH_mono _ h
 
 /-- A zero terminal observable has zero pre-expectation on every input. -/
 @[simp] theorem wp_zero (p : Command Store Cell H) : wp p Assertion.zero = Assertion.zero := by

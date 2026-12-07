@@ -71,9 +71,19 @@ theorem whileActiveMass_succ (n : ℕ) (s : CQState Store H) :
     whileActiveMass b p (n + 1) s =
       if b s.store then p.outputWeight (whileActiveMass b p n) s else 0 := rfl
 
+/-- Weighting the trace by a constant scales the mass entering a given iteration. -/
+theorem whileEntryWeight_const_mul_mass (a : ℝ≥0∞) (n : ℕ) (s : CQState Store H) :
+    whileEntryWeight b p (fun t => a * t.mass) n s = a * whileActiveMass b p n s :=
+  whileEntryWeight_const_mul b p a (fun t => t.mass) n s
+
 /-- Sum of body-entry masses, equal to the expected iteration count on a unit-trace input. -/
 noncomputable def expectedIterations (s : CQState Store H) : ℝ≥0∞ :=
   whileTotalEntryWeight b p (fun t => t.mass) s
+
+/-- A constant charge per unit of trace sums to that charge times the weighted iteration count. -/
+theorem whileTotalEntryWeight_const_mul_mass (a : ℝ≥0∞) (s : CQState Store H) :
+    whileTotalEntryWeight b p (fun t => a * t.mass) s = a * expectedIterations b p s :=
+  whileTotalEntryWeight_const_mul b p a (fun t => t.mass) s
 
 /-- The effect testing entry into iteration `n + 1`, pulled back to the initial store. -/
 noncomputable def whileActivePre : ℕ → Assertion Store H

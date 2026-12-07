@@ -91,7 +91,7 @@ theorem abs_compactSweepSpeed_mul_sweepWeight_le {T : ℝ} (hT : 0 ≤ T) (t : �
   have harg : exp (compactSweepClock T t) = 1 / d := by
     rw [compactSweepClock, exp_neg, exp_log hd, one_div]
   let W := sweepWeight (compactSweepClock T t)
-  have hW : 0 ≤ W := (exp_pos _).le
+  have hW : 0 ≤ W := sweepWeight_nonneg _
   have hbound : 1 / d * W ≤ 4 := by
     change 1 / d * exp (-(exp (compactSweepClock T t)) / 4) ≤ 4
     rw [harg, neg_div, exp_neg, ← div_eq_mul_inv, div_le_iff₀ (exp_pos _)]

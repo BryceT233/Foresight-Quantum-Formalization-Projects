@@ -61,8 +61,8 @@ private theorem sum_coeffAt (H : Fin m → A) (q : ℕ) (u z : ℂ) (a : ℕ →
   apply sum_congr rfl
   intro j _
   simp only [wordAt, retainedWord_eval, coeffAt, ← mul_assoc, mul_smul]
-  rw [← smul_sum, ← smul_sum, ← sum_sweepWordCoefficient H _ (by lia)]
-  rw [(sweepPhysicalWords m (2 * j.val + 3)).sum_coe_sort
+  rw [← smul_sum, ← smul_sum, ← sum_sweepWordCoefficient H _ (by lia),
+    (sweepPhysicalWords m (2 * j.val + 3)).sum_coe_sort
     (fun w ↦ sweepWordCoefficient m (2 * j.val + 3) w u • rightBracket H w)]
 
 private theorem weighted_coeffAt_le (m q : ℕ) {r : ℝ} (hr : 0 ≤ r)
@@ -146,8 +146,7 @@ private def stageCoeff (s z : ℂ) (i : StageIndex m q) (t : ℝ) : ℂ :=
 
 private theorem continuous_stageCoeff (s z : ℂ) (i : StageIndex m q) :
     Continuous (stageCoeff s z i) := by
-  have hu : Continuous (fun t : ℝ ↦ s + t * z) :=
-    continuous_const.add (Complex.continuous_ofReal.mul continuous_const)
+  have hu := continuous_complexSegment s z
   cases i with
   | inl i => exact continuous_const.mul (differentiable_sweepDensity.continuous.comp hu)
   | inr i => exact continuous_const.mul (continuous_const.mul
@@ -170,14 +169,8 @@ private theorem stageWeight_le (m q : ℕ) {r : ℝ} (hr : 0 ≤ r) (hr₁ : r �
       r * (m * (4 * Real.exp (1 / 4)) * (2 * Real.exp 1 * K) +
         4 * (2 * sweepCoefficientBase m) ^ 3 * (6 * (2 * Real.exp 1 * K) ^ 3) * r ^ 2) := by
   let u := (s : ℂ) + t * z
-  have hu : ‖u - s‖ ≤ 1 / 8 := by
-    simp only [u, add_sub_cancel_left, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg ht.1]
-    exact (mul_le_of_le_one_left (norm_nonneg _) ht.2).trans (hz.trans hr₁)
-  have hμ : sweepWeight s ≤ 1 := Real.exp_le_one_iff.mpr (by linarith [Real.exp_pos s])
-  have hg : ‖sweepDensity u‖ ≤ 4 * Real.exp (1 / 4) :=
-    (norm_sweepDensity_le s (hu.trans (by norm_num))).trans
-      (mul_le_of_le_one_right (by positivity) hμ)
+  have hu : ‖u - s‖ ≤ 1 / 8 := (norm_complexSegment_sub_start_le s z ht).trans (hz.trans hr₁)
+  have hg := norm_sweepDensity_le_four_mul_exp s (hu.trans (by norm_num))
   have hh := weighted_coeffAt_le m q hr hqr hK hc s hu hz (fun _ ↦ 1) (by
     intro j; rw [norm_one]; linarith [Nat.cast_nonneg (α := ℝ) j])
   simp only [one_mul] at hh
@@ -200,7 +193,7 @@ private theorem stageWeight_le (m q : ℕ) {r : ℝ} (hr : 0 ≤ r) (hr₁ : r �
   · apply hh.trans
     simpa only [mul_assoc] using mul_le_of_le_one_right
       (show 0 ≤ 4 * (2 * sweepCoefficientBase m) ^ 3 * (6 * (2 * Real.exp 1 * K) ^ 3) * r ^ 2 by
-        positivity [sweepCoefficientBase_pos m]) hμ
+        positivity [sweepCoefficientBase_pos m]) (sweepWeight_le_one s)
 
 /-- The step times the step derivative of the generator, at fixed clock. -/
 def sweepStepInsertion (H : List A) (q : ℕ) (u z : ℂ) : A :=
@@ -263,17 +256,13 @@ theorem norm_conj_sweepStepInsertion_le (H : Fin m → A) (q : ℕ) {K r : ℝ}
   simp_rw [show (fun v ↦ ∑ i, γ i v • (w i).eval H) =
       segmentGenerator (fun h p ↦ sweepComparisonGenerator (List.ofFn H) q p h) s z from
     funext (sum_stageCoeff H q s z), sum_coeffAt] at hh
-  have hu : ‖u - s‖ ≤ 1 / 8 := by
-    simp only [u, add_sub_cancel_left, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg ht.1]
-    exact (mul_le_of_le_one_left (norm_nonneg _) ht.2).trans (hz.trans hr₁)
+  have hu : ‖u - s‖ ≤ 1 / 8 := (norm_complexSegment_sub_start_le s z ht).trans (hz.trans hr₁)
   have hW := weighted_coeffAt_le m q hr hqr hK.1 hc s hu hz a (by
     intro j
     change ‖((2 * j + 2 : ℕ) : ℂ)‖ ≤ _
     rw [Complex.norm_natCast]; push_cast; rfl)
   apply hh.trans
-  have hd : 0 < 12 * K ^ 2 * (1 - L) := by
-    exact mul_pos (by positivity) (by linarith)
+  have hd : 0 < 12 * K ^ 2 * (1 - L) := mul_pos (by positivity) (by linarith)
   calc
     _ ≤ pairCommutatorNormSum H / (6 * K ^ 2) * _ := mul_le_mul
       (div_le_div_of_nonneg_left (pairCommutatorNormSum_nonneg H) (by positivity)

@@ -138,21 +138,14 @@ theorem ite (b : Store → Bool) {a d : ℝ≥0} (hp : CostBound model p a) (hq 
 
 end CostBound
 
-variable (b : Store → Bool) (p : Command Store Cell H)
-
-/-- A constant price times branch trace sums to that price times the mass entering the body. -/
-theorem whileEntryWeight_const_mul_mass (a : ℝ≥0∞) (n : ℕ) (s : CQState Store H) :
-    whileEntryWeight b p (fun t => a * t.mass) n s = a * whileActiveMass b p n s :=
-  whileEntryWeight_const_mul b p a (fun t => t.mass) n s
-
-variable {b p}
+variable {b : Store → Bool}
 
 /-- A price bound on guarded inputs bounds total spending by price times expected entries. -/
 theorem expectedCost_whileDo_le {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → expectedCost model p t ≤ a * t.mass)
     (s : CQState Store H) :
     expectedCost model (.whileDo b p) s ≤ a * expectedIterations b p s := by
-  rw [expectedIterations, ← whileTotalEntryWeight_const_mul]
+  rw [← whileTotalEntryWeight_const_mul_mass]
   exact whileTotalEntryWeight_mono b p h s
 
 /-- A lower price per unit of entering trace also propagates through the entire loop. -/
@@ -160,7 +153,7 @@ theorem mul_expectedIterations_le_expectedCost {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → a * t.mass ≤ expectedCost model p t)
     (s : CQState Store H) :
     a * expectedIterations b p s ≤ expectedCost model (.whileDo b p) s := by
-  rw [expectedIterations, ← whileTotalEntryWeight_const_mul]
+  rw [← whileTotalEntryWeight_const_mul_mass]
   exact whileTotalEntryWeight_mono b p h s
 
 /-- An exact body price on guarded inputs gives an exact expected loop cost. -/
@@ -168,7 +161,7 @@ theorem expectedCost_whileDo_eq_mul {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → expectedCost model p t = a * t.mass)
     (s : CQState Store H) :
     expectedCost model (.whileDo b p) s = a * expectedIterations b p s := by
-  rw [expectedIterations, ← whileTotalEntryWeight_const_mul]
+  rw [← whileTotalEntryWeight_const_mul_mass]
   exact congrFun (whileTotalEntryWeight_congr b p h) s
 
 /-- A per-entry price bound and an expected entry bound multiply to give a loop budget. -/

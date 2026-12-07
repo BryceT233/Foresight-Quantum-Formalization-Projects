@@ -130,17 +130,17 @@ def sumBiconeIsLimit {ι : Type} [Fintype ι] (F : ι → Qudit) :
       intro i
       exact congrArg (fun f ↦ f.hom x) (hm i))
 
-/-- The finite orthogonal sum is both a product and a coproduct. -/
-def sumBiconeIsBilimit {ι : Type} [Fintype ι] (F : ι → Qudit) :
-    (sumBicone F).IsBilimit :=
-  isBilimitOfIsLimit _ (sumBiconeIsLimit F)
-
 /-- Coordinate injections and projections of the sum bicone are adjoint. -/
 instance sumBicone_isDagger {ι : Type} [Fintype ι] (F : ι → Qudit) :
     (sumBicone F).IsDagger where
   dagger_ι i := by
     classical
     exact sumInjection_dagger_eq_sumProjection F i
+
+/-- The finite orthogonal sum is both a product and a coproduct. -/
+def sumBiconeIsBilimit {ι : Type} [Fintype ι] (F : ι → Qudit) :
+    (sumBicone F).IsBilimit :=
+  (sumBicone F).isBilimitOfIsLimit (sumBiconeIsLimit F)
 
 /-- Every finite family of qudits has a normalized dagger biproduct. -/
 instance {ι : Type} [Finite ι] (F : ι → Qudit) : HasDaggerBiproduct F := by
@@ -160,9 +160,8 @@ def sumBinaryBiconeIsBilimit (X Y : Qudit) : (sumBinaryBicone X Y).IsBilimit :=
   (Bicone.toBinaryBiconeIsBilimit _).symm (sumBiconeIsBilimit (pairFunction X Y))
 
 /-- The binary coordinate injections are adjoint to the projections. -/
-instance sumBinaryBicone_isDagger (X Y : Qudit) : (sumBinaryBicone X Y).IsDagger where
-  dagger_inl := Bicone.IsDagger.dagger_ι (b := sumBicone (pairFunction X Y)) WalkingPair.left
-  dagger_inr := Bicone.IsDagger.dagger_ι (b := sumBicone (pairFunction X Y)) WalkingPair.right
+instance sumBinaryBicone_isDagger (X Y : Qudit) : (sumBinaryBicone X Y).IsDagger :=
+  (sumBicone (pairFunction X Y)).isDagger_toBinaryBicone
 
 /-- Every pair of qudits has a normalized binary dagger biproduct. -/
 instance (X Y : Qudit) : HasDaggerBinaryBiproduct X Y where

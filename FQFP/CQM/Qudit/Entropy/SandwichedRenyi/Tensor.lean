@@ -16,6 +16,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Entropy.DataProcessing
+public import FQFP.CQM.Qudit.State.TensorPower
 
 /-!
 # Sandwiched Rényi relative entropy of tensor products
@@ -43,11 +44,11 @@ lemma spectralMap_rpow_tensor (σ : Density H) (ω : Density K) (t : ℝ) :
   apply (σ.eigenbasis.tensorProduct ω.eigenbasis).toBasis.ext
   rintro ⟨i, j⟩
   simp only [OrthonormalBasis.coe_toBasis]
-  rw [(σ.tensor ω).spectralMap_apply_of_eigenvector _ (σ.tensor_apply_eigenbasis ω (i, j))]
-  rw [OrthonormalBasis.tensorProduct_apply, Operator.tensor_apply,
-    σ.spectralMap_apply_eigenbasis, ω.spectralMap_apply_eigenbasis]
-  simp only [Real.mul_rpow (σ.eigenvalue_nonneg i) (ω.eigenvalue_nonneg j),
-    Complex.ofReal_mul, ← TensorProduct.smul_tmul', TensorProduct.tmul_smul, smul_smul, mul_comm]
+  rw [(σ.tensor ω).spectralMap_apply_of_eigenvector _ (σ.tensor_apply_eigenbasis ω (i, j)),
+    OrthonormalBasis.tensorProduct_apply,
+    Operator.tensor_apply_of_eigenvectors (σ.spectralMap_apply_eigenbasis _ i)
+      (ω.spectralMap_apply_eigenbasis _ j),
+    Real.mul_rpow (σ.eigenvalue_nonneg i) (ω.eigenvalue_nonneg j)]
 
 /-- Independent sources and references give a tensor product of the two sandwiches. -/
 lemma renyiSandwich_tensor (ρ σ : Density H) (τ ω : Density K) (s : ℝ) :
@@ -71,15 +72,15 @@ theorem sandwichedTraceFunctional_tensor (ρ σ : Density H) (τ ω : Density K)
     (fun i => x i.1 * y i.2)]
   · have hpow (i j) : (x i * y j) ^ α = x i ^ α * y j ^ α :=
       Real.mul_rpow (A.nonneg_eigenvalues rfl i) (B.nonneg_eigenvalues rfl j)
-    simp only [Fintype.sum_prod_type, hpow, ← Finset.mul_sum, ← Finset.sum_mul]
-    rfl
+    simp only [Fintype.sum_prod_type, hpow]
+    exact (Fintype.sum_mul_sum (fun i => x i ^ α) (fun j => y j ^ α)).symm
   · rintro ⟨i, j⟩
     have hi : ρ.renyiSandwich σ (1 - α⁻¹) (b i) = (x i : ℂ) • b i :=
       A.isSymmetric.apply_eigenvectorBasis rfl i
     have hj : τ.renyiSandwich ω (1 - α⁻¹) (c j) = (y j : ℂ) • c j :=
       B.isSymmetric.apply_eigenvectorBasis rfl j
-    rw [renyiSandwich_tensor, OrthonormalBasis.tensorProduct_apply, Operator.tensor_apply, hi, hj,
-      ← TensorProduct.smul_tmul', TensorProduct.tmul_smul, smul_smul, Complex.ofReal_mul]
+    rw [renyiSandwich_tensor, OrthonormalBasis.tensorProduct_apply]
+    exact Operator.tensor_apply_of_eigenvectors hi hj
 
 /-- Sandwiched Rényi relative entropy of order above one is additive on independent pairs. -/
 theorem sandwichedRenyiRelativeEntropy_tensor (ρ σ : Density H) (τ ω : Density K)
@@ -96,6 +97,20 @@ theorem sandwichedRenyiRelativeEntropy_tensor (ρ σ : Density H) (τ ω : Densi
     (zero_lt_one.trans_le hy).ne', add_div]
   exact ENNReal.ofReal_add (div_nonneg (Real.log_nonneg hx) (sub_nonneg.mpr α.property.le))
     (div_nonneg (Real.log_nonneg hy) (sub_nonneg.mpr α.property.le))
+
+/-- The divergence of independent copies is the sum of their single-copy divergences. -/
+theorem sandwichedRenyiRelativeEntropy_tensorCopies (ρ σ : Density H)
+    (α : Set.Ioi (1 : ℝ)) (n : ℕ) :
+    (ρ.tensorCopies n).sandwichedRenyiRelativeEntropy (σ.tensorCopies n) α =
+      n • ρ.sandwichedRenyiRelativeEntropy σ α := by
+  induction n with
+  | zero =>
+    change tensorUnit.sandwichedRenyiRelativeEntropy tensorUnit α = _
+    rw [sandwichedRenyiRelativeEntropy_self, zero_nsmul]
+  | succ n ih =>
+    change (ρ.tensor (ρ.tensorCopies n)).sandwichedRenyiRelativeEntropy
+      (σ.tensor (σ.tensorCopies n)) α = _
+    rw [sandwichedRenyiRelativeEntropy_tensor, ih, succ_nsmul']
 
 /-- Appending a common ancillary state preserves the divergence. -/
 theorem sandwichedRenyiRelativeEntropy_tensor_right (ρ σ : Density H) (τ : Density K)

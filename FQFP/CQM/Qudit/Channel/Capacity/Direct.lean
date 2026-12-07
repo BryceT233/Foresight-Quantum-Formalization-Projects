@@ -36,20 +36,6 @@ namespace Qudit
 
 variable {A B E : Qudit}
 
-/-- The reference half of a maximally entangled input is maximally mixed. -/
-lemma UnitState.partialTraceLeft_pure_maximallyEntangled {ι : Type*} [Fintype ι] [Nonempty ι]
-    (b : OrthonormalBasis ι ℂ A.state) :
-    (Density.pure (UnitState.maximallyEntangled b)).partialTraceLeft =
-      Density.maximallyMixed A (by
-        rw [Module.finrank_eq_card_basis b.toBasis]
-        exact Fintype.card_ne_zero) := by
-  rw [← UnitState.partialTraceRight_pure_maximallyEntangled b]
-  apply Density.ext
-  simp only [Density.op_partialTraceLeft, Density.op_partialTraceRight, Density.op_pure,
-    UnitState.coe_maximallyEntangled]
-  rw [Operator.outer_smul_self (H := A ⊗ A), map_smul, map_smul,
-    Operator.partialTraceLeft_outer_sum_basis b, Operator.partialTraceRight_outer_sum_basis b]
-
 /-- A uniform spectrum has no surprisal fluctuations. -/
 lemma Density.entropyVariance_maximallyMixed (A : Qudit) (h : Module.finrank ℂ A.state ≠ 0) :
     (Density.maximallyMixed A h).entropyVariance = 0 := by

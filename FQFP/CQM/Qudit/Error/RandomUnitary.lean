@@ -49,15 +49,14 @@ private lemma traceNorm_sandwich_le {R : Qudit} (A X B : Operator R) {a b : ℝ}
       (mul_le_mul ha hb (norm_nonneg _) ((norm_nonneg _).trans ha))
       (LinearMap.traceNorm_nonneg _)
 
-private lemma amplify_randomUnitary (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs : ∑ i, p i = 1)
+/-- With a reference system, a random unitary channel still acts by its weighted branches. -/
+lemma amplify_randomUnitary_apply (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs : ∑ i, p i = 1)
     (U : ι → unitary (Operator H)) (R : Qudit) (X : Operator (H ⊗ R)) :
     (randomUnitary p hp hs U).toSuperoperator.amplify R X =
-      ∑ i, (p i : ℂ) • (Operator.tensorOneHom H R (U i).val * X *
-        star (Operator.tensorOneHom H R (U i).val)) := by
+      ∑ i, (p i : ℂ) • (ofUnitary (U i)).toSuperoperator.amplify R X := by
   rw [← Superoperator.amplifyLinear_apply, toSuperoperator_randomUnitary, map_sum,
     LinearMap.sum_apply]
-  simp only [map_smul, LinearMap.smul_apply, Superoperator.amplifyLinear_apply, ofUnitary,
-    Superoperator.amplify_conjugate]
+  simp only [map_smul, LinearMap.smul_apply, Superoperator.amplifyLinear_apply]
 
 /-- Every amplification of a unitary channel contracts the trace norm on all operators. -/
 lemma traceNorm_amplify_ofUnitary_le (V : unitary (Operator H)) (R : Qudit)
@@ -80,8 +79,7 @@ theorem diamondNorm_ofUnitary_sub_le (U V : unitary (Operator H)) :
   have hD : ‖T U.val - T V.val‖ ≤ ‖U.val - V.val‖ := by
     rw [← map_sub]
     exact Operator.norm_tensorOneHom_le R _
-  rw [← Superoperator.amplifyLinear_apply, map_sub, LinearMap.sub_apply,
-    Superoperator.amplifyLinear_apply, Superoperator.amplifyLinear_apply]
+  rw [Superoperator.amplify_sub_apply]
   change LinearMap.traceNorm ((Superoperator.conjugate U.val).amplify R X -
     (Superoperator.conjugate V.val).amplify R X) ≤ _
   rw [Superoperator.amplify_conjugate, Superoperator.amplify_conjugate, show
@@ -100,10 +98,8 @@ lemma traceNorm_amplify_randomUnitary_le (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i
     (U : ι → unitary (Operator H)) (R : Qudit) (X : Operator (H ⊗ R)) :
     LinearMap.traceNorm ((randomUnitary p hp hs U).toSuperoperator.amplify R X) ≤
       LinearMap.traceNorm X := by
-  rw [amplify_randomUnitary]
-  apply LinearMap.traceNorm_weighted_sum_le p hp hs
-  intro i
-  simpa only [ofUnitary, Superoperator.amplify_conjugate] using
+  rw [amplify_randomUnitary_apply]
+  exact LinearMap.traceNorm_weighted_sum_le p hp hs _ fun i =>
     traceNorm_amplify_ofUnitary_le (U i) R X
 
 private lemma sum_smul_one (p : ι → ℝ) (hs : ∑ i, p i = 1) (X : Operator H) :
@@ -157,12 +153,9 @@ lemma traceNorm_amplify_randomUnitary_sub_le
         sum_smul_one p hs]
     rw [h]
     exact (Operator.norm_tensorOneHom_le R _).trans hb
-  rw [← Superoperator.amplifyLinear_apply, map_sub, LinearMap.sub_apply,
-    Superoperator.amplifyLinear_apply, Superoperator.amplifyLinear_apply, amplify_randomUnitary]
-  change LinearMap.traceNorm
-    ((∑ i, (p i : ℂ) • (T (U i).val * X * star (T (U i).val))) -
-      (Superoperator.conjugate V.val).amplify R X) ≤ _
-  rw [Superoperator.amplify_conjugate, mixing_expansion p hs]
+  rw [Superoperator.amplify_sub_apply, amplify_randomUnitary_apply]
+  simp only [ofUnitary, Superoperator.amplify_conjugate]
+  rw [mixing_expansion p hs]
   change LinearMap.traceNorm
     (M * X * star (T V.val) + T V.val * X * star M +
       ∑ i, (p i : ℂ) • (D i * X * star (D i))) ≤ _

@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: leanprover/lean-action@v1
-      - name: Build, lint and run regressions
+      - name: Build and lint
         run: python3 scripts/check.py
       - name: Add swap for documentation generation
         if: env.PUBLISH_DOCS == 'true'

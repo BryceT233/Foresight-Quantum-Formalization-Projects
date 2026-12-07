@@ -40,13 +40,10 @@ variable [NormedAlgebra ℚ A]
 private lemma sextic_taylor_weight (k : Fin 5) :
     taylorWeight coefficientScale bchSexticTermTable 0 k =
       (![164, 492, 522, 224, 30] k : ℝ) / 1440 := by
-  simp only [taylorWeight, card_wordPositions_get]
-  rw [List.sum_map_norm_mul_natCast]
-  have h : (bchSexticTermTable.map fun p ↦
-      |(p.2 : ℚ) / coefficientScale ^ p.1.length| * (p.1.count 0).choose k).sum =
+  have h : taylorWeightRat coefficientScale bchSexticTermTable 0 k =
       (![164, 492, 522, 224, 30] k : ℚ) / 1440 := by
     fin_cases k <;> decide +kernel
-  convert congrArg (fun q : ℚ ↦ (q : ℝ)) h using 1
+  rw [taylorWeight_eq_ratCast, h]
   fin_cases k <;> norm_num
 
 private lemma sextic_shift_weight :

@@ -8,6 +8,7 @@ module
 public import FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients
 public import FQFP.Analysis.Normed.Algebra.Power
 public import Mathlib.Tactic.Ring
+import Mathlib.Algebra.Ring.GeomSum
 
 /-!
 # Uniform bounds for finite homogeneous power truncations
@@ -23,25 +24,14 @@ A single bound controls every power below a degree cutoff from homogeneous input
 open Finset
 namespace FQFP
 
-private lemma two_pow_add_sum_reverse (m k : ℕ) :
-    (2 : ℝ) ^ m + ∑ i ∈ range k, (2 : ℝ) ^ (m + k - 1 - i) = 2 ^ (m + k) := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [sum_range_succ']
-    have hsum : (∑ i ∈ range k, (2 : ℝ) ^ (m + (k + 1) - 1 - (i + 1))) =
-        ∑ i ∈ range k, (2 : ℝ) ^ (m + k - 1 - i) := by
-      apply sum_congr rfl
-      intro i hi
-      congr 1
-      have := mem_range.mp hi
-      lia
-    rw [hsum, show m + (k + 1) - 1 - 0 = m + k by lia]
-    calc
-      _ = (2 ^ m + ∑ i ∈ range k, (2 : ℝ) ^ (m + k - 1 - i)) + 2 ^ (m + k) := by ring
-      _ = _ := by
-        rw [ih, show m + (k + 1) = (m + k) + 1 by lia, pow_succ]
-        ring
+private lemma two_pow_add_sum_range (m k : ℕ) :
+    (2 : ℝ) ^ m + ∑ i ∈ range k, (2 : ℝ) ^ (m + i) = 2 ^ (m + k) := by
+  have hgeom : 1 + ∑ i ∈ range k, (2 : ℝ) ^ i = 2 ^ k := by
+    simpa only [one_add_one_eq_two, mul_one, add_comm] using geom_sum_mul_add (1 : ℝ) k
+  calc
+    _ = 2 ^ m * (1 + ∑ i ∈ range k, (2 : ℝ) ^ i) := by
+      simp only [pow_add, mul_add, mul_one, mul_sum]
+    _ = _ := by rw [hgeom, ← pow_add]
 
 /-- Homogeneous input bounds and all input tails control every finite power truncation. -/
 theorem norm_pow_sub_positivePowerTrunc_le {A : Type*} [NormedRing A]
@@ -85,14 +75,13 @@ theorem norm_pow_sub_positivePowerTrunc_le {A : Type*} [NormedRing A]
         _ = _ := by rw [← pow_add, Nat.add_sub_of_le hiN]
     have hconst : (2 : ℝ) ^ k + ∑ i ∈ range M, (2 : ℝ) ^ (n - (i + 1) - 1) =
         2 ^ (n - 1) := by
-      have heq : (∑ i ∈ range M, (2 : ℝ) ^ (n - (i + 1) - 1)) =
-          ∑ i ∈ range M, (2 : ℝ) ^ (k + M - 1 - i) := by
-        apply sum_congr rfl
-        intro i hi
-        congr 1
-        have := mem_range.mp hi
-        lia
-      rw [heq, two_pow_add_sum_reverse, show k + M = n - 1 by lia]
+      rw [show n - 1 = k + M by lia, ← two_pow_add_sum_range k M,
+        ← sum_range_reflect (fun i => (2 : ℝ) ^ (k + i)) M]
+      congr 1
+      refine sum_congr rfl fun i hi => ?_
+      congr 1
+      have := mem_range.mp hi
+      lia
     rw [pow_sub_positivePowerTrunc_succ]
     calc
       _ ≤ 2 ^ k * s ^ n + ∑ i ∈ range M, 2 ^ (n - (i + 1) - 1) * s ^ n :=

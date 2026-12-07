@@ -7,6 +7,7 @@ module
 
 public import FQFP.QuantumProgram.IsingChain.Evolution
 public import FQFP.QuantumProgram.Circuit.Structured
+import FQFP.QuantumProgram.Circuit.StraightLine
 
 /-!
 # Structured circuits of Ising layers
@@ -118,32 +119,23 @@ def gateCount (e : ℕ) (c : LayerCircuit) : ℕ := c.weightedCost (fun g => g.1
 /-- Native emission preserves the structured operator semantics. -/
 theorem toOperator_emit (c : LayerCircuit) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) :
     (program (c.emit h J)).toOperator = c.toOperator h J := by
-  change StraightLine.denote Gate.program (c.emit h J) = _
-  rw [StraightLine.denote, StraightLine.program, UnitaryProgram.toOperator_sequence,
-    ← List.map_reverse, List.map_map]
-  rw [emit, StructuredCircuit.denote_expand]
-  apply congrArg (fun act => c.denote act)
-  funext g
-  simpa only [program, UnitaryProgram.toOperator_sequence, ← List.map_reverse, List.map_map]
-    using Layer.toOperator_gates g.1 h J g.2
+  change StraightLine.denote Gate.program (c.expand _) = _
+  rw [StraightLine.denote_expand]
+  exact congrArg (fun act => c.denote act) (funext fun g => Layer.toOperator_gates g.1 h J g.2)
 
 /-- Native emission preserves the structured CNOT count. -/
 theorem cnotCount_emit (c : LayerCircuit) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) :
     IsingChain.cnotCount (c.emit h J) = c.cnotCount e := by
-  have hcost := c.weightedCost_expand (fun g : Gate e => if g.isCNOT then (1 : ℕ) else 0)
-    (fun g => g.1.gates h J g.2)
-  simp only [StraightLine.weightedCost_indicator, smul_eq_mul, mul_one] at hcost
-  change IsingChain.cnotCount (c.emit h J) =
-    c.weightedCost (fun g => IsingChain.cnotCount (g.1.gates h J g.2)) at hcost
-  simpa only [Layer.cnotCount_gates, cnotCount] using hcost
+  calc
+    _ = c.weightedCost (fun g => IsingChain.cnotCount (g.1.gates h J g.2)) :=
+      c.countP_expand Gate.isCNOT (fun g => g.1.gates h J g.2)
+    _ = _ := by simp only [Layer.cnotCount_gates, cnotCount]
 
 /-- Native emission preserves the total instruction count. -/
 theorem length_emit (c : LayerCircuit) (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) :
     (c.emit h J).length = c.gateCount e := by
-  have hcost := c.weightedCost_expand (fun _ : Gate e => (1 : ℕ))
-    (fun g => g.1.gates h J g.2)
-  simpa only [StraightLine.weightedCost, List.map_const', List.sum_replicate,
-    smul_eq_mul, mul_one, Layer.length_gates, emit, gateCount] using hcost
+  simpa only [emit, gateCount, Layer.length_gates] using
+    c.length_expand (fun g => g.1.gates h J g.2)
 
 /-- Every native instruction is either a CNOT or a single-qubit rotation. -/
 theorem gateCount_eq (e : ℕ) (c : LayerCircuit) :

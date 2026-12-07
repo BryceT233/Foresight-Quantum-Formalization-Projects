@@ -27,14 +27,30 @@ open scoped Topology
 
 universe u
 
-variable {ι : Type u} [Fintype ι] {A : Type*} [NormedRing A] [NormedAlgebra ℂ A]
-  [CompleteSpace A]
+/-- The straight segment from `s` to `s + z` is continuous in its real parameter. -/
+theorem continuous_complexSegment (s z : ℂ) : Continuous (fun t : ℝ ↦ s + t * z) :=
+  continuous_const.add (Complex.continuous_ofReal.mul continuous_const)
+
+/-- Every point on the straight segment stays within the displacement norm of its start. -/
+theorem norm_complexSegment_sub_start_le (s z : ℂ) {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) :
+    ‖s + t * z - s‖ ≤ ‖z‖ := by
+  rw [add_sub_cancel_left, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg ht.1]
+  exact mul_le_of_le_one_left (norm_nonneg _) ht.2
+
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A]
 
 /-- Restriction to real scalars along a parametrized complex segment. -/
 local instance segmentRealAlgebra : NormedAlgebra ℝ A := .restrictScalars ℝ ℂ A
 
 /-- Pull a clock generator back to the unit interval along a complex displacement. -/
 def segmentGenerator (G : ℂ → ℂ → A) (s z : ℂ) (t : ℝ) : A := z • G z (s + t * z)
+
+/-- Pulling a continuous clock generator back along a fixed complex segment is continuous. -/
+theorem continuous_segmentGenerator {G : ℂ → ℂ → A} {z : ℂ}
+    (hG : Continuous (G z)) (s : ℂ) : Continuous (segmentGenerator G s z) :=
+  (hG.comp (continuous_complexSegment s z)).const_smul z
+
+variable {ι : Type u} [Fintype ι] [CompleteSpace A]
 
 private theorem dyson_segment_separated (p : ι → ℂ → ℂ) (B : ι → ℂ → A)
     (hp : ∀ i, Differentiable ℂ (p i)) (hB : ∀ i, Differentiable ℂ (B i)) (s : ℂ) (n : ℕ) :
@@ -56,7 +72,7 @@ private theorem dyson_segment_separated (p : ι → ℂ → ℂ) (B : ι → ℂ
       fun j ↦ (hp _).mul (ha _), fun j z ↦ (hL j z trivial).differentiableAt, ?_⟩
     intro z t
     let u (t : ℝ) : ℂ := s + t * z
-    have hc : Continuous u := continuous_const.add (Complex.continuous_ofReal.mul continuous_const)
+    have hc : Continuous u := continuous_complexSegment s z
     have hprim (j : ι × κ) :
         (∫ v in (0 : ℝ)..t, z • V j (u v)) = L j (u t) := by
       have hd (x : ℝ) : HasDerivAt (fun v ↦ L j (u v)) (z • V j (u x)) x := by

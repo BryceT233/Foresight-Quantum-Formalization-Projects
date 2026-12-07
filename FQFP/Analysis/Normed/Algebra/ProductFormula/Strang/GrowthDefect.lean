@@ -33,8 +33,10 @@ private theorem pairs_append (H : Fin m → A) (l k : List (Fin m)) :
     pairs H (l ++ k) = pairs H l + pairs H k + ⁅(l.map H).sum, (k.map H).sum⁆ := by
   induction l with
   | nil => simp [pairs]
-  | cons i l ih => simp only [List.cons_append, pairs, ih, List.map_append, List.sum_append,
-      lie_add, List.map_cons, List.sum_cons, add_lie]; abel
+  | cons i l ih =>
+    simp only [List.cons_append, pairs, ih, List.map_append, List.sum_append,
+      lie_add, List.map_cons, List.sum_cons, add_lie]
+    abel
 
 private theorem pairs_reverse (H : Fin m → A) (l : List (Fin m)) :
     pairs H l.reverse = -pairs H l := by
@@ -43,7 +45,8 @@ private theorem pairs_reverse (H : Fin m → A) (l : List (Fin m)) :
   | cons i l ih =>
     simp only [List.reverse_cons, pairs_append, ih, pairs, List.map_nil, List.sum_nil, lie_zero,
       add_zero, List.map_reverse, List.sum_reverse, List.map_cons, List.sum_cons]
-    rw [← lie_skew (H i) (l.map H).sum]; abel
+    rw [← lie_skew (H i) (l.map H).sum]
+    abel
 
 variable [NormedAlgebra ℂ A]
 
@@ -62,13 +65,8 @@ private theorem product_inverse (H : Fin m → A) (l : List (Fin m)) (z : ℂ) :
 
 omit [NormedAlgebra ℚ A] in
 private theorem differentiable_product (H : Fin m → A) (l : List (Fin m)) :
-    Differentiable ℂ (product H l) := by
-  induction l with
-  | nil => exact differentiable_const _
-  | cons i l ih =>
-    have hf : Differentiable ℂ (fun z : ℂ ↦ exp (z • H i)) :=
-      fun z ↦ (hasDerivAt_exp_smul_const (H i) z).differentiableAt
-    exact hf.mul ih
+    Differentiable ℂ (product H l) :=
+  List.differentiable_list_prod l _ (fun i _ ↦ differentiable_exp_smul_const ℂ (H i))
 
 private def logDerivative (H : Fin m → A) (l : List (Fin m)) (z : ℂ) :=
   deriv (product H l) z * product H l.reverse (-z)
@@ -95,18 +93,14 @@ private theorem norm_prefix_conj (H : Fin m → A) (l : List (Fin m)) (i : Fin m
       2 * (l.length * ‖z‖) ^ 2 * pairCommutatorNormSum H * (2 * K) := by
   have h := norm_multiConj_sub_linear_le_of_growth H l.reverse.get i hK z (by simpa using hz)
   dsimp only at h
-  have hmap (g : Fin m → A) : (List.ofFn fun j ↦ g (l.reverse.get j)) =
-      l.reverse.map g := by
-    simpa only [List.map_ofFn, List.ofFn_get, Function.comp_def] using
-      (List.map_ofFn (f := l.reverse.get) (g := g)).symm
+  have hmap (g : Fin m → A) : (List.ofFn fun j ↦ g (l.reverse.get j)) = l.reverse.map g :=
+    List.ofFn_getElem_eq_map l.reverse g
   have hp : multiConj (fun j ↦ z • H (l.reverse.get j)) (H i) 1 =
       product H l z * H i * product H l.reverse (-z) := by
     simp only [multiConj, product, one_smul, neg_smul, hmap (fun i ↦ exp (z • H i)),
-      hmap (fun i ↦ exp (-(z • H i))), List.map_reverse,
-      List.reverse_reverse]
+      hmap (fun i ↦ exp (-(z • H i))), List.map_reverse, List.reverse_reverse]
   have he : (∑ j, z • H (l.reverse.get j)) = z • (l.map H).sum := by
-    rw [← smul_sum, ← List.sum_ofFn]
-    rw [hmap H, List.map_reverse, List.sum_reverse]
+    rw [← smul_sum, ← List.sum_ofFn, hmap H, List.map_reverse, List.sum_reverse]
   rw [hp, he, smul_lie] at h
   simpa only [List.length_reverse] using h
 
@@ -139,6 +133,9 @@ private theorem norm_logDerivative_sub_le (H : Fin m → A) (N : ℕ) {K : ℝ}
 
 private def schedule (m : ℕ) := List.finRange m ++ (List.finRange m).reverse
 
+private theorem schedule_reverse (m : ℕ) : (schedule m).reverse = schedule m := by
+  simp [schedule]
+
 omit [NormedAlgebra ℚ A] [CompleteSpace A] [NormOneClass A] in
 private theorem eq_product (H : Fin m → A) :
     complexStrang H = fun z ↦ product H (schedule m) ((1 / 2 : ℂ) * z) := by
@@ -151,8 +148,24 @@ omit [NormOneClass A] in
 /-- At every complex time the reflected symmetric stage is its inverse. -/
 theorem complexStrang_mul_neg (H : Fin m → A) (z : ℂ) :
     complexStrang H z * complexStrang H (-z) = 1 := by
-  have hh := product_inverse H (schedule m) ((1 / 2 : ℂ) * z)
-  simpa only [eq_product, schedule, List.reverse_append, List.reverse_reverse, mul_neg] using hh
+  simpa only [eq_product, schedule_reverse, mul_neg] using
+    product_inverse H (schedule m) ((1 / 2 : ℂ) * z)
+
+omit [NormOneClass A] in
+private def complexStrangUnit (H : Fin m → A) (z : ℂ) : Aˣ :=
+  ⟨complexStrang H z, complexStrang H (-z), complexStrang_mul_neg H z,
+    by simpa only [neg_neg] using complexStrang_mul_neg H (-z)⟩
+
+omit [NormOneClass A] in
+/-- The Strang product is invertible at every complex time. -/
+theorem isUnit_complexStrang (H : Fin m → A) (z : ℂ) : IsUnit (complexStrang H z) :=
+  (complexStrangUnit H z).isUnit
+
+omit [NormOneClass A] in
+/-- Inverting the complex Strang product negates the physical time. -/
+theorem inverse_complexStrang (H : Fin m → A) (z : ℂ) :
+    Ring.inverse (complexStrang H z) = complexStrang H (-z) :=
+  Ring.inverse_unit (complexStrangUnit H z)
 
 /-- On the commutator growth disk the Strang logarithmic derivative differs from the
 exact generator by a cubic-commutator constant times the square of the physical time. -/
@@ -175,13 +188,11 @@ theorem norm_deriv_complexStrang_mul_neg_sub_le (H : Fin m → A) {K : ℝ}
   change deriv (fun v ↦ product H (schedule m) ((1 / 2 : ℂ) * v)) z =
     (1 / 2 * 1 : ℂ) • deriv (product H (schedule m)) w at hd
   rw [mul_one] at hd
+  have hlog : deriv (product H (schedule m)) w *
+      product H (schedule m) ((1 / 2 : ℂ) * -z) = logDerivative H (schedule m) w := by
+    simp only [logDerivative, schedule_reverse, w, mul_neg]
   rw [eq_product, hd, smul_mul_assoc]
-  have he : product H (schedule m) ((1 / 2 : ℂ) * -z) =
-      product H (schedule m).reverse (-w) := by simp [schedule, w, List.reverse_append]
-  change ‖(1 / 2 : ℂ) • (deriv (product H (schedule m)) w *
-    product H (schedule m) ((1 / 2 : ℂ) * -z)) - (List.ofFn H).sum‖ ≤ _
-  rw [he]
-  change ‖(1 / 2 : ℂ) • logDerivative H (schedule m) w - (List.ofFn H).sum‖ ≤ _
+  simp only [hlog]
   have half (a : A) : (1 / 2 : ℂ) • (a + a) = a := by
     rw [smul_add, ← add_smul]; norm_num
   rw [← half (List.ofFn H).sum, ← smul_sub, norm_smul]

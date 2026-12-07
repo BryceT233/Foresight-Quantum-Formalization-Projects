@@ -62,20 +62,6 @@ noncomputable section
 
 variable {H A B : Qudit}
 
-/-- Extend an operator by identities along the register path, preserving its star algebra. -/
-def liftOperator : {H A : Qudit} → Register H A → Operator A →⋆ₐ[ℂ] Operator H
-  | _, _, .whole => StarAlgHom.id ℂ _
-  | _, _, .left r => (Operator.tensorOneHom _ _).comp r.liftOperator
-  | _, _, .right r => (Operator.oneTensorHom _ _).comp r.liftOperator
-
-/-- The operator embedding acts on a morphism by the circuit's register extension. -/
-theorem liftOperator_hom (r : Register H A) (f : A ⟶ A) :
-    r.liftOperator f.hom = (r.liftHom f).hom := by
-  induction r with
-  | whole => rfl
-  | left r ih => exact congrArg (Operator.tensorOneHom _ _) (ih f)
-  | right r ih => exact congrArg (Operator.oneTensorHom _ _) (ih f)
-
 /-- Operators lifted along disjoint paths commute before taking state conjugations. -/
 theorem Disjoint.commute_liftOperator {p : Register H A} {q : Register H B} (h : Disjoint p q)
     (X : Operator A) (Y : Operator B) : Commute (p.liftOperator X) (q.liftOperator Y) := by

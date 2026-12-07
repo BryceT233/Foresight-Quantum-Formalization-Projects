@@ -15,10 +15,10 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
-public import FQFP.QuantumProgram.Logic.Iteration.AlmostSure
 public import FQFP.QuantumProgram.Circuit.ControlledPhase
 public import FQFP.CQM.Qudit.Teleportation.Basic
-import FQFP.CQM.Qudit.Channel.Process.Dual
+public import FQFP.QuantumProgram.Logic.RepeatUntilSuccess.Effects
+public import FQFP.QuantumProgram.Logic.Iteration.AlmostSure
 
 /-!
 # Repeat until a single-qubit gate succeeds
@@ -37,24 +37,6 @@ open scoped TensorProduct ENNReal NNReal
 namespace QuantumProgram.RepeatUntilSuccess
 
 noncomputable section
-
-/-- The ancilla followed by the data qubit. -/
-abbrev Memory := Qubit ⊗ Qubit
-
-/-- The success flag and the last measurement outcome. -/
-abbrev Store := Bool × Bool
-
-/-- The computational basis ket of the ancilla. -/
-abbrev ket (i : Fin 2) := ZBasis 2 i
-
-/-- Project onto an ancilla outcome. -/
-def proj (i : Fin 2) : Operator Qubit := Operator.outer (ket i) (ket i)
-
-private theorem proj_basis (i j : Fin 2) :
-    proj i (ket j) = if i = j then ket i else 0 := by
-  simp [proj, Operator.outer_apply, ket, OrthonormalBasis.inner_eq_ite, ite_smul]
-
-private theorem proj_adjoint (i : Fin 2) : (proj i).adjoint = proj i := Operator.adjoint_outer ..
 
 /-- Coherently apply an operator on the one sector of the ancilla. -/
 def controlOp (T : Operator Qubit) : Operator Memory :=
@@ -76,41 +58,6 @@ def block (V : Qubit ⟶ Qubit) [IsUnitary V] : UnitaryProgram Memory :=
   .seq (.gate (.left .whole) Qubit.H)
     (.seq (.gateHom .whole (controlledGate V)) (.gate (.left .whole) Qubit.pauliX))
 
-/-- Inserting an ancilla basis state leaves the data untouched. -/
-def insert (i : Fin 2) : Qubit ⟶ Memory :=
-  ofLinearIsometry (H := Qubit) (K := Memory)
-    ⟨TensorProduct.mk ℂ Qubit.state Qubit.state (ket i), fun x => by
-      change ‖ket i ⊗ₜ[ℂ] x‖ = ‖x‖
-      simp [ket, TensorProduct.norm_tmul]⟩
-
-instance (i : Fin 2) : IsIsometry (insert i) := by unfold insert; infer_instance
-
-/-- Erase the ancilla by partial trace and reinsert the zero ket. -/
-def reset : QuantumChannel Memory Memory :=
-  (QuantumChannel.ofIsometry (insert 0)).comp (QuantumChannel.partialTraceLeft Qubit Qubit)
-
-/-- The two possible ancilla projectors tensored with the data identity. -/
-def selectAncilla (i : Fin 2) : Operator Memory := Operator.tensor (proj i) 1
-
-/-- The ancilla projector selects exactly its basis sector. -/
-theorem select_basis (i j : Fin 2) (x : Qubit.state) :
-    selectAncilla i (ket j ⊗ₜ[ℂ] x) = if i = j then ket j ⊗ₜ[ℂ] x else 0 := by
-  by_cases h : i = j <;> simp [selectAncilla, proj_basis, h]
-
-/-- Computational-basis measurement retaining both qubits and the unnormalized branch weights. -/
-def measurement : Instrument Memory Memory (Fin 2) :=
-  Instrument.ofOperators selectAncilla (by
-    have adj (i : Fin 2) : (selectAncilla i).adjoint = selectAncilla i := by
-      unfold selectAncilla Operator.tensor
-      rw [TensorProduct.adjoint_map, proj_adjoint, LinearMap.adjoint_one]
-    rw [Fin.sum_univ_two, adj, adj]
-    apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-    rintro ⟨i, j⟩
-    simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
-    change selectAncilla 0 (selectAncilla 0 (ket i ⊗ₜ[ℂ] ket j)) +
-      selectAncilla 1 (selectAncilla 1 (ket i ⊗ₜ[ℂ] ket j)) = ket i ⊗ₜ[ℂ] ket j
-    fin_cases i <;> simp [select_basis])
-
 private theorem block_insert (V : Qubit ⟶ Qubit) [IsUnitary V] (x : Qubit.state) :
     (block V).denoteHom.hom ((insert 0).hom x) =
       bellFactor • (ket 0 ⊗ₜ[ℂ] V.hom x + ket 1 ⊗ₜ[ℂ] x) := by
@@ -125,44 +72,22 @@ private theorem block_insert (V : Qubit ⟶ Qubit) [IsUnitary V] (x : Qubit.stat
     controlOp_basis, controlOp_basis]
   simp [whiskerRight_apply, hx, add_comm]
 
-/-- After the reset, each measured branch acts on the reduced data by this isometry. -/
-def outputMap (V : Qubit ⟶ Qubit) (i : Fin 2) : Qubit ⟶ Memory :=
-  if i = 0 then V ≫ insert 0 else insert 1
-
-instance (V : Qubit ⟶ Qubit) [IsUnitary V] (i : Fin 2) : IsIsometry (outputMap V i) := by
-  unfold outputMap
-  split <;> infer_instance
-
-/-- A scalar multiple of an outcome isometry contributes its squared modulus after reset. -/
-theorem branch_after_reset_of_select (U : UnitaryProgram Memory) (i : Fin 2)
-    (f : Qubit ⟶ Memory) (c : ℂ)
-    (h : selectAncilla i ∘ₗ U.denoteHom.hom ∘ₗ (insert 0).hom = c • f.hom)
-    (A : Operator Memory) :
-    measurement.branch i (U.toChannel.toSuperoperator (reset.toSuperoperator A)) =
-      (‖c‖ ^ 2 : ℂ) • Superoperator.conjugate f.hom (Operator.partialTraceLeft A) := by
-  let ρ := Operator.partialTraceLeft A
-  change Superoperator.conjugate (selectAncilla i)
-    (Superoperator.conjugate U.denoteHom.hom (Superoperator.conjugate (insert 0).hom ρ)) = _
-  change (Superoperator.conjugate (selectAncilla i) ∘ₗ
-    (Superoperator.conjugate U.denoteHom.hom ∘ₗ
-      Superoperator.conjugate (insert 0).hom)) ρ = _
-  rw [← Superoperator.conjugate_comp, ← Superoperator.conjugate_comp, h]
-  simp only [Superoperator.conjugate_apply, map_smulₛₗ,
-    LinearMap.comp_smul, LinearMap.smul_comp, smul_smul, Complex.conj_mul', ρ]
+/-- The Hadamard-controlled circuit realizes a heralded block with equal branch amplitudes. -/
+theorem block_heralded (V : Qubit ⟶ Qubit) [IsUnitary V] :
+    HeraldedBlock (block V) V bellFactor bellFactor :=
+  ⟨fun x => (block_insert V x).trans (smul_add ..)⟩
 
 /-- The unnormalized post-measurement operator is half the reduced input, embedded with the
 outcome label. Only outcome zero applies the target gate. -/
 theorem branch_after_reset (V : Qubit ⟶ Qubit) [IsUnitary V] (A : Operator Memory) (i : Fin 2) :
     measurement.branch i ((block V).toChannel.toSuperoperator (reset.toSuperoperator A)) =
       (1 / 2 : ℂ) • Superoperator.conjugate (outputMap V i).hom (Operator.partialTraceLeft A) := by
-  have branchMap : selectAncilla i ∘ₗ (block V).denoteHom.hom ∘ₗ (insert 0).hom =
-      bellFactor • (outputMap V i).hom := by
-    ext x : 1
-    simp only [LinearMap.comp_apply, block_insert, map_smul, map_add, select_basis]
-    fin_cases i <;> simp [outputMap] <;> rfl
-  rw [branch_after_reset_of_select _ _ _ _ branchMap]
+  rw [(block_heralded V).branch_after_reset, ite_self, Complex.ofReal_pow]
   congr 1
   rw [← Complex.mul_conj', conj_bellFactor, bellFactor_mul_self]
+
+/-- The success flag and the last measurement outcome. -/
+abbrev Store := Bool × Bool
 
 /-- The guard holds until the success flag is set. -/
 def guard (σ : Store) : Bool := !σ.1
@@ -185,14 +110,7 @@ def program (V : Qubit ⟶ Qubit) [IsUnitary V] : Command Store (Fin 2) Memory :
   .seq (.assign fun σ => (false, σ.2)) (.whileDo guard (body V))
 
 /-- The precondition observes the data projector and accepts any ancilla state. -/
-def pre (ψ : UnitState Qubit) : Assertion Store Memory := fun _ =>
-  let E := ((Assertion.pure ψ : Assertion Unit Qubit) ())
-  ⟨Operator.oneTensorHom Qubit Qubit E.val, LinearMap.nonneg_iff_isPositive.mpr
-    (Operator.isPositive_tensor LinearMap.isPositive_one (Density.pure ψ).positive), by
-    change Operator.oneTensorHom Qubit Qubit E.val ≤ 1
-    rw [← map_one (Operator.oneTensorHom Qubit Qubit), ← sub_nonneg, ← map_sub]
-    exact LinearMap.nonneg_iff_isPositive.mpr
-      (Operator.isPositive_tensor LinearMap.isPositive_one (LinearMap.le_def.mp E.2.2))⟩
+def pre (ψ : UnitState Qubit) : Assertion Store Memory := fun _ => dataEffect ψ
 
 /-- Success requires the flag and the pure state with ancilla zero and data transformed by `V`. -/
 def post (V : Qubit ⟶ Qubit) [IsUnitary V] (ψ : UnitState Qubit) : Assertion Store Memory :=
@@ -214,32 +132,6 @@ theorem derivTot_bodyPre (V : Qubit ⟶ Qubit) [IsUnitary V] (A : Assertion Stor
     DerivTot (bodyPre V A) (body V) A :=
   .seq (.channel _ _) (.seq (.unitary _ _ _) (.seq (.measure _ _ _ _) (.assign _ A)))
 
-/-- The dual of reset, a heralded circuit and ancilla readout acts on the reduced data.
-Each branch effect is pulled back along its outcome map and weighted by its probability. -/
-theorem reset_measure_effect (U : UnitaryProgram Memory) (f : Fin 2 → (Qubit ⟶ Memory))
-    (p : Fin 2 → ℂ) (h : ∀ i ρ, measurement.branch i
-      (U.toChannel.toSuperoperator (reset.toSuperoperator ρ)) =
-        p i • Superoperator.conjugate (f i).hom (Operator.partialTraceLeft ρ))
-    (E : Fin 2 → Set.Icc (0 : Operator Memory) 1) :
-    (channelEffect reset (channelEffect U.toChannel (instrumentEffect measurement E)) :
-      Operator Memory) = Operator.oneTensorHom Qubit Qubit
-        (∑ i, p i • Superoperator.conjugate (f i).hom.adjoint (E i)) := by
-  apply Operator.ext_trace
-  intro ρ
-  simp only [channelEffect, QuantumChannel.pullbackEffect, instrumentEffect, CPMap.trace_dual]
-  change ((∑ i, (measurement.branchCPMap i).dual.toSuperoperator (E i)) *
-    U.toChannel.toSuperoperator (reset.toSuperoperator ρ)).trace =
-      LinearMap.trace ℂ Memory.state (TensorProduct.map LinearMap.id _ * ρ)
-  apply Eq.trans _ (LinearMap.trace_mul_partialTraceLeft ρ _)
-  rw [Finset.sum_mul, Finset.sum_mul]
-  simp only [Operator.trace, map_sum, smul_mul_assoc, map_smul, smul_eq_mul]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  refine ((measurement.branchCPMap i).trace_dual _ _).trans ?_
-  change ((E i : Operator Memory) * measurement.branch i
-    (U.toChannel.toSuperoperator (reset.toSuperoperator ρ))).trace = _
-  rw [h, mul_smul_comm, Operator.trace, map_smul]
-  exact congrArg (p i * ·) (Superoperator.trace_conjugate_adjoint _ _ _).symm
-
 /-- Reset discards the input ancilla. On the reduced data, the precondition is the average
 of the two final effects pulled back along their outcome isometries. -/
 theorem bodyPre_op (V : Qubit ⟶ Qubit) [IsUnitary V] (A : Assertion Store Memory) (σ : Store) :
@@ -253,31 +145,18 @@ theorem bodyPre_op (V : Qubit ⟶ Qubit) [IsUnitary V] (A : Assertion Store Memo
   rw [reset_measure_effect (block V) (outputMap V) (fun _ => (1 / 2 : ℂ))
     (fun i ρ => branch_after_reset V ρ i), Finset.smul_sum, one_div]
 
-private theorem expectation_pre (s : CQState Store Memory) (ψ : UnitState Qubit) :
-    s.expectation (pre ψ s.store) =
-      (s.map (QuantumChannel.partialTraceLeft Qubit Qubit)).expectation (Density.pure ψ).op :=
-  congrArg Complex.re (LinearMap.trace_mul_partialTraceLeft s.op (Density.pure ψ).op).symm
-
 /-- The successful output isometry pulls the desired projector back to the input projector. -/
 theorem pull_success (V : Qubit ⟶ Qubit) [IsUnitary V] (ψ : UnitState Qubit) :
     Superoperator.conjugate (outputMap V 0).hom.adjoint (post V ψ (true, false)) =
       (Density.pure ψ).op := by
   rw [post, Assertion.mask_of_pos _ (by rfl)]
-  let f := outputMap V 0
-  change Superoperator.conjugate f.hom.adjoint (Operator.outer (f.hom ψ) (f.hom ψ)) = _
-  rw [Superoperator.conjugate_outer, hom_adjoint_apply_of_isIsometry]
-  rfl
+  exact pull_targetEffect V ψ
 
 /-- In the retry sector the data effect pulls back to the original data projector. -/
 theorem pull_retry (V : Qubit ⟶ Qubit) (ψ : UnitState Qubit) :
     Superoperator.conjugate (outputMap V 1).hom.adjoint (pre ψ (false, true)) =
-      (Density.pure ψ).op := by
-  let f := insert 1
-  let E := (Density.pure ψ).op
-  ext x : 1
-  change f.hom.adjoint (Operator.tensor 1 E (f.hom.adjoint.adjoint x)) = E x
-  rw [LinearMap.adjoint_adjoint]
-  exact hom_adjoint_apply_of_isIsometry f (E x)
+      (Density.pure ψ).op :=
+  pull_dataEffect V ψ
 
 private theorem half_smul_add_self (E : Operator Qubit) : (2⁻¹ : ℂ) • (E + E) = E := by
   rw [← two_smul ℂ E, smul_smul]
@@ -388,11 +267,8 @@ theorem validTot_program (V : Qubit ⟶ Qubit) [IsUnitary V] (ψ : UnitState Qub
 with expectation one, at either initial value of the success flag. -/
 theorem expectation_pre_tensor (σ : Store) (ρ : Density Qubit) (ψ : UnitState Qubit) :
     let input := ρ.tensor (Density.pure ψ)
-    (CQState.mk σ input.op input.positive).expectation (pre ψ σ) = 1 := by
-  dsimp only
-  rw [expectation_pre]
-  change ((Density.pure ψ).op * (ρ.tensor (Density.pure ψ)).partialTraceLeft.op).trace.re = 1
-  rw [Density.partialTraceLeft_tensor, Density.pure_mul_self, Density.trace_one, Complex.one_re]
+    (CQState.mk σ input.op input.positive).expectation (pre ψ σ) = 1 :=
+  expectation_dataEffect_tensor σ ρ ψ
 
 end
 

@@ -148,13 +148,84 @@ def truncatedHierarchyOperator {m n : ℕ} (S₁ : Submodule ℝ (SpatialField m
   (hierarchyProjection N).comp ((hierarchyOperator S₁ S₂ c L Q).comp
     (hierarchyExtensionDomain S₁ S₂ N))
 
-/-- The projected action of the discarded tail, as an exact linear residual. -/
+/-- The discarded quadratic coupling enters only the highest positive retained level. -/
 def truncationResidual {m n : ℕ} (S₁ : Submodule ℝ (SpatialField m n))
+    (S₂ : Submodule ℝ (MultipointField m n 2)) (N : ℕ)
+    (Q : S₂ →ₗ[ℝ] SpatialField m n) : hierarchyDomain S₁ S₂ →ₗ[ℝ] TruncatedHierarchy m n N :=
+  match N with
+  | 0 => 0
+  | k + 1 => (LinearMap.single ℝ (fun i : Fin (k + 2) => MultipointField m n i.val)
+      (Fin.last (k + 1))).comp ((quadraticBlock S₂ Q).comp (hierarchyQuadraticProjection S₁ S₂ k))
+
+section Residual
+
+variable {m n : ℕ} (S₁ : Submodule ℝ (SpatialField m n))
+  (S₂ : Submodule ℝ (MultipointField m n 2)) (Q : S₂ →ₗ[ℝ] SpatialField m n)
+  (Y : hierarchyDomain S₁ S₂)
+
+/-- Truncating at level zero retains only the stationary constant. -/
+lemma truncationResidual_order_zero : truncationResidual S₁ S₂ 0 Q Y = 0 := rfl
+
+/-- At a positive cutoff the last row reads the first discarded level. -/
+lemma truncationResidual_last {k : ℕ} :
+    truncationResidual S₁ S₂ (k + 1) Q Y ⟨k + 1, by lia⟩ =
+      quadraticBlock S₂ Q (hierarchyQuadraticProjection S₁ S₂ k Y) := by
+  change truncationResidual S₁ S₂ (k + 1) Q Y (Fin.last (k + 1)) = _
+  simp [truncationResidual]
+
+/-- Every row away from the cutoff vanishes. -/
+lemma truncationResidual_eq_zero_of_ne {N : ℕ} (i : Fin (N + 1)) (h : i.val ≠ N) :
+    truncationResidual S₁ S₂ N Q Y i = 0 := by
+  cases N with
+  | zero => rfl
+  | succ k =>
+    have hi : i ≠ Fin.last (k + 1) := fun he => h (congrArg Fin.val he)
+    simp [truncationResidual, hi]
+
+lemma truncationResidual_zero {N : ℕ} : truncationResidual S₁ S₂ N Q Y 0 = 0 := by
+  cases N with
+  | zero => rfl
+  | succ k => exact truncationResidual_eq_zero_of_ne S₁ S₂ Q Y 0 (by simp)
+
+lemma truncationResidual_below {N k : ℕ} (h : k + 1 < N) :
+    truncationResidual S₁ S₂ N Q Y ⟨k + 1, by lia⟩ = 0 :=
+  truncationResidual_eq_zero_of_ne S₁ S₂ Q Y _ h.ne
+
+end Residual
+
+/-- Projecting the full operator on the discarded tail gives precisely its quadratic residual. -/
+lemma projectedTail_eq_truncationResidual {m n : ℕ} (S₁ : Submodule ℝ (SpatialField m n))
     (S₂ : Submodule ℝ (MultipointField m n 2)) (N : ℕ) (c : SpatialField m n)
     (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n) :
-    hierarchyDomain S₁ S₂ →ₗ[ℝ] TruncatedHierarchy m n N :=
-  (hierarchyProjection N).comp ((hierarchyOperator S₁ S₂ c L Q).comp
-    (hierarchyTail S₁ S₂ N))
+    (hierarchyProjection N).comp ((hierarchyOperator S₁ S₂ c L Q).comp (hierarchyTail S₁ S₂ N)) =
+      truncationResidual S₁ S₂ N Q := by
+  apply LinearMap.ext
+  intro Y
+  funext i
+  obtain ⟨i, hi⟩ := i
+  cases i with
+  | zero => exact (truncationResidual_zero S₁ S₂ Q Y).symm
+  | succ k =>
+    change hierarchyOperator S₁ S₂ c L Q (hierarchyTail S₁ S₂ N Y) (k + 1) = _
+    have hl : hierarchyLinearProjection S₁ S₂ k (hierarchyTail S₁ S₂ N Y) = 0 := by
+      apply Subtype.ext
+      change (hierarchyTail S₁ S₂ N Y : Hierarchy m n) (k + 1) = 0
+      rw [hierarchyTail_apply, ite_eq_left (by lia)]
+    rw [hierarchyOperator_succ, hierarchyTail_apply, ite_eq_left (by lia), hl, map_zero,
+      map_zero, zero_add, zero_add]
+    rcases Nat.eq_or_lt_of_le (by lia : k + 1 ≤ N) with rfl | hk
+    · rw [truncationResidual_last]
+      congr 1
+      apply Subtype.ext
+      change (hierarchyTail S₁ S₂ (k + 1) Y : Hierarchy m n) (k + 2) = _
+      rw [hierarchyTail_apply, ite_eq_right (by lia)]
+      rfl
+    · rw [truncationResidual_below S₁ S₂ Q Y hk]
+      have hq : hierarchyQuadraticProjection S₁ S₂ k (hierarchyTail S₁ S₂ N Y) = 0 := by
+        apply Subtype.ext
+        change (hierarchyTail S₁ S₂ N Y : Hierarchy m n) (k + 2) = 0
+        rw [hierarchyTail_apply, ite_eq_left (by lia)]
+      rw [hq, map_zero]
 
 lemma hierarchyProjection_operator {m n N : ℕ}
     (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
@@ -162,7 +233,8 @@ lemma hierarchyProjection_operator {m n N : ℕ}
     (Y : hierarchyDomain S₁ S₂) :
     hierarchyProjection N (hierarchyOperator S₁ S₂ c L Q Y) =
       truncatedHierarchyOperator S₁ S₂ N c L Q (hierarchyProjectionDomain S₁ S₂ N Y) +
-        truncationResidual S₁ S₂ N c L Q Y := by
+        truncationResidual S₁ S₂ N Q Y := by
+  rw [← projectedTail_eq_truncationResidual S₁ S₂ N c L Q]
   change hierarchyProjection N (hierarchyOperator S₁ S₂ c L Q Y) =
     hierarchyProjection N (hierarchyOperator S₁ S₂ c L Q _) +
       hierarchyProjection N (hierarchyOperator S₁ S₂ c L Q (Y - _))
@@ -176,72 +248,6 @@ lemma truncatedHierarchyOperator_zero {m n N : ℕ}
     (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n)
     (Z : truncatedHierarchyDomain S₁ S₂ N) :
     truncatedHierarchyOperator S₁ S₂ N c L Q Z 0 = 0 := rfl
-
-lemma truncationResidual_zero {m n N : ℕ}
-    (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
-    (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n)
-    (Y : hierarchyDomain S₁ S₂) : truncationResidual S₁ S₂ N c L Q Y 0 = 0 := rfl
-
-/-- Every positive row strictly below the cutoff has zero residual. -/
-lemma truncationResidual_below {m n N k : ℕ}
-    (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
-    (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n)
-    (Y : hierarchyDomain S₁ S₂) (h : k + 1 < N) :
-    truncationResidual S₁ S₂ N c L Q Y ⟨k + 1, by lia⟩ = 0 := by
-  have hprev : (hierarchyTail S₁ S₂ N Y : Hierarchy m n) k = 0 := by
-    rw [hierarchyTail_apply, ite_eq_left (by lia)]
-  have hL : hierarchyLinearProjection S₁ S₂ k (hierarchyTail S₁ S₂ N Y) = 0 := by
-    apply Subtype.ext
-    change (hierarchyTail S₁ S₂ N Y : Hierarchy m n) (k + 1) = 0
-    rw [hierarchyTail_apply, ite_eq_left (by lia)]
-  have hQ : hierarchyQuadraticProjection S₁ S₂ k (hierarchyTail S₁ S₂ N Y) = 0 := by
-    apply Subtype.ext
-    change (hierarchyTail S₁ S₂ N Y : Hierarchy m n) (k + 2) = 0
-    rw [hierarchyTail_apply, ite_eq_left (by lia)]
-  change hierarchyOperator S₁ S₂ c L Q (hierarchyTail S₁ S₂ N Y) (k + 1) = 0
-  rw [hierarchyOperator_succ, hprev, hL, hQ]
-  simp only [map_zero, add_zero]
-
-/-- At a positive cutoff, the residual is exactly the discarded quadratic coupling. -/
-lemma truncationResidual_last {m n k : ℕ}
-    (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
-    (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n)
-    (Y : hierarchyDomain S₁ S₂) :
-    truncationResidual S₁ S₂ (k + 1) c L Q Y ⟨k + 1, by lia⟩ =
-      quadraticBlock S₂ Q (hierarchyQuadraticProjection S₁ S₂ k Y) := by
-  have hprev : (hierarchyTail S₁ S₂ (k + 1) Y : Hierarchy m n) k = 0 := by
-    rw [hierarchyTail_apply, ite_eq_left (by lia)]
-  have hL : hierarchyLinearProjection S₁ S₂ k (hierarchyTail S₁ S₂ (k + 1) Y) = 0 := by
-    apply Subtype.ext
-    change (hierarchyTail S₁ S₂ (k + 1) Y : Hierarchy m n) (k + 1) = 0
-    rw [hierarchyTail_apply, ite_eq_left (by lia)]
-  have hQ : hierarchyQuadraticProjection S₁ S₂ k (hierarchyTail S₁ S₂ (k + 1) Y) =
-      hierarchyQuadraticProjection S₁ S₂ k Y := by
-    apply Subtype.ext
-    change (hierarchyTail S₁ S₂ (k + 1) Y : Hierarchy m n) (k + 2) = _
-    rw [hierarchyTail_apply, ite_eq_right (by lia)]
-    rfl
-  change hierarchyOperator S₁ S₂ c L Q (hierarchyTail S₁ S₂ (k + 1) Y) (k + 1) = _
-  rw [hierarchyOperator_succ, hprev, hL, hQ]
-  simp only [map_zero, zero_add]
-
-/-- Away from the highest retained level the residual vanishes, including level zero. -/
-lemma truncationResidual_eq_zero_of_ne {m n N : ℕ}
-    (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
-    (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n)
-    (Y : hierarchyDomain S₁ S₂) (i : Fin (N + 1)) (h : i.val ≠ N) :
-    truncationResidual S₁ S₂ N c L Q Y i = 0 := by
-  obtain ⟨i, hi⟩ := i
-  cases i with
-  | zero => exact truncationResidual_zero S₁ S₂ c L Q Y
-  | succ k => exact truncationResidual_below S₁ S₂ c L Q Y (by lia)
-
-/-- Truncation at level zero discards no coupling into the constant level. -/
-lemma truncationResidual_order_zero {m n : ℕ}
-    (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
-    (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n)
-    (Y : hierarchyDomain S₁ S₂) : truncationResidual S₁ S₂ 0 c L Q Y = 0 := by
-  funext i; fin_cases i; rfl
 
 /-- The top row of the compressed operator has no upward quadratic block. -/
 lemma truncatedHierarchyOperator_last {m n k : ℕ}
@@ -275,17 +281,17 @@ lemma truncatedHierarchyOperator_projection_below {m n N k : ℕ}
   have heq := congrFun (hierarchyProjection_operator S₁ S₂ c L Q Y)
     (⟨k + 1, by lia⟩ : Fin (N + 1))
   simp only [hierarchyProjection_apply, Pi.add_apply] at heq
-  rw [truncationResidual_below S₁ S₂ c L Q Y h, add_zero] at heq
+  rw [truncationResidual_below S₁ S₂ Q Y h, add_zero] at heq
   exact heq.symm
 
 /-- True lifts express the top residual by applying the quadratic PDE term in each factor. -/
 lemma truncationResidual_liftHierarchy_last {m n k : ℕ}
     (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
-    (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Q : S₂ →ₗ[ℝ] SpatialField m n)
+    (Q : S₂ →ₗ[ℝ] SpatialField m n)
     (u : SpatialField m n) (hL : u ∈ S₁)
     (hQ : (multipointLift u : MultipointField m n 2) ∈ S₂)
     (xs : Fin (k + 1) → (Fin m → ℝ)) (js : Fin (k + 1) → Fin n) :
-    truncationResidual S₁ S₂ (k + 1) c L Q
+    truncationResidual S₁ S₂ (k + 1) Q
         ⟨liftHierarchy u, liftHierarchy_mem_domain S₁ S₂ ⟨u, hL⟩ hQ⟩
         ⟨k + 1, by lia⟩ xs js =
       ∑ p : Fin (k + 1), Q ⟨multipointLift u, hQ⟩ (xs p) (js p) *
@@ -296,8 +302,8 @@ lemma truncationResidual_liftHierarchy_last {m n k : ℕ}
 /-- An affine field equation has no discarded upward coupling at any cutoff. -/
 lemma truncationResidual_quadratic_zero {m n N : ℕ}
     (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
-    (c : SpatialField m n) (L : S₁ →ₗ[ℝ] SpatialField m n) (Y : hierarchyDomain S₁ S₂) :
-    truncationResidual S₁ S₂ N c L 0 Y = 0 := by
+    (Y : hierarchyDomain S₁ S₂) :
+    truncationResidual S₁ S₂ N 0 Y = 0 := by
   funext i
   by_cases hi : i.val = N
   · cases N with
@@ -309,7 +315,7 @@ lemma truncationResidual_quadratic_zero {m n N : ℕ}
       rw [truncationResidual_last]
       funext xs js
       simp [quadraticBlock, slotBlock, slicedAction]
-  · exact truncationResidual_eq_zero_of_ne S₁ S₂ c L 0 Y i hi
+  · exact truncationResidual_eq_zero_of_ne S₁ S₂ 0 Y i hi
 
 /-- Projected true lifts always have constant value one at level zero. -/
 lemma hierarchyProjection_liftHierarchy_zero {m n N : ℕ} (u : SpatialField m n)
@@ -327,7 +333,7 @@ lemma hasDerivWithinAt_projectedHierarchy {m n N : ℕ}
     HasDerivWithinAt (fun s => hierarchyProjection N (Y s) i xs js)
       ((truncatedHierarchyOperator S₁ S₂ N c L Q
         (hierarchyProjectionDomain S₁ S₂ N ⟨Y t, hY⟩) +
-          truncationResidual S₁ S₂ N c L Q ⟨Y t, hY⟩) i xs js) I t := by
+          truncationResidual S₁ S₂ N Q ⟨Y t, hY⟩) i xs js) I t := by
   rw [← hierarchyProjection_operator]
   exact hderiv i.val xs js
 
@@ -342,7 +348,7 @@ lemma hasDerivAt_projectedHierarchy {m n N : ℕ}
     HasDerivAt (fun s => hierarchyProjection N (Y s) i xs js)
       ((truncatedHierarchyOperator S₁ S₂ N c L Q
         (hierarchyProjectionDomain S₁ S₂ N ⟨Y t, hY⟩) +
-          truncationResidual S₁ S₂ N c L Q ⟨Y t, hY⟩) i xs js) t := by
+          truncationResidual S₁ S₂ N Q ⟨Y t, hY⟩) i xs js) t := by
   rw [← hasDerivWithinAt_univ]
   exact hasDerivWithinAt_projectedHierarchy S₁ S₂ c L Q Y Set.univ t hY
     (fun k xs js => (hderiv k xs js).hasDerivWithinAt) i xs js
@@ -359,7 +365,7 @@ lemma hasDerivWithinAt_truncatedLiftHierarchy {m n N : ℕ}
     HasDerivWithinAt (fun s => hierarchyProjection N (liftHierarchy (u s)) i xs js)
       ((truncatedHierarchyOperator S₁ S₂ N c L Q (hierarchyProjectionDomain S₁ S₂ N
         ⟨liftHierarchy (u t), liftHierarchy_mem_domain S₁ S₂ ⟨u t, hL⟩ hQ⟩) +
-          truncationResidual S₁ S₂ N c L Q
+          truncationResidual S₁ S₂ N Q
             ⟨liftHierarchy (u t), liftHierarchy_mem_domain S₁ S₂ ⟨u t, hL⟩ hQ⟩)
         i xs js) I t := by
   exact hasDerivWithinAt_projectedHierarchy S₁ S₂ c L Q (fun s => liftHierarchy (u s))
@@ -379,7 +385,7 @@ lemma hasDerivAt_truncatedLiftHierarchy {m n N : ℕ}
     HasDerivAt (fun s => hierarchyProjection N (liftHierarchy (u s)) i xs js)
       ((truncatedHierarchyOperator S₁ S₂ N c L Q (hierarchyProjectionDomain S₁ S₂ N
         ⟨liftHierarchy (u t), liftHierarchy_mem_domain S₁ S₂ ⟨u t, hL⟩ hQ⟩) +
-          truncationResidual S₁ S₂ N c L Q
+          truncationResidual S₁ S₂ N Q
             ⟨liftHierarchy (u t), liftHierarchy_mem_domain S₁ S₂ ⟨u t, hL⟩ hQ⟩)
         i xs js) t := by
   rw [← hasDerivWithinAt_univ]
@@ -401,7 +407,7 @@ lemma hasDerivWithinAt_truncationError {m n N : ℕ}
     HasDerivWithinAt (fun s => (hierarchyProjection N (Y s) - Z s) i xs js)
       ((truncatedHierarchyOperator S₁ S₂ N c L Q
         (hierarchyProjectionDomain S₁ S₂ N ⟨Y t, hY⟩ - ⟨Z t, hZ⟩) +
-          truncationResidual S₁ S₂ N c L Q ⟨Y t, hY⟩) i xs js) I t := by
+          truncationResidual S₁ S₂ N Q ⟨Y t, hY⟩) i xs js) I t := by
   have h := HasDerivWithinAt.sub
     (hasDerivWithinAt_projectedHierarchy S₁ S₂ c L Q Y I t hY hderivY i xs js)
     (hderivZ i xs js)
@@ -425,7 +431,7 @@ lemma hasDerivAt_truncationError {m n N : ℕ}
     HasDerivAt (fun s => (hierarchyProjection N (Y s) - Z s) i xs js)
       ((truncatedHierarchyOperator S₁ S₂ N c L Q
         (hierarchyProjectionDomain S₁ S₂ N ⟨Y t, hY⟩ - ⟨Z t, hZ⟩) +
-          truncationResidual S₁ S₂ N c L Q ⟨Y t, hY⟩) i xs js) t := by
+          truncationResidual S₁ S₂ N Q ⟨Y t, hY⟩) i xs js) t := by
   rw [← hasDerivWithinAt_univ]
   exact hasDerivWithinAt_truncationError S₁ S₂ c L Q Y Z Set.univ t hY hZ
     (fun k xs js => (hderivY k xs js).hasDerivWithinAt)

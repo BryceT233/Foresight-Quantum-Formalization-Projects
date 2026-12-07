@@ -81,8 +81,8 @@ instance sumBicone_isDagger : (sumBicone F).IsDagger where
     rfl
 
 /-- The disjoint-union bicone has both relational universal properties. -/
-def sumBiconeIsBilimit : (sumBicone F).IsBilimit where
-  isLimit := Fan.IsLimit.mk (sumBicone F).toCone
+def sumBiconeIsBilimit : (sumBicone F).IsBilimit :=
+  (sumBicone F).isBilimitOfIsLimit <| Fan.IsLimit.mk (sumBicone F).toCone
     (fun s ↦ .ofRel {p | (p.1, ((sumEquiv F).symm p.2).2) ∈
       (s.proj ((sumEquiv F).symm p.2).1).rel})
     (by
@@ -91,14 +91,8 @@ def sumBiconeIsBilimit : (sumBicone F).IsBilimit where
       ext ⟨x, y⟩
       change (∃ t, (x, ((sumEquiv F).symm t).2) ∈
         (s.proj ((sumEquiv F).symm t).1).rel ∧ t = sumEquiv F ⟨i, y⟩) ↔ _
-      constructor
-      · rintro ⟨t, ht, rfl⟩
-        rw [(sumEquiv F).symm_apply_apply] at ht
-        exact ht
-      · intro h
-        refine ⟨sumEquiv F ⟨i, y⟩, ?_, rfl⟩
-        rw [(sumEquiv F).symm_apply_apply]
-        exact h)
+      simp only [exists_eq_right]
+      rw [(sumEquiv F).symm_apply_apply])
     (by
       intro s m hm
       apply Hom.ext
@@ -112,48 +106,8 @@ def sumBiconeIsBilimit : (sumBicone F).IsBilimit where
         (x, ((sumEquiv F).symm (sumEquiv F ⟨i, y⟩)).2) ∈
           (s.proj ((sumEquiv F).symm (sumEquiv F ⟨i, y⟩)).1).rel)
       rw [(sumEquiv F).symm_apply_apply]
-      constructor
-      · intro h
-        exact Eq.mp hii ⟨_, h, rfl⟩
-      · intro h
-        obtain ⟨t, ht, rfl⟩ := Eq.mpr hii h
-        exact ht)
-  isColimit := Cofan.IsColimit.mk (sumBicone F).toCocone
-    (fun s ↦ .ofRel {p | (((sumEquiv F).symm p.1).2, p.2) ∈
-      (s.inj ((sumEquiv F).symm p.1).1).rel})
-    (by
-      intro s i
-      apply Hom.ext
-      ext ⟨x, y⟩
-      change (∃ t, t = sumEquiv F ⟨i, x⟩ ∧ (((sumEquiv F).symm t).2, y) ∈
-        (s.inj ((sumEquiv F).symm t).1).rel) ↔ _
-      constructor
-      · rintro ⟨t, rfl, ht⟩
-        rw [(sumEquiv F).symm_apply_apply] at ht
-        exact ht
-      · intro h
-        refine ⟨sumEquiv F ⟨i, x⟩, rfl, ?_⟩
-        rw [(sumEquiv F).symm_apply_apply]
-        exact h)
-    (by
-      intro s m hm
-      apply Hom.ext
-      ext ⟨t, y⟩
-      obtain ⟨⟨i, x⟩, rfl⟩ := (sumEquiv F).surjective t
-      have hi := congrArg Hom.rel (hm i)
-      have hii := congrArg (fun r : SetRel (F i) s.pt ↦ (x, y) ∈ r) hi
-      change ((∃ t, t = sumEquiv F ⟨i, x⟩ ∧ (t, y) ∈ m.rel) =
-        ((x, y) ∈ (s.inj i).rel)) at hii
-      change ((sumEquiv F ⟨i, x⟩, y) ∈ m.rel ↔
-        (((sumEquiv F).symm (sumEquiv F ⟨i, x⟩)).2, y) ∈
-          (s.inj ((sumEquiv F).symm (sumEquiv F ⟨i, x⟩)).1).rel)
-      rw [(sumEquiv F).symm_apply_apply]
-      constructor
-      · intro h
-        exact Eq.mp hii ⟨_, rfl, h⟩
-      · intro h
-        obtain ⟨t, rfl, ht⟩ := Eq.mpr hii h
-        exact ht)
+      exact (exists_eq_right (p := fun t : sumSpace F ↦ (x, t) ∈ m.rel)).symm.trans
+        (Iff.of_eq hii))
 
 /-- Every small family of relations has a normalized dagger biproduct. -/
 instance hasDaggerBiproduct : HasDaggerBiproduct (C := RelCat.{u}) F where
@@ -172,9 +126,8 @@ def sumBinaryBiconeIsBilimit (X Y : RelCat.{u}) : (sumBinaryBicone X Y).IsBilimi
   (Bicone.toBinaryBiconeIsBilimit _).symm (sumBiconeIsBilimit (pairFunction X Y))
 
 /-- The binary injections and projections are converse. -/
-instance sumBinaryBicone_isDagger (X Y : RelCat.{u}) : (sumBinaryBicone X Y).IsDagger where
-  dagger_inl := Bicone.IsDagger.dagger_ι (b := sumBicone (pairFunction X Y)) WalkingPair.left
-  dagger_inr := Bicone.IsDagger.dagger_ι (b := sumBicone (pairFunction X Y)) WalkingPair.right
+instance sumBinaryBicone_isDagger (X Y : RelCat.{u}) : (sumBinaryBicone X Y).IsDagger :=
+  (sumBicone (pairFunction X Y)).isDagger_toBinaryBicone
 
 /-- Every pair of relations has a normalized binary dagger biproduct. -/
 instance hasDaggerBinaryBiproduct (X Y : RelCat.{u}) : HasDaggerBinaryBiproduct X Y where

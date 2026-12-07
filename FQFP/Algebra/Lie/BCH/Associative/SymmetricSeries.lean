@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Word.BinaryTable
+public import FQFP.Algebra.Word.PositivePower
 public import FQFP.Algebra.Lie.BCH.Associative.SymmetricTerms
 public import FQFP.RingTheory.PowerSeries.Noncommutative.ExponentialProduct
 public import FQFP.Algebra.Lie.BCH.Compatibility.SymmetricRecurrence
@@ -112,26 +113,20 @@ private lemma eval_symmetricExpTable {A : Type*} [Ring A] [Algebra ℚ A]
   rw [symmetricExpTable, BinaryWordTable.eval_collapse]
   exact eval_symmetricExpRaw a b n hn
 
-private def symmetricPowerTable : ℕ → ℕ → WordTable.Table (Fin 2)
-  | 0, n => if n = 0 then unit else []
-  | k + 1, n => BinaryWordTable.collapse ((List.range (n - k)).flatMap fun i ↦
-      mul (symmetricExpTable (i + 1)) (symmetricPowerTable k (n - (i + 1))))
+private def symmetricPowerTable : ℕ → ℕ → WordTable.Table (Fin 2) :=
+  CoeffWordTable.positivePowerTable symmetricExpTable BinaryWordTable.collapse
 
 private lemma eval_symmetricPowerTable {A : Type*} [Ring A] [Algebra ℚ A]
     (a b : A) (k n : ℕ) (hn : n ≤ 8) :
     eval 420 ![a, b] (symmetricPowerTable k n) =
       positivePowerCoeff (expMulMulTerm ((2 : ℚ)⁻¹ • a) b ((2 : ℚ)⁻¹ • a)) k n := by
-  induction k generalizing n with
-  | zero =>
-    by_cases h : n = 0 <;> simp [symmetricPowerTable, positivePowerCoeff, h, eval_unit, eval_nil]
-  | succ k ih =>
-    rw [symmetricPowerTable, BinaryWordTable.eval_collapse, eval_flatMap_range, positivePowerCoeff]
-    apply sum_congr rfl
-    intro i hi
-    rw [eval_mul, eval_symmetricExpTable a b (by
-      have := mem_range.mp hi
-      lia),
-      ih _ (by lia)]
+  rw [WordTable.eval_eq_coeffWordTable]
+  apply CoeffWordTable.eval_positivePowerTable
+  · intro t
+    simpa only [← WordTable.eval_eq_coeffWordTable] using
+      BinaryWordTable.eval_collapse 420 (![a, b] : Fin 2 → A) t
+  · intro i _ hi
+    rw [← WordTable.eval_eq_coeffWordTable, eval_symmetricExpTable a b (hi.trans hn)]
 
 private def logarithmWeights : ℕ → ℤ
   | 0 => 0

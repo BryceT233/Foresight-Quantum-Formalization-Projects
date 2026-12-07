@@ -24,6 +24,26 @@ open Finset Finset.Nat PowerSeries
 
 variable {A : Type*} [Semiring A]
 
+/-- If the left factor vanishes below `n`, only the right constant coefficient contributes. -/
+theorem coeff_mul_of_left_eq_zero_below (p q : PowerSeries A) (n : ℕ)
+    (h : ∀ i < n, coeff i p = 0) :
+    coeff n (p * q) = coeff n p * coeff 0 q := by
+  rw [coeff_mul, sum_antidiagonal_eq_sum_range_succ_mk, sum_range_succ]
+  have hsum : ∑ i ∈ range n, coeff i p * coeff (n - i) q = 0 :=
+    sum_eq_zero fun i hi => by rw [h i (mem_range.mp hi), zero_mul]
+  rw [hsum, zero_add, Nat.sub_self]
+
+/-- If the right factor vanishes below `n`, only the left constant coefficient contributes. -/
+theorem coeff_mul_of_right_eq_zero_below (p q : PowerSeries A) (n : ℕ)
+    (h : ∀ i < n, coeff i q = 0) :
+    coeff n (p * q) = coeff 0 p * coeff n q := by
+  rw [coeff_mul, sum_antidiagonal_eq_sum_range_succ_mk, sum_range_succ']
+  have hsum : ∑ i ∈ range n, coeff (i + 1) p * coeff (n - (i + 1)) q = 0 :=
+    sum_eq_zero fun i hi => by
+      have hi' := mem_range.mp hi
+      rw [h _ (by lia), mul_zero]
+  rw [hsum, zero_add, Nat.sub_zero]
+
 /-- A family of positive-degree coefficients, with its degree-zero input ignored. -/
 def positiveSeries (u : ℕ → A) : PowerSeries A :=
   mk fun n ↦ if n = 0 then 0 else u n

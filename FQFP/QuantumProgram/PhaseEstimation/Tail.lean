@@ -45,16 +45,13 @@ private lemma missed_sub_one (q : ℕ) (δ x : ℝ) : missed q δ (x - 1) = miss
 private lemma shift_sum (g : ℤ → ℝ) (q : ℕ) (hg : ∀ a, g (a + q) = g a) (a : ℤ) :
     ∑ k ∈ range q, g (a + k) = ∑ k ∈ range q, g k := by
   let S (x : ℤ) := ∑ k ∈ range q, g (x + k)
-  have step (x : ℤ) : S (x + 1) = S x := by
+  have step : Function.Periodic S 1 := by
+    intro x
     have h := sum_range_succ' (fun k : ℕ => g (x + k)) q
     rw [sum_range_succ, hg] at h
     simpa only [S, Nat.cast_succ, ← add_assoc, add_right_comm x (1 : ℤ), add_left_inj,
       add_right_cancel_iff, Nat.cast_zero, add_zero] using h.symm
-  change S a = _
-  induction a using Int.induction_on with
-  | zero => simp [S]
-  | succ n ih => exact (step _).trans ih
-  | pred n ih => exact (step _).symm.trans (by simpa using ih)
+  simpa [S, zsmul_eq_mul] using step.zsmul a 0
 
 /-- Ideal failure probability on the ordinary register labels. -/
 def failure (q : ℕ) (φ δ : ℝ) : ℝ := ∑ y ∈ range q, missed q δ (φ - y / q)
@@ -93,12 +90,8 @@ private lemma ray_bound {M B q : ℕ} (hB : 0 < B) (hq : 0 < q) (δ : ℝ)
             max_eq_right (show B ≤ k by lia), Nat.cast_sub (show 1 ≤ k by lia), Nat.cast_one]
           field_simp
           nlinarith
-  have ht (n : ℕ) : ∑ k ∈ range n, (v k - v (k + 1)) = v 0 - v n := by
-    induction n with
-    | zero => simp
-    | succ n ih => rw [sum_range_succ, ih]; ring
   refine (sum_le_sum fun k hk => hm k (mem_range.mp hk)).trans ?_
-  rw [ht]
+  rw [sum_range_sub']
   simp [v]
 
 /-- Two tails on an even register. A margin of one bin covers the fractional central bin. -/
@@ -160,11 +153,8 @@ def confidenceBits (δ p : ℝ) : ℕ := bitsForSize (((tailBins p : ℝ) + 1) /
 
 lemma confidenceBits_pos {δ p : ℝ} (hd : 0 < δ) (hw : δ ≤ 1 / 2) :
     0 < confidenceBits δ p := by
-  have h := le_pow_bitsForSize (((tailBins p : ℝ) + 1) / δ)
-  by_contra! hz
-  have he : bitsForSize (((tailBins p : ℝ) + 1) / δ) = 0 := Nat.eq_zero_of_le_zero hz
-  rw [he, pow_zero, div_le_iff₀ hd] at h
-  linarith [Nat.cast_nonneg (α := ℝ) (tailBins p)]
+  rw [confidenceBits, bitsForSize_pos_iff, lt_div_iff₀ hd, one_mul]
+  linarith only [hw, Nat.cast_nonneg (α := ℝ) (tailBins p)]
 
 /-- At the selected integer depth the off-grid failure probability is at most `p`. -/
 theorem failure_confidenceBits_le {δ p : ℝ} (hd : 0 < δ) (hw : δ ≤ 1 / 2)

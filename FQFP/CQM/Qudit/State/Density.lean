@@ -131,14 +131,33 @@ def map {K : Qudit} (f : H ⟶ K) [IsIsometry f] (ρ : Density H) : Density K wh
   op := f.hom ∘ₗ ρ.op ∘ₗ f.hom.adjoint
   positive := ρ.positive.conj_adjoint f.hom
   trace_one := by
-    rw [Operator.trace, LinearMap.trace_comp_comm', LinearMap.comp_assoc]
-    rw [hom_adjoint_comp_of_isIsometry, LinearMap.comp_id]
+    rw [Operator.trace, LinearMap.trace_comp_comm', LinearMap.comp_assoc,
+      hom_adjoint_comp_of_isIsometry, LinearMap.comp_id]
     exact ρ.trace_one
 
 /-- The operator of an isometric image is the conjugated operator. -/
 @[simp]
 lemma op_map {K : Qudit} (f : H ⟶ K) [IsIsometry f] (ρ : Density H) :
     (map f ρ).op = f.hom ∘ₗ ρ.op ∘ₗ f.hom.adjoint := rfl
+
+/-- Transport along the identity leaves the density operator unchanged. -/
+lemma map_id (ρ : Density H) : ρ.map (𝟙 H) = ρ := by
+  apply Density.ext
+  simp only [op_map, hom_id, LinearMap.adjoint_id, LinearMap.comp_id, LinearMap.id_comp]
+
+/-- Transport along a composite isometry is successive transport. -/
+lemma map_comp {K L : Qudit} (ρ : Density H) (f : H ⟶ K) (g : K ⟶ L)
+    [IsIsometry f] [IsIsometry g] : ρ.map (f ≫ g) = (ρ.map f).map g := by
+  apply Density.ext
+  simp only [op_map, hom_comp, LinearMap.adjoint_comp, LinearMap.comp_assoc]
+
+/-- Transport along a unitary isomorphism and its inverse recovers the original state. -/
+lemma map_hom_inv {K : Qudit} (e : H ≅ K) [IsUnitary e.hom] (ρ : Density H) :
+    (ρ.map e.hom).map e.inv = ρ := by
+  rw [← map_comp]
+  apply Density.ext
+  rw [op_map, Iso.hom_inv_id]
+  exact congrArg Density.op ρ.map_id
 
 /-- An isometrically transported density intertwines with the original operator. -/
 lemma op_map_apply {K : Qudit} (ρ : Density H) (U : H ⟶ K) [IsIsometry U] (v : H.state) :
@@ -148,11 +167,8 @@ lemma op_map_apply {K : Qudit} (ρ : Density H) (U : H ⟶ K) [IsIsometry U] (v 
 
 /-- Pure-state embedding commutes with isometric evolution. -/
 lemma map_pure {K : Qudit} (f : H ⟶ K) [IsIsometry f] (v : UnitState H) :
-    (pure v).map f = pure (v.map f) := by
-  apply Density.ext
-  ext x
-  simp only [op_map, op_pure, LinearMap.comp_apply, Operator.outer_apply,
-    map_smul, UnitState.coe_map, LinearMap.adjoint_inner_right]
+    (pure v).map f = pure (v.map f) :=
+  Density.ext (Operator.comp_outer_comp_adjoint f.hom v.val v.val)
 
 /-- A convex combination of two density operators. -/
 def mix (p : ℝ) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1) (ρ σ : Density H) : Density H where

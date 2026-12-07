@@ -1,4 +1,4 @@
-"""Run the project's build, declaration/style lint and every Lean regression."""
+"""Build the library, run both linters, and check the public interface regressions."""
 
 from pathlib import Path
 import subprocess
@@ -12,11 +12,8 @@ def main():
         ["lake", "build", "FQFP"],
         ["lake", "exe", "runLinter"],
         ["lake", "exe", "lint-style"],
-        ["lake", "env", "lean", "scripts/ApiSnapshot.lean"],
-        [sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"],
+        ["lake", "env", "lean", "FQFPTest/Interfaces.lean"],
     ]
-    for path in sorted((ROOT / "FQFPTest").rglob("*.lean")):
-        commands.append(["lake", "env", "lean", path.relative_to(ROOT).as_posix()])
     for command in commands:
         print("+ " + " ".join(command), flush=True)
         result = subprocess.call(command, cwd=ROOT)

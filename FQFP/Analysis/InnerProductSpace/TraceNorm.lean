@@ -253,26 +253,34 @@ lemma IsSymmetric.traceNorm_le_sum_abs_eigenvalues {A : E →ₗ[ℂ] E} (hA : A
       mul_le_mul_of_nonneg_left (B.le_opNorm _) (norm_nonneg _)
     _ = ‖B‖ := by simp
 
-/-- An operator diagonal in an orthonormal basis with contractive entries is a contraction. -/
-lemma opNorm_le_one_of_diagonal {ι : Type*} [Fintype ι]
+/-- A uniform bound on diagonal entries in an orthonormal basis bounds the operator norm. -/
+lemma opNorm_le_of_diagonal {ι : Type*} [Fintype ι]
     (b : OrthonormalBasis ι ℂ E) (A : E →ₗ[ℂ] E) (c : ι → ℂ)
-    (hA : ∀ i, A (b i) = c i • b i) (hc : ∀ i, ‖c i‖ ≤ 1) :
-    ‖A.toContinuousLinearMap‖ ≤ 1 := by
+    {C : ℝ} (hC : 0 ≤ C) (hA : ∀ i, A (b i) = c i • b i) (hc : ∀ i, ‖c i‖ ≤ C) :
+    ‖A.toContinuousLinearMap‖ ≤ C := by
   classical
   have hcoord (x : E) (i : ι) : inner ℂ (b i) (A x) = c i * inner ℂ (b i) x := by
     conv_lhs => rw [← b.sum_repr x]
     simp only [map_sum, map_smul, hA, inner_sum, inner_smul_right, b.inner_eq_ite]
     simp [mul_ite, ← b.repr_apply_apply, mul_comm]
-  apply ContinuousLinearMap.opNorm_le_bound _ zero_le_one
+  apply ContinuousLinearMap.opNorm_le_bound _ hC
   intro x
-  simp only [one_mul, coe_toContinuousLinearMap']
-  apply (sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
-  rw [← b.sum_sq_norm_inner_right (A x), ← b.sum_sq_norm_inner_right x]
+  simp only [coe_toContinuousLinearMap']
+  apply (sq_le_sq₀ (norm_nonneg _) (mul_nonneg hC (norm_nonneg _))).mp
+  rw [← b.sum_sq_norm_inner_right (A x), mul_pow, ← b.sum_sq_norm_inner_right x, Finset.mul_sum]
   apply Finset.sum_le_sum
   intro i _
   rw [hcoord, norm_mul]
+  rw [← mul_pow]
   exact pow_le_pow_left₀ (by positivity)
-    (mul_le_of_le_one_left (norm_nonneg _) (hc i)) 2
+    (mul_le_mul_of_nonneg_right (hc i) (norm_nonneg _)) 2
+
+/-- An operator diagonal in an orthonormal basis with contractive entries is a contraction. -/
+lemma opNorm_le_one_of_diagonal {ι : Type*} [Fintype ι]
+    (b : OrthonormalBasis ι ℂ E) (A : E →ₗ[ℂ] E) (c : ι → ℂ)
+    (hA : ∀ i, A (b i) = c i • b i) (hc : ∀ i, ‖c i‖ ≤ 1) :
+    ‖A.toContinuousLinearMap‖ ≤ 1 :=
+  opNorm_le_of_diagonal b A c zero_le_one hA hc
 
 /-- The sum of absolute real diagonal entries in any orthonormal basis is bounded
 by the trace norm, without any self-adjointness assumption. -/

@@ -8,7 +8,7 @@ module
 public import FQFP.CQM.Qudit.Channel.Capacity.CoherentInformation
 public import FQFP.CQM.Qudit.Channel.Degradation.IsometryRecovery
 public import FQFP.CQM.Qudit.Error.FidelityConcavity
-public import FQFP.CQM.Qudit.Entropy.EntanglementOfFormation
+public import FQFP.CQM.Qudit.State.Composite.MaximallyEntangled
 
 /-!
 # Subspace transmission with worst-case root fidelity

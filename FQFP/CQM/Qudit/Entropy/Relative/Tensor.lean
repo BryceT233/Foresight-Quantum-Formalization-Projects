@@ -55,15 +55,16 @@ lemma expectation_logOp_tensor (ρ : Density (H ⊗ K)) (σ : Density H) (τ : D
   have hl (i) : Operator.tensor σ.logOp (1 : Operator K) (b i) =
       (Real.log (σ.eigenvalue i.1) : ℂ) • b i := by
     rcases i with ⟨i, j⟩
-    simp only [b, OrthonormalBasis.tensorProduct_apply, Operator.tensor_apply,
-      σ.logOp_apply_of_eigenvector (σ.apply_eigenbasis i), one_apply_eq_self,
-      ← TensorProduct.smul_tmul']
+    simpa only [b, OrthonormalBasis.tensorProduct_apply, mul_one] using
+      Operator.tensor_apply_of_eigenvectors (σ.logOp_apply_of_eigenvector (σ.apply_eigenbasis i))
+        (show (1 : Operator K) (τ.eigenbasis j) = ((1 : ℝ) : ℂ) • τ.eigenbasis j by simp)
   have hr (i) : Operator.tensor (1 : Operator H) τ.logOp (b i) =
       (Real.log (τ.eigenvalue i.2) : ℂ) • b i := by
     rcases i with ⟨i, j⟩
-    simp only [b, OrthonormalBasis.tensorProduct_apply, Operator.tensor_apply,
-      τ.logOp_apply_of_eigenvector (τ.apply_eigenbasis j), one_apply_eq_self,
-      TensorProduct.tmul_smul]
+    simpa only [b, OrthonormalBasis.tensorProduct_apply, one_mul] using
+      Operator.tensor_apply_of_eigenvectors
+        (show (1 : Operator H) (σ.eigenbasis i) = ((1 : ℝ) : ℂ) • σ.eigenbasis i by simp)
+        (τ.logOp_apply_of_eigenvector (τ.apply_eigenbasis j))
   rw [expectation_partialTraceRight, expectation_partialTraceLeft,
     ρ.expectation_eq_sum_of_diagonal b _ _ (fun i =>
       (σ.tensor τ).logOp_apply_of_eigenvector (ht i)),
@@ -84,27 +85,18 @@ lemma relativeEntropyReal_tensor (ρ σ : Density H) (τ ω : Density K)
   rw [relativeEntropyReal_eq_neg_entropy_sub,
     expectation_logOp_tensor _ _ _ (hρ.tensor hτ), vonNeumannEntropy_tensor,
     partialTraceRight_tensor, partialTraceLeft_tensor,
-    relativeEntropyReal_eq_neg_entropy_sub, relativeEntropyReal_eq_neg_entropy_sub]
-  ring
+    relativeEntropyReal_eq_neg_entropy_sub, relativeEntropyReal_eq_neg_entropy_sub,
+    neg_add, add_sub_add_comm]
 
 /-- Quantum relative entropy is additive on tensor products, including infinite values. -/
 lemma relativeEntropy_tensor (ρ σ : Density H) (τ ω : Density K) :
     (ρ.tensor τ).relativeEntropy (σ.tensor ω) = ρ.relativeEntropy σ + τ.relativeEntropy ω := by
   classical
-  by_cases hρ : ρ.AbsolutelyContinuous σ
-  · by_cases hτ : τ.AbsolutelyContinuous ω
-    · rw [relativeEntropy, ite_eq_left (hρ.tensor hτ),
-        relativeEntropyReal_tensor ρ σ τ ω hρ hτ,
-        ENNReal.ofReal_add (ρ.relativeEntropyReal_nonneg σ hρ) (τ.relativeEntropyReal_nonneg ω hτ)]
-      simp only [relativeEntropy, hρ, hτ, reduceIte]
-    · have ht : ¬(ρ.tensor τ).AbsolutelyContinuous (σ.tensor ω) :=
-        fun h => hτ ((absolutelyContinuous_tensor_iff _ _ _ _).mp h).2
-      rw [(relativeEntropy_eq_top_iff _ _).mpr ht, (relativeEntropy_eq_top_iff τ ω).mpr hτ]
-      simp
-  · have ht : ¬(ρ.tensor τ).AbsolutelyContinuous (σ.tensor ω) :=
-      fun h => hρ ((absolutelyContinuous_tensor_iff _ _ _ _).mp h).1
-    rw [(relativeEntropy_eq_top_iff _ _).mpr ht, (relativeEntropy_eq_top_iff ρ σ).mpr hρ]
-    simp
+  simp only [relativeEntropy, absolutelyContinuous_tensor_iff]
+  by_cases hρ : ρ.AbsolutelyContinuous σ <;> by_cases hτ : τ.AbsolutelyContinuous ω <;>
+    simp only [hρ, hτ, and_self, and_true, and_false, reduceIte, top_add, add_top]
+  rw [relativeEntropyReal_tensor ρ σ τ ω hρ hτ]
+  exact ENNReal.ofReal_add (ρ.relativeEntropyReal_nonneg σ hρ) (τ.relativeEntropyReal_nonneg ω hτ)
 
 end
 

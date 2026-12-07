@@ -110,7 +110,7 @@ theorem sum_clockDiskSup_sweepWordCoefficient_le_choose (m n d : ℕ) (hd : 3 �
   refine (sum_clockDiskSup_sweepWordCoefficient_le m n d hd (by lia) s).trans ?_
   have hc : (1 : ℝ) ≤ ((n - 1).choose (d - 1) : ℕ) := by
     exact_mod_cast Nat.choose_pos (by lia : d - 1 ≤ n - 1)
-  have hμ : 0 ≤ sweepWeight s := (Real.exp_pos _).le
+  have hμ := sweepWeight_nonneg s
   gcongr
   exact le_mul_of_one_le_right (pow_nonneg (sweepCoefficientBase_pos _).le _) hc
 

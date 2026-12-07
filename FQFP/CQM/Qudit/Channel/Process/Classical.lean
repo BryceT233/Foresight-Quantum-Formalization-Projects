@@ -12,7 +12,7 @@ public import FQFP.CQM.Qudit.Channel.MeasurePrepare
 public import FQFP.CQM.Qudit.Classical
 public import FQFP.CQM.Qudit.Measurement.Luders
 public import FQFP.CQM.Qudit.Measurement.Process
-public import FQFP.CQM.Qudit.Teleportation.Instrument
+public import FQFP.CQM.Qudit.Measurement.ClassicalRegister
 public import Mathlib.LinearAlgebra.Matrix.IsDiag
 
 /-!
@@ -31,7 +31,6 @@ with maps of classical algebras, or construct the general `CP[C]` category.
 * `Qudit.QuantumChannel.broadcasts_basisCopy_iff_isDiag`: basis copying broadcasts exactly
   the density matrices diagonal in that basis (§§7.3.2 and 7.5).
 * `Qudit.POVM.outcomeChannel`: the classical register of measurement outcomes.
-* `Qudit.teleportation_causal_composite`: corrected teleportation in causal CP semantics.
 -/
 
 @[expose] public section
@@ -282,31 +281,6 @@ theorem isDegradableTo_iff_exists_measurePrepare {K : Qudit} (M : POVM H ι)
     exact ⟨((ofBasis b).measurePrepare σ).asHom, M.measurePrepare_comp_outcomeChannel b σ⟩
 
 end POVM
-
-/-- The measured, recorded, classically corrected and discarded teleportation protocol
-is the identity arrow in the deterministic process category. -/
-lemma teleportation_causal_composite :
-    (teleportationMeasurement.record (ZBasis 4) :
-      (⟨Qubit⟩ : CausalQudit) ⟶ ⟨Qubit ⊗ std 4⟩) ≫
-      QuantumChannel.controlled (ZBasis 4) (fun i => QuantumChannel.ofIsometry (corrections i)) ≫
-      QuantumChannel.partialTraceRight Qubit (std 4) = 𝟙 (⟨Qubit⟩ : CausalQudit) := by
-  apply QuantumChannel.ext
-  apply LinearMap.ext
-  intro A
-  change Operator.partialTraceRight
-    ((QuantumChannel.controlled (ZBasis 4)
-      (fun i => QuantumChannel.ofIsometry (corrections i))).toSuperoperator
-        ((teleportationMeasurement.record (ZBasis 4)).toSuperoperator A)) = A
-  have h := congrArg (fun Φ : QuantumChannel Qubit (Qubit ⊗ std 4) => Φ.toSuperoperator A)
-    teleportationInstrument_record
-  change (teleportationInstrument.record (ZBasis 4)).toSuperoperator A =
-    (QuantumChannel.controlled (ZBasis 4)
-      (fun i => QuantumChannel.ofIsometry (corrections i))).toSuperoperator
-        ((teleportationMeasurement.record (ZBasis 4)).toSuperoperator A) at h
-  rw [← h, Instrument.record_apply, map_sum]
-  simp only [Operator.partialTraceRight_tensor, Operator.trace_outer,
-    (ZBasis 4).inner_eq_one, one_smul, teleportationInstrument_branch]
-  exact congrArg (fun Φ : Superoperator Qubit Qubit => Φ A) sum_teleportationBranchMap
 
 end
 

@@ -62,26 +62,18 @@ private theorem sum_trace_le :
 theorem summable_terminalState (τ : Store) : Summable fun σ => F.val (c.terminalState σ) τ := by
   let w (σ : Store) := (F.val (c.terminalState σ) τ).trace.re
   have hp σ := LinearMap.nonneg_iff_isPositive.mp ((F.property (c.terminalState σ)).1 τ)
-  have hw (σ) : 0 ≤ w σ := (Complex.nonneg_iff.mp (hp σ).trace_nonneg).1
   have h : (∑' σ, ENNReal.ofReal (w σ)) ≤ c.state.mass :=
     (tsum_le_tsum fun σ => le_tsum (fun t =>
       ENNReal.ofReal (F.val (c.terminalState σ) t).trace.re) τ).trans (F.sum_trace_le c)
-  have hs : Summable w := by
-    simpa only [ENNReal.toReal_ofReal (hw _)] using
-      ENNReal.summable_toReal (h.trans_lt ENNReal.coe_lt_top).ne
-  exact hs.of_norm_bounded fun σ => Operator.norm_le_re_trace_of_isPositive (hp σ)
+  exact (Operator.summable_norm_of_tsum_ofReal_trace_ne_top hp
+    (h.trans_lt ENNReal.coe_lt_top).ne).of_norm
 
 private theorem trace_tsum_terminalState (τ : Store) :
     ENNReal.ofReal (∑' σ, F.val (c.terminalState σ) τ).trace.re =
-      ∑' σ, ENNReal.ofReal (F.val (c.terminalState σ) τ).trace.re := by
-  let f (σ : Store) := F.val (c.terminalState σ) τ
-  have h : HasSum (fun σ => (f σ).trace.re) (∑' σ, f σ).trace.re :=
-    Complex.reCLM.hasSum ((LinearMap.toContinuousLinearMap (LinearMap.trace ℂ H.state)).hasSum
-      (F.summable_terminalState c τ).hasSum)
-  change ENNReal.ofReal (∑' σ, f σ).trace.re = ∑' σ, ENNReal.ofReal (f σ).trace.re
-  rw [← h.tsum_eq, ENNReal.ofReal_tsum_of_nonneg _ h.summable]
-  exact fun σ => (Complex.nonneg_iff.mp
-    (LinearMap.nonneg_iff_isPositive.mp ((F.property (c.terminalState σ)).1 τ)).trace_nonneg).1
+      ∑' σ, ENNReal.ofReal (F.val (c.terminalState σ) τ).trace.re :=
+  Operator.ofReal_trace_eq_tsum (F.summable_terminalState c τ).hasSum fun σ =>
+    (Complex.nonneg_iff.mp
+      (LinearMap.nonneg_iff_isPositive.mp ((F.property (c.terminalState σ)).1 τ)).trace_nonneg).1
 
 end OutputBound
 

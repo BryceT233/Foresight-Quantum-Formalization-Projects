@@ -173,10 +173,9 @@ theorem norm_polygonMap_sweepRelativeEvolution_le_of_norm (X : Fin m → A)
   have hrad : (2 * C) * (4 * q) * R ≤ 1 / 2 := by
     dsimp only [d] at hRd
     nlinarith [mul_nonneg hR₀.le (mul_nonneg hD (Real.exp_pos 1).le)]
-  have hs : generatorNormSum X ≤ q := hN.trans
-    (by simpa using Real.rpow_le_rpow_of_exponent_le hq' (by norm_num : (2 / 3 : ℝ) ≤ 1))
+  have hs : generatorNormSum X ≤ q := hN.trans (Real.rpow_le_self_of_one_le hq' (by norm_num))
   have hcube : generatorNormSum X ^ 3 ≤ (q : ℝ) ^ 2 := by
-    apply (pow_le_pow_left₀ (Finset.sum_nonneg fun _ _ ↦ norm_nonneg _) hN 3).trans_eq
+    apply (pow_le_pow_left₀ (generatorNormSum_nonneg X) hN 3).trans_eq
     rw [← Real.rpow_mul_natCast hq₀.le]
     norm_num
   have hsc : pairCommutatorNormSum X * commutatorGrowth X ≤ 2 * (q : ℝ) ^ 2 := by

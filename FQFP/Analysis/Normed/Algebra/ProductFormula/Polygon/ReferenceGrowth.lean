@@ -145,7 +145,8 @@ private theorem norm_smul_deriv_polygonPath_le [NormOneClass A] (H : Fin m → A
     (hasDerivAt_generator (List.ofFn H) q T)
     z (Nat.cast_nonneg _) (by positivity [polygonWeightConstant_pos m]) hb
     w hw (c (fun _ ↦ 1)) (c (fun k ↦ (2 * k + 2 : ℕ))) (hc _) (he _) (fun t ↦ by
-      rw [smul_generatorDeriv]; exact he _ _) (fun t _ I ↦ hbound _ (fun k ↦ by
+      rw [smul_generatorDeriv]
+      exact he _ _) (fun t _ I ↦ hbound _ (fun k ↦ by
         rw [norm_one]; linarith [Nat.cast_nonneg (α := ℝ) k]) t I)
     (fun t _ I ↦ hbound _ (fun k ↦ by
       rw [Complex.norm_natCast]; push_cast; rfl) t I)
@@ -254,9 +255,8 @@ private theorem norm_polygonMap_dressed_le [NormOneClass A] (H : Fin m → A)
     have hz' : ‖z‖ = r := by simpa [mem_sphere] using hz
     have hh := norm_smul_deriv_polygonPath_le H hT hr.le
       (isCommutatorGrowthBound_commutatorGrowth H) hJ₀ h₄ hm hqr hz'.le hb
-    let u : Aˣ := ⟨U z, timeOrderedExp (G z) n 0, timeOrderedExp_mul_inv_self _ (hG z) 0 n,
-      timeOrderedExp_inv_mul_self _ (hG z) 0 n⟩
-    rw [show Ring.inverse (U z) = timeOrderedExp (G z) n 0 from Ring.inverse_unit u]
+    rw [show Ring.inverse (U z) = timeOrderedExp (G z) n 0
+      from inverse_timeOrderedExp (G z) (hG z) 0 n]
     dsimp only at hh
     rw [norm_smul, hz'] at hh
     apply (mul_le_mul_iff_right₀ hr).mp

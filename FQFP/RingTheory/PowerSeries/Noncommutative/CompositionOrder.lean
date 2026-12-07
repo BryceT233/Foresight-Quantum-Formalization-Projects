@@ -30,32 +30,6 @@ namespace FQFP
 
 variable {A : Type*} [Ring A]
 
-private lemma coeff_mul_of_zero_below_left (p q : PowerSeries A) (n : ℕ)
-    (h : ∀ i < n, coeff i p = 0) :
-    coeff n (p * q) = coeff n p * coeff 0 q := by
-  rw [coeff_mul, sum_eq_single (n, 0)]
-  · intro ij hij hne
-    have hs := mem_antidiagonal.mp hij
-    have hlt : ij.1 < n := by
-      by_contra hn
-      apply hne
-      exact Prod.ext (by lia) (by lia)
-    simp [h _ hlt]
-  · simp [mem_antidiagonal]
-
-private lemma coeff_mul_of_zero_below_right (p q : PowerSeries A) (n : ℕ)
-    (h : ∀ i < n, coeff i q = 0) :
-    coeff n (p * q) = coeff 0 p * coeff n q := by
-  rw [coeff_mul, sum_eq_single (0, n)]
-  · intro ij hij hne
-    have hs := mem_antidiagonal.mp hij
-    have hlt : ij.2 < n := by
-      by_contra hn
-      apply hne
-      exact Prod.ext (by lia) (by lia)
-    simp [h _ hlt]
-  · simp [mem_antidiagonal]
-
 private lemma coeff_mul_sub_mul_eq_add (p p' q q' : PowerSeries A) (n : ℕ)
     (hp₀ : coeff 0 p' = 1) (hq₀ : coeff 0 q = 1)
     (hp : ∀ i < n, coeff i p = coeff i p') (hq : ∀ i < n, coeff i q = coeff i q') :
@@ -64,7 +38,7 @@ private lemma coeff_mul_sub_mul_eq_add (p p' q q' : PowerSeries A) (n : ℕ)
   have hl (i : ℕ) (hi : i < n) : coeff i (p - p') = 0 := by rw [map_sub, hp i hi, sub_self]
   have hr (i : ℕ) (hi : i < n) : coeff i (q - q') = 0 := by rw [map_sub, hq i hi, sub_self]
   rw [← map_sub, show p * q - p' * q' = (p - p') * q + p' * (q - q') by noncomm_ring,
-    map_add, coeff_mul_of_zero_below_left _ _ _ hl, coeff_mul_of_zero_below_right _ _ _ hr,
+    map_add, coeff_mul_of_left_eq_zero_below _ _ _ hl, coeff_mul_of_right_eq_zero_below _ _ _ hr,
     hp₀, hq₀, mul_one, one_mul, map_sub, map_sub]
 
 private lemma constantCoeff_prod_eq_one (l : List (PowerSeries A))

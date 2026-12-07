@@ -48,8 +48,8 @@ theorem hadamardPrefix_apply_zero (n k : ℕ) (hk : k ≤ n + 1) :
       productVector Qubit n (fun i => if i.val < k then hadamardZero else ZBasis 2 0) := by
   induction k with
   | zero =>
-    change productVector Qubit n _ = _
-    simp
+    simp only [Nat.not_lt_zero, ite_false]
+    rfl
   | succ k ih =>
     let i : Fin (n + 1) := ⟨k, hk⟩
     change (siteOp Qubit n i Qubit.H.asHom.hom)

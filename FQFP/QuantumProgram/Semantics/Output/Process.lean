@@ -85,8 +85,7 @@ private theorem summable_trace_terminalProcessAt (p : Command Store Cell H) (σ 
   let c : Configuration Store Cell H := ⟨some p, ⟨σ, A, hA⟩⟩
   simp_rw [show ∀ n, (terminalProcessAt τ n (some p) σ).toSuperoperator A =
     c.terminalOpAt n τ from fun n => apply_terminalProcessAt c n τ]
-  exact (Complex.reCLM.hasSum ((LinearMap.trace ℂ H.state).toContinuousLinearMap.hasSum
-    (c.hasSum_terminalOpAt τ))).summable
+  exact (Operator.hasSum_re_trace (c.hasSum_terminalOpAt τ)).summable
 
 private theorem summable_norm_choi_terminalProcessAt (p : Command Store Cell H) (σ τ : Store) :
     Summable fun n =>
@@ -105,10 +104,9 @@ private theorem summable_norm_choi_terminalProcessAt (p : Command Store Cell H) 
   have hs : Summable fun n => ∑ i, (F n (Operator.outer (b i) (b i))).trace.re :=
     summable_sum fun i _ =>
       summable_trace_terminalProcessAt p σ τ _ (Operator.isPositive_outer (b i))
-  refine hs.of_norm_bounded fun n => ?_
-  rw [Real.norm_eq_abs, abs_of_nonneg (norm_nonneg _), ← htrace]
-  exact Operator.norm_le_re_trace_of_isPositive
-    ((terminalProcessAt τ n (some p) σ).completelyPositive.choi_positive b)
+  simp_rw [← htrace] at hs
+  exact Operator.summable_norm_of_summable_re_trace
+    (fun n => (terminalProcessAt τ n (some p) σ).completelyPositive.choi_positive b) hs
 
 private def terminalProcessAtCLM (p : Command Store Cell H) (σ τ : Store) (n : ℕ) :
     Operator H →L[ℂ] Operator H :=

@@ -32,7 +32,8 @@ namespace TwoModeBurgers
 
 open MvPolynomial
 
-private lemma index_decompose (d : Fin 2 →₀ ℕ) :
+/-- A two-mode monomial exponent is reconstructed from its two coordinates. -/
+lemma index_decompose (d : Fin 2 →₀ ℕ) :
     d = Finsupp.single 0 (d 0) + Finsupp.single 1 (d 1) := by
   ext k
   fin_cases k <;> simp
@@ -417,14 +418,8 @@ theorem secondDictionary_minimal (α γ β : ℝ) (hβ : β ≠ 0) (N : ℕ)
       simpa using hS.shift hseed (by lia) (by lia)
     exact hS.positiveEvenIndices_subset hpure htail
 
-private lemma energy_coeff_first_sq :
-    energy.coeff (Finsupp.single 0 2 + Finsupp.single 1 0) = 1 / 2 := by
-  simp [energy, mul_add, X_pow_eq_monomial, coeff_monomial,
-    coeff_C_mul, Finsupp.ext_iff, Fin.forall_fin_two]
-
-private lemma energy_coeff_second_sq :
-    energy.coeff (Finsupp.single 0 0 + Finsupp.single 1 2) = 1 / 2 := by
-  simp [energy, mul_add, X_pow_eq_monomial, coeff_monomial,
+private lemma energy_coeff_sq (i : Fin 2) : energy.coeff (Finsupp.single i 2) = 1 / 2 := by
+  fin_cases i <;> simp [energy, mul_add, X_pow_eq_monomial, coeff_monomial,
     coeff_C_mul, Finsupp.ext_iff, Fin.forall_fin_two]
 
 /-- Every truncated invariant monomial dictionary containing energy contains
@@ -435,15 +430,10 @@ theorem energyDictionary_minimal (α γ β : ℝ) (hβ : β ≠ 0)
     (hInv : ∀ p ∈ AddMonoidAlgebra.supported ℝ ℝ S,
       truncatedLie α γ β N p ∈ AddMonoidAlgebra.supported ℝ ℝ S) :
     energyDictionary N ⊆ S := by
-  have hfirst : Finsupp.single 0 2 + Finsupp.single 1 0 ∈ S := by
+  have hseed (i : Fin 2) : Finsupp.single i 2 ∈ S := by
     apply index_mem_of_supported hE
-    rw [energy_coeff_first_sq]
-    norm_num
-  have hsecond : Finsupp.single 0 0 + Finsupp.single 1 2 ∈ S := by
-    apply index_mem_of_supported hE
-    rw [energy_coeff_second_sq]
-    norm_num
+    norm_num [energy_coeff_sq]
   have hS := (supported_truncatedLie_invariant_iff α γ β N S).mp hInv hβ
-  exact Set.insert_subset (by simpa using hsecond) (hS.positiveEvenIndices_subset hfirst)
+  exact Set.insert_subset (hseed 1) (hS.positiveEvenIndices_subset (by simpa using hseed 0))
 
 end TwoModeBurgers

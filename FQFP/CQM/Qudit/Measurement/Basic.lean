@@ -5,6 +5,7 @@ Authors: Bingyu Xia
 -/
 module
 
+public import FQFP.CQM.Qudit.Qubit.Gates
 public import FQFP.CQM.Qudit.Dagger
 public import FQFP.CQM.Qudit.Monoidal
 public import FQFP.CQM.Qudit.Biproducts

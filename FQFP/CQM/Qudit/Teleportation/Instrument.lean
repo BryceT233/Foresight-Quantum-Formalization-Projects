@@ -5,6 +5,7 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.CQM.Qudit.Channel.Process.Causal
 public import FQFP.CQM.Qudit.Measurement.ClassicalRegister
 public import FQFP.CQM.Qudit.Teleportation.Channel
 
@@ -122,6 +123,18 @@ lemma partialTraceRight_teleportationInstrument_record (ρ : Density Qubit) :
     ((teleportationInstrument.record (ZBasis 4)).map ρ).partialTraceRight = ρ := by
   rw [Instrument.partialTraceRight_record, teleportationInstrument_toChannel,
     teleportationChannel_map]
+
+/-- The measured, recorded, classically corrected and discarded teleportation protocol
+is the identity arrow in the deterministic process category. -/
+lemma teleportation_causal_composite :
+    (teleportationMeasurement.record (ZBasis 4) :
+      (⟨Qubit⟩ : CausalQudit) ⟶ ⟨Qubit ⊗ std 4⟩) ≫
+      QuantumChannel.controlled (ZBasis 4) (fun i => QuantumChannel.ofIsometry (corrections i)) ≫
+      QuantumChannel.partialTraceRight Qubit (std 4) = 𝟙 (⟨Qubit⟩ : CausalQudit) := by
+  change ((QuantumChannel.partialTraceRight Qubit (std 4)).comp _).comp _ = QuantumChannel.id Qubit
+  rw [QuantumChannel.comp_assoc, ← teleportationInstrument_record,
+    Instrument.partialTraceRight_comp_record, teleportationInstrument_toChannel,
+    teleportationChannel_eq_id]
 
 end
 

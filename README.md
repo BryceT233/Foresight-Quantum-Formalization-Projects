@@ -68,11 +68,9 @@ modules.
 Build the full library with `lake build FQFP`.
 
 To run the same checks as CI, use `python scripts/check.py`. It builds the
-library, runs the declaration and style linters, tests the tools, and runs all
-Lean regression tests in `FQFPTest/`. The style linter checks `FQFPTest/` by
-default. Keep local Lean probes in `scratch/` and maintained regressions in
-`FQFPTest/`.
+library, runs both linters, and checks the public interface regressions in
+`FQFPTest/Interfaces.lean`. Only scripts used by CI are
+tracked in `scripts/`.
 
-Use the [API snapshot tools](scripts/API_SNAPSHOTS.md) to compare the API
-before and after a change. The comparison covers module-qualified private
-identities and global registrations.
+Keep local Lean probes in `scratch/` and local regressions in `FQFPTest/`. Run an
+individual regression with `lake env lean FQFPTest/<file>.lean`.

@@ -17,6 +17,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.State.Support
+public import FQFP.CQM.Qudit.State.TensorPower
 
 /-!
 # Supports of bipartite density operators
@@ -127,6 +128,12 @@ lemma absolutelyContinuous_tensor_iff (ρ σ : Density H) (τ ω : Density K) :
       by simpa only [partialTraceLeft_tensor] using h.partialTraceLeft⟩
   · rintro ⟨hρ, hτ⟩
     exact hρ.tensor hτ
+
+/-- Absolute continuity is preserved by taking the same number of independent copies. -/
+lemma AbsolutelyContinuous.tensorCopies {ρ σ : Density H} (h : ρ.AbsolutelyContinuous σ) :
+    ∀ n : ℕ, (ρ.tensorCopies n).AbsolutelyContinuous (σ.tensorCopies n)
+  | 0 => AbsolutelyContinuous.refl _
+  | n + 1 => h.tensor (h.tensorCopies n)
 
 end
 

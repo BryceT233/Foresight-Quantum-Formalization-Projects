@@ -17,7 +17,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.Superoperator
-public import FQFP.CQM.Qudit.TensorRegister
+public import FQFP.CQM.Qudit.State.Composite.Register
 
 /-!
 # Local operators on a finite tensor power
@@ -37,64 +37,38 @@ namespace Qudit
 noncomputable section
 
 /-- Embed the operators of one site into the full tensor power. -/
-def siteOp (H : Qudit) : (n : ℕ) → Fin (n + 1) →
-    Operator H →⋆ₐ[ℂ] Operator (tensorCopies H (n + 1))
-  | 0, _ => Operator.tensorOneHom H (𝟙_ Qudit)
-  | n + 1, i => Fin.cases (Operator.tensorOneHom H (tensorCopies H (n + 1)))
-      (fun j => (Operator.oneTensorHom H (tensorCopies H (n + 1))).comp (siteOp H n j)) i
+def siteOp (H : Qudit) (n : ℕ) (i : Fin (n + 1)) :
+    Operator H →⋆ₐ[ℂ] Operator (tensorCopies H (n + 1)) :=
+  registerSiteOp (fun _ => H) i
 
 private lemma siteOp_zero (H : Qudit) (n : ℕ) (A : Operator H) :
     siteOp H n 0 A = Operator.tensor A (1 : Operator (tensorCopies H n)) := by
-  cases n <;> rfl
+  rfl
 
 /-- The product vector with the specified factor at each site of a nonempty register. -/
-def productVector (H : Qudit) : (n : ℕ) → (Fin (n + 1) → H.state) → (tensorCopies H (n + 1)).state
-  | 0, v => v 0 ⊗ₜ[ℂ] (1 : ℂ)
-  | n + 1, v => v 0 ⊗ₜ[ℂ] productVector H n (Fin.tail v)
+def productVector (H : Qudit) (n : ℕ) (v : Fin (n + 1) → H.state) :
+    (tensorCopies H (n + 1)).state :=
+  registerVector (fun _ => H) v
 
 /-- The inner product of two product vectors factors into the local inner products. -/
 theorem inner_productVector (H : Qudit) (n : ℕ) (v w : Fin (n + 1) → H.state) :
-    inner ℂ (productVector H n v) (productVector H n w) = ∏ i, inner ℂ (v i) (w i) := by
-  induction n with
-  | zero =>
-    change inner ℂ (v 0 ⊗ₜ[ℂ] (1 : ℂ)) (w 0 ⊗ₜ[ℂ] (1 : ℂ)) = _
-    rw [TensorProduct.inner_tmul]
-    simp
-  | succ n ih =>
-    change inner ℂ (v 0 ⊗ₜ[ℂ] productVector H n (Fin.tail v))
-      (w 0 ⊗ₜ[ℂ] productVector H n (Fin.tail w)) = _
-    rw [Fin.prod_univ_succ, TensorProduct.inner_tmul, ih]
-    rfl
+    inner ℂ (productVector H n v) (productVector H n w) = ∏ i, inner ℂ (v i) (w i) :=
+  inner_registerVector (fun _ => H) v w
 
 /-- A product of local unit vectors is a unit state on the nonempty register. -/
 def UnitState.productVector {H : Qudit} (n : ℕ) (v : Fin (n + 1) → UnitState H) :
-    UnitState (tensorCopies H (n + 1)) :=
-  ⟨Qudit.productVector H n (fun i => (v i).val), by
-    change inner ℂ _ _ = 1
-    rw [inner_productVector]
-    simp only [UnitState.inner_self, Finset.prod_const_one]⟩
+    UnitState (tensorCopies H (n + 1)) := registerProduct (fun _ => H) v
+
+/-- The vector underlying a normalized product is the product of the underlying vectors. -/
+theorem UnitState.coe_productVector {H : Qudit} (n : ℕ) (v : Fin (n + 1) → UnitState H) :
+    (UnitState.productVector n v).val = Qudit.productVector H n (fun i => (v i).val) := rfl
 
 /-- A one-site operator changes exactly the corresponding factor of a product vector. -/
 theorem siteOp_productVector (H : Qudit) (n : ℕ) (i : Fin (n + 1))
     (A : Operator H) (v : Fin (n + 1) → H.state) :
     siteOp H n i A (productVector H n v) =
-      productVector H n (Function.update v i (A (v i))) := by
-  induction n with
-  | zero =>
-    obtain rfl : i = 0 := Fin.ext (by lia)
-    change Operator.tensor A (1 : Operator (𝟙_ Qudit)) (v 0 ⊗ₜ[ℂ] (1 : ℂ)) = _
-    simp [productVector]
-    rfl
-  | succ n ih =>
-    cases i using Fin.cases with
-    | zero =>
-      change Operator.tensor A 1 (_ ⊗ₜ[ℂ] _) = _
-      simp [productVector, Fin.tail_update_zero]
-      rfl
-    | succ j =>
-      change Operator.tensor 1 (siteOp H n j A) (_ ⊗ₜ[ℂ] _) = _
-      simp [productVector, Fin.tail_update_succ, ih, Ne.symm (Fin.succ_ne_zero j), Fin.tail]
-      rfl
+      productVector H n (Function.update v i (A (v i))) :=
+  registerSiteOp_registerVector (fun _ => H) i A v
 
 /-- Operators acting at distinct sites commute on the tensor power. -/
 theorem commute_siteOp {H : Qudit} (n : ℕ) {i j : Fin (n + 1)} (h : i ≠ j)

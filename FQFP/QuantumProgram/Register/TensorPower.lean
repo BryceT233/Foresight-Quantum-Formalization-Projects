@@ -31,15 +31,8 @@ def tripleOperatorEquiv (H : Qudit) : Operator (H ⊗ (H ⊗ H)) ≃⋆ₐ[ℂ]
 
 /-- The homogeneous site embedding is the corresponding ordered-memory site embedding. -/
 theorem siteOp_eq_register_site (e : ℕ) (i : Fin (e + 1)) (A : Operator H) :
-    siteOp H e i A = (Register.site (fun _ => H) i).liftOperator A := by
-  induction e with
-  | zero =>
-    obtain rfl : i = 0 := Fin.ext (by lia)
-    rfl
-  | succ e ih =>
-    cases i using Fin.cases with
-    | zero => rfl
-    | succ i => exact congrArg (Operator.tensor 1) (ih i)
+    siteOp H e i A = (Register.site (fun _ => H) i).liftOperator A :=
+  (Register.liftOperator_site (fun _ => H) i A).symm
 
 /-- A product of two local operators lifts to the product of their physical site operators. -/
 theorem orderedLift_firstPairOp_tensor {n : ℕ} (r : Fin 2 ↪ Fin n) (A B : Operator H) :

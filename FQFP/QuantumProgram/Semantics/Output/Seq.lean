@@ -65,8 +65,7 @@ theorem hasSum_terminalOp_seqWith (τ : Store) :
   have hmass : Summable fun σ => (f σ).trace.re := by
     simpa only [Assertion.identity, one_mul] using
       (c.hasSum_re_trace_mul_terminalOp_seqWith q τ (Assertion.identity (H := H) τ)).summable
-  have hs : Summable f := hmass.of_norm_bounded fun σ =>
-    Operator.norm_le_re_trace_of_isPositive (hf σ)
+  have hs : Summable f := (Operator.summable_norm_of_summable_re_trace hf hmass).of_norm
   suffices (c.seqWith q).terminalOp τ = ∑' σ, f σ by exact this ▸ hs.hasSum
   apply Operator.ext_expectationComplex_pure
   intro v

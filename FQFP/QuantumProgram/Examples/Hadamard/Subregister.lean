@@ -69,7 +69,7 @@ theorem hadamardFactors_full :
 theorem siteOp_hadamardFactors (i : Fin n) :
     siteOp Qubit m (r i) Qubit.H.asHom.hom (UnitState.productVector m (hadamardFactors r g i.val)) =
       (UnitState.productVector m (hadamardFactors r g (i.val + 1))).val := by
-  change siteOp Qubit m _ _ (productVector Qubit m _) = productVector Qubit m _
+  simp only [UnitState.coe_productVector]
   rw [siteOp_productVector]
   apply congrArg (productVector Qubit m)
   funext j

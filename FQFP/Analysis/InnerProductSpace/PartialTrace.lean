@@ -158,6 +158,10 @@ lemma trace_mul_partialTraceRight (A : Module.End 𝕜 (E ⊗[𝕜] F)) (B : Mod
 def partialTraceLeft : Module.End 𝕜 (E ⊗[𝕜] F) →ₗ[𝕜] Module.End 𝕜 F :=
   partialTraceRight ∘ₗ (TensorProduct.comm 𝕜 E F).conj.toLinearMap
 
+/-- The left partial trace is the right partial trace after exchanging the tensor factors. -/
+lemma partialTraceLeft_apply (A : Module.End 𝕜 (E ⊗[𝕜] F)) :
+    partialTraceLeft A = partialTraceRight ((TensorProduct.comm 𝕜 E F).conj A) := rfl
+
 /-- Exchanging the tensor factors carries positive operators to positive operators. -/
 lemma IsPositive.comm_conj {A : Module.End 𝕜 (E ⊗[𝕜] F)} (hA : A.IsPositive) :
     ((TensorProduct.comm 𝕜 E F).conj A).IsPositive := by
@@ -172,45 +176,46 @@ lemma IsPositive.partialTraceLeft {A : Module.End 𝕜 (E ⊗[𝕜] F)} (hA : A.
 /-- Left partial trace preserves the total trace. -/
 lemma trace_partialTraceLeft (A : Module.End 𝕜 (E ⊗[𝕜] F)) :
     trace 𝕜 F (partialTraceLeft A) = trace 𝕜 (E ⊗[𝕜] F) A := by
-  rw [partialTraceLeft, comp_apply, LinearEquiv.coe_coe, trace_partialTraceRight,
-    trace_conj']
+  rw [partialTraceLeft_apply, trace_partialTraceRight, trace_conj']
 
 /-- Left partial trace can be computed in any orthonormal basis of the discarded factor. -/
 lemma inner_partialTraceLeft {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι 𝕜 E)
     (A : Module.End 𝕜 (E ⊗[𝕜] F)) (x y : F) :
     ⟪x, partialTraceLeft A y⟫_𝕜 = ∑ i, ⟪b i ⊗ₜ x, A (b i ⊗ₜ y)⟫_𝕜 := by
-  rw [partialTraceLeft, comp_apply, partialTraceRight_eq b, inner_partialTraceRightWith]
+  rw [partialTraceLeft_apply, partialTraceRight_eq b, inner_partialTraceRightWith]
   apply Finset.sum_congr rfl
   intro i _
-  rw [LinearEquiv.coe_coe, LinearEquiv.conj_apply_apply]
+  rw [LinearEquiv.conj_apply_apply]
   simpa using (TensorProduct.inner_comm_comm
     (b i ⊗ₜ[𝕜] x) (A (b i ⊗ₜ y)))
+
+omit [FiniteDimensional 𝕜 E] [FiniteDimensional 𝕜 F] in
+private lemma comm_conj_map (A : Module.End 𝕜 E) (B : Module.End 𝕜 F) :
+    (TensorProduct.comm 𝕜 E F).conj (TensorProduct.map A B) = TensorProduct.map B A := by
+  apply LinearMap.ext
+  intro x
+  rw [LinearEquiv.conj_apply_apply, ← TensorProduct.map_comm, LinearEquiv.apply_symm_apply]
 
 /-- The left partial trace of a product operator is the trace of its left factor times
 its right factor. -/
 lemma partialTraceLeft_map (A : Module.End 𝕜 E) (B : Module.End 𝕜 F) :
     partialTraceLeft (TensorProduct.map A B) = trace 𝕜 E A • B := by
-  have h : (TensorProduct.comm 𝕜 E F).conj (TensorProduct.map A B) =
-      TensorProduct.map B A := by
-    apply TensorProduct.ext'
-    intro x y
-    simp [LinearEquiv.conj_apply_apply]
-  change partialTraceRight ((TensorProduct.comm 𝕜 E F).conj _) = _
-  rw [h, partialTraceRight_map]
+  rw [partialTraceLeft_apply, comm_conj_map, partialTraceRight_map]
 
 /-- Left partial trace preserves the statistics of observables on the retained factor. -/
 lemma trace_mul_partialTraceLeft (A : Module.End 𝕜 (E ⊗[𝕜] F)) (B : Module.End 𝕜 F) :
     trace 𝕜 F (B * partialTraceLeft A) =
       trace 𝕜 (E ⊗[𝕜] F) (TensorProduct.map LinearMap.id B * A) := by
-  let b := stdOrthonormalBasis 𝕜 E
-  let c := stdOrthonormalBasis 𝕜 F
-  rw [trace_eq_sum_inner _ c, trace_eq_sum_inner _ (b.tensorProduct c)]
-  simp only [Fintype.sum_prod_type, OrthonormalBasis.tensorProduct_apply,
-    mul_apply_eq_comp, ← adjoint_inner_left B,
-    ← adjoint_inner_left (TensorProduct.map (LinearMap.id : E →ₗ[𝕜] E) B),
-    TensorProduct.adjoint_map, adjoint_id, TensorProduct.map_tmul, id_apply,
-    inner_partialTraceLeft b]
-  exact Finset.sum_comm
+  let e := TensorProduct.comm 𝕜 E F
+  have hswap : e.conjRingEquiv (TensorProduct.map LinearMap.id B) = TensorProduct.map B id :=
+    comm_conj_map LinearMap.id B
+  calc
+    _ = trace 𝕜 (F ⊗[𝕜] E) (e.conjRingEquiv (TensorProduct.map id B) * e.conjRingEquiv A) := by
+      rw [hswap]
+      exact trace_mul_partialTraceRight (e.conj A) B
+    _ = _ := by
+      rw [← map_mul]
+      exact trace_conj' _ e
 
 end
 

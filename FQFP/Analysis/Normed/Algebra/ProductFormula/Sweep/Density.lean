@@ -30,15 +30,30 @@ def sweepDensity (z : ℂ) : ℂ := Complex.exp (1 + z - Complex.exp z)
 /-- The envelope controlling the clock and its derivatives near real auxiliary time. -/
 def sweepWeight (s : ℝ) : ℝ := exp (-(exp s) / 4)
 
+/-- The clock envelope is positive at every real clock. -/
+theorem sweepWeight_pos (s : ℝ) : 0 < sweepWeight s := exp_pos _
+
+/-- The clock envelope is nonnegative. -/
+theorem sweepWeight_nonneg (s : ℝ) : 0 ≤ sweepWeight s := (sweepWeight_pos s).le
+
+/-- The clock envelope is bounded by one. -/
+theorem sweepWeight_le_one (s : ℝ) : sweepWeight s ≤ 1 :=
+  exp_le_one_iff.mpr (by linarith only [exp_pos s])
+
+/-- The clock envelope decreases as the auxiliary clock advances. -/
+theorem antitone_sweepWeight : Antitone sweepWeight := by
+  intro x y hxy
+  apply exp_le_exp.mpr
+  gcongr
+
 /-- The sweep clock has the stated physical time density. -/
 theorem hasDerivAt_sweepTime (s : ℝ) :
     HasDerivAt sweepTime (sweepDensity s).re s := by
-  have h := (Real.hasDerivAt_exp s)
-  have he := ((h.const_sub 1).exp.const_sub 1)
+  have he := ((Real.hasDerivAt_exp s).const_sub 1).exp.const_sub 1
   have hg : sweepDensity s = ((exp (1 + s - exp s) : ℝ) : ℂ) := by
     simp [sweepDensity]
-  rw [hg, Complex.ofReal_re, show 1 + s - exp s = (1 - exp s) + s by ring, Real.exp_add]
-  rw [show sweepTime = fun x ↦ 1 - exp (1 - exp x) by funext x; rfl]
+  rw [hg, Complex.ofReal_re, show 1 + s - exp s = (1 - exp s) + s by ring, Real.exp_add,
+    show sweepTime = fun x ↦ 1 - exp (1 - exp x) from rfl]
   simpa using he
 
 /-- Holomorphy in the complex auxiliary clock. -/
@@ -51,7 +66,7 @@ theorem integrableOn_sweepWeight : IntegrableOn sweepWeight (Set.Ioi 0) := by
   have h := integrableOn_exp_neg_Ioi 0
   apply (h.const_mul (exp 4)).mono' (by fun_prop [sweepWeight])
   filter_upwards with s
-  rw [sweepWeight, Real.norm_of_nonneg (Real.exp_pos _).le, ← exp_add]
+  rw [Real.norm_of_nonneg (sweepWeight_nonneg s), sweepWeight, ← exp_add]
   apply exp_le_exp.mpr
   have hquad := fun hs : 0 ≤ s ↦ Real.pow_div_factorial_le_exp s hs 2
   by_cases hs : 0 ≤ s
@@ -95,6 +110,11 @@ theorem norm_sweepDensity_le (s : ℝ) {z : ℂ} (hz : ‖z - s‖ ≤ 1 / 4) :
       simpa only [mul_assoc, ← exp_add, show exp s / 4 - 1 + (1 - exp s / 4) = 0 by ring,
         exp_zero, mul_one, show s + (1 - exp s / 4) = 1 + s - exp s / 4 by ring] using hh
     _ = _ := by rw [sub_eq_add_neg, exp_add, neg_div]; ring
+
+/-- The clock speed is uniformly bounded on the larger disk. -/
+theorem norm_sweepDensity_le_four_mul_exp (s : ℝ) {z : ℂ} (hz : ‖z - s‖ ≤ 1 / 4) :
+    ‖sweepDensity z‖ ≤ 4 * exp (1 / 4) :=
+  (norm_sweepDensity_le s hz).trans (mul_le_of_le_one_right (by positivity) (sweepWeight_le_one s))
 
 /-- All clock derivatives have factorial growth and the same double-exponential envelope. -/
 theorem norm_iteratedDeriv_sweepDensity_le (s : ℝ) {u : ℂ} (hu : ‖u - s‖ ≤ 1 / 8) (n : ℕ) :

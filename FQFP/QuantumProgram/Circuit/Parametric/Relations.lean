@@ -177,10 +177,10 @@ private theorem phase_target_basis (a : ℝ) (i j : Fin 2) :
 /-- The Hadamard and the phase-polynomial implementations of controlled Z coincide (CZ). -/
 theorem denote_controlled_z_decompositions (r : Fin 2 ↪ Fin n) :
     denote [.h (targetWire r), .cnot r, .h (targetWire r)] =
-      denote [.phase (Real.pi / 2) (controlWire r), .phase (Real.pi / 2) (targetWire r),
-        .cnot r, .phase (-Real.pi / 2) (targetWire r), .cnot r] := by
+      denote [.phaseGate .halfPi (controlWire r), .phaseGate .halfPi (targetWire r),
+        .cnot r, .phaseGate .negHalfPi (targetWire r), .cnot r] := by
   simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul,
-    Instruction.phase, pairLift_cnot, pairLift_target_h, pairLift_control_phase,
+    pairLift_cnot, pairLift_target_h, pairLift_control_phase,
     pairLift_target_phase, PhaseAngle.value, ← map_mul (pairLift r)]
   apply congrArg (pairLift r)
   apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
@@ -216,8 +216,8 @@ private theorem phase_h_phase_h_phase :
 /-- The phase-exact Euler decomposition of Hadamard (E_H). -/
 theorem denote_h_eq_phase_rotationX_phase (r : Fin 1 ↪ Fin n) :
     denote [.h r] =
-      denote ([.phase (Real.pi / 2) r] ++ rotationX r (Real.pi / 2) ++
-        [.phase (Real.pi / 2) r]) := by
+      denote ([.phaseGate .halfPi r] ++ rotationX r (Real.pi / 2) ++
+        [.phaseGate .halfPi r]) := by
   let F : End Qubit →ₐ[ℂ] Operator (qubitMemory n) :=
     ((orderedLift (fun _ => Qubit) r).toAlgHom.comp
       (Register.left Register.whole).liftOperator.toAlgHom).comp (endAlgEquiv Qubit).toAlgHom

@@ -129,8 +129,7 @@ theorem norm_repeatedPolygonCircuit_sub_le_of_small (H : Fin m → A) (hH : ∀ 
   have hτ : 0 ≤ τ := div_nonneg ht (Nat.cast_nonneg _)
   have hs : generatorNormSum K ≤ (q : ℝ) ^ (2 / 3 : ℝ) ∨
       commutatorGrowth K ≤ polygonGrowthThreshold m := by
-    simpa only [K, generatorNormSum, Pi.smul_apply, norm_smul, Complex.norm_real,
-      Real.norm_of_nonneg hτ, Finset.mul_sum, commutatorGrowth_real_smul, abs_of_nonneg hτ]
+    simpa only [K, generatorNormSum_real_smul, commutatorGrowth_real_smul, abs_of_nonneg hτ]
       using hstep
   have he := (polygonCircuit_half_error_cost K hK hq hs).1
   change ‖hamiltonianCircuitOperator K hK p - exp (List.ofFn ((-Complex.I) • K)).sum‖ ≤ _ at he
@@ -210,8 +209,7 @@ theorem norm_repeatedPolygonCircuit_sub_le_of_intervals (H : Fin m → A)
   have hq' : (0 : ℝ) < q := by linarith
   have hτq : τ * N / q ≤ 1 := by
     apply (div_le_one hq').mpr
-    apply hstep.trans
-    simpa using Real.rpow_le_rpow_of_exponent_le hq₁ (by norm_num : (2 / 3 : ℝ) ≤ 1)
+    exact hstep.trans (Real.rpow_le_self_of_one_le hq₁ (by norm_num))
   have hJ : commutatorGrowth H ≤ N :=
     (commutatorGrowth_le_maxGeneratorNorm H).trans (maxGeneratorNorm_le_generatorNormSum H)
   apply (norm_repeatedPolygonCircuit_sub_le H hH hq hM ht.le hstep).trans

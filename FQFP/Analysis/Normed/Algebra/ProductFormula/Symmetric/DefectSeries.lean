@@ -174,27 +174,13 @@ variable {A : Type*} [Semiring A]
 lemma coeff_mul_eq_right_of_lt_eq_zero (U T : PowerSeries A) (n : ℕ)
     (hU : coeff 0 U = 1) (hT : ∀ k < n, coeff k T = 0) :
     coeff n (U * T) = coeff n T := by
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
-    sum_eq_single 0]
-  · simp [hU]
-  · intro i hi hi0
-    rw [hT (n - i) (by
-      have := mem_range.mp hi
-      lia), mul_zero]
-  · simp
+  rw [coeff_mul_of_right_eq_zero_below U T n hT, hU, one_mul]
 
 /-- A unit-constant right factor preserves the first potentially nonzero coefficient. -/
 lemma coeff_mul_eq_left_of_lt_eq_zero (T V : PowerSeries A) (n : ℕ)
     (hV : coeff 0 V = 1) (hT : ∀ k < n, coeff k T = 0) :
     coeff n (T * V) = coeff n T := by
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
-    sum_eq_single n]
-  · simp [hV]
-  · intro i hi hin
-    rw [hT i (by
-      have := mem_range.mp hi
-      lia), zero_mul]
-  · simp
+  rw [coeff_mul_of_left_eq_zero_below T V n hT, hV, mul_one]
 
 /-- Transport by two unit-constant series preserves the first nonzero residual coefficient. -/
 theorem coeff_middle_eq_of_lt_eq_zero (U T V : PowerSeries A)

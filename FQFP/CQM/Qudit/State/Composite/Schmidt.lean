@@ -296,17 +296,11 @@ lemma Density.nonzeroEigenvalues_partialTraceRight_eq_partialTraceLeft
       (pure ψ).partialTraceLeft.nonzeroEigenvalues := by
   classical
   apply Multiset.map_injective Complex.ofReal_injective
-  rw [← roots_charpoly_filter_ne_zero, ← roots_charpoly_filter_ne_zero]
   let b := stdOrthonormalBasis ℂ H.state
   let c := stdOrthonormalBasis ℂ K.state
-  have hr : ((pure ψ).partialTraceRight.toMatrix b).charpoly =
-      (pure ψ).partialTraceRight.op.charpoly :=
-    LinearMap.charpoly_toMatrix _ b.toBasis
-  have hl : ((pure ψ).partialTraceLeft.toMatrix c).charpoly =
-      (pure ψ).partialTraceLeft.op.charpoly :=
-    LinearMap.charpoly_toMatrix _ c.toBasis
-  rw [← hr, ← hl, toMatrix_partialTraceRight_pure ψ b c,
-    toMatrix_partialTraceLeft_pure ψ b c, Matrix.charpoly_transpose]
+  rw [← roots_charpoly_toMatrix_filter_ne_zero _ b, ← roots_charpoly_toMatrix_filter_ne_zero _ c,
+    toMatrix_partialTraceRight_pure ψ b c, toMatrix_partialTraceLeft_pure ψ b c,
+    Matrix.charpoly_transpose]
   exact nonzero_roots_mul_comm _ _
 
 /-- The marginal nonzero spectra agree for any density operator known to be pure. -/

@@ -27,6 +27,7 @@ through `open scoped RealScalar`.
 * `trotter_error_bound_one_norm_scaling`,
   `trotter_error_bound_one_norm_scaling_of_skew_adjoint`: pointwise error bounds.
 * `norm_eval_pow_sub_exp_le_of_skewAdjoint`: bound the error after repeated equal steps.
+* `norm_eval_pow_sub_exp_le_of_step_bound`: turn a power-law single-step bound into a global bound.
 * `trotter_number_one_norm_scaling`: the asymptotic number of steps.
 -/
 
@@ -464,6 +465,22 @@ lemma natCast_mul_pow_div_pow_succ (a : ℝ) (r p : ℕ) (hr : (r : ℝ) ≠ 0) 
   field_simp [hr, pow_ne_zero p hr]
   ring
 
+/-- A single-step bound with exponent `p + 1` yields a repeated-step bound proportional to `r⁻ᵖ`. -/
+lemma norm_eval_pow_sub_exp_le_of_step_bound
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
+    [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    (H : Fin Γ → 𝔸) (h_skew : ∀ γ, star (H γ) = -(H γ)) (t : ℝ)
+    {r : ℕ} (hr : 0 < r) {p : ℕ} {C : ℝ}
+    (hstep : ‖P.eval H (t / r) - exp ((t / r) • ∑ γ, H γ)‖ ≤ C * (t / r) ^ (p + 1)) :
+    ‖P.eval H (t / r) ^ r - exp (t • ∑ γ, H γ)‖ ≤ C * t ^ (p + 1) / (r : ℝ) ^ p := by
+  calc
+    _ ≤ (r : ℝ) * ‖P.eval H (t / r) - exp ((t / r) • ∑ γ, H γ)‖ :=
+      norm_eval_pow_sub_exp_le_of_skewAdjoint P H h_skew t hr
+    _ ≤ (r : ℝ) * (C * (t / r) ^ (p + 1)) := mul_le_mul_of_nonneg_left hstep (Nat.cast_nonneg r)
+    _ = _ := by
+      rw [mul_left_comm (r : ℝ) C, natCast_mul_pow_div_pow_succ t r p (by positivity),
+        ← mul_assoc, ← div_eq_mul_inv]
+
 section
 
 open scoped RealScalar
@@ -494,26 +511,16 @@ theorem trotter_number_one_norm_scaling
   obtain ⟨C, hC⟩ := hO'.bound
   refine IsBigO.of_bound (C * (Snorm * t) ^ (p + 1)) ?_
   filter_upwards [hC, (Filter.eventually_ge_atTop 1)] with r hr_le hr1
-  have hrpos_nat : 0 < r := Nat.lt_of_lt_of_le zero_lt_one hr1
-  have hrpos : 0 < (r : ℝ) := mod_cast hrpos_nat
-  have hr_ne : (r : ℝ) ≠ 0 := ne_of_gt hrpos
-  have hr_nonneg : 0 ≤ (r : ℝ) := le_of_lt hrpos
-  have hnonneg_arg : 0 ≤ Snorm * (t / (r : ℝ)) :=
-    mul_nonneg hSnorm (div_nonneg ht hr_nonneg)
-  have hr_le' : ‖P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • S)‖ ≤
-      C * ‖(Snorm * (t / (r : ℝ))) ^ (p + 1)‖ := by
-    rwa [← Real.norm_of_nonneg (norm_nonneg (P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • S)))]
-  rw [Real.norm_of_nonneg (norm_nonneg ((P.eval H (t / (r : ℝ))) ^ r - exp (t • S)))]
-  calc
-    ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • S)‖
-        ≤ (r : ℝ) * ‖P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • S)‖ :=
-            norm_eval_pow_sub_exp_le_of_skewAdjoint P H h_skew t hrpos_nat
-    _ ≤ (r : ℝ) * (C * ‖(Snorm * (t / (r : ℝ))) ^ (p + 1)‖) :=
-            mul_le_mul_of_nonneg_left hr_le' hr_nonneg
-    _ = C * (Snorm * t) ^ (p + 1) * ‖((r : ℝ) ^ p)⁻¹‖ := by
-      rw [Real.norm_of_nonneg (pow_nonneg hnonneg_arg (p + 1)),
-        Real.norm_of_nonneg (inv_nonneg.mpr (pow_nonneg hr_nonneg p)), ← mul_div_assoc,
-        mul_left_comm (r : ℝ) C, natCast_mul_pow_div_pow_succ (Snorm * t) r p hr_ne, mul_assoc]
+  have hr : 0 < r := hr1
+  have hstep : ‖P.eval H (t / r) - exp ((t / r) • S)‖ ≤
+      (C * Snorm ^ (p + 1)) * (t / r) ^ (p + 1) := by
+    have hscaled : 0 ≤ Snorm * (t / r) := mul_nonneg hSnorm (div_nonneg ht (Nat.cast_nonneg r))
+    rw [Real.norm_of_nonneg (norm_nonneg _), Real.norm_of_nonneg (pow_nonneg hscaled _)] at hr_le
+    simpa only [mul_pow, mul_assoc] using hr_le
+  simpa only [Real.norm_of_nonneg (norm_nonneg _),
+    Real.norm_of_nonneg (inv_nonneg.mpr (pow_nonneg (Nat.cast_nonneg r) p)),
+    mul_pow, mul_assoc, div_eq_mul_inv] using
+    norm_eval_pow_sub_exp_le_of_step_bound P H h_skew t hr hstep
 
 end
 

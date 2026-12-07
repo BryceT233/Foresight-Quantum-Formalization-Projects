@@ -41,19 +41,47 @@ theorem complexStrang_real (X : Fin m → A) (t : ℝ) : complexStrang X t = suz
 omit [NormedAlgebra ℚ A] in
 /-- Entire dependence of the complex Strang product on the physical time. -/
 theorem differentiable_complexStrang (X : Fin m → A) : Differentiable ℂ (complexStrang X) := by
-  have hh (i : Fin m) : Differentiable ℂ (fun z : ℂ ↦ exp ((1 / 2 : ℝ) • (z • X i))) := by
-    simp only [clockReal_smul, smul_smul]
-    have h : Differentiable ℂ (fun w : ℂ ↦ exp (w • X i)) :=
-      fun w ↦ (hasDerivAt_exp_smul_const (X i) w).differentiableAt
-    exact h.comp ((differentiable_const _).mul differentiable_id)
-  have hl (l : List (Fin m)) : Differentiable ℂ
-      (fun z : ℂ ↦ (l.map (fun i ↦ exp ((1 / 2 : ℝ) • (z • X i)))).prod) := by
-    induction l with
-    | nil => simp
-    | cons i l ih => exact (hh i).mul ih
   change Differentiable ℂ (fun z ↦ suzuki2 (z • X) 1)
-  simp only [suzuki2_eq_prod, Pi.smul_apply]
-  exact (hl _).mul (hl _)
+  simp only [suzuki2_eq_prod, Pi.smul_apply, ← List.prod_append, ← List.map_append]
+  refine List.differentiable_list_prod _ _ (fun i _ ↦ ?_)
+  simp only [clockReal_smul, smul_smul]
+  exact (differentiable_exp_smul_const ℂ (X i)).comp
+    ((differentiable_const _).mul differentiable_id)
+
+private theorem hasDerivAt_clockSegment (s z t : ℂ) :
+    HasDerivAt (fun v : ℂ ↦ complexSweepTime (s + v * z))
+      (sweepDensity (s + t * z) * z) t := by
+  have hu : HasDerivAt (fun v : ℂ ↦ s + v * z) z t := by
+    simpa using (((hasDerivAt_id t).mul_const z).const_add s)
+  exact (hasDerivAt_complexSweepTime _).comp t hu
+
+/-- The Strang step over the physical time increment of a complex sweep step. -/
+def sweepComplexStrang (X : Fin m → A) (s z : ℂ) : A :=
+  complexStrang X (complexSweepTime (s + z) - complexSweepTime s)
+
+omit [NormedAlgebra ℚ A] [CompleteSpace A] in
+/-- On real steps the complex sweep Strang step agrees with the real splitting. -/
+theorem sweepComplexStrang_real (X : Fin m → A) (s t : ℝ) :
+    sweepComplexStrang X s t = suzuki2 X (sweepTime (s + t) - sweepTime s) := by
+  simp only [sweepComplexStrang, ← Complex.ofReal_add, complexSweepTime_real,
+    ← Complex.ofReal_sub, complexStrang_real]
+
+omit [NormedAlgebra ℚ A] in
+/-- The clock speed scales the derivative of the Strang step in the complex sweep coordinate. -/
+theorem hasDerivAt_sweepComplexStrang (X : Fin m → A) (s z : ℂ) :
+    HasDerivAt (sweepComplexStrang X s)
+      (sweepDensity (s + z) • deriv (complexStrang X)
+        (complexSweepTime (s + z) - complexSweepTime s)) z := by
+  have ht : HasDerivAt (fun v : ℂ ↦ complexSweepTime (s + v) - complexSweepTime s)
+      (sweepDensity (s + z)) z := by
+    simpa only [mul_one] using (hasDerivAt_clockSegment s 1 z).sub_const (complexSweepTime s)
+  exact ((differentiable_complexStrang X _).hasDerivAt).scomp z ht
+
+omit [NormedAlgebra ℚ A] in
+/-- The Strang step is entire in the complex sweep displacement. -/
+theorem differentiable_sweepComplexStrang (X : Fin m → A) (s : ℂ) :
+    Differentiable ℂ (sweepComplexStrang X s) :=
+  fun z ↦ (hasDerivAt_sweepComplexStrang X s z).differentiableAt
 
 omit [NormedAlgebra ℚ A] [CompleteSpace A] in
 private theorem alpha_two_le (X : Fin m → A) :
@@ -84,8 +112,7 @@ theorem norm_complexStrang_sub_exp_le [NormOneClass A] (X : Fin m → A) (z : �
   have h := trotter_error_bound_comm_scaling (suzuki2Data m) (suzuki2Data_coeffAbsLeOne m)
     (z • X) 2 (by decide) (isOrderOf_suzuki2Data _) (by decide) 1 zero_le_one
   rw [← suzuki2_eq_eval, one_smul] at h
-  have hn : (∑ i, ‖(z • X) i‖) = ‖z‖ * generatorNormSum X := by
-    simp [Pi.smul_apply, norm_smul, generatorNormSum, mul_sum]
+  have hn : (∑ i, ‖(z • X) i‖) = ‖z‖ * generatorNormSum X := generatorNormSum_smul X z
   have hsum : (∑ i, (z • X) i) = z • ∑ i, X i := by simp [smul_sum]
   rw [hsum, hn] at h
   apply h.trans
@@ -103,24 +130,16 @@ theorem norm_complexStrang_sub_exp_le [NormOneClass A] (X : Fin m → A) (z : �
         positivity [pairCommutatorNormSum_nonneg X, commutatorGrowth_nonneg X]
       linarith only [hn']
 
-private theorem hasDerivAt_clockSegment (s z : ℂ) (t : ℝ) :
-    HasDerivAt (fun v : ℝ ↦ complexSweepTime (s + v * z))
-      (sweepDensity (s + t * z) * z) t := by
-  have hu : HasDerivAt (fun v : ℂ ↦ s + v * z) z (t : ℂ) := by
-    simpa using (((hasDerivAt_id (t : ℂ)).mul_const z).const_add s)
-  exact ((hasDerivAt_complexSweepTime _).comp (t : ℂ) hu).comp_ofReal
-
 /-- The physical displacement is bounded by the disk supremum of the clock speed. -/
 theorem norm_complexSweepTime_sub_le (s : ℝ) {z : ℂ} (hz : ‖z‖ ≤ 1 / 8) :
     ‖complexSweepTime (s + z) - complexSweepTime s‖ ≤
       ‖z‖ * (4 * Real.exp (1 / 4)) * sweepWeight s := by
   let f (t : ℝ) := complexSweepTime (s + t * z)
   have hh := norm_image_sub_le_of_norm_deriv_le_segment_01' (f := f)
-    (fun t _ ↦ (hasDerivAt_clockSegment s z t).hasDerivWithinAt)
+    (fun t _ ↦ (hasDerivAt_clockSegment s z t).comp_ofReal.hasDerivWithinAt)
     (C := ‖z‖ * (4 * Real.exp (1 / 4)) * sweepWeight s) (fun t ht ↦ by
-      have ht' : ‖(s : ℂ) + t * z - s‖ ≤ 1 / 4 := by
-        rw [add_sub_cancel_left, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg ht.1]
-        linarith [mul_le_mul_of_nonneg_right ht.2.le (norm_nonneg z)]
+      have ht' := (norm_complexSegment_sub_start_le s z (Ico_subset_Icc_self ht)).trans
+        (hz.trans (by norm_num : (1 / 8 : ℝ) ≤ 1 / 4))
       rw [norm_mul]
       simpa only [mul_assoc, mul_comm ‖z‖] using
         mul_le_mul_of_nonneg_right (norm_sweepDensity_le s ht') (norm_nonneg z))
@@ -132,13 +151,12 @@ theorem timeOrderedExp_segment_sweepDensity (X : A) (s z : ℂ) :
       exp ((complexSweepTime (s + z) - complexSweepTime s) • X) := by
   let G (t : ℝ) := (z * sweepDensity (s + t * z)) • X
   let U (t : ℝ) := exp ((complexSweepTime (s + t * z) - complexSweepTime s) • X)
-  have hc : Continuous G := (continuous_const.mul (differentiable_sweepDensity.continuous.comp
-    (continuous_const.add (Complex.continuous_ofReal.mul continuous_const)))).smul continuous_const
+  have hc : Continuous G := (continuous_const.mul
+    (differentiable_sweepDensity.continuous.comp (continuous_complexSegment s z))).smul
+      continuous_const
   have hd (t : ℝ) : HasDerivAt U (G t * U t) t := by
     let h (v : ℂ) := complexSweepTime (s + v * z) - complexSweepTime s
-    have hu : HasDerivAt (fun v : ℂ ↦ s + v * z) z (t : ℂ) := by
-      simpa using (((hasDerivAt_id (t : ℂ)).mul_const z).const_add s)
-    have hh := ((hasDerivAt_complexSweepTime _).comp (t : ℂ) hu).sub_const (complexSweepTime s)
+    have hh := (hasDerivAt_clockSegment s z t).sub_const (complexSweepTime s)
     have he := (hasDerivAt_exp_smul_const' X (h t)).scomp (t : ℂ) hh
     simpa [G, U, h, Function.comp_def, smul_mul_assoc, mul_comm z] using!
       (he.hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t Complex.ofRealCLM.hasDerivAt
@@ -185,9 +203,9 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormOneClass A] (X : Fin m �
   have ha : 0 ≤ a := by
     dsimp [a]
     positivity [pairCommutatorNormSum_nonneg X, commutatorGrowth_nonneg X]
-  have hN : 0 ≤ generatorNormSum X := sum_nonneg fun _ _ ↦ norm_nonneg _
-  have hμ : 0 ≤ sweepWeight s := (Real.exp_pos _).le
-  have hμ₁ : sweepWeight s ≤ 1 := Real.exp_le_one_iff.mpr (by linarith [Real.exp_pos s])
+  have hN := generatorNormSum_nonneg X
+  have hμ := sweepWeight_nonneg s
+  have hμ₁ := sweepWeight_le_one s
   have hτ : ‖τ‖ ≤ r * G * sweepWeight s :=
     (norm_complexSweepTime_sub_le s (hz.trans hr₁)).trans (by gcongr)
   have hτ' : ‖τ‖ ≤ r * G := hτ.trans (mul_le_of_le_one_right (by positivity) hμ₁)
@@ -205,15 +223,13 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormOneClass A] (X : Fin m �
   let u (t : ℝ) : ℂ := s + t * z
   let B (t : ℝ) := (z * sweepDensity (u t)) • l.sum
   let F := segmentGenerator (fun h v ↦ sweepComparisonGenerator l q v h) s z
-  have huc : Continuous u := continuous_const.add (Complex.continuous_ofReal.mul continuous_const)
   have hcB : Continuous B := (continuous_const.mul
-    (differentiable_sweepDensity.continuous.comp huc)).smul continuous_const
+    (differentiable_sweepDensity.continuous.comp (continuous_complexSegment s z))).smul
+      continuous_const
   have hcF : Continuous F :=
-    ((differentiable_sweepComparisonGenerator l q z).continuous.comp huc).const_smul _
-  have hu t (ht : t ∈ Icc (0 : ℝ) 1) : ‖u t - s‖ ≤ 1 / 8 := by
-    simp only [u, add_sub_cancel_left, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg ht.1]
-    exact (mul_le_of_le_one_left (norm_nonneg _) ht.2).trans (hz.trans hr₁)
+    continuous_segmentGenerator (differentiable_sweepComparisonGenerator l q z).continuous s
+  have hu t (ht : t ∈ Icc (0 : ℝ) 1) : ‖u t - s‖ ≤ 1 / 8 :=
+    (norm_complexSegment_sub_start_le s z ht).trans (hz.trans hr₁)
   have hdiff t (ht : t ∈ Icc (0 : ℝ) 1) : ‖F t - B t‖ ≤ C * a * r ^ 3 * sweepWeight s := by
     change ‖z • sweepComparisonGenerator l q (u t) z - (z * sweepDensity (u t)) • l.sum‖ ≤ _
     rw [mul_smul, ← smul_sub, norm_smul]
@@ -234,14 +250,13 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormOneClass A] (X : Fin m �
       _ = 8 * (r * generatorNormSum X) ^ 3 := by ring
       _ ≤ 8 := by nlinarith [pow_le_one₀ (n := 3) (mul_nonneg hr hN) hsize]
   have hbn t (ht : t ∈ Icc (0 : ℝ) 1) : ‖B t‖ ≤ G := by
-    have hg := norm_sweepDensity_le s ((hu t ht).trans (by norm_num : (1 / 8 : ℝ) ≤ 1 / 4))
+    have hg : ‖sweepDensity (u t)‖ ≤ G :=
+      norm_sweepDensity_le_four_mul_exp s ((hu t ht).trans (by norm_num))
     have hx : ‖l.sum‖ ≤ generatorNormSum X := by
       simpa [l, List.sum_ofFn, generatorNormSum] using norm_sum_le univ X
     calc
       _ = ‖z‖ * ‖sweepDensity (u t)‖ * ‖l.sum‖ := by simp only [B, norm_smul, norm_mul]
-      _ ≤ r * G * generatorNormSum X := by
-        gcongr
-        exact hg.trans (mul_le_of_le_one_right hG hμ₁)
+      _ ≤ r * G * generatorNormSum X := by gcongr
       _ = G * (r * generatorNormSum X) := by ring
       _ ≤ G := mul_le_of_le_one_right hG hsize
   have hsum t (ht : t ∈ Icc (0 : ℝ) 1) : ‖F t‖ + ‖B t‖ ≤ 2 * G + 8 * C := by

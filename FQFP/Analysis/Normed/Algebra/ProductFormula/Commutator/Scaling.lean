@@ -134,6 +134,20 @@ lemma layerAt_eq_of_orderedLayers_stageOf (γ : Fin Γ) (p : ℕ)
       layerAt p q j by
     simpa [finProdFinEquiv_symm_apply] using (finProdFinEquiv.apply_symm_apply (layerAt p q j))]
 
+/-- The expanded sequence of layer indices determines all multiplicities. -/
+lemma layerAt_injective (s q : ℕ) :
+    Function.Injective (layerAt (n := s) q) := by
+  intro a b hab
+  apply Subtype.ext
+  funext i
+  rw [← layersOf_count a.val i, ← layersOf_count b.val i]
+  congr 1
+  apply List.ext_getElem
+  · simp [layersOf_length, mem_finAntidiagonal.mp a.property, mem_finAntidiagonal.mp b.property]
+  · intro j hj _
+    have hj' : j < q := by simpa [layersOf_length, mem_finAntidiagonal.mp a.property] using hj
+    exact congrFun hab ⟨j, hj'⟩
+
 /-- On the antidiagonal, `q ↦ (orderedLayers q, stageOf q)` is injective. -/
 lemma orderedLayers_stageOf_injective (γ : Fin Γ) (p : ℕ) :
     Function.Injective
@@ -141,25 +155,10 @@ lemma orderedLayers_stageOf_injective (γ : Fin Γ) (p : ℕ) :
   intro q₁ q₂ h
   have hOL : orderedLayers P γ p q₁ = orderedLayers P γ p q₂ := congrArg Prod.fst h
   have hS : stageOf p q₁ = stageOf p q₂ := congrArg Prod.snd h
-  apply Subtype.ext
-  funext i
-  rw [← layersOf_count q₁.1 i, ← layersOf_count q₂.1 i]
-  congr 1
-  apply List.ext_getElem
-  · rw [layersOf_length, layersOf_length]
-    simp [mem_finAntidiagonal.mp q₁.2, mem_finAntidiagonal.mp q₂.2]
-  · intro n hn₁ hn₂
-    have h₁n : n < p := by simpa [layersOf_length, mem_finAntidiagonal.mp q₁.2] using hn₁
-    let j : Fin p := ⟨n, h₁n⟩
-    have hl₁ := layerAt_eq_of_orderedLayers_stageOf P γ p q₁ j
-    have hl₂ := layerAt_eq_of_orderedLayers_stageOf P γ p q₂ j
-    have hl : layerAt p q₁ j = layerAt p q₂ j := by
-      rw [hl₁, hl₂]
-      apply congrArg finProdFinEquiv
-      apply Prod.ext
-      · exact congr_fun hS j
-      · rw [congr_fun hS j, congr_fun hOL j.succ]
-    simpa [layerAt, layerIndices] using hl
+  apply layerAt_injective (Υ * Γ) p
+  funext j
+  rw [layerAt_eq_of_orderedLayers_stageOf P γ p q₁ j,
+    layerAt_eq_of_orderedLayers_stageOf P γ p q₂ j, congrFun hS j, congrFun hOL j.succ]
 
 /-- For a fixed target tuple `γ'`, at most `Υ^p` multiplicity vectors `q` have
 `orderedLayers q = γ'`. -/
@@ -400,29 +399,49 @@ lemma commutatorRemainder_isBigO {s} [NormedAlgebra ℚ 𝔸]
       (fun τ => by ring)
   exact hle.trans hg
 
-/-- `thm:trotter_error_order_cond` cancellation step (theory.tex:258-264): under the order condition
-`P.IsOrderOf p H`, the additive kernel is exactly the difference of the commutator remainders. -/
-lemma additiveKernel_eq_commutatorRemainder_sum
-    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
-    (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (τ : ℝ) :
-    additiveKernel P H τ =
-      (∑ i : Fin Υ × Fin Γ,
-        commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ))
-        - commutatorRemainder (orderedGenerators P H) (∑ γ, H γ) p (-τ) := by
-  let T : ℕ → 𝔸 := fun j =>
-    (∑ i : Fin Υ × Fin Γ, conjCoeff (suffixGenerators P H i) (P.generator H i) j)
-      - conjCoeff (orderedGenerators P H) (∑ γ : Fin Γ, H γ) j
+/-- Coefficient of `(-τ)^q` in the additive kernel, before taking operator norms. -/
+noncomputable def additiveKernelCoeff [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (q : ℕ) : 𝔸 :=
+  (∑ i : Fin Υ × Fin Γ, conjCoeff (suffixGenerators P H i) (P.generator H i) q)
+    - conjCoeff (orderedGenerators P H) (∑ γ, H γ) q
+
+/-- Integral remainder of the additive kernel, with the original conjugations in place. -/
+noncomputable def additiveKernelRemainder [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸)
+    (m : ℕ) (τ : ℝ) : 𝔸 :=
+  (∑ i : Fin Υ × Fin Γ, commutatorRemainder (suffixGenerators P H i) (P.generator H i) m (-τ))
+    - commutatorRemainder (orderedGenerators P H) (∑ γ, H γ) m (-τ)
+
+/-- Finite expansion of the additive kernel at an arbitrary positive truncation degree. -/
+theorem additiveKernel_expansion [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]
+    (H : Fin Γ → 𝔸) {m : ℕ} (hm : 1 ≤ m) (τ : ℝ) :
+    additiveKernel P H τ = (∑ q ∈ range m, (-τ) ^ q • additiveKernelCoeff P H q) +
+      additiveKernelRemainder P H m τ := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
+  have sm (r : ℝ) (x : 𝔸) : r • x = x * (r : 𝔸) :=
+    (Algebra.smul_def r x).trans (Algebra.commutes r x)
+  rw [additiveKernel_eq_sum_multiConj]
+  simp only [commutatorExpansion_conj _ _ m _ hm, sum_add_distrib, additiveKernelCoeff,
+    sm, map_pow, sub_mul, sum_mul, sum_sub_distrib,
+    additiveKernelRemainder]
+  rw [sum_comm (s := univ) (t := range m)]
+  abel
+
+/-- The order condition annihilates each coefficient strictly below the order. -/
+theorem additiveKernelCoeff_eq_zero_of_lt [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    (H : Fin Γ → 𝔸) {p : ℕ} (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) {q : ℕ} (hq : q < p) :
+    additiveKernelCoeff P H q = 0 := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
+  let T := additiveKernelCoeff P H
   let poly : ℝ → 𝔸 := fun σ => ∑ j ∈ range p, T j * (σ ^ j : 𝔸)
   let remSum : ℝ → 𝔸 := fun σ =>
     ∑ i : Fin Υ × Fin Γ, commutatorRemainder (suffixGenerators P H i) (P.generator H i) p σ
   let remAll : ℝ → 𝔸 := fun σ =>
     commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p σ
   have h_expand (τ : ℝ) : additiveKernel P H τ = poly (-τ) + remSum (-τ) - remAll (-τ) := by
-    rw [additiveKernel_eq_sum_multiConj P H τ]
-    simp only [commutatorExpansion_conj _ _ p _ hp, sum_add_distrib, poly, T, sub_mul,
-      sum_mul, sum_sub_distrib, remSum, remAll]
-    rw [sum_comm (s := univ) (t := range p)]
-    abel
+    rw [additiveKernel_expansion P H hp, additiveKernelRemainder, add_sub_assoc]
+    congr 1
+    apply sum_congr rfl
+    intro j _
+    rw [Algebra.smul_def, Algebra.commutes, map_pow]
   have hkernel : additiveKernel P H =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) :=
     ((errorOrderCond_additive_iff P p H).mp h_order).of_norm_left
   have hrem_i (i : Fin Υ × Fin Γ) :
@@ -441,14 +460,23 @@ lemma additiveKernel_eq_commutatorRemainder_sum
     refine ((hkernel.sub hremSum).add hremAll).congr_left fun τ => ?_
     rw [h_expand τ]
     abel
-  have hT_zero : ∀ j : ℕ, j < p → T j = 0 :=
-    (polynomial_isBigO_iff_coeffs_zero p T).mp (isBigO_comp_neg_pow_iff.mp hpoly_neg).norm_left
-  have hpoly_zero : poly = 0 := by
-    funext σ
-    dsimp [poly]
-    apply sum_eq_zero
-    intro j hj
-    simp [hT_zero j (mem_range.mp hj)]
-  simpa only [hpoly_zero, Pi.zero_apply, zero_add, remSum, remAll] using h_expand τ
+  exact (polynomial_isBigO_iff_coeffs_zero p T).mp
+    (isBigO_comp_neg_pow_iff.mp hpoly_neg).norm_left q hq
+
+/-- `thm:trotter_error_order_cond` cancellation step (theory.tex:258-264): under the order condition
+`P.IsOrderOf p H`, the additive kernel is exactly the difference of the commutator remainders. -/
+lemma additiveKernel_eq_commutatorRemainder_sum
+    [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (τ : ℝ) :
+    additiveKernel P H τ =
+      (∑ i : Fin Υ × Fin Γ,
+        commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ))
+        - commutatorRemainder (orderedGenerators P H) (∑ γ, H γ) p (-τ) := by
+  rw [additiveKernel_expansion P H hp]
+  have hz : ∑ q ∈ range p, (-τ) ^ q • additiveKernelCoeff P H q = 0 :=
+    sum_eq_zero fun q hq ↦ by
+      rw [additiveKernelCoeff_eq_zero_of_lt P H hp h_order (mem_range.mp hq), smul_zero]
+  rw [hz, zero_add]
+  rfl
 
 end TrotterError

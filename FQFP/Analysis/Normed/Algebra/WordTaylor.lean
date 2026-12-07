@@ -156,14 +156,23 @@ noncomputable def taylorWeight {κ : Type*} [DecidableEq κ]
   (t.map fun p ↦ ‖(p.2 : ℚ) / scale ^ p.1.length‖ *
     ((wordPositions p.1.get a).card.choose k : ℝ)).sum
 
+/-- The Taylor weight computed over `ℚ` by counting occurrences of `a` in each word. -/
+def taylorWeightRat {κ : Type*} [DecidableEq κ]
+    (scale : ℚ) (t : Table κ) (a : κ) (k : ℕ) : ℚ :=
+  (t.map fun p ↦ |(p.2 : ℚ) / scale ^ p.1.length| * ((p.1.count a).choose k : ℚ)).sum
+
+/-- Taylor weights can be computed exactly over `ℚ` and then cast to `ℝ`. -/
+lemma taylorWeight_eq_ratCast {κ : Type*} [DecidableEq κ]
+    (scale : ℚ) (t : Table κ) (a : κ) (k : ℕ) :
+    taylorWeight scale t a k = (taylorWeightRat scale t a k : ℝ) := by
+  simp only [taylorWeight, card_wordPositions_get, List.sum_map_norm_mul_natCast, taylorWeightRat]
+
 /-- A finite sum of Taylor weights can be bounded by checking the word counts over `ℚ`. -/
 lemma sum_taylorWeight_le_of_rat {κ ι : Type*} [DecidableEq κ]
     (scale : ℚ) (t : Table κ) (a : κ) (s : Finset ι) (degree : ι → ℕ) (C : ℚ)
-    (h : ∑ i ∈ s, (t.map fun p ↦ |(p.2 : ℚ) / scale ^ p.1.length| *
-      ((p.1.count a).choose (degree i) : ℚ)).sum ≤ C) :
+    (h : ∑ i ∈ s, taylorWeightRat scale t a (degree i) ≤ C) :
     ∑ i ∈ s, taylorWeight scale t a (degree i) ≤ (C : ℝ) := by
-  simpa only [taylorWeight, card_wordPositions_get, List.sum_map_norm_mul_natCast,
-    ← Rat.cast_sum, Rat.cast_le] using h
+  simpa only [taylorWeight_eq_ratCast, ← Rat.cast_sum, Rat.cast_le] using h
 
 /-- The absolute coefficient budget for one derivative position and a nonempty base shift. -/
 noncomputable def linDiffShiftWeight {κ : Type*} [DecidableEq κ]
