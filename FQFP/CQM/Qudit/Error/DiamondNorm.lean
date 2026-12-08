@@ -71,23 +71,12 @@ lemma amplify_conjugate (A : Operator H) (R : Qudit) (X : Operator (H ⊗ R)) :
 
 /-- Amplification is linear in the original superoperator. -/
 def amplifyLinear (H K R : Qudit) :
-    Superoperator H K →ₗ[ℂ] Superoperator (H ⊗ R) (K ⊗ R) where
-  toFun Φ := Φ.amplify R
-  map_add' Φ Ψ := by
-    apply Operator.tensor_ext
-    intro A B
-    simp only [amplify, LinearMap.add_apply, tensor_apply]
-    simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_add, LinearMap.add_apply]
-  map_smul' c Φ := by
-    apply Operator.tensor_ext
-    intro A B
-    simp only [amplify, LinearMap.smul_apply, tensor_apply]
-    simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_smul, LinearMap.smul_apply,
-      RingHom.id_apply]
+    Superoperator H K →ₗ[ℂ] Superoperator (H ⊗ R) (K ⊗ R) :=
+  (tensorBilinear H K R R).flip LinearMap.id
 
 /-- The linear amplification map acts by tensoring with the identity. -/
 lemma amplifyLinear_apply (Φ : Superoperator H K) (R : Qudit) :
-    amplifyLinear H K R Φ = Φ.amplify R := rfl
+    amplifyLinear H K R Φ = Φ.amplify R := tensorBilinear_apply Φ LinearMap.id
 
 /-- Amplification commutes with powers under composition. -/
 lemma amplify_pow (Φ : Superoperator H H) (R : Qudit) (n : ℕ) :
@@ -125,6 +114,12 @@ lemma diamondNorm_le (Φ : Superoperator H K) {b : ℝ}
     (h : ∀ X, LinearMap.traceNorm X ≤ 1 → LinearMap.traceNorm (Φ.amplify H X) ≤ b) :
     Φ.diamondNorm ≤ b :=
   csSup_le (diamondValues_nonempty Φ) (by rintro _ ⟨X, hX, rfl⟩; exact h X hX)
+
+/-- A homogeneous bound for the amplified trace norm bounds the diamond norm. -/
+lemma diamondNorm_le_of_traceNorm_amplify_le {Φ : Superoperator H K} {b : ℝ} (hb : 0 ≤ b)
+    (h : ∀ X, LinearMap.traceNorm (Φ.amplify H X) ≤ b * LinearMap.traceNorm X) :
+    Φ.diamondNorm ≤ b :=
+  Φ.diamondNorm_le fun X hX ↦ (h X).trans (mul_le_of_le_one_right hb hX)
 
 /-- The diamond norm bounds the output for every input in the amplified trace-norm unit ball. -/
 lemma traceNorm_amplify_le_diamondNorm (Φ : Superoperator H K) (X : Operator (H ⊗ H))
@@ -167,12 +162,8 @@ lemma traceNorm_pow_sub_pow_le_of_step (Φ Ψ : Superoperator H H) (n : ℕ) {b 
     (hstep : ∀ X, LinearMap.traceNorm X ≤ b → LinearMap.traceNorm (Φ X - Ψ X) ≤ δ)
     (X : Operator H) (hX : LinearMap.traceNorm X ≤ b) :
     LinearMap.traceNorm ((Φ ^ n) X - (Ψ ^ n) X) ≤ n * δ := by
-  have hball (m : ℕ) : LinearMap.traceNorm ((Ψ ^ m) X) ≤ b := by
-    induction m with
-    | zero => simpa only [pow_zero, one_apply_eq_self] using hX
-    | succ m ih =>
-      rw [pow_succ', mul_apply_eq_comp]
-      exact (hΨ _).trans ih
+  have hball : Set.MapsTo Ψ {Y | LinearMap.traceNorm Y ≤ b} {Y | LinearMap.traceNorm Y ≤ b} :=
+    fun Y hY ↦ (hΨ Y).trans hY
   induction n with
   | zero => simp [LinearMap.traceNorm_zero]
   | succ n ih =>
@@ -181,7 +172,11 @@ lemma traceNorm_pow_sub_pow_le_of_step (Φ Ψ : Superoperator H H) (n : ℕ) {b 
     let B := (Ψ ^ n) X
     change LinearMap.traceNorm (Φ A - Ψ B) ≤ _
     rw [show Φ A - Ψ B = Φ (A - B) + (Φ B - Ψ B) by rw [map_sub, sub_add_sub_cancel]]
-    exact (LinearMap.traceNorm_add_le _ _).trans (add_le_add ((hΦ _).trans ih) (hstep B (hball n)))
+    have hB : LinearMap.traceNorm B ≤ b := by
+      change LinearMap.traceNorm ((Ψ ^ n) X) ≤ b
+      rw [pow_apply_eq_iterate]
+      exact hball.iterate n hX
+    exact (LinearMap.traceNorm_add_le _ _).trans (add_le_add ((hΦ _).trans ih) (hstep B hB))
 
 /-- For amplified trace-norm contractions, the errors of repeated applications add. -/
 lemma diamondNorm_pow_sub_pow_le (Φ Ψ : Superoperator H H) (n : ℕ)

@@ -89,7 +89,6 @@ noncomputable def instrumentEffect {m : ℕ} (I : Instrument H H (Fin m))
   simp only [Finset.sum_mul, Operator.trace, map_sum, CPMap.trace_dual]
   change _ = (E.val * (∑ i, I.branch i) X).trace
   simp only [LinearMap.sum_apply, Finset.mul_sum, Operator.trace, map_sum]
-  rfl
 
 /-- Born-sum precondition with the postcondition evaluated after classical write-back. -/
 noncomputable def Assertion.measurePre (A : Assertion Store H) {k m : ℕ}

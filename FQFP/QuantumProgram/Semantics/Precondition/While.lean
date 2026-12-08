@@ -27,6 +27,8 @@ limitations under the License.
 module
 
 public import FQFP.QuantumProgram.Semantics.Precondition.Weakest
+public import Mathlib.Dynamics.FixedPoints.Defs
+import Mathlib.Order.Iterate
 
 /-!
 # Finite unrollings of a loop's weakest precondition
@@ -53,6 +55,11 @@ noncomputable def whileWpStep : Assertion Store H →o Assertion Store H where
     intro X Y h σ
     cases hb : b σ <;> simp [hb, wp_mono p h σ]
 
+/-- The operational weakest precondition is fixed by one guard test. -/
+theorem isFixedPt_whileWpStep :
+    Function.IsFixedPt (whileWpStep b p B) (wp (.whileDo b p) B) :=
+  funext fun σ => (wp_whileDo b p B σ).symm
+
 /-- The total-correctness precondition with fuel for `n` guard tests. -/
 noncomputable def whileWpApprox : ℕ → Assertion Store H
   | 0 => Assertion.zero
@@ -62,18 +69,19 @@ noncomputable def whileWpApprox : ℕ → Assertion Store H
 theorem monotone_whileWpApprox : Monotone (whileWpApprox b p B) := by
   apply monotone_nat_of_le_succ
   intro n
-  induction n with
-  | zero => exact Assertion.zero_le _
-  | succ n ih => exact (whileWpStep b p B).monotone ih
+  exact (whileWpStep b p B).monotone.seq_le_seq
+    (x := whileWpApprox b p B) (y := fun k => whileWpApprox b p B (k + 1))
+    n (Assertion.zero_le _) (fun _ _ => le_rfl) (fun _ _ => le_rfl)
+
+private theorem whileWpApprox_le_of_step_le {X : Assertion Store H}
+    (hX : whileWpStep b p B X ≤ X) (n : ℕ) : whileWpApprox b p B n ≤ X :=
+  (whileWpStep b p B).monotone.seq_le_seq
+    (x := whileWpApprox b p B) (y := fun _ => X)
+    n (Assertion.zero_le X) (fun _ _ => le_rfl) (fun _ _ => hX)
 
 /-- Every finite unrolling lies below the precondition of the whole loop. -/
-theorem whileWpApprox_le_wp (n : ℕ) : whileWpApprox b p B n ≤ wp (.whileDo b p) B := by
-  induction n with
-  | zero => exact Assertion.zero_le _
-  | succ n ih =>
-    intro σ
-    rw [wp_whileDo b p B σ]
-    exact (whileWpStep b p B).monotone ih σ
+theorem whileWpApprox_le_wp (n : ℕ) : whileWpApprox b p B n ≤ wp (.whileDo b p) B :=
+  whileWpApprox_le_of_step_le b p B (isFixedPt_whileWpStep b p B).le n
 
 /-- A run of fewer than `n` small steps can test the outer guard at most `n` times. -/
 theorem postUpTo_le_expectation_whileWpApprox (n : ℕ) (s : CQState Store H) :
@@ -124,12 +132,9 @@ theorem isLUB_whileWpApprox : IsLUB (Set.range (whileWpApprox b p B)) (wp (.whil
 
 /-- The loop precondition is the least assertion closed under one guard test. -/
 theorem isLeast_whileWpStep :
-    IsLeast {X | whileWpStep b p B X ≤ X} (wp (.whileDo b p) B) := by
-  refine ⟨fun σ => (wp_whileDo b p B σ).ge, fun X hX => (isLUB_whileWpApprox b p B).2 ?_⟩
-  rintro _ ⟨n, rfl⟩
-  induction n with
-  | zero => exact Assertion.zero_le _
-  | succ n ih => exact ((whileWpStep b p B).monotone ih).trans hX
+    IsLeast {X | whileWpStep b p B X ≤ X} (wp (.whileDo b p) B) :=
+  ⟨(isFixedPt_whileWpStep b p B).le, fun _ hX =>
+    (isLUB_whileWpApprox b p B).2 (Set.forall_mem_range.mpr (whileWpApprox_le_of_step_le b p B hX))⟩
 
 /-- Once two successive unrollings agree at every store, the finite result is exact. -/
 theorem wp_whileDo_eq_of_whileWpApprox_eq_succ {n : ℕ}

@@ -57,10 +57,8 @@ theorem terminalWeightAt_zero (w : CQState Store H → ℝ≥0∞) :
 
 /-- Exact-depth terminal weights after one step sum over all one-step successors. -/
 theorem terminalWeightAt_succ (n : ℕ) (w : CQState Store H → ℝ≥0∞) :
-    c.terminalWeightAt (n + 1) w = (c.next.map (·.terminalWeightAt n w)).sum := by
-  unfold terminalWeightAt
-  rw [frontier_succ, List.filter_flatMap, List.map_flatMap, List.flatMap_def,
-    List.sum_flatten, List.map_map, Function.comp_def]
+    c.terminalWeightAt (n + 1) w = (c.next.map (·.terminalWeightAt n w)).sum :=
+  c.sum_filter_frontier_succ n (·.control.isNone) (fun d => w d.state)
 
 /-- A positive horizon counts the root and sums each successor's contribution at the shorter
 horizon. -/

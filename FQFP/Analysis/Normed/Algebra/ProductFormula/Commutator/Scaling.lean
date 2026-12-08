@@ -60,19 +60,21 @@ noncomputable def stageOf {Υ Γ : ℕ} (p : ℕ)
     (q : Antidiag (Υ * Γ) p) (j : Fin p) : Fin Υ :=
   (layerAt p q j).divNat
 
-/-- The tuple `Fin (p + 1) → Fin Γ` realizing `adSequence (orderedSummands P H) q (H γ)` as
+variable (perm : StageOrder Υ Γ)
+
+/-- The tuple `Fin (p + 1) → Fin Γ` realizing `adSequence (perm.summands H) q (H γ)` as
 `nestedComm (H ∘ ·)`: entry `0` is `γ` (the innermost `H_γ`), and entry `j + 1` is
 `π_υ(γ')` where `(υ, γ')` is the stage/summand of the `j`-th layer. -/
-noncomputable def orderedLayers {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ) (γ : Fin Γ) (p : ℕ)
+noncomputable def StageOrder.orderedLayers {Υ Γ : ℕ} (perm : StageOrder Υ Γ) (γ : Fin Γ) (p : ℕ)
     (q : Antidiag (Υ * Γ) p) : Fin (p + 1) → Fin Γ :=
-  (expandTuple (fun i : Fin (Υ * Γ) => P.perm (i.divNat) (i.modNat)) q.1 γ) ∘
+  (expandTuple (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) ∘
     Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm)
 
 /-- The `(j + 1)`-st entry of `orderedLayers` is the permuted summand of the `j`-th layer. -/
-lemma orderedLayers_succ (γ : Fin Γ) (p : ℕ)
+lemma StageOrder.orderedLayers_succ (γ : Fin Γ) (p : ℕ)
     (q : Antidiag (Υ * Γ) p) (j : Fin p) :
-    orderedLayers P γ p q j.succ =
-      P.perm (stageOf p q j) ((layerAt p q j).modNat) := by
+    orderedLayers perm γ p q j.succ =
+      perm (stageOf p q j) ((layerAt p q j).modNat) := by
   rw [orderedLayers]
   simp only [Function.comp_apply]
   have hq : (∑ i : Fin (Υ * Γ), q.1 i) = p := mem_finAntidiagonal.mp q.2
@@ -81,13 +83,13 @@ lemma orderedLayers_succ (γ : Fin Γ) (p : ℕ)
   rw [show Fin.cast (congrArg (· + 1) hq.symm) j.succ = ⟨j.val + 1, Nat.succ_lt_succ ht⟩ by
     apply Fin.ext
     simp [Fin.val_cast, Fin.val_succ]]
-  rw [expandTuple_succ (fun i : Fin (Υ * Γ) => P.perm (i.divNat) (i.modNat)) q.1 γ j.val ht]
+  rw [expandTuple_succ (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ j.val ht]
   simp [layerAt, stageOf, layerIndices]
 
 /-- The entry at position `0` of `orderedLayers` is the innermost summand `γ`. -/
-lemma orderedLayers_zero (γ : Fin Γ) (p : ℕ)
+lemma StageOrder.orderedLayers_zero (γ : Fin Γ) (p : ℕ)
     (q : Antidiag (Υ * Γ) p) :
-    orderedLayers P γ p q 0 = γ := by
+    orderedLayers perm γ p q 0 = γ := by
   rw [orderedLayers]
   simp only [Function.comp_apply]
   rw [show Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm)
@@ -96,40 +98,40 @@ lemma orderedLayers_zero (γ : Fin Γ) (p : ℕ)
     simp]
   rw [expandTuple_zero]
 
-/-- `adSequence (orderedSummands P H) q (H γ)` equals the nested commutator of `H` along the
+/-- `adSequence (perm.summands H) q (H γ)` equals the nested commutator of `H` along the
 tuple `orderedLayers`. -/
-lemma adSequence_orderedSummands_eq_nestedComm
+lemma StageOrder.adSequence_orderedSummands_eq_nestedComm
     [Algebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (γ : Fin Γ) (p : ℕ) (q : Antidiag (Υ * Γ) p) :
-    adSequence (orderedSummands P H) q.1 (H γ) = nestedComm (H ∘ orderedLayers P γ p q) := by
+    adSequence (perm.summands H) q.1 (H γ) = nestedComm (H ∘ orderedLayers perm γ p q) := by
   calc
-    adSequence (orderedSummands P H) q.1 (H γ)
-        = nestedComm (expandTuple (orderedSummands P H) q.1 (H γ)) :=
-            adSequence_eq_nestedComm_expandTuple (orderedSummands P H) q.1 (H γ)
+    adSequence (perm.summands H) q.1 (H γ)
+        = nestedComm (expandTuple (perm.summands H) q.1 (H γ)) :=
+            adSequence_eq_nestedComm_expandTuple (perm.summands H) q.1 (H γ)
     _ = nestedComm (expandTuple
-        (H ∘ fun i : Fin (Υ * Γ) => P.perm (i.divNat) (i.modNat)) q.1 (H γ)) := rfl
+        (H ∘ fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 (H γ)) := rfl
     _ = nestedComm (H ∘ expandTuple
-        (fun i : Fin (Υ * Γ) => P.perm (i.divNat) (i.modNat)) q.1 γ) := by
-            rw [expandTuple_nat H (fun i : Fin (Υ * Γ) => P.perm (i.divNat) (i.modNat)) q.1 γ]
-    _ = nestedComm (H ∘ orderedLayers P γ p q) := by
+        (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) := by
+            rw [expandTuple_nat H (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ]
+    _ = nestedComm (H ∘ orderedLayers perm γ p q) := by
             rw [orderedLayers]
             change nestedComm
-              (H ∘ expandTuple (fun i : Fin (Υ * Γ) => P.perm (i.divNat) (i.modNat)) q.1 γ) =
+              (H ∘ expandTuple (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) =
               nestedComm ((H ∘ expandTuple
-                (fun i : Fin (Υ * Γ) => P.perm (i.divNat) (i.modNat)) q.1 γ) ∘
+                (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) ∘
                 Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm))
             rw [← nestedComm_cast (mem_finAntidiagonal.mp q.2).symm]
 
 /-- The layer index is determined by the tuple and the stage assignment. -/
-lemma layerAt_eq_of_orderedLayers_stageOf (γ : Fin Γ) (p : ℕ)
+lemma StageOrder.layerAt_eq_of_orderedLayers_stageOf (γ : Fin Γ) (p : ℕ)
     (q : Antidiag (Υ * Γ) p) (j : Fin p) :
     layerAt p q j =
       finProdFinEquiv
-        (stageOf p q j, (P.perm (stageOf p q j)).symm (orderedLayers P γ p q j.succ)) := by
-  rw [orderedLayers_succ P γ p q j]
-  have hs : (P.perm (stageOf p q j)).symm (P.perm (stageOf p q j) ((layerAt p q j).modNat)) =
+        (stageOf p q j, (perm (stageOf p q j)).symm (orderedLayers perm γ p q j.succ)) := by
+  rw [orderedLayers_succ perm γ p q j]
+  have hs : (perm (stageOf p q j)).symm (perm (stageOf p q j) ((layerAt p q j).modNat)) =
       (layerAt p q j).modNat :=
-    Equiv.symm_apply_apply (P.perm (stageOf p q j)) ((layerAt p q j).modNat)
+    Equiv.symm_apply_apply (perm (stageOf p q j)) ((layerAt p q j).modNat)
   rw [hs, stageOf, show finProdFinEquiv ((layerAt p q j).divNat, (layerAt p q j).modNat) =
       layerAt p q j by
     simpa [finProdFinEquiv_symm_apply] using (finProdFinEquiv.apply_symm_apply (layerAt p q j))]
@@ -149,31 +151,31 @@ lemma layerAt_injective (s q : ℕ) :
     exact congrFun hab ⟨j, hj'⟩
 
 /-- On the antidiagonal, `q ↦ (orderedLayers q, stageOf q)` is injective. -/
-lemma orderedLayers_stageOf_injective (γ : Fin Γ) (p : ℕ) :
+lemma StageOrder.orderedLayers_stageOf_injective (γ : Fin Γ) (p : ℕ) :
     Function.Injective
-      (fun q : Antidiag (Υ * Γ) p => (orderedLayers P γ p q, stageOf p q)) := by
+      (fun q : Antidiag (Υ * Γ) p => (orderedLayers perm γ p q, stageOf p q)) := by
   intro q₁ q₂ h
-  have hOL : orderedLayers P γ p q₁ = orderedLayers P γ p q₂ := congrArg Prod.fst h
+  have hOL : orderedLayers perm γ p q₁ = orderedLayers perm γ p q₂ := congrArg Prod.fst h
   have hS : stageOf p q₁ = stageOf p q₂ := congrArg Prod.snd h
   apply layerAt_injective (Υ * Γ) p
   funext j
-  rw [layerAt_eq_of_orderedLayers_stageOf P γ p q₁ j,
-    layerAt_eq_of_orderedLayers_stageOf P γ p q₂ j, congrFun hS j, congrFun hOL j.succ]
+  rw [layerAt_eq_of_orderedLayers_stageOf perm γ p q₁ j,
+    layerAt_eq_of_orderedLayers_stageOf perm γ p q₂ j, congrFun hS j, congrFun hOL j.succ]
 
 /-- For a fixed target tuple `γ'`, at most `Υ^p` multiplicity vectors `q` have
 `orderedLayers q = γ'`. -/
-lemma fiber_card_le (γ : Fin Γ) (p : ℕ)
+lemma StageOrder.fiber_card_le (γ : Fin Γ) (p : ℕ)
     (γ' : Fin (p + 1) → Fin Γ) :
-    (univ.filter (fun q : Antidiag (Υ * Γ) p => orderedLayers P γ p q = γ')).card ≤
+    (univ.filter (fun q : Antidiag (Υ * Γ) p => orderedLayers perm γ p q = γ')).card ≤
       (Υ : ℕ) ^ p := by
   let s : Finset (Antidiag (Υ * Γ) p) :=
-    univ.filter (fun q => orderedLayers P γ p q = γ')
+    univ.filter (fun q => orderedLayers perm γ p q = γ')
   have hinj : Set.InjOn (fun q : Antidiag (Υ * Γ) p => stageOf p q)
       (↑s : Set (Antidiag (Υ * Γ) p)) := by
     intro q₁ hq₁ q₂ hq₂ hstage
-    have hOL₁ : orderedLayers P γ p q₁ = γ' := (mem_filter.mp hq₁).2
-    have hOL₂ : orderedLayers P γ p q₂ = γ' := (mem_filter.mp hq₂).2
-    exact orderedLayers_stageOf_injective P γ p (Prod.ext (hOL₁.trans hOL₂.symm) hstage)
+    have hOL₁ : orderedLayers perm γ p q₁ = γ' := (mem_filter.mp hq₁).2
+    have hOL₂ : orderedLayers perm γ p q₂ = γ' := (mem_filter.mp hq₂).2
+    exact orderedLayers_stageOf_injective perm γ p (Prod.ext (hOL₁.trans hOL₂.symm) hstage)
   have hcard : s.card ≤ (univ : Finset (Fin p → Fin Υ)).card := by
     refine card_le_card_of_injOn (fun q => stageOf p q) ?_ hinj
     intro q hq
@@ -201,18 +203,18 @@ lemma αCommConj_le_mul_sum [Algebra ℝ 𝔸] {s : ℕ} (A : Fin s → 𝔸) (B
 
 /-- For each `γ`, the sum over all `q` of the nested-commutator norms is bounded by
 `Υ^p · Σ_{γ' : γ'⟨0⟩=γ} ‖nestedComm (H ∘ γ')‖` (the paper's rep.tex:135–137). -/
-lemma sum_adSequence_norm_le
+lemma StageOrder.sum_adSequence_norm_le
     [Algebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (γ : Fin Γ) (p : ℕ) :
-    (∑ q ∈ finAntidiagonal (Υ * Γ) p, ‖adSequence (orderedSummands P H) q (H γ)‖) ≤
+    (∑ q ∈ finAntidiagonal (Υ * Γ) p, ‖adSequence (perm.summands H) q (H γ)‖) ≤
       (Υ : ℝ) ^ p *
         (∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
           ‖nestedComm (H ∘ γ')‖) := by
-  let g : Antidiag (Υ * Γ) p → Fin (p + 1) → Fin Γ := orderedLayers P γ p
+  let g : Antidiag (Υ * Γ) p → Fin (p + 1) → Fin Γ := orderedLayers perm γ p
   let A : Finset (Antidiag (Υ * Γ) p) := (finAntidiagonal (Υ * Γ) p).attach
   let t : Finset (Fin (p + 1) → Fin Γ) := univ.filter (fun γ' => γ' 0 = γ)
   calc
-    (∑ q ∈ finAntidiagonal (Υ * Γ) p, ‖adSequence (orderedSummands P H) q (H γ)‖)
+    (∑ q ∈ finAntidiagonal (Υ * Γ) p, ‖adSequence (perm.summands H) q (H γ)‖)
         = ∑ q ∈ A, ‖nestedComm (H ∘ g q)‖ := by
             rw [← sum_attach]
             refine sum_congr rfl (fun q hq => ?_)
@@ -226,7 +228,7 @@ lemma sum_adSequence_norm_le
     _ ≤ ∑ γ' ∈ t, (Υ : ℝ) ^ p * ‖nestedComm (H ∘ γ')‖ := by
             refine sum_le_sum (fun γ' hγ' => ?_)
             have hcard : (A.filter (fun q => g q = γ')).card ≤ (Υ : ℕ) ^ p := by
-              simpa [A, g] using fiber_card_le P γ p γ'
+              simpa [A, g] using fiber_card_le perm γ p γ'
             rw [sum_const, nsmul_eq_mul]
             exact mul_le_mul_of_nonneg_right (by exact_mod_cast hcard) (norm_nonneg _)
     _ = (Υ : ℝ) ^ p * (∑ γ' ∈ t, ‖nestedComm (H ∘ γ')‖) := by
@@ -236,10 +238,10 @@ lemma sum_adSequence_norm_le
 `p! · Υ^p · α~_comm`. Each multinomial coefficient is at most `p!`, and each
 nested-commutator pattern occurs in at most `Υ^p` stage placements.
 This is ordering removal in rep.tex:129-139. -/
-theorem αCommConj_sum_le_αComm
+theorem StageOrder.αCommConj_sum_le_αComm
     [Algebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) :
-    (∑ γ : Fin Γ, αCommConj (orderedSummands P H) (H γ) p) ≤
+    (∑ γ : Fin Γ, αCommConj (perm.summands H) (H γ) p) ≤
       (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p * αComm p H := by
   have hfiber :
       (∑ γ : Fin Γ, ∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
@@ -248,19 +250,19 @@ theorem αCommConj_sum_le_αComm
       (fun γ' : Fin (p + 1) → Fin Γ => γ' 0)
       (fun γ' : Fin (p + 1) → Fin Γ => ‖nestedComm (H ∘ γ')‖))
   calc
-    (∑ γ : Fin Γ, αCommConj (orderedSummands P H) (H γ) p)
+    (∑ γ : Fin Γ, αCommConj (perm.summands H) (H γ) p)
         ≤ ∑ γ : Fin Γ, (Nat.factorial p : ℝ) *
             (∑ q ∈ finAntidiagonal (Υ * Γ) p,
-              ‖adSequence (orderedSummands P H) q (H γ)‖) := sum_le_sum
-              (fun γ hγ => αCommConj_le_mul_sum (orderedSummands P H) (H γ) p)
+              ‖adSequence (perm.summands H) q (H γ)‖) := sum_le_sum
+              (fun γ hγ => αCommConj_le_mul_sum (perm.summands H) (H γ) p)
     _ = (Nat.factorial p : ℝ) * ∑ γ : Fin Γ,
             (∑ q ∈ finAntidiagonal (Υ * Γ) p,
-              ‖adSequence (orderedSummands P H) q (H γ)‖) := by rw [mul_sum]
+              ‖adSequence (perm.summands H) q (H γ)‖) := by rw [mul_sum]
     _ ≤ (Nat.factorial p : ℝ) * ∑ γ : Fin Γ,
             ((Υ : ℝ) ^ p *
               (∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
                 ‖nestedComm (H ∘ γ')‖)) := mul_le_mul_of_nonneg_left
-              (sum_le_sum (fun γ hγ => sum_adSequence_norm_le P H γ p))
+              (sum_le_sum (fun γ hγ => sum_adSequence_norm_le perm H γ p))
               (Nat.cast_nonneg _)
     _ = (Nat.factorial p : ℝ) * ((Υ : ℝ) ^ p *
           (∑ γ : Fin Γ,
@@ -274,16 +276,84 @@ theorem αCommConj_sum_le_αComm
           (∑ γ' : Fin (p + 1) → Fin Γ, ‖nestedComm (H ∘ γ')‖) := by rw [hfiber]
     _ = (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p * αComm p H := by rw [αComm]
 
-/-- The `α_comm` sum over the `evalIndexList`-ordered summands (rather than the raw
-`orderedSummands`) is bounded by `p! · Υ^p · α~_comm`. This is `αCommConj_sum_le_αComm` in the
-form the pointwise bounds use, via `orderedSummands (reverseStages P) H = orderedSummandsEval P
-H`. -/
+/-- The tuple `Fin (p + 1) → Fin Γ` realizing `adSequence (orderedSummands P H) q (H γ)` as
+`nestedComm (H ∘ ·)`: entry `0` is `γ` (the innermost `H_γ`), and entry `j + 1` is
+`π_υ(γ')` where `(υ, γ')` is the stage/summand of the `j`-th layer. -/
+noncomputable def orderedLayers {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ) (γ : Fin Γ) (p : ℕ)
+    (q : Antidiag (Υ * Γ) p) : Fin (p + 1) → Fin Γ :=
+  StageOrder.orderedLayers P.perm γ p q
+
+/-- The `(j + 1)`-st entry of `orderedLayers` is the permuted summand of the `j`-th layer. -/
+lemma orderedLayers_succ (γ : Fin Γ) (p : ℕ)
+    (q : Antidiag (Υ * Γ) p) (j : Fin p) :
+    orderedLayers P γ p q j.succ =
+      P.perm (stageOf p q j) ((layerAt p q j).modNat) :=
+  StageOrder.orderedLayers_succ P.perm γ p q j
+
+/-- The entry at position `0` of `orderedLayers` is the innermost summand `γ`. -/
+lemma orderedLayers_zero (γ : Fin Γ) (p : ℕ)
+    (q : Antidiag (Υ * Γ) p) :
+    orderedLayers P γ p q 0 = γ :=
+  StageOrder.orderedLayers_zero P.perm γ p q
+
+/-- `adSequence (orderedSummands P H) q (H γ)` equals the nested commutator of `H` along the
+tuple `orderedLayers`. -/
+lemma adSequence_orderedSummands_eq_nestedComm
+    [Algebra ℝ 𝔸]
+    (H : Fin Γ → 𝔸) (γ : Fin Γ) (p : ℕ) (q : Antidiag (Υ * Γ) p) :
+    adSequence (orderedSummands P H) q.1 (H γ) = nestedComm (H ∘ orderedLayers P γ p q) :=
+  StageOrder.adSequence_orderedSummands_eq_nestedComm P.perm H γ p q
+
+/-- The layer index is determined by the tuple and the stage assignment. -/
+lemma layerAt_eq_of_orderedLayers_stageOf (γ : Fin Γ) (p : ℕ)
+    (q : Antidiag (Υ * Γ) p) (j : Fin p) :
+    layerAt p q j =
+      finProdFinEquiv
+        (stageOf p q j, (P.perm (stageOf p q j)).symm (orderedLayers P γ p q j.succ)) :=
+  StageOrder.layerAt_eq_of_orderedLayers_stageOf P.perm γ p q j
+
+/-- On the antidiagonal, `q ↦ (orderedLayers q, stageOf q)` is injective. -/
+lemma orderedLayers_stageOf_injective (γ : Fin Γ) (p : ℕ) :
+    Function.Injective
+      (fun q : Antidiag (Υ * Γ) p => (orderedLayers P γ p q, stageOf p q)) :=
+  StageOrder.orderedLayers_stageOf_injective P.perm γ p
+
+/-- For a fixed target tuple `γ'`, at most `Υ^p` multiplicity vectors `q` have
+`orderedLayers q = γ'`. -/
+lemma fiber_card_le (γ : Fin Γ) (p : ℕ)
+    (γ' : Fin (p + 1) → Fin Γ) :
+    (univ.filter (fun q : Antidiag (Υ * Γ) p => orderedLayers P γ p q = γ')).card ≤
+      (Υ : ℕ) ^ p :=
+  StageOrder.fiber_card_le P.perm γ p γ'
+
+/-- For each `γ`, the sum over all `q` of the nested-commutator norms is bounded by
+`Υ^p · Σ_{γ' : γ'⟨0⟩=γ} ‖nestedComm (H ∘ γ')‖` (the paper's rep.tex:135–137). -/
+lemma sum_adSequence_norm_le
+    [Algebra ℝ 𝔸]
+    (H : Fin Γ → 𝔸) (γ : Fin Γ) (p : ℕ) :
+    (∑ q ∈ finAntidiagonal (Υ * Γ) p, ‖adSequence (orderedSummands P H) q (H γ)‖) ≤
+      (Υ : ℝ) ^ p *
+        (∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
+          ‖nestedComm (H ∘ γ')‖) :=
+  StageOrder.sum_adSequence_norm_le P.perm H γ p
+
+/-- The sum over innermost summands of the conjugation `α_comm` is at most
+`p! · Υ^p · α~_comm`. Each multinomial coefficient is at most `p!`, and each
+nested-commutator pattern occurs in at most `Υ^p` stage placements.
+This is ordering removal in rep.tex:129-139. -/
+theorem αCommConj_sum_le_αComm
+    [Algebra ℝ 𝔸]
+    (H : Fin Γ → 𝔸) (p : ℕ) :
+    (∑ γ : Fin Γ, αCommConj (orderedSummands P H) (H γ) p) ≤
+      (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p * αComm p H :=
+  StageOrder.αCommConj_sum_le_αComm P.perm H p
+
+/-- Ordering removal applied to the stage permutations in multiplication order. -/
 lemma sum_αCommConj_orderedSummandsEval_le
     [Algebra ℝ 𝔸] (H : Fin Γ → 𝔸) (p : ℕ) :
     (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) ≤
-      (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p * αComm p H := by
-  rw [← orderedSummands_reverseStages P H]
-  exact αCommConj_sum_le_αComm (reverseStages P) H p
+      (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p * αComm p H :=
+  StageOrder.αCommConj_sum_le_αComm (StageOrder.inEvalOrder P.perm) H p
 
 /-- The commuting-scaling coefficient `2 Υ Σ_γ α_γ / p!` is bounded by `2 Υ^{p+1} α~_comm`
 (rep.tex:96-113): the last algebraic step shared by all four commuting-scaling bounds. -/

@@ -127,7 +127,9 @@ theorem luders_toChannel_idempotent (P : CategoryTheory.OrthogonalResolution H Î
   apply QuantumChannel.ext
   apply LinearMap.ext
   intro A
-  simp only [QuantumChannel.comp, LinearMap.comp_apply, luders_toChannel_ofOrthogonalResolution]
+  change ((ofOrthogonalResolution P).luders.toChannel.toSuperoperator
+    ((ofOrthogonalResolution P).luders.toChannel.toSuperoperator A)) = _
+  simp only [luders_toChannel_ofOrthogonalResolution]
   exact congrArg Hom.hom (P.diagonalPart_idempotent (ofHom A))
 
 /-- Basis measurement produces an unnormalized multiple of the observed basis projection. -/

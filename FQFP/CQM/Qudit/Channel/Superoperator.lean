@@ -78,11 +78,9 @@ lemma tensor_ext_threefold {H K L : Qudit} {V : Type*} [AddCommGroup V] [Module 
     (h : ∀ A B C, f (tensor (tensor A B) C) = g (tensor (tensor A B) C)) : f = g := by
   apply tensor_ext
   intro AB C
-  induction AB using tensor_induction_on with
-  | htensor A B => exact h A B C
-  | hadd A B hA hB =>
-    simpa only [tensor, ← TensorProduct.mapBilinear_apply, map_add, LinearMap.add_apply] using
-      congrArg₂ (· + ·) hA hB
+  let t := (tensorBilinear (H ⊗ K) L).flip C
+  have ht : f.comp t = g.comp t := tensor_ext (fun A B => h A B C)
+  exact LinearMap.congr_fun ht AB
 
 end Operator
 
@@ -107,6 +105,17 @@ def tensor (Φ : Superoperator H K) (Ψ : Superoperator L M) :
     Superoperator (H ⊗ L) (K ⊗ M) :=
   (Operator.tensorEquiv K M).toLinearMap ∘ₗ TensorProduct.map Φ Ψ ∘ₗ
     (Operator.tensorEquiv H L).symm.toLinearMap
+
+/-- The tensor product of superoperators as a complex bilinear map. -/
+def tensorBilinear (H K L M : Qudit) : Superoperator H K →ₗ[ℂ] Superoperator L M →ₗ[ℂ]
+    Superoperator (H ⊗ L) (K ⊗ M) :=
+  let tensorMap :=
+    TensorProduct.mapBilinear (RingHom.id ℂ) (Operator H) (Operator L) (Operator K) (Operator M)
+  tensorMap.compr₂ₛₗ ((Operator.tensorEquiv H L).arrowCongr (Operator.tensorEquiv K M)).toLinearMap
+
+/-- Evaluating the bilinear map tensors the two superoperators. -/
+lemma tensorBilinear_apply (Φ : Superoperator H K) (Ψ : Superoperator L M) :
+    tensorBilinear H K L M Φ Ψ = tensor Φ Ψ := rfl
 
 /-- A product superoperator acts separately on product operators. -/
 lemma tensor_apply (Φ : Superoperator H K) (Ψ : Superoperator L M)
@@ -146,11 +155,18 @@ lemma tensor_comp (Φ : Superoperator H K) (Ψ : Superoperator L M)
 
 /-- Tensoring distributes over a finite sum in its first argument. -/
 lemma tensor_sum_left {ι : Type*} (s : Finset ι) (Φ : ι → Superoperator H K)
-    (Ψ : Superoperator L M) : tensor (∑ i ∈ s, Φ i) Ψ = ∑ i ∈ s, tensor (Φ i) Ψ := by
-  apply Operator.tensor_ext
-  intro A B
-  simp only [tensor_apply, LinearMap.sum_apply]
-  simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_sum, LinearMap.sum_apply]
+    (Ψ : Superoperator L M) : tensor (∑ i ∈ s, Φ i) Ψ = ∑ i ∈ s, tensor (Φ i) Ψ :=
+  (tensorBilinear H K L M).map_sum₂ s Φ Ψ
+
+/-- Tensoring distributes over a finite sum in its second argument. -/
+lemma tensor_sum_right {ι : Type*} (s : Finset ι) (Φ : Superoperator H K)
+    (Ψ : ι → Superoperator L M) : tensor Φ (∑ i ∈ s, Ψ i) = ∑ i ∈ s, tensor Φ (Ψ i) :=
+  map_sum (tensorBilinear H K L M Φ) Ψ s
+
+/-- Tensoring distributes over subtraction in its first argument. -/
+lemma tensor_sub_left (Φ Φ' : Superoperator H K) (Ψ : Superoperator L M) :
+    tensor (Φ - Φ') Ψ = tensor Φ Ψ - tensor Φ' Ψ :=
+  map_sub ((tensorBilinear H K L M).flip Ψ) Φ Φ'
 
 /-- The adjoint of tensor insertion contracts against the inserted vector. -/
 lemma adjoint_tensorInsertion_apply {C : Qudit} (v : C.state) (x : H.state) (y : C.state) :

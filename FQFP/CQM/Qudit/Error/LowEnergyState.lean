@@ -39,10 +39,10 @@ theorem eval_pow_eq_exp_of_common_zero (P : ProductFormulaData Υ Γ) (A : Fin �
     induction l with
     | nil => rfl
     | cons i l ih => simp only [List.map_cons, List.prod_cons, mul_apply_eq_comp, ih, hf]
+  have hstep : P.eval A s v = v := hlist _
   rw [he]
-  induction r with
-  | zero => rfl
-  | succ r ih => rw [pow_succ', mul_apply_eq_comp, ih]; exact hlist _
+  simpa only [one_smul, one_pow] using
+    Operator.pow_apply_of_eigenvector (a := 1) (by rwa [one_smul] : P.eval A s v = (1 : ℂ) • v) r
 
 /-- A common zero-energy state of the atoms stays fixed under both grouped evolutions. -/
 theorem simulation_eq_of_frustration_free (P : ProductFormulaData Υ Γ) (K : Fin Γ → Interaction D)
@@ -71,18 +71,12 @@ theorem re_inner_projection_eq_norm_sq {Q : Operator S} (hQ : IsStarProjection Q
     hQ.isSelfAdjoint, hid]
   rfl
 
-private theorem norm_unitary_le_one (U : unitary (Operator S)) : ‖U.val‖ ≤ 1 := by
-  rcases subsingleton_or_nontrivial (Operator S) with h | h
-  · rw [Subsingleton.elim U.val 0, norm_zero]
-    exact zero_le_one
-  · exact (CStarRing.norm_coe_unitary U).le
-
 /-- A unitary approximation on a window extends to a vector with a nonzero energy tail. -/
 theorem norm_sub_unitary_apply_le (U V : unitary (Operator S)) (Q : Operator S) (v : S.state) :
     ‖(U.val - V.val) v‖ ≤ ‖(U.val - V.val) * Q‖ * ‖v‖ + 2 * ‖(1 - Q) v‖ := by
   let X := U.val - V.val
   have hn : ‖X‖ ≤ 2 := (norm_sub_le ..).trans (by
-    linarith [norm_unitary_le_one U, norm_unitary_le_one V])
+    linarith [Operator.norm_unitary_le_one U, Operator.norm_unitary_le_one V])
   have hap (A : Operator S) (x : S.state) : ‖A x‖ ≤ ‖A‖ * ‖x‖ := by
     simpa only [LinearMap.coe_toContinuousLinearMap', Operator.norm_toContinuousLinearMap] using
       (LinearMap.toContinuousLinearMap A).le_opNorm x

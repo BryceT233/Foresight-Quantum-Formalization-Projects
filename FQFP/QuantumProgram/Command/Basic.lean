@@ -18,7 +18,6 @@ module
 
 public import FQFP.QuantumProgram.Command.Measurement
 public import FQFP.QuantumProgram.Circuit.Unitary
-public import FQFP.CQM.Qudit.Channel.Process.Category
 
 /-!
 # Small-step execution with classical control
@@ -86,7 +85,6 @@ def Configuration.seqWith (c : Configuration Store Cell H) (q : Command Store Ce
     Configuration Store Cell H :=
   ⟨some (c.control.elim q (·.seq q)), c.state⟩
 
-
 /-- One branch of a command step, acting linearly on the input quantum operator. -/
 structure Transition (Store Cell : Type*) (H : Qudit) where
   /-- The remaining command, or successful completion of this branch. -/
@@ -111,19 +109,19 @@ def Transition.seqWith (t : Transition Store Cell H) (q : Command Store Cell H) 
 address fault before any action. A branch with no remaining control records success. -/
 noncomputable def Command.transitions : Command Store Cell H → Store →
     Option (List (Transition Store Cell H))
-  | .skip, σ => some [⟨none, σ, (QuantumChannel.id H).toCPMap⟩]
-  | .assign f, σ => some [⟨none, f σ, (QuantumChannel.id H).toCPMap⟩]
+  | .skip, σ => some [⟨none, σ, CPMap.id H⟩]
+  | .assign f, σ => some [⟨none, f σ, CPMap.id H⟩]
   | .channel f, σ => some [⟨none, σ, (f σ).toCPMap⟩]
   | .checkedGlobalUnitary r U, σ => open Classical in
     if h : Function.Injective (r σ) then some [⟨none, σ, (U σ h).toChannel.toCPMap⟩] else none
   | .checkedGlobalMeasure r I upd, σ => open Classical in
     if h : Function.Injective (r σ) then
-      some (List.ofFn fun i => ⟨none, upd i σ, ⟨(I σ h).branch i, (I σ h).completelyPositive i⟩⟩)
+      some (List.ofFn fun i => ⟨none, upd i σ, (I σ h).operation i⟩)
     else none
   | .seq p q, σ => (p.transitions σ).map (List.map (·.seqWith q))
-  | .ite b p q, σ => some [⟨some (if b σ then p else q), σ, (QuantumChannel.id H).toCPMap⟩]
+  | .ite b p q, σ => some [⟨some (if b σ then p else q), σ, CPMap.id H⟩]
   | .whileDo b p, σ => some
-      [⟨if b σ then some (p.seq (.whileDo b p)) else none, σ, (QuantumChannel.id H).toCPMap⟩]
+      [⟨if b σ then some (p.seq (.whileDo b p)) else none, σ, CPMap.id H⟩]
 
 /-- Ordered one-step successors obtained by acting on the input state. -/
 noncomputable def Command.step (p : Command Store Cell H) (s : CQState Store H) :
@@ -272,6 +270,27 @@ theorem Configuration.frontier_succ (c : Configuration Store Cell H) (n : ℕ) :
     c.frontier (n + 1) = c.next.flatMap (·.frontier n) := by
   rw [Nat.add_comm, c.frontier_add]
   simp [frontier]
+
+/-- The depth-one frontier is the ordered list of immediate successors. -/
+theorem Configuration.frontier_one (c : Configuration Store Cell H) : c.frontier 1 = c.next := by
+  simp [frontier]
+
+/-- A sum over selected occurrences splits over the configurations at an intermediate depth. -/
+theorem Configuration.sum_filter_frontier_add {M : Type*} [AddMonoid M]
+    (c : Configuration Store Cell H) (m n : ℕ) (keep : Configuration Store Cell H → Bool)
+    (weight : Configuration Store Cell H → M) :
+    (((c.frontier (m + n)).filter keep).map weight).sum =
+      ((c.frontier m).map fun d => (((d.frontier n).filter keep).map weight).sum).sum := by
+  rw [c.frontier_add, List.filter_flatMap, List.map_flatMap, List.flatMap_def,
+    List.sum_flatten, List.map_map, Function.comp_def]
+
+/-- A sum over selected occurrences at positive depth splits over the first successors. -/
+theorem Configuration.sum_filter_frontier_succ {M : Type*} [AddMonoid M]
+    (c : Configuration Store Cell H) (n : ℕ) (keep : Configuration Store Cell H → Bool)
+    (weight : Configuration Store Cell H → M) :
+    (((c.frontier (n + 1)).filter keep).map weight).sum =
+      (c.next.map fun d => (((d.frontier n).filter keep).map weight).sum).sum := by
+  simpa only [Nat.one_add, frontier_one] using c.sum_filter_frontier_add 1 n keep weight
 
 /-- With a single successor, the frontier one step deeper is that successor's frontier. -/
 theorem Configuration.frontier_succ_of_next_eq_singleton {c d : Configuration Store Cell H}

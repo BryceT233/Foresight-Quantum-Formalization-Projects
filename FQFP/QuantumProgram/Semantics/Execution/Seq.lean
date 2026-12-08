@@ -54,12 +54,7 @@ theorem terminalWeightAt_seqWith (n : ℕ) (w : CQState Store H → ℝ≥0∞) 
   | zero => simp [terminalWeightAt_zero, seqWith]
   | succ n ih =>
     obtain ⟨_ | p, s⟩ := c
-    · rw [Finset.sum_range_succ']
-      have hz (j : ℕ) (v : CQState Store H → ℝ≥0∞) :
-          (Configuration.mk (Cell := Cell) none s).terminalWeightAt (j + 1) v = 0 := by
-        simp [terminalWeightAt_succ, next]
-      simp only [hz, Finset.sum_const_zero, zero_add, Nat.sub_zero]
-      simp [terminalWeightAt_zero, seqWith]
+    · simp [Finset.sum_range_succ', terminalWeightAt_zero, terminalWeightAt_succ, next, seqWith]
     · let c := Configuration.mk (some p) s
       change (c.seqWith q).terminalWeightAt (n + 1) w = _
       have step : (c.seqWith q).next = c.next.map (·.seqWith q) :=
@@ -105,6 +100,12 @@ theorem terminalMassUpTo_seqWith (n : ℕ) :
   simpa only [terminalMassUpTo, ← terminalWeightAt_mass] using
     c.sum_terminalWeightAt_seqWith q n (fun t => t.mass)
 
+private theorem sub_eq_sub_add_of_add_eq {mass before after remaining : ℝ≥0∞}
+    (hmass : mass ≠ ∞) (hbefore : before ≤ mass) (h : remaining + after = before) :
+    mass - after = (mass - before) + remaining := by
+  apply ENNReal.sub_eq_of_eq_add' hmass
+  rw [add_assoc, h, tsub_add_cancel_of_le hbefore]
+
 /-- The bounded value of a sequence credits outstanding first-phase mass and gives each
 handover state the continuation's value at the remaining horizon. -/
 theorem Val_seqWith (n : ℕ) (A : Store → Operator H) :
@@ -122,27 +123,22 @@ theorem Val_seqWith (n : ℕ) (A : Store → Operator H) :
     rw [← terminalWeightAt_add, ← terminalWeightAt_mass]
     exact congrArg (c.terminalWeightAt j) (funext fun t =>
       tsub_add_cancel_of_le ((Configuration.mk (some q) t).terminalMassUpTo_le_mass (n - j)))
-  have hterm := (c.seqWith q).terminalMassUpTo_le_mass n
-  apply (ENNReal.add_left_inj (hterm.trans_lt ENNReal.coe_lt_top).ne).mp
-  simp only [Val, terminalWeightAt_add, Finset.sum_add_distrib]
-  rw [add_assoc, tsub_add_cancel_of_le hterm, postUpTo_seqWith]
-  change _ = (_ + ∑ j ∈ Finset.range n, c.terminalWeightAt j (rem j)) + _ + _
-  rw [add_assoc _ _ ((c.seqWith q).terminalMassUpTo n), add_assoc,
-    add_comm (_ - _) ((c.seqWith q).terminalMassUpTo n),
-    ← add_assoc (∑ j ∈ Finset.range n, c.terminalWeightAt j (rem j)), split,
-    add_tsub_cancel_of_le (c.terminalMassUpTo_le_mass n)]
-  rfl
+  have hremaining := sub_eq_sub_add_of_add_eq ENNReal.coe_ne_top
+    (c.terminalMassUpTo_le_mass n) split
+  simp only [Val, postUpTo_seqWith, terminalWeightAt_add, Finset.sum_add_distrib]
+  change _ + ((c.state.mass : ℝ≥0∞) - (c.seqWith q).terminalMassUpTo n) =
+    (_ + ∑ j ∈ Finset.range n, c.terminalWeightAt j (rem j)) + _
+  rw [hremaining, add_comm ((c.state.mass : ℝ≥0∞) - c.terminalMassUpTo n), add_assoc]
 
 private theorem tsum_triangle (f : ℕ → ℕ → ℝ≥0∞) :
     ∑' d, ∑ j ∈ Finset.range (d + 1), f j (d - j) = ∑' j, ∑' i, f j i := by
-  have diag (d : ℕ) : ∑ j ∈ Finset.range (d + 1), f j (d - j) =
-      ∑' p : (Finset.antidiagonal d : Finset (ℕ × ℕ)), f p.val.1 p.val.2 := by
-    rw [Finset.tsum_subtype _ fun p : ℕ × ℕ => f p.1 p.2]
-    exact (Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk (fun p => f p.1 p.2) d).symm
-  rw [tsum_congr diag, ← tsum_sigma'
-    (fun p : (Σ d : ℕ, (Finset.antidiagonal d : Finset (ℕ × ℕ))) => f p.2.val.1 p.2.val.2),
-    ← tsum_prod (f := f)]
-  exact Finset.HasAntidiagonal.sigmaAntidiagonalEquivProd.tsum_eq fun p : ℕ × ℕ => f p.1 p.2
+  rw [← tsum_prod (f := f), ← tsum_fiberwise (fun p : ℕ × ℕ => f p.1 p.2) (fun p => p.1 + p.2)]
+  refine tsum_congr fun d => ?_
+  rw [← Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk (fun p => f p.1 p.2) d,
+    ← Finset.tsum_subtype]
+  have h : (↑(Finset.antidiagonal d) : Set (ℕ × ℕ)) =
+      (fun p : ℕ × ℕ => p.1 + p.2) ⁻¹' {d} := Set.ext fun _ => Finset.mem_antidiagonal
+  exact congrArg (fun s : Set (ℕ × ℕ) => ∑' p : s, f p.val.1 p.val.2) h
 
 /-- Sum a continuation weight by summing the outputs of the second command at each handover. -/
 theorem terminalWeight_seqWith (w : CQState Store H → ℝ≥0∞) :
@@ -158,16 +154,15 @@ theorem PostH_seqWith {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive
       c.terminalWeightAt j (fun t => (Configuration.mk (some q) t).PostH ⟨A, hA⟩) := by
   change (c.seqWith q).PostH ⟨A, hA⟩ =
     c.terminalWeight (fun t => (Configuration.mk (some q) t).PostH ⟨A, hA⟩)
-  rw [← terminalWeight_expectation _ hA, terminalWeight_seqWith]
-  simp only [terminalWeight_expectation _ hA]
+  simpa only [terminalWeight_expectation _ hA] using
+    c.terminalWeight_seqWith q (fun t => ENNReal.ofReal (t.expectation (A t.store)))
 
 /-- Total terminating trace is the sum of the continuation's terminating traces at handover. -/
 theorem terminatingMass_seqWith : (c.seqWith q).terminatingMass = ∑' j,
     c.terminalWeightAt j (fun t => (Configuration.mk (some q) t).terminatingMass) := by
   change (c.seqWith q).terminatingMass =
     c.terminalWeight (fun t => (Configuration.mk (some q) t).terminatingMass)
-  rw [← (c.seqWith q).terminalWeight_mass, terminalWeight_seqWith]
-  simp only [terminalWeight_mass]
+  simpa only [terminalWeight_mass] using c.terminalWeight_seqWith q (fun t => t.mass)
 
 /-- If the continuation returns all trace at every handover, the sequence returns the first
 phase's terminating trace. -/
@@ -183,16 +178,13 @@ theorem nonterminatingMass_seqWith : (c.seqWith q).nonterminatingMass = c.nonter
     ∑' j, c.terminalWeightAt j (fun t => (Configuration.mk (some q) t).nonterminatingMass) := by
   let remaining (t : CQState Store H) := (Configuration.mk (some q) t).nonterminatingMass
   change (c.seqWith q).nonterminatingMass = c.nonterminatingMass + c.terminalWeight remaining
-  have split : (c.seqWith q).terminatingMass + c.terminalWeight remaining = c.terminatingMass := by
+  have split : c.terminalWeight remaining + (c.seqWith q).terminatingMass = c.terminatingMass := by
     rw [← (c.seqWith q).terminalWeight_mass, terminalWeight_seqWith]
     simp only [terminalWeight_mass]
     rw [← c.terminalWeight_add, ← c.terminalWeight_mass]
     exact congrArg c.terminalWeight (funext fun t =>
-      (Configuration.mk (some q) t).terminatingMass_add_nonterminatingMass)
-  apply (ENNReal.add_right_inj ((c.seqWith q).terminatingMass_le.trans_lt ENNReal.coe_lt_top).ne).mp
-  rw [terminatingMass_add_nonterminatingMass, add_left_comm _ c.nonterminatingMass,
-    split, add_comm, terminatingMass_add_nonterminatingMass]
-  rfl
+      (add_comm _ _).trans (Configuration.mk (some q) t).terminatingMass_add_nonterminatingMass)
+  exact sub_eq_sub_add_of_add_eq ENNReal.coe_ne_top c.terminatingMass_le split
 
 end QuantumProgram.Configuration
 

@@ -27,8 +27,8 @@ def pooled (K : ι → Interaction D) : Interaction D where
   supported i := (K i.1).supported i.2
   hermitian i := (K i.1).hermitian i.2
 
-theorem pooled_total (K : ι → Interaction D) : (pooled K).total = ∑ j, (K j).total := by
-  exact Fintype.sum_sigma (fun a : Σ j, (K j).Label ↦ (K a.1).term a.2)
+theorem pooled_total (K : ι → Interaction D) : (pooled K).total = ∑ j, (K j).total :=
+  Fintype.sum_sigma (fun a : Σ j, (K j).Label ↦ (K a.1).term a.2)
 
 /-- Restrict an interaction to one fiber of the assignment of atoms to groups. -/
 def groupBy [DecidableEq ι] (H : Interaction D) (label : H.Label → ι) (j : ι) : Interaction D where
@@ -43,10 +43,9 @@ omit [Fintype ι] in
 theorem groupBy_equiv_total [DecidableEq ι] (H : Interaction D) (label : H.Label ≃ ι) (j : ι) :
     (H.groupBy label j).total = H.term (label.symm j) := by
   let i : (H.groupBy label j).Label := ⟨label.symm j, label.apply_symm_apply j⟩
-  have he (b : (H.groupBy label j).Label) : b = i :=
-    Subtype.ext (label.injective (b.property.trans (label.apply_symm_apply j).symm))
-  rw [total, sum_eq_single i (fun b _ h ↦ False.elim (h (he b))) (by simp)]
-  rfl
+  have : Subsingleton (H.groupBy label j).Label :=
+    ⟨fun a b ↦ Subtype.ext (label.injective (a.property.trans b.property.symm))⟩
+  exact Fintype.sum_subsingleton (H.groupBy label j).term i
 
 theorem pooled_groupBy_total [DecidableEq ι] (H : Interaction D) (label : H.Label → ι) :
     (pooled (H.groupBy label)).total = H.total :=

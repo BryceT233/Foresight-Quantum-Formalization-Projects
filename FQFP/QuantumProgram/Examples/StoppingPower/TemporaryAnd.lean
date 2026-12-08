@@ -193,17 +193,19 @@ private theorem compute_targetState (a b : Fin 2) (v : Qubit.state) :
   exact (denote_onTarget a b computeGates us hsteps v).trans
     (congrArg (fun U : End Qubit => targetState a b (U.asHom v)) hk)
 
+private theorem inv_sqrt_two_sq : (Real.sqrt 2 : ℂ)⁻¹ ^ 2 = 1 / 2 := by
+  rw [inv_pow, ← Complex.ofReal_pow]
+  norm_num
+
 private theorem targetKernel_zero (a b : Fin 2) :
     (targetKernel a b).asHom (ZBasis 2 0) = ZBasis 2 (if a = 1 ∧ b = 1 then 1 else 0) := by
-  have hs : (Real.sqrt 2 : ℂ)⁻¹ ^ 2 = 1 / 2 := by
-    rw [inv_pow, ← Complex.ofReal_pow]
-    norm_num
+  have hs := inv_sqrt_two_sq
   have hs4 : (Real.sqrt 2 : ℂ)⁻¹ ^ 4 = 1 / 4 := by
-    rw [show 4 = 2 * 2 from rfl, pow_mul, hs]
+    rw [show 4 = 2 * 2 from rfl, pow_mul, inv_sqrt_two_sq]
     norm_num
   have hs6 : (Real.sqrt 2 : ℂ)⁻¹ ^ 6 = 1 / 8 := by
     change ((Real.sqrt 2 : ℂ)⁻¹ ^ (2 * 3)) = 1 / 8
-    rw [pow_mul, hs]
+    rw [pow_mul, inv_sqrt_two_sq]
     norm_num
   have h : (endToMatrix 2 (targetKernel a b)) 0 0 =
       (if a = 1 ∧ b = 1 then 0 else 1) ∧
@@ -336,30 +338,26 @@ theorem uncompute_basis (i a b : Fin 2) :
 /-- Every encoded superposition is coherently erased in either outcome, including its phase. -/
 theorem uncompute_encodedState (i : Fin 2) (c : Fin 2 → Fin 2 → ℂ) :
     uncomputeKraus i (encodedState c) = (Real.sqrt 2 : ℂ)⁻¹ • cleanState c := by
-  simp only [encodedState, cleanState, map_sum, map_smul, uncompute_basis, Finset.smul_sum]
-  congr 1
-  funext a
-  congr 1
-  funext b
-  exact smul_comm _ _ _
+  simp only [encodedState, cleanState, map_sum, map_smul, uncompute_basis, Finset.smul_sum,
+    smul_smul, mul_comm]
+
+/-- Scaling both vectors by the Hadamard amplitude gives half of their outer product. -/
+theorem outer_smul_inv_sqrt_two {H : Qudit} (v w : H.state) :
+    Operator.outer ((Real.sqrt 2 : ℂ)⁻¹ • v) ((Real.sqrt 2 : ℂ)⁻¹ • w) =
+      (1 / 2 : ℂ) • Operator.outer v w := by
+  apply LinearMap.ext
+  intro x
+  simp only [Operator.outer_apply, LinearMap.smul_apply, inner_smul_left, smul_smul,
+    map_inv₀, Complex.conj_ofReal]
+  rw [mul_right_comm _ (inner ℂ w x), ← pow_two, inv_sqrt_two_sq]
 
 /-- Each corrected branch preserves every coherence with probability one half. -/
 theorem uncompute_outer (i : Fin 2) (c d : Fin 2 → Fin 2 → ℂ) :
     Superoperator.conjugate (uncomputeKraus i)
       (Operator.outer (encodedState c) (encodedState d)) =
         (1 / 2 : ℂ) • Operator.outer (cleanState c) (cleanState d) := by
-  rw [Superoperator.conjugate_outer, uncompute_encodedState, uncompute_encodedState]
-  apply LinearMap.ext
-  intro v
-  simp only [Operator.outer_apply, inner_smul_left, smul_smul, LinearMap.smul_apply]
-  have hs : (Real.sqrt 2 : ℂ)⁻¹ ^ 2 = 1 / 2 := by
-    rw [inv_pow, ← Complex.ofReal_pow]
-    norm_num
-  simp only [map_inv₀, Complex.conj_ofReal]
-  congr 1
-  calc
-    _ = (Real.sqrt 2 : ℂ)⁻¹ ^ 2 * inner ℂ (cleanState d) v := by ring
-    _ = _ := by rw [hs]
+  rw [Superoperator.conjugate_outer, uncompute_encodedState, uncompute_encodedState,
+    outer_smul_inv_sqrt_two]
 
 /-- Forgetting the readout bit gives exact coherent erasure on the encoded subspace. -/
 theorem uncompute_outer_sum (c d : Fin 2 → Fin 2 → ℂ) :

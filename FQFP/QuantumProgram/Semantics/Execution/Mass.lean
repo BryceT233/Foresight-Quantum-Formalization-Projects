@@ -17,6 +17,7 @@ module
 
 public import FQFP.QuantumProgram.Command.Basic
 public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
+import FQFP.Algebra.BigOperators.Group.List.Fin
 
 /-!
 # Mass bounds for small-step execution
@@ -100,16 +101,13 @@ private theorem sum_exits_add_frontier_le (c : Configuration Store Cell H)
   | succ n ih =>
     rw [Finset.sum_range_succ, add_assoc]
     refine (add_le_add le_rfl ?_).trans ih
-    rw [frontier, List.map_flatMap, List.flatMap_def, List.sum_flatten,
-      List.map_map]
-    induction c.frontier n with
-    | nil => simp
-    | cons d ds hd =>
-      cases hb : exit d
-      · simpa [hb, add_left_comm, add_assoc, Function.comp_def] using
-          add_le_add d.sum_mass_next_le hd
-      · simpa [hb, hExit d (by simp [hb]), add_assoc, Function.comp_def] using
-          add_le_add (b := d.state.mass) le_rfl hd
+    have nextSum := c.sum_filter_frontier_add n 1 (fun _ => true) (·.state.mass)
+    simp only [List.filter_true, frontier_one] at nextSum
+    rw [TrotterError.List.sum_map_filter_eq_sum_map_ite, nextSum, ← List.sum_map_add]
+    refine List.sum_le_sum fun d _ => ?_
+    by_cases hd : exit d
+    · simp [hd, hExit d hd]
+    · simpa only [ite_eq_right hd, zero_add] using d.sum_mass_next_le
 
 /-- Branches that have already terminated and the current frontier together fit within the
 initial mass. A successfully terminated branch is counted at only one depth. -/
@@ -165,13 +163,12 @@ theorem addressFaultMass_eq_of_exitReason {c : Configuration Store Cell H}
 private theorem sum_exitMassAt (c : Configuration Store Cell H) (n : ℕ) :
     c.terminalMassAt n + c.addressFaultMassAt n =
       (((c.frontier n).filter (·.exitReason.isSome)).map (·.state.mass)).sum := by
-  simp only [terminalMassAt, addressFaultMassAt, ← exitReason_eq_success]
-  induction c.frontier n with
-  | nil => simp
-  | cons d ds ih =>
-    cases h : d.exitReason with
-    | none => simpa [h] using ih
-    | some reason => cases reason <;> simp [h, ← ih, add_left_comm, add_assoc]
+  simp only [terminalMassAt, addressFaultMassAt, ← exitReason_eq_success,
+    TrotterError.List.sum_map_filter_eq_sum_map_ite, ← List.sum_map_add]
+  refine congrArg List.sum (List.map_congr_left fun d _ => ?_)
+  cases d.exitReason with
+  | none => simp
+  | some reason => cases reason <;> simp
 
 /-- Successful exits and address faults together consume at most the initial mass. -/
 theorem terminatingMass_add_addressFaultMass_le (c : Configuration Store Cell H) :

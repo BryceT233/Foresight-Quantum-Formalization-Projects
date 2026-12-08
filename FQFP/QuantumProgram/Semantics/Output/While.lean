@@ -94,12 +94,10 @@ theorem ofReal_trace_whileOpApprox (n : ℕ) (s : CQState Store H) (τ : Store) 
       have hf (σ) := whileOpApprox_mem_Icc b p n (c.terminalState σ) τ
       have hs : Summable f := summable_of_mem_Icc
         (c.hasSum_terminalOp_seqWith (.whileDo b p) τ).summable hf
-      have hn (σ : Store) : 0 ≤ (f σ).trace.re :=
-        (Complex.nonneg_iff.mp (LinearMap.nonneg_iff_isPositive.mp (hf σ).1).trace_nonneg).1
       simp only [whileOpApprox, whileWpApprox, whileWpStep, OrderHom.coe_mk, hb, ite_true]
       change ENNReal.ofReal (∑' σ, f σ).trace.re = ENNReal.ofReal
         (s.expectation (wp p (whileWpApprox b p B n) s.store))
-      rw [Operator.ofReal_trace_eq_tsum hs.hasSum hn, expectation_wp,
+      rw [Operator.ofReal_trace_eq_tsum_of_nonneg hs.hasSum (fun σ => (hf σ).1), expectation_wp,
         c.PostH_eq_tsum_trace_mul_terminalOp (whileWpApprox b p B n).isPositive]
       exact tsum_congr fun σ => ih (c.terminalState σ)
 
@@ -126,10 +124,10 @@ theorem tendsto_whileOpApprox (s : CQState Store H) (τ : Store) :
       tendsto_expectation_whileWpApprox b p (Assertion.identity.mask (· = τ)) s
   have hf (n) := whileOpApprox_mem_Icc b p n s τ
   have ht : Tendsto (fun n => (f n).trace.re) atTop (𝓝 (c.terminalOp τ).trace.re) := by
-    have hn (n) : 0 ≤ (f n).trace.re := (Complex.nonneg_iff.mp
-      (LinearMap.nonneg_iff_isPositive.mp (hf n).1).trace_nonneg).1
-    simpa only [Function.comp_def, ENNReal.toReal_ofReal (hn _), ENNReal.toReal_ofReal
-      (Complex.nonneg_iff.mp (c.isPositive_terminalOp τ).trace_nonneg).1] using
+    have hn (n) : 0 ≤ (f n).trace.re :=
+      (LinearMap.nonneg_iff_isPositive.mp (hf n).1).re_trace_nonneg
+    have hlimit : 0 ≤ (c.terminalOp τ).trace.re := (c.isPositive_terminalOp τ).re_trace_nonneg
+    simpa only [Function.comp_def, ENNReal.toReal_ofReal (hn _), ENNReal.toReal_ofReal hlimit] using
       (ENNReal.continuousAt_toReal ENNReal.ofReal_ne_top).tendsto.comp h
   apply tendsto_iff_norm_sub_tendsto_zero.mpr
   apply squeeze_zero (fun _ => norm_nonneg _)

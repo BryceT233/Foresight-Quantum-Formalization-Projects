@@ -46,6 +46,22 @@ noncomputable def terminalOpAt (n : ℕ) (σ : Store) : Operator H :=
   (((c.frontier n).filter (fun d => d.control.isNone && decide (d.state.store = σ))).map
     (·.state.op)).sum
 
+/-- The output at a store and depth sums the operators of all matching terminal histories. -/
+theorem terminalOpAt_eq_sum_terminalHistories (n : ℕ) (σ : Store) :
+    c.terminalOpAt n σ = (((c.terminalHistories n).filter
+      (fun h => decide (h.1.state.store = σ))).map (fun h => h.1.state.op)).sum := by
+  have h := congrArg (fun l : List (Configuration Store Cell H) =>
+    ((l.filter (fun d => decide (d.state.store = σ))).map (·.state.op)).sum)
+    (c.terminalHistories_map_fst n)
+  simpa only [terminalOpAt, List.filter_map, List.map_map, Function.comp_def, List.filter_filter,
+    Bool.and_comm] using h.symm
+
+/-- The output at positive depth sums the shorter-depth outputs of all first successors. -/
+theorem terminalOpAt_succ (n : ℕ) (σ : Store) :
+    c.terminalOpAt (n + 1) σ = (c.next.map (·.terminalOpAt n σ)).sum :=
+  c.sum_filter_frontier_succ n (fun d => d.control.isNone && decide (d.state.store = σ))
+    (·.state.op)
+
 /-- Each exact-depth output at a given classical store is positive. -/
 theorem isPositive_terminalOpAt (n : ℕ) (σ : Store) : (c.terminalOpAt n σ).IsPositive := by
   unfold terminalOpAt

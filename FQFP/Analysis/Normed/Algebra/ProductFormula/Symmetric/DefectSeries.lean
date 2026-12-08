@@ -57,25 +57,23 @@ omit [Algebra ℝ A] in
 /-- Appending an exponential is multiplication by its formal exponential curve. -/
 lemma expListSeries_append_singleton (l : List A) (a : A) :
     expListSeries (l ++ [a]) = expListSeries l * exponentialCurve a := by
-  rw [expListSeries_append, expListSeries_cons_eq_exponentialCurve, expListSeries_nil, mul_one]
+  rw [expListSeries_append, expListSeries_singleton]
 
 /-- The formal half-defect obeys the same conjugation-and-kick update as the actual one. -/
 lemma halfDefectSeries_append_singleton (l : List A) (a G : A) :
     halfDefectSeries (l ++ [a]) G =
       exponentialCurve (-a) * halfDefectSeries l G * exponentialCurve a + C a := by
-  have ha : exponentialCurve (-a) * C a = C a * exponentialCurve (-a) := by
-    simpa only [map_neg, mul_neg, neg_mul, neg_inj] using exponentialCurve_mul_C (-a)
   simp only [halfDefectSeries, List.reverse_append, List.reverse_singleton, List.map_append,
-    List.map_singleton, expListSeries_append,
-    expListSeries_cons_eq_exponentialCurve, expListSeries_nil, mul_one,
+    List.map_singleton, expListSeries_append, expListSeries_singleton,
     seriesDerivative_mul, seriesDerivative_exponentialCurve]
   simp only [mul_add, mul_sub, sub_mul, smul_mul_assoc, mul_smul_comm]
   simp only [← mul_assoc]
   rw [show exponentialCurve (-a) * expListSeries (l.reverse.map Neg.neg) *
       expListSeries l = exponentialCurve (-a) by
         rw [mul_assoc, expListSeries_reverse_neg_mul, mul_one]]
-  rw [ha, mul_assoc (C a), show exponentialCurve (-a) * exponentialCurve a = 1 by
-    simpa using exponentialCurve_mul_neg (-a), mul_one]
+  rw [(exponentialCurve_commute_C (Commute.refl a).neg_left).eq, mul_assoc (C a),
+    show exponentialCurve (-a) * exponentialCurve a = 1 by
+      simpa using exponentialCurve_mul_neg (-a), mul_one]
   abel
 
 /-- The formal and grouped recursions have exactly the same normalized coefficients. -/

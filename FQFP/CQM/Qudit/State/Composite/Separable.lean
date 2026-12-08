@@ -130,7 +130,7 @@ lemma isSeparable_iff_mem_convexHull_pure (τ : Density (H ⊗ K)) :
     · intro i
       refine ⟨(UnitState.ofBasis ρ.eigenbasis i.1, UnitState.ofBasis σ.eigenbasis i.2), ?_⟩
       exact congrArg Density.op (tensor_pure _ _).symm
-    · exact (op_mixture_real _ _ _ _).symm
+    · exact e.op_mix_real.symm
   · apply convexHull_min _ (convex_convexHull ℝ _)
     rintro _ ⟨⟨v, w⟩, rfl⟩
     dsimp only
@@ -157,7 +157,7 @@ lemma isSeparable_iff_exists_pure_ensemble (τ : Density (H ⊗ K)) :
     apply mem_convexHull_of_exists_fintype e.weight (fun i => (e.state i).op)
       e.weight_nonneg e.sum_weight
     · exact fun i => ⟨(v i, u i), rfl⟩
-    · exact (op_mixture_real _ _ _ _).symm
+    · exact e.op_mix_real.symm
 
 /-- A pure density operator is separable exactly when its unit vector is a product vector.
 The equality of vectors is exact: the otherwise arbitrary global phase is absorbed on the left. -/

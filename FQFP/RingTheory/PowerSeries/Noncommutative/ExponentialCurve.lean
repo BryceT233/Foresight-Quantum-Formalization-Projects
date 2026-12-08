@@ -51,10 +51,27 @@ theorem expListSeries_cons_eq_exponentialCurve (a : A) (l : List A) :
   rw [expListSeries_cons]
   rfl
 
+/-- The exponential series of a singleton list is the corresponding exponential curve. -/
+theorem expListSeries_singleton (a : A) : expListSeries [a] = exponentialCurve a := by
+  rw [expListSeries_cons_eq_exponentialCurve, expListSeries_nil, mul_one]
+
+/-- Concatenating lists of exponents multiplies their exponential series in list order. -/
+theorem expListSeries_flatMap {ι : Type*} (l : List ι) (f : ι → List A) :
+    expListSeries (l.flatMap f) = (l.map fun i => expListSeries (f i)).prod := by
+  induction l with
+  | nil => simp [expListSeries_nil]
+  | cons i l ih => simp [List.flatMap_cons, expListSeries_append, ih]
+
+/-- The series of an ordered exponential list is the product of its exponential curves. -/
+theorem expListSeries_eq_prod (l : List A) :
+    expListSeries l = (l.map exponentialCurve).prod := by
+  simpa only [List.flatMap_singleton', expListSeries_singleton] using
+    expListSeries_flatMap l (fun a => [a])
+
 private theorem factorial_succ_inv_mul (n : ℕ) :
     (n + 1 : ℚ) * (Nat.factorial (n + 1) : ℚ)⁻¹ = (Nat.factorial n : ℚ)⁻¹ := by
-  rw [Nat.factorial_succ, Nat.cast_mul, Nat.cast_add_one, mul_inv_rev]
-  rw [mul_left_comm, mul_inv_cancel₀ (show (n + 1 : ℚ) ≠ 0 by positivity), mul_one]
+  rw [Nat.factorial_succ, Nat.cast_mul, Nat.cast_add_one, mul_inv_rev, mul_left_comm,
+    mul_inv_cancel₀ (show (n + 1 : ℚ) ≠ 0 by positivity), mul_one]
 
 /-- Differentiating an exponential curve multiplies by its exponent on the left. -/
 theorem seriesDerivative_exponentialCurve (a : A) :
@@ -63,12 +80,18 @@ theorem seriesDerivative_exponentialCurve (a : A) :
   simp only [coeff_seriesDerivative, coeff_exponentialCurve, coeff_C_mul, smul_smul,
     factorial_succ_inv_mul, mul_smul_comm, pow_succ']
 
+/-- A constant commuting with the exponent commutes with its exponential curve. -/
+theorem exponentialCurve_commute_C {a b : A} (h : Commute a b) :
+    Commute (exponentialCurve a) (C b) := by
+  change exponentialCurve a * C b = C b * exponentialCurve a
+  ext n
+  simp only [coeff_mul_C, coeff_C_mul, coeff_exponentialCurve, smul_mul_assoc, mul_smul_comm,
+    (h.pow_left n).eq]
+
 /-- The exponent commutes with its exponential curve. -/
 theorem exponentialCurve_mul_C (a : A) :
-    exponentialCurve a * C a = C a * exponentialCurve a := by
-  ext n
-  simp only [coeff_mul_C, coeff_C_mul, coeff_exponentialCurve, smul_mul_assoc,
-    mul_smul_comm, ← pow_succ, ← pow_succ']
+    exponentialCurve a * C a = C a * exponentialCurve a :=
+  (exponentialCurve_commute_C (Commute.refl a)).eq
 
 /-- The inverse of an exponential curve is the curve of the negative exponent. -/
 theorem exponentialCurve_mul_neg (a : A) : exponentialCurve a * exponentialCurve (-a) = 1 := by
@@ -85,12 +108,11 @@ theorem seriesDerivative_rightLogarithmicDerivative (D : A →ₗ[ℚ] A)
     seriesDerivative (mapSeriesLinear D (exponentialCurve a) * exponentialCurve (-a)) =
       C (D a) + C a * (mapSeriesLinear D (exponentialCurve a) * exponentialCurve (-a)) -
         (mapSeriesLinear D (exponentialCurve a) * exponentialCurve (-a)) * C a := by
-  have hc : exponentialCurve (-a) * C a = C a * exponentialCurve (-a) := by
-    simpa only [map_neg, mul_neg, neg_mul, neg_inj] using exponentialCurve_mul_C (-a)
   rw [seriesDerivative_mul, seriesDerivative_mapSeriesLinear,
     seriesDerivative_exponentialCurve, mapSeriesLinear_mul D hD, mapSeriesLinear_C,
     seriesDerivative_exponentialCurve]
-  simp only [add_mul, mul_assoc, exponentialCurve_mul_neg, mul_one, map_neg, hc]
+  simp only [add_mul, mul_assoc, exponentialCurve_mul_neg, mul_one, map_neg,
+    (exponentialCurve_commute_C (Commute.refl a).neg_left).eq]
   noncomm_ring
 
 attribute [local instance 100] LieRing.ofAssociativeRing
@@ -119,14 +141,13 @@ theorem coeff_succ_rightLogarithmicDerivative (D : A →ₗ[ℚ] A)
 theorem coeff_conjugate_exponentialCurve (a b : A) (n : ℕ) :
     coeff n (exponentialCurve a * C b * exponentialCurve (-a)) =
       (Nat.factorial n : ℚ)⁻¹ • (LieAlgebra.ad ℚ A a ^ n) b := by
-  have hc : exponentialCurve (-a) * C a = C a * exponentialCurve (-a) := by
-    simpa only [map_neg, mul_neg, neg_mul, neg_inj] using exponentialCurve_mul_C (-a)
   have hF : seriesDerivative (exponentialCurve a * C b * exponentialCurve (-a)) =
       mapSeriesLinear (LieAlgebra.ad ℚ A a)
         (exponentialCurve a * C b * exponentialCurve (-a)) := by
     rw [mapSeriesLinear_ad, seriesDerivative_mul, seriesDerivative_mul,
       seriesDerivative_exponentialCurve, seriesDerivative_C, seriesDerivative_exponentialCurve]
-    simp only [mul_zero, add_zero, mul_assoc, map_neg, hc]
+    simp only [mul_zero, add_zero, mul_assoc, map_neg,
+      (exponentialCurve_commute_C (Commute.refl a).neg_left).eq]
     noncomm_ring
   simpa using coeff_of_seriesDerivative_eq_linear (LieAlgebra.ad ℚ A a) _ hF n
 

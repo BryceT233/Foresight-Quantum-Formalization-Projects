@@ -30,7 +30,14 @@ open scoped ComplexOrder
 namespace LinearMap
 
 variable {𝕜 E : Type*} [RCLike 𝕜] [NormedAddCommGroup E]
-  [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
+  [InnerProductSpace 𝕜 E]
+
+/-- The real part of the trace of a positive operator is nonnegative. -/
+lemma IsPositive.re_trace_nonneg {A : E →ₗ[𝕜] E} (hA : A.IsPositive) :
+    0 ≤ RCLike.re (trace 𝕜 E A) :=
+  (RCLike.nonneg_iff.mp hA.trace_nonneg).1
+
+variable [FiniteDimensional 𝕜 E]
 
 /-- The trace of the product of two positive operators is nonnegative. -/
 lemma IsPositive.trace_mul_nonneg {A B : E →ₗ[𝕜] E}
@@ -43,6 +50,11 @@ lemma IsPositive.trace_mul_nonneg {A B : E →ₗ[𝕜] E}
     map_smul, inner_smul_right]
   exact mul_nonneg (RCLike.ofReal_nonneg.mpr (hB.nonneg_eigenvalues rfl i))
     (hA.inner_nonneg_right _)
+
+/-- The real part of the trace pairing of two positive operators is nonnegative. -/
+lemma IsPositive.re_trace_mul_nonneg {A B : E →ₗ[𝕜] E}
+    (hA : A.IsPositive) (hB : B.IsPositive) : 0 ≤ RCLike.re (trace 𝕜 E (A * B)) :=
+  (RCLike.nonneg_iff.mp (hA.trace_mul_nonneg hB)).1
 
 /-- Trace pairing with a positive left factor is monotone in the right factor. -/
 lemma IsPositive.trace_mul_le_trace_mul_left {A B C : E →ₗ[𝕜] E}

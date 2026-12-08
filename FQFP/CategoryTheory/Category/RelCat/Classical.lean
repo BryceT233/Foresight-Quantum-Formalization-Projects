@@ -65,40 +65,30 @@ def discreteComonObj (X : RelCat.{u}) : ComonObj X where
     simp [Prod.exists, discreteCopy, Prod.ext_iff, and_assoc]
 
 /-- The discrete classical structure on an arbitrary type. -/
-def discreteClassicalStructure (X : RelCat.{u}) : ClassicalStructure X where
-  toMonObj := (discreteComonObj X).dagger
-  toComonObj := discreteComonObj X
-  frobenius_left := by
-    change (discreteCopy X ▷ X) ≫ (α_ X X X).hom ≫ (X ◁ (discreteCopy X)†) =
-      (discreteCopy X)† ≫ discreteCopy X
+def discreteClassicalStructure (X : RelCat.{u}) : ClassicalStructure X :=
+  have hleft : (discreteCopy X ▷ X) ≫ (α_ X X X).hom ≫ (X ◁ (discreteCopy X)†) =
+      (discreteCopy X)† ≫ discreteCopy X := by
     apply Hom.ext
     ext ⟨x, y⟩
     simp [discreteCopy, Prod.exists, Prod.ext_iff]
     grind
-  frobenius_right := by
-    change (X ◁ discreteCopy X) ≫ (α_ X X X).inv ≫ ((discreteCopy X)† ▷ X) =
-      (discreteCopy X)† ≫ discreteCopy X
-    apply Hom.ext
-    ext ⟨x, y⟩
-    simp [discreteCopy, Prod.exists, Prod.ext_iff]
-    grind
-  dagger_mul := involutive_dagger _
-  dagger_one := involutive_dagger _
-  special := by
-    change discreteCopy X ≫ (discreteCopy X)† = 𝟙 X
-    apply Hom.ext
-    ext ⟨x, y⟩
-    simp [discreteCopy, Prod.exists]
-  mul_comm := by
-    change (β_ X X).hom ≫ (discreteCopy X)† = (discreteCopy X)†
-    apply Hom.ext
-    ext ⟨x, y⟩
-    simp [discreteCopy, and_comm]
-  comul_comm := by
-    change discreteCopy X ≫ (β_ X X).hom = discreteCopy X
+  have hcomm : discreteCopy X ≫ (β_ X X).hom = discreteCopy X := by
     apply Hom.ext
     ext ⟨x, y⟩
     simp [discreteCopy, Prod.exists, Prod.ext_iff, and_comm]
+  { toMonObj := (discreteComonObj X).dagger
+    toComonObj := discreteComonObj X
+    frobenius_left := hleft
+    frobenius_right := frobenius_right_of_dagger_left _ hleft
+    dagger_mul := involutive_dagger _
+    dagger_one := involutive_dagger _
+    special := by
+      change discreteCopy X ≫ (discreteCopy X)† = 𝟙 X
+      apply Hom.ext
+      ext ⟨x, y⟩
+      simp [discreteCopy, Prod.exists]
+    mul_comm := braiding_comp_dagger_of_cocomm _ hcomm
+    comul_comm := hcomm }
 
 /-- The cup induced by the discrete classical structure is the existing diagonal cup. -/
 lemma discreteClassicalStructure_cup (X : RelCat.{u}) :

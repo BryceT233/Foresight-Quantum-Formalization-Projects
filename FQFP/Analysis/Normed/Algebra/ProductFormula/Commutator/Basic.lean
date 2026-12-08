@@ -85,6 +85,13 @@ lemma αCommConj_cast {𝔸 : Type*} [NormedRing 𝔸] [Algebra ℝ 𝔸] {s t :
   subst h
   simp [αCommConj]
 
+/-- Equal ordered lists give equal conjugation bounds, regardless of the index length. -/
+lemma αCommConj_congr_of_ofFn_eq {A : Type*} [NormedRing A] [Algebra ℝ A] {m n : ℕ}
+    {f : Fin m → A} {g : Fin n → A} (h : List.ofFn f = List.ofFn g) (B : A) (p : ℕ) :
+    αCommConj f B p = αCommConj g B p := by
+  obtain rfl : m = n := by simpa using congrArg List.length h
+  rw [List.ofFn_injective h]
+
 /-- `αCommConj A (∑ γ, H γ) p ≤ ∑ γ, αCommConj A (H γ) p`. -/
 lemma αCommConj_sum_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] {s : ℕ}
     (A : Fin s → 𝔸) {ι : Type*} [Fintype ι] (H : ι → 𝔸) (p : ℕ) :

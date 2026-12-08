@@ -42,11 +42,7 @@ namespace Qudit
 
 /-- A completely positive and trace-preserving linear map between operator spaces. -/
 @[ext]
-structure QuantumChannel (H K : Qudit) where
-  /-- The underlying map on all operators. -/
-  toSuperoperator : Superoperator H K
-  /-- Positivity holds with every finite-dimensional auxiliary system. -/
-  completelyPositive : toSuperoperator.IsCompletelyPositive
+structure QuantumChannel (H K : Qudit) extends CPMap H K where
   /-- The complex trace of every operator is preserved. -/
   tracePreserving : toSuperoperator.IsTracePreserving
 
@@ -75,21 +71,18 @@ lemma op_iterate_map (Φ : QuantumChannel H H) (n : ℕ) (ρ : Density H) :
 
 /-- The identity quantum channel. -/
 def id (H : Qudit) : QuantumChannel H H where
-  toSuperoperator := LinearMap.id
-  completelyPositive := Superoperator.isCompletelyPositive_id H
+  toCPMap := CPMap.id H
   tracePreserving := Superoperator.isTracePreserving_id H
 
 /-- Sequential composition: first `Φ`, then `Ψ`. -/
 def comp (Ψ : QuantumChannel K L) (Φ : QuantumChannel H K) : QuantumChannel H L where
-  toSuperoperator := Ψ.toSuperoperator ∘ₗ Φ.toSuperoperator
-  completelyPositive := Ψ.completelyPositive.comp Φ.completelyPositive
+  toCPMap := Ψ.toCPMap.comp Φ.toCPMap
   tracePreserving := Ψ.tracePreserving.comp Φ.tracePreserving
 
 /-- Independent parallel composition of quantum channels. -/
 def tensor (Φ : QuantumChannel H K) (Ψ : QuantumChannel L M) :
     QuantumChannel (H ⊗ L) (K ⊗ M) where
-  toSuperoperator := Superoperator.tensor Φ.toSuperoperator Ψ.toSuperoperator
-  completelyPositive := Φ.completelyPositive.tensor Ψ.completelyPositive
+  toCPMap := Φ.toCPMap.tensor Ψ.toCPMap
   tracePreserving := Φ.tracePreserving.tensor Ψ.tracePreserving
 
 /-- A normalized finite Kraus family determines a quantum channel. -/
@@ -101,8 +94,7 @@ def ofKraus {ι : Type*} [Fintype ι] (f : ι → H.state →ₗ[ℂ] K.state)
 
 /-- An isometric pure process, including any unitary, induces a quantum channel. -/
 def ofIsometry (f : H ⟶ K) [IsIsometry f] : QuantumChannel H K where
-  toSuperoperator := Superoperator.conjugate f.hom
-  completelyPositive := Superoperator.isCompletelyPositive_conjugate f.hom
+  toCPMap := CPMap.conjugate f.hom
   tracePreserving := Superoperator.isTracePreserving_conjugate f.hom
     (hom_adjoint_comp_of_isIsometry f)
 

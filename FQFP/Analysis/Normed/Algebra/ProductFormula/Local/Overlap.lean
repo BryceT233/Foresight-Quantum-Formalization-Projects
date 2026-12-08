@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Basic.Real.Basic
+import Mathlib.Algebra.Notation.Lemmas
 
 /-!
 # Weighted sums over overlapping supports
@@ -26,14 +27,14 @@ theorem sum_intersecting_le (s : Finset σ) (X : ι → Finset σ) (w : ι → �
   classical
   calc
     _ ≤ ∑ i, ∑ a ∈ s, if a ∈ X i then w i else 0 := by
-      apply sum_le_sum
-      intro i _
+      refine sum_le_sum fun i _ ↦ ?_
+      have hnonneg (a : σ) : 0 ≤ (if a ∈ X i then w i else 0) := ite_nonneg (hw i) le_rfl
       split
-      · exact sum_nonneg fun _ _ ↦ by split <;> first | exact hw _ | rfl
+      · exact sum_nonneg fun a _ ↦ hnonneg a
       · rename_i h
         obtain ⟨a, ha, hi⟩ := not_disjoint_iff.mp h
         simpa [hi] using (single_le_sum (f := fun a ↦ if a ∈ X i then w i else 0)
-          (fun _ _ ↦ by split <;> first | exact hw _ | rfl) ha)
+          (fun a _ ↦ hnonneg a) ha)
     _ = ∑ a ∈ s, ∑ i, if a ∈ X i then w i else 0 := sum_comm
     _ ≤ ∑ _a ∈ s, g := sum_le_sum fun a _ ↦ hg a
     _ = _ := by simp
@@ -84,17 +85,17 @@ theorem sum_overlap_mul_incident_le (X : ι → Finset σ) (Y : κ → Finset σ
       (k + l : ℝ) * g * h := by
   let e (i : ι) := if a ∈ X i then w i else 0
   let d (j : κ) := if a ∈ Y j then v j else 0
-  have he (i : ι) : 0 ≤ e i := by
-    dsimp [e]
-    split <;> first | exact hw i | rfl
-  have hd (j : κ) : 0 ≤ d j := by
-    dsimp [d]
-    split <;> first | exact hv j | rfl
+  have he (i : ι) : 0 ≤ e i := ite_nonneg (hw i) le_rfl
+  have hd (j : κ) : 0 ≤ d j := ite_nonneg (hv j) le_rfl
   refine (sum_overlap_charges_le X Y w e v d _ hw he hv hd hk hl hg hh hs ht ?_).trans ?_
   · intro i j
-    by_cases hij : Disjoint (X i) (Y j) <;>
-      by_cases hi : a ∈ X i <;> by_cases hj : a ∈ Y j <;>
-      simp [e, d, hij, hi, hj, mul_comm, mul_nonneg (hw i) (hv j)]
+    by_cases hij : Disjoint (X i) (Y j)
+    · simp [hij]
+    · by_cases hi : a ∈ X i
+      · simpa only [ite_eq_left (mem_union_left _ hi), ite_eq_right hij, e, ite_eq_left hi,
+          mul_comm (v j) (w i)] using
+          le_add_of_nonneg_left (mul_nonneg (hw i) (hd j))
+      · simp [e, d, hij, hi, mul_ite]
   · apply (add_le_add (mul_le_mul_of_nonneg_left (ht a) (mul_nonneg (Nat.cast_nonneg _) hg))
       (mul_le_mul_of_nonneg_left (hs a) (mul_nonneg (Nat.cast_nonneg _) hh))).trans_eq
     rw [add_mul, add_mul]

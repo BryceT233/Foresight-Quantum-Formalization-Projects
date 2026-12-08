@@ -15,6 +15,7 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.Geometry.Convex.StdSimplex
 public import FQFP.CQM.Qudit.State.Operator
 public import FQFP.CQM.Qudit.State.UnitState
 
@@ -201,14 +202,19 @@ lemma mix_comm (p : ℝ) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1) (ρ σ : Density H)
   simp only [op_mix, sub_sub_cancel, add_comm]
 
 /-- A finite probabilistic mixture of density operators. -/
-def mixture {ι : Type*} [Fintype ι] (w : ι → ℝ) (hw : ∀ i, 0 ≤ w i)
-    (hsum : ∑ i, w i = 1) (ρ : ι → Density H) : Density H where
-  op := ∑ i, (w i : ℂ) • (ρ i).op
+def mixtureOfDistribution {ι : Type*} [Fintype ι] (w : Convexity.StdSimplex ℝ ι)
+    (ρ : ι → Density H) : Density H where
+  op := ∑ i, (w.weights i : ℂ) • (ρ i).op
   positive := LinearMap.isPositive_sum _ fun i _ =>
-    (ρ i).positive.smul_of_nonneg (by exact_mod_cast hw i)
+    (ρ i).positive.smul_of_nonneg (by exact_mod_cast w.weights_nonneg i)
   trace_one := by
     simp only [map_sum, map_smul, trace_one, smul_eq_mul,
-      mul_one, ← Complex.ofReal_sum, hsum, Complex.ofReal_one]
+      mul_one, ← Complex.ofReal_sum, w.total_of_fintype, Complex.ofReal_one]
+
+/-- Form a density mixture from explicit normalized weights. -/
+def mixture {ι : Type*} [Fintype ι] (w : ι → ℝ) (hw : ∀ i, 0 ≤ w i)
+    (hsum : ∑ i, w i = 1) (ρ : ι → Density H) : Density H :=
+  mixtureOfDistribution (.ofWeights w hw hsum) ρ
 
 /-- The operator of a finite mixture is its weighted sum. -/
 @[simp]

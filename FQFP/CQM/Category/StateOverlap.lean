@@ -70,7 +70,7 @@ lemma overlap_comp_isometry (a b : State X) (f : X ⟶ Y) [IsIsometry f] :
 
 end
 
-variable [MonoidalDaggerCategory C]
+variable [MonoidalCategory C] [DaggerCategory C] [MonoidalDaggerCategory C]
 
 /-- The overlap of independent preparations is the product of their overlaps. -/
 lemma overlap_tensor (a b : State X) (c d : State Y) :

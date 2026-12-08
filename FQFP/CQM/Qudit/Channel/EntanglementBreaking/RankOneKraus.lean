@@ -32,12 +32,14 @@ lemma Superoperator.kraus_subtype_ne_zero (f : ι → H.state →ₗ[ℂ] K.stat
     kraus (fun i : {i // f i ≠ 0} => f i.val) = kraus f := by
   classical
   unfold kraus
-  have h := Fintype.sum_subtype_add_sum_subtype (fun i => f i ≠ 0) (fun i => conjugate (f i))
-  have hz (i : {i // ¬ f i ≠ 0}) : conjugate (f i.val) = 0 := by
-    rw [not_not.mp i.property]
-    ext A x
-    simp [conjugate_apply]
-  simpa only [hz, Finset.sum_const_zero, add_zero] using h
+  rw [← Finset.sum_subtype (Finset.univ.filter (fun i => f i ≠ 0)) (fun _ => by simp)
+    (fun i => conjugate (f i))]
+  apply Finset.sum_filter_of_ne
+  intro i _ hconj hf
+  apply hconj
+  rw [hf]
+  ext A x
+  simp [conjugate_apply]
 
 /-- Refining the effects and the prepared densities into outer squares gives a finite
 Kraus family in which every operator has one-dimensional range. -/
@@ -53,8 +55,7 @@ theorem POVM.exists_rankOne_kraus_measurePrepare (M : POVM H ι) (σ : ι → De
   have hsum : (M.measurePrepare σ).toSuperoperator = Superoperator.kraus g := by
     ext A : 1
     rw [M.measurePrepare_apply]
-    change _ = (∑ t : β, Superoperator.conjugate (g t)) A
-    simp only [β, LinearMap.sum_apply, Fintype.sum_prod_type, g,
+    simp only [Superoperator.kraus, LinearMap.sum_apply, β, Fintype.sum_prod_type, g,
       Superoperator.conjugate_ket_comp_bra, hv, hu, Finset.sum_mul, Operator.trace, map_sum,
       Finset.sum_smul, Finset.smul_sum]
     exact Finset.sum_congr rfl fun _ _ => Finset.sum_comm
@@ -63,14 +64,10 @@ theorem POVM.exists_rankOne_kraus_measurePrepare (M : POVM H ι) (σ : ι → De
   · rw [← Superoperator.kraus_subtype_ne_zero g]
     exact (e.sum_comp (fun t => Superoperator.conjugate (g t.val))).symm
   · let t := (e i).val
-    have hle := Submodule.finrank_mono (LinearMap.range_comp_le_range
-      (bra (v t.1 t.2.1)) (ket (u t.1 t.2.2)))
-    have hket := (ket (u t.1 t.2.2)).finrank_range_le
-    rw [Module.finrank_self] at hket
-    have hn : Module.finrank ℂ (LinearMap.range (g t)) ≠ 0 := fun h =>
-      (e i).property (LinearMap.range_eq_bot.mp (Submodule.finrank_eq_zero.mp h))
-    change Module.finrank ℂ (LinearMap.range (g t)) = 1
-    exact Nat.le_antisymm (hle.trans hket) (Nat.pos_of_ne_zero hn)
+    have hne : InnerProductSpace.rankOne ℂ (u t.1 t.2.2) (v t.1 t.2.1) ≠ 0 :=
+      fun h => (e i).property (congrArg ContinuousLinearMap.toLinearMap h)
+    obtain ⟨hu₀, hv₀⟩ := not_or.mp (mt InnerProductSpace.rankOne_eq_zero.mpr hne)
+    exact Module.rank_eq_one_iff_finrank_eq_one.mp (InnerProductSpace.rank_rankOne hu₀ hv₀)
 
 /-- A rank-one map factors through the unit ket spanning its range. -/
 lemma exists_unitState_ket_comp_bra_of_finrank_range_eq_one (f : H.state →ₗ[ℂ] K.state)
@@ -97,22 +94,15 @@ theorem exists_measurePrepare_of_rankOne_kraus (Φ : QuantumChannel H K)
       (∀ i, M.op i = (f i).adjoint ∘ₗ f i) ∧
         Φ = M.measurePrepare (fun i => Density.pure (u i)) := by
   choose u hu using fun i => exists_unitState_ket_comp_bra_of_finrank_range_eq_one (f i) (hr i)
-  let v (i : ι) := (f i).adjoint (u i).val
-  have hs (i : ι) : (f i).adjoint ∘ₗ f i = Operator.outer (v i) (v i) := by
-    ext x
-    change (f i).adjoint (f i x) = _
-    rw [congrArg (fun k : H.state →ₗ[ℂ] K.state => k x) (hu i)]
-    simp only [LinearMap.comp_apply, hom_ket_apply, bra_apply, map_smul, Operator.outer_apply, v]
   let M : POVM H ι :=
     ⟨fun i => (f i).adjoint ∘ₗ f i, fun i => LinearMap.isPositive_adjoint_comp_self _,
       (Superoperator.isTracePreserving_kraus_iff f).mp (he ▸ Φ.tracePreserving)⟩
   refine ⟨M, u, fun _ => rfl, QuantumChannel.ext (LinearMap.ext fun A => ?_)⟩
-  rw [he, M.measurePrepare_apply]
-  change (∑ i, Superoperator.conjugate (f i)) A = _
-  rw [LinearMap.sum_apply]
+  rw [he, Superoperator.kraus_apply, M.measurePrepare_apply]
   refine Finset.sum_congr rfl fun i _ => ?_
   change Superoperator.conjugate (f i) A = Operator.trace (((f i).adjoint ∘ₗ f i) * A) • _
-  rw [hs, hu i, Superoperator.conjugate_ket_comp_bra, Density.op_pure]
+  rw [← Superoperator.trace_conjugate, hu i, Superoperator.conjugate_ket_comp_bra,
+    ← Density.op_pure, Density.trace_smul_op]
 
 /-- A channel breaks entanglement exactly when it admits a finite Kraus representation
 by operators of rank one. The empty family is allowed. -/

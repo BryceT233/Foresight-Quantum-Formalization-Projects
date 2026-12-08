@@ -47,6 +47,32 @@ theorem symmetricBchRhs_congr (u v : ℕ → PolynomialModule ℚ L) (x : L) (n 
   intro i hi hin
   exact h i hi (by lia)
 
+/-- Lie homomorphisms preserve the finite Bernoulli adjoint sum. -/
+theorem map_symmetricBchRhs {L' : Type*} [LieRing L'] [LieAlgebra ℚ L']
+    (f : L →ₗ⁅ℚ⁆ L') (u : ℕ → PolynomialModule ℚ L) (x : L) (n : ℕ) :
+    PolynomialModule.map ℚ f.toLinearMap (symmetricBchRhs u x n) =
+      symmetricBchRhs (fun i => PolynomialModule.map ℚ f.toLinearMap (u i)) (f x) n := by
+  simp only [symmetricBchRhs, map_sum, LinearMap.map_smul, map_positiveAdCoeff]
+
+/-- In even degree the Bernoulli adjoint sum vanishes if its even inputs vanish. -/
+theorem symmetricBchRhs_eq_zero_of_even (u : ℕ → PolynomialModule ℚ L) (x : L) (n : ℕ)
+    (hn : Even n) (h : ∀ i, 1 ≤ i → i ≤ n - 2 → Even i → u i = 0) :
+    symmetricBchRhs u x n = 0 := by
+  unfold symmetricBchRhs
+  refine sum_eq_zero fun p _ => ?_
+  have hz := positiveAdCoeff_eq_zero_of_parity u x (2 * (p + 1)) n
+    (fun i hi hin he => h i hi (by lia) (Nat.even_iff.mpr he)) (by simp [Nat.even_iff.mp hn])
+  rw [hz, smul_zero]
+
+/-- The nonlinear right-hand side has auxiliary degree at most `n - 1`. -/
+theorem degreeLE_symmetricBchRhs (u : ℕ → PolynomialModule ℚ L) (x : L) (n : ℕ)
+    (h : ∀ i, 1 ≤ i → i ≤ n - 2 → DegreeLE (u i) i) :
+    DegreeLE (symmetricBchRhs u x n) (n - 1) := by
+  apply degreeLE_sum
+  intro p _
+  exact (degreeLE_positiveAdCoeff u x (2 * (p + 1)) n
+    (fun i hi hin => h i hi (by lia))).smul _
+
 /-- The symmetric BCH homogeneous recursion, polynomial in the auxiliary variable. -/
 def symmetricBchHomogeneous (x y : L) : ℕ → PolynomialModule ℚ L :=
   fun k ↦ Nat.strongRecOn k fun n prev ↦
@@ -91,11 +117,9 @@ theorem derivative_symmetricBchHomogeneous (x y : L) (n : ℕ) (hn : 2 ≤ n) :
       symmetricBchRhs (symmetricBchHomogeneous x y) x n := by
   rw [symmetricBchHomogeneous_eq_integral x y n hn, derivative_integralZero]
 
-/-- Initial values and the triangular differential equation determine all coefficients. -/
-theorem symmetricBchHomogeneous_unique (x y : L) (u : ℕ → PolynomialModule ℚ L)
+private theorem symmetricBchHomogeneous_unique_of_integral (x y : L) (u : ℕ → PolynomialModule ℚ L)
     (hzero : u 0 = 0) (hone : u 1 = single ℚ 0 y + single ℚ 1 x)
-    (hinit : ∀ n, 2 ≤ n → (u n).coeff 0 = 0)
-    (hderiv : ∀ n, 2 ≤ n → derivative (u n) = symmetricBchRhs u x n) :
+    (hstep : ∀ n, 2 ≤ n → u n = integralZero (symmetricBchRhs u x n)) :
     u = symmetricBchHomogeneous x y := by
   funext n
   induction n using Nat.strong_induction_on with
@@ -107,34 +131,32 @@ theorem symmetricBchHomogeneous_unique (x y : L) (u : ℕ → PolynomialModule �
     · subst n
       simpa using hone
     have hn : 2 ≤ n := by lia
-    apply ext_derivative
-    · rw [hderiv n hn, derivative_symmetricBchHomogeneous x y n hn]
-      apply symmetricBchRhs_congr
-      intro i hi hin
-      exact ih i (by lia)
-    · rw [hinit n hn, coeff_symmetricBchHomogeneous_zero x y n hn]
+    rw [hstep n hn, symmetricBchHomogeneous_eq_integral x y n hn]
+    exact congrArg integralZero (symmetricBchRhs_congr _ _ x n fun i _ _ => ih i (by lia))
+
+/-- Initial values and the triangular differential equation determine all coefficients. -/
+theorem symmetricBchHomogeneous_unique (x y : L) (u : ℕ → PolynomialModule ℚ L)
+    (hzero : u 0 = 0) (hone : u 1 = single ℚ 0 y + single ℚ 1 x)
+    (hinit : ∀ n, 2 ≤ n → (u n).coeff 0 = 0)
+    (hderiv : ∀ n, 2 ≤ n → derivative (u n) = symmetricBchRhs u x n) :
+    u = symmetricBchHomogeneous x y := by
+  refine symmetricBchHomogeneous_unique_of_integral x y u hzero hone fun n hn => ?_
+  rw [← hderiv n hn, integralZero_derivative, hinit n hn]
+  simp
 
 /-- Every even homogeneous coefficient vanishes, by parity of the adjoint recursion. -/
 theorem symmetricBchHomogeneous_eq_zero_of_even (x y : L) (n : ℕ) (he : Even n) :
     symmetricBchHomogeneous x y n = 0 := by
-  have he' : n % 2 = 0 := Nat.even_iff.mp he
   induction n using Nat.strong_induction_on with
   | ind n ih =>
     by_cases hn0 : n = 0
     · subst n
       simp
-    have hn : 2 ≤ n := by lia
-    rw [symmetricBchHomogeneous_eq_integral x y n hn]
-    suffices symmetricBchRhs (symmetricBchHomogeneous x y) x n = 0 by
-      rw [this, map_zero]
-    unfold symmetricBchRhs
-    apply sum_eq_zero
-    intro p hp
-    rw [positiveAdCoeff_eq_zero_of_parity]
-    · simp
-    · intro i hi hin hie
-      exact ih i (by lia) (Nat.even_iff.mpr hie) hie
-    · lia
+    have hn : 2 ≤ n := by
+      have := Nat.even_iff.mp he
+      lia
+    rw [symmetricBchHomogeneous_eq_integral x y n hn,
+      symmetricBchRhs_eq_zero_of_even _ _ _ he (fun i _ _ => ih i (by lia)), map_zero]
 
 /-- The auxiliary polynomial degree never exceeds the total homogeneous degree. -/
 theorem degreeLE_symmetricBchHomogeneous (x y : L) (n : ℕ) :
@@ -151,13 +173,8 @@ theorem degreeLE_symmetricBchHomogeneous (x y : L) (n : ℕ) :
       exact (degreeLE_single _ (by lia)).add (degreeLE_single _ (by lia))
     have hn : 2 ≤ n := by lia
     rw [symmetricBchHomogeneous_eq_integral x y n hn]
-    have hr : DegreeLE (symmetricBchRhs (symmetricBchHomogeneous x y) x n) (n - 1) := by
-      apply degreeLE_sum
-      intro p hp
-      apply DegreeLE.smul
-      apply degreeLE_positiveAdCoeff
-      intro i hi hin
-      exact ih i (by lia)
+    have hr := degreeLE_symmetricBchRhs (symmetricBchHomogeneous x y) x n
+      (fun i _ _ => ih i (by lia))
     exact hr.integralZero.mono (by lia)
 
 /-- Lie algebra homomorphisms preserve the entire homogeneous recursion. -/
@@ -165,25 +182,11 @@ theorem map_symmetricBchHomogeneous {L' : Type*} [LieRing L'] [LieAlgebra ℚ L'
     (f : L →ₗ⁅ℚ⁆ L') (x y : L) (n : ℕ) :
     PolynomialModule.map ℚ f.toLinearMap (symmetricBchHomogeneous x y n) =
       symmetricBchHomogeneous (f x) (f y) n := by
-  induction n using Nat.strong_induction_on with
-  | ind n ih =>
-    by_cases hn0 : n = 0
-    · subst n
-      simp
-    by_cases hn1 : n = 1
-    · subst n
-      simp
-    have hn : 2 ≤ n := by lia
-    rw [symmetricBchHomogeneous_eq_integral x y n hn,
-      symmetricBchHomogeneous_eq_integral (f x) (f y) n hn, map_integralZero]
-    apply congrArg integralZero
-    calc
-      PolynomialModule.map ℚ f.toLinearMap (symmetricBchRhs (symmetricBchHomogeneous x y) x n) =
-          symmetricBchRhs
-            (fun i ↦ PolynomialModule.map ℚ f.toLinearMap (symmetricBchHomogeneous x y i))
-            (f x) n := by
-              simp only [symmetricBchRhs, map_sum, LinearMap.map_smul, map_positiveAdCoeff]
-      _ = _ := symmetricBchRhs_congr _ _ _ _ (fun i hi hin ↦ ih i (by lia))
+  refine congrFun (symmetricBchHomogeneous_unique_of_integral (f x) (f y)
+    (fun i => PolynomialModule.map ℚ f.toLinearMap (symmetricBchHomogeneous x y i))
+    (by simp) (by simp) ?_) n
+  intro k hk
+  rw [symmetricBchHomogeneous_eq_integral x y k hk, map_integralZero, map_symmetricBchRhs]
 
 /-- Evaluation at one is natural for Lie algebra homomorphisms. -/
 theorem map_symmetricBchLieCoeff {L' : Type*} [LieRing L'] [LieAlgebra ℚ L']

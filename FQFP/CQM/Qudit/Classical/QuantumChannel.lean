@@ -32,7 +32,11 @@ lemma probability_toQuantumChannel (C : MemorylessChannel I O)
     (b : OrthonormalBasis I ℂ H.state) (c : OrthonormalBasis O ℂ K.state) (ρ : Density H) (o : O) :
     (POVM.ofBasis c).probability ((C.toQuantumChannel b c).map ρ) o =
       ∑ i, (POVM.ofBasis b).probability ρ i * (C.row i).weights o := by
-  rw [toQuantumChannel, POVM.map_measurePrepare, Ensemble.mix, POVM.probability_mixture]
+  rw [toQuantumChannel, POVM.map_measurePrepare]
+  let e := (POVM.ofBasis b).prepareEnsemble
+    (fun i => (Ensemble.ofPure (C.row i) (UnitState.ofBasis c)).mix) ρ
+  trans ∑ i, e.weight i * (POVM.ofBasis c).probability (e.state i) o
+  · exact e.expectation_mix _
   apply Finset.sum_congr rfl
   intro i _
   change _ * (POVM.ofBasis c).probability

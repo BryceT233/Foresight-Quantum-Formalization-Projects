@@ -185,11 +185,7 @@ private lemma diamondNorm_deterministicSuzuki_le (k : ℕ+) (A : Fin L → Opera
   let d := 2 * (k : ℕ) + 1
   have herror : ‖U.val - V.val‖ ≤ 2 * (y ^ d / d.factorial * Real.exp y) := by
     rw [norm_sub_rev]
-    rcases subsingleton_or_nontrivial (Operator H) with hs | hn
-    · rw [Subsingleton.elim V.val U.val, sub_self, norm_zero]
-      positivity
-    let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℝ _
-    exact norm_suzuki_eval_sub_exp_le k A τ hΛ hbound
+    exact norm_suzukiEvolution_sub_exactEvolution_le k A hA τ Λ hΛ hbound
   rw [toSuperoperator_exactEvolution_eq_pow_of_div A hA t hr]
   exact (Superoperator.diamondNorm_pow_sub_pow_le _ _ r
     (QuantumChannel.traceNorm_amplify_ofUnitary_le U H)
@@ -214,8 +210,7 @@ theorem deterministicSuzuki_precision_and_cost (k : ℕ+) (A : Fin L → Operato
     (deterministicSuzukiSlices_pos k L |t| Λ ε)
   have hs : (suzukiStages k : ℝ) * (Λ * |t / (r : ℝ)|) * L =
       (suzukiStages k : ℝ) * Λ * |t| * L / r := by
-    rw [abs_div, abs_of_nonneg (show (0 : ℝ) ≤ (r : ℝ) from Nat.cast_nonneg r)]
-    ring
+    simp only [abs_div, Nat.abs_cast, ← mul_div_assoc, div_mul_eq_mul_div, mul_assoc]
   dsimp only at h
   rw [hs] at h
   exact ⟨h.trans (deterministicSuzukiSlices_spec k L (abs_nonneg t) hΛ hε),

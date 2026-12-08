@@ -179,18 +179,12 @@ theorem orderedChannel_tensor {k : ℕ} (r : Fin (k + 1) ↪ Fin n)
     orderedSuperoperator_kraus]
   refine (congrArg (orderedSuperoperator D r) (tensor_kraus (A := D (r 0))
     (B := tensorMemory (D ∘ t)) f g)).trans ((orderedSuperoperator_kraus D r _).trans ?_)
-  apply LinearMap.ext
-  intro X
-  simp only [Superoperator.kraus, LinearMap.sum_apply, LinearMap.comp_apply, Fintype.sum_prod_type,
-    map_sum]
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro j _
-  apply Finset.sum_congr rfl
-  intro i _
-  have he := orderedLift_tensor D r (f i) (g j)
-  exact LinearMap.congr_fun ((congrArg Superoperator.conjugate he).trans
-    (Superoperator.conjugate_comp (orderedLift D t (g j)) (p.liftOperator (f i)))) X
+  simp only [Superoperator.kraus, Fintype.sum_prod_type]
+  rw [← LinearMap.llcomp_apply', LinearMap.map_sum₂]
+  simp only [map_sum, LinearMap.llcomp_apply']
+  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ =>
+    (congrArg Superoperator.conjugate (orderedLift_tensor D r (f i) (g j))).trans
+      (Superoperator.conjugate_comp (orderedLift D t (g j)) (p.liftOperator (f i)))
 
 /-- A joint replacement by a product density is a tensor product of replacements. -/
 private theorem replacement_tensor {A B : Qudit} (a : Density A) (b : Density B) :
@@ -203,7 +197,7 @@ private theorem replacement_tensor {A B : Qudit} (a : Density A) (b : Density B)
   rw [QuantumChannel.replacement_apply, Superoperator.tensor_apply,
     QuantumChannel.replacement_apply, QuantumChannel.replacement_apply,
     Operator.trace_tensor, Density.op_tensor]
-  simp only [Operator.tensor, TensorProduct.map_smul_left, TensorProduct.map_smul_right, mul_smul]
+  simp only [Operator.tensor_smul_left, Operator.tensor_smul_right, mul_smul]
   exact smul_comm _ _ _
 
 /-- The product density in register order, with the unique scalar state on an empty tuple. -/

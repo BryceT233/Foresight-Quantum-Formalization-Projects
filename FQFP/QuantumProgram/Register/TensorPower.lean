@@ -52,16 +52,15 @@ theorem orderedLift_firstPairOp_tensor {n : ℕ} (r : Fin 2 ↪ Fin n) (A B : Op
 theorem orderedLift_adjacentOp {e : ℕ} (r : Fin 2 ↪ Fin (e + 1)) (j : Fin e)
     (h₀ : r 0 = j.castSucc) (h₁ : r 1 = j.succ) (A : Operator (H ⊗ H)) :
     orderedLift (fun _ => H) r (firstPairOp H 0 A) = adjacentOp H e j A := by
-  induction A using Operator.tensor_induction_on with
-  | htensor X Y =>
-    rw [orderedLift_firstPairOp_tensor, h₀, h₁, ← siteOp_eq_register_site,
-      ← siteOp_eq_register_site]
-    nth_rw 1 [← adjacentOp_left H e j X, ← adjacentOp_right H e j Y]
-    exact (map_mul (adjacentOp H e j) _ _).symm.trans
-      (congrArg (adjacentOp H e j) (by rw [Operator.tensor_mul_tensor, mul_one, one_mul]))
-  | hadd X Y hX hY =>
-    let F := (orderedLift (fun _ => H) r).comp (firstPairOp H 0)
-    exact (map_add F X Y).trans
-      ((congrArg₂ (· + ·) hX hY).trans (map_add (adjacentOp H e j) X Y).symm)
+  let F := (orderedLift (fun _ => H) r).comp (firstPairOp H 0)
+  suffices h : F.toAlgHom.toLinearMap = (adjacentOp H e j).toAlgHom.toLinearMap from
+    LinearMap.congr_fun h A
+  apply Operator.tensor_ext
+  intro X Y
+  change orderedLift (fun _ => H) r (firstPairOp H 0 (Operator.tensor X Y)) = _
+  rw [orderedLift_firstPairOp_tensor, h₀, h₁, ← siteOp_eq_register_site, ← siteOp_eq_register_site]
+  nth_rw 1 [← adjacentOp_left H e j X, ← adjacentOp_right H e j Y]
+  exact (map_mul (adjacentOp H e j) _ _).symm.trans
+    (congrArg (adjacentOp H e j) (by rw [Operator.tensor_mul_tensor, mul_one, one_mul]))
 
 end QuantumProgram

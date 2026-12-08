@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.State.OperatorNorm
 public import FQFP.QuantumProgram.Semantics.Approximation
+import FQFP.Algebra.BigOperators.Group.List.Fin
 import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
 
 /-!
@@ -35,12 +36,13 @@ theorem ofReal_trace_mul_terminalOpAt (n : ℕ) (σ : Store) {A : Operator H} (h
   have hB (τ) : (B τ).IsPositive := by
     by_cases h : τ = σ <;> simp [B, h, hA, LinearMap.isPositive_zero]
   have htrace : c.postAt n B = (A * c.terminalOpAt n σ).trace.re := by
-    rw [postAt_eq_sum_frontier, terminalOpAt]
-    induction c.frontier n with
-    | nil => simp [Operator.trace]
-    | cons d ds ih =>
-      by_cases hd : d.control.isNone <;> by_cases hs : d.state.store = σ <;>
-        simpa [hd, hs, B, CQState.expectation, mul_add, Operator.trace] using ih
+    let pairing := Complex.reAddGroupHom.comp
+      (((LinearMap.trace ℂ H.state).comp (LinearMap.mulLeft ℂ A)).toAddMonoidHom)
+    rw [c.terminalOpAt_eq_sum_terminalHistories]
+    change ((c.terminalHistories n).map _).sum = pairing (_ : List (Operator H)).sum
+    rw [map_list_sum, List.map_map, TrotterError.List.sum_map_filter_eq_sum_map_ite]
+    refine congrArg List.sum (List.map_congr_left fun h _ => ?_)
+    by_cases hs : h.1.state.store = σ <;> simp [hs, B, pairing, CQState.expectation, Operator.trace]
   rw [← htrace, ← c.postAtE_eq_ofReal_postAt n hB]
   apply congrArg (c.terminalWeightAt n)
   funext s
@@ -63,14 +65,8 @@ noncomputable def terminalOp (σ : Store) : Operator H := ∑' n, c.terminalOpAt
 /-- Summing the endpoints of the terminating histories counts each path to the store once. -/
 theorem terminalOp_eq_tsum_terminalHistories (σ : Store) :
     c.terminalOp σ = ∑' n, (((c.terminalHistories n).filter
-      (fun h => decide (h.1.state.store = σ))).map (fun h => h.1.state.op)).sum := by
-  apply tsum_congr
-  intro n
-  have h := congrArg (fun l : List (Configuration Store Cell H) =>
-    ((l.filter (fun d => decide (d.state.store = σ))).map (·.state.op)).sum)
-    (c.terminalHistories_map_fst n)
-  simpa only [terminalOpAt, List.filter_map, List.map_map, Function.comp_def, List.filter_filter,
-    Bool.and_comm] using h.symm
+      (fun h => decide (h.1.state.store = σ))).map (fun h => h.1.state.op)).sum :=
+  tsum_congr fun n => c.terminalOpAt_eq_sum_terminalHistories n σ
 
 /-- The exact-depth outputs sum unconditionally to the output operator. -/
 theorem hasSum_terminalOpAt (σ : Store) : HasSum (fun n => c.terminalOpAt n σ) (c.terminalOp σ) :=
@@ -115,8 +111,8 @@ theorem ofReal_trace_mul_terminalOp (σ : Store) {A : Operator H} (hA : A.IsPosi
       (fun s => if s.store = σ then ENNReal.ofReal (s.expectation A) else 0) := by
   have h : HasSum (fun n => A * c.terminalOpAt n σ) (A * c.terminalOp σ) :=
     (LinearMap.mulLeft ℂ A).toContinuousLinearMap.hasSum (c.hasSum_terminalOpAt σ)
-  have hn n := (Complex.nonneg_iff.mp (hA.trace_mul_nonneg (c.isPositive_terminalOpAt n σ))).1
-  rw [Operator.ofReal_trace_eq_tsum h hn]
+  rw [Operator.ofReal_trace_eq_tsum h (fun n =>
+    hA.re_trace_mul_nonneg (c.isPositive_terminalOpAt n σ))]
   exact tsum_congr fun n => c.ofReal_trace_mul_terminalOpAt n σ hA
 
 /-- Pairing the output at each store with its positive post-observable gives the history-based
@@ -167,7 +163,8 @@ theorem hasPostExpectation_of_PostH_ne_top (A : PositiveObservable Store H)
     (h : c.PostH A ≠ ⊤) : c.HasPostExpectation A.val (c.PostH A).toReal := by
   obtain ⟨A, hA⟩ := A
   rw [c.PostH_eq_tsum_trace_mul_terminalOp hA] at h ⊢
-  have hn σ := (Complex.nonneg_iff.mp ((hA σ).trace_mul_nonneg (c.isPositive_terminalOp σ))).1
+  have hn (σ : Store) : 0 ≤ (A σ * c.terminalOp σ).trace.re :=
+    (hA σ).re_trace_mul_nonneg (c.isPositive_terminalOp σ)
   simpa only [HasPostExpectation, ENNReal.tsum_toReal_eq (fun _ => ENNReal.ofReal_ne_top),
     ENNReal.toReal_ofReal (hn _)] using (ENNReal.summable_toReal h).hasSum
 

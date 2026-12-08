@@ -10,6 +10,8 @@ public import Mathlib.Data.Fintype.EquivFin
 public import Mathlib.Data.Fintype.Pi
 import Mathlib.Data.Finset.Max
 import Mathlib.Data.Fintype.Powerset
+import Mathlib.Data.Nat.Choose.Bounds
+import Mathlib.Tactic.Push
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Data.Fintype.BigOperators
@@ -38,17 +40,15 @@ private theorem exists_half_dominating {m : ℕ} (R : Fin (2 * m) → Fin (2 * m
   obtain ⟨s, hsf, hmax⟩ := exists_max_image fam card hne
   have hind := (mem_filter.mp hsf).2
   have hdom (i) (hi : i ∉ s) : ∃ j ∈ s, R i j := by
-    by_contra! h
+    by_contra h
+    push Not at h
     have hnew : independent (insert i s) := by
       intro a ha b hb hab
-      by_cases hai : a = i
-      · subst a
-        exact h b (mem_of_mem_insert_of_ne hb hab.symm)
-      · have ha' := mem_of_mem_insert_of_ne ha hai
-        by_cases hbi : b = i
-        · subst b
-          exact fun hr ↦ h a ha' (hs hr)
-        · exact hind a ha' b (mem_of_mem_insert_of_ne hb hbi) hab
+      rcases mem_insert.mp ha with rfl | ha'
+      · exact h b (mem_of_mem_insert_of_ne hb hab.symm)
+      · rcases mem_insert.mp hb with rfl | hb'
+        · exact fun hr ↦ h a ha' (hs hr)
+        · exact hind a ha' b hb' hab
     have := hmax (insert i s) (mem_filter.mpr ⟨mem_univ _, hnew⟩)
     simp [card_insert_of_notMem hi] at this
   have hcomp (i) (hi : i ∉ sᶜ) : ∃ j ∈ sᶜ, R i j := by
@@ -90,40 +90,36 @@ theorem card_words_without_isolated_le {α : Type*} [Fintype α] [DecidableEq α
     have hc' (v : s → α) : (neigh v).card ≤ m * d := by
       simpa [neigh, hc] using card_biUnion_le_card_mul s.attach (fun i ↦ near (v i)) d
         (fun i _ ↦ hd (v i))
-    let encode (v : s → α) : ↥(neigh v) ↪ Fin (m * d) :=
-      Function.Embedding.nonempty_of_card_le (by simpa using hc' v) |>.some
     let restrictWord (w : Fin (2 * m) → α) (i : s) := w i
     have hlocal (w : ↥(univ.filter (covered s))) (i : ↥sᶜ) :
         w.val i ∈ neigh (restrictWord w.val) := by
       obtain ⟨j, hj, h⟩ := (mem_filter.mp w.property).2 i (mem_compl.mp i.property)
       exact mem_biUnion.mpr ⟨⟨j, hj⟩, mem_attach .., h⟩
-    let f (w : ↥(univ.filter (covered s))) : (s → α) × (↥sᶜ → Fin (m * d)) :=
-      (restrictWord w.val, fun i ↦ encode _ ⟨w.val i, hlocal w i⟩)
-    have hf : Function.Injective f := by
+    let encode (w : ↥(univ.filter (covered s))) : Σ v : s → α, ↥sᶜ → ↥(neigh v) :=
+      ⟨restrictWord w.val, fun i ↦ ⟨w.val i, hlocal w i⟩⟩
+    have hencode : Function.Injective encode := by
       intro v w h
-      have h1 := congrArg Prod.fst h
-      have h2 := congrArg Prod.snd h
-      change restrictWord v.val = restrictWord w.val at h1
       apply Subtype.ext
       funext i
       by_cases hi : i ∈ s
-      · exact congrFun h1 ⟨i, hi⟩
+      · exact congrFun (congrArg Sigma.fst h) ⟨i, hi⟩
       · let j : ↥sᶜ := ⟨i, mem_compl.mpr hi⟩
-        have h := congrFun h2 j
-        change encode (restrictWord v.val) _ = encode (restrictWord w.val) _ at h
-        have decode {a b : s → α} (e : a = b) (x : ↥(neigh a)) (y : ↥(neigh b))
-            (hxy : encode a x = encode b y) : x.val = y.val := by
-          subst b
-          exact congrArg Subtype.val ((encode a).injective hxy)
-        exact decode h1 _ _ h
-    have h := Fintype.card_le_of_injective f hf
-    have hc2 : sᶜ.card = m := by rw [card_compl, Fintype.card_fin, hc]; lia
-    simpa only [Fintype.card_coe, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin,
-      hc, hc2] using h
+        exact congrArg (fun t ↦ (t.2 j).val) h
+    have hc2 : sᶜ.card = m := by
+      rw [card_compl, Fintype.card_fin, hc]
+      lia
+    calc
+      _ = Fintype.card ↥(univ.filter (covered s)) := (Fintype.card_coe _).symm
+      _ ≤ Fintype.card (Σ v : s → α, ↥sᶜ → ↥(neigh v)) :=
+        Fintype.card_le_of_injective encode hencode
+      _ = ∑ v : s → α, (neigh v).card ^ m := by
+        simp only [Fintype.card_sigma, Fintype.card_fun, Fintype.card_coe, hc2]
+      _ ≤ ∑ _v : s → α, (m * d) ^ m := sum_le_sum fun v _ ↦ Nat.pow_le_pow_left (hc' v) m
+      _ = _ := by simp [hc]
   have hmasks : masks.card ≤ 2 ^ (2 * m) := by
-    have h : masks ⊆ (univ : Finset (Fin (2 * m))).powerset := fun _ h ↦
-      mem_powerset.mpr (mem_powersetCard.mp h).1
-    simpa using card_le_card h
+    dsimp only [masks]
+    rw [card_powersetCard, card_univ, Fintype.card_fin]
+    exact Nat.choose_le_two_pow (2 * m) m
   calc
     _ ≤ _ := card_le_card hcover
     _ ≤ masks.card * (Fintype.card α ^ m * (m * d) ^ m) :=

@@ -29,22 +29,40 @@ def sliceCount (x w : ℝ) : ℕ := ⌈max 1 (x * max 1 w)⌉₊
 private lemma sliceCount_pos (x w : ℝ) : 0 < sliceCount x w :=
   Nat.ceil_pos.mpr (zero_lt_one.trans_le (le_max_left ..))
 
-private lemma scale_le_sliceCount {x w : ℝ} (hx : 0 ≤ x) : x ≤ sliceCount x w :=
-  (le_mul_of_one_le_right hx (le_max_left ..)).trans
-    ((le_max_right ..).trans (Nat.le_ceil _))
+private lemma mul_le_sliceCount {x y w : ℝ} (hx : 0 ≤ x) (hy : y ≤ max 1 w) :
+    x * y ≤ sliceCount x w :=
+  (mul_le_mul_of_nonneg_left hy hx).trans ((le_max_right ..).trans (Nat.le_ceil _))
+
+private lemma mul_div_sliceCount_le {x g w : ℝ} (hx : 0 ≤ x) (hg : 0 ≤ g) :
+    g * x / (sliceCount x w : ℝ) ≤ g := by
+  have hR : 0 < (sliceCount x w : ℝ) := Nat.cast_pos.mpr (sliceCount_pos x w)
+  have hscale : x ≤ sliceCount x w := by
+    simpa only [mul_one] using mul_le_sliceCount hx (le_max_left 1 w)
+  exact (div_le_iff₀ hR).mpr (mul_le_mul_of_nonneg_left hscale hg)
 
 private lemma powerError_le_of_rootRate_le {x u ε w : ℝ} (hx : 0 ≤ x) (hu : 0 ≤ u)
     (hε : 0 < ε) {p : ℕ} (hp : 0 < p) (hw : rootRate u ε p ≤ w) :
     x ^ p * u / (sliceCount x w : ℝ) ^ p ≤ ε := by
   have hr : 0 < (sliceCount x w : ℝ) := by exact_mod_cast sliceCount_pos x w
-  have h := (mul_le_mul_of_nonneg_left (hw.trans (le_max_right 1 w)) hx).trans
-    ((le_max_right 1 (x * max 1 w)).trans (Nat.le_ceil _))
+  have h := mul_le_sliceCount hx (hw.trans (le_max_right 1 w))
   have hpow := pow_le_pow_left₀ (mul_nonneg hx (Real.rpow_nonneg (div_nonneg hu hε.le) _)) h p
   change (x * ((u / ε) ^ ((p : ℝ)⁻¹))) ^ p ≤ _ at hpow
   rw [mul_pow, Real.rpow_inv_natCast_pow (div_nonneg hu hε.le) hp.ne'] at hpow
   rw [div_le_iff₀ (pow_pos hr p)]
   rw [← mul_div_assoc, div_le_iff₀ hε] at hpow
   exact hpow.trans_eq (mul_comm ..)
+
+/-- Selecting the larger threshold bounds the sum of two half-weighted power errors. -/
+private lemma add_powerErrors_div_two_le {x a b ε : ℝ} (hx : 0 ≤ x) (ha : 0 ≤ a) (hb : 0 ≤ b)
+    (hε : 0 < ε) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) :
+    let R : ℝ := sliceCount x (max (rootRate a ε p) (rootRate b ε q))
+    (x ^ p * a / R ^ p + x ^ q * b / R ^ q) / 2 ≤ ε := by
+  let w := max (rootRate a ε p) (rootRate b ε q)
+  have hleft : rootRate a ε p ≤ w := le_max_left ..
+  have hright : rootRate b ε q ≤ w := le_max_right ..
+  exact (div_le_div_of_nonneg_right
+    (add_le_add (powerError_le_of_rootRate_le hx ha hε hp hleft)
+      (powerError_le_of_rootRate_le hx hb hε hq hright)) zero_le_two).trans_eq (add_self_div_two ε)
 
 private lemma sliceCount_le_of_rate_le {x w m c : ℝ} (hx : 1 ≤ x) (hm : 1 ≤ m)
     (hc : 1 ≤ c) (hw : w ≤ c * m) : (sliceCount x w : ℝ) ≤ (c + 1) * (x * m) := by
@@ -112,10 +130,6 @@ lemma randomizedSuzukiSlices_pos (k : ℕ+) (L : ℕ) (T Λ ε : ℝ) :
 lemma deterministicSuzukiSlices_pos (k : ℕ+) (L : ℕ) (T Λ ε : ℝ) :
     0 < deterministicSuzukiSlices k L T Λ ε := sliceCount_pos ..
 
-private lemma scaled_div_le {x g R : ℝ} (hg : 0 ≤ g) (hR : 0 < R) (hx : x ≤ R) :
-    g * x / R ≤ g :=
-  (div_le_iff₀ hR).mpr (mul_le_mul_of_nonneg_left hx hg)
-
 /-- The selected first-order count makes the explicit diamond bound at most `ε`. -/
 theorem randomizedLieTrotterSlices_spec (L : ℕ) {T Λ ε : ℝ}
     (hT : 0 ≤ T) (hΛ : 0 ≤ Λ) (hε : 0 < ε) :
@@ -128,22 +142,15 @@ theorem randomizedLieTrotterSlices_spec (L : ℕ) {T Λ ε : ℝ}
   let a := 2 * Λ ^ 4 * Real.exp (2 * Λ) * x
   let b := 4 * Λ ^ 3 / 3 * Real.exp Λ * x
   have hx : 0 ≤ x := by positivity
-  have hR : 0 < R := Nat.cast_pos.mpr (randomizedLieTrotterSlices_pos L T Λ ε)
-  have hscale : Λ * x / R ≤ Λ := scaled_div_le hΛ hR (scale_le_sliceCount hx)
-  have ha : x ^ 3 * a / R ^ 3 ≤ ε :=
-    powerError_le_of_rootRate_le (u := a) hx (by positivity) hε (by decide) (le_max_left ..)
-  have hb : x ^ 2 * b / R ^ 2 ≤ ε :=
-    powerError_le_of_rootRate_le (u := b) hx (by positivity) hε (by decide) (le_max_right ..)
+  have hscale : Λ * x / R ≤ Λ := mul_div_sliceCount_le hx hΛ
   change _ ≤ ε
   rw [mul_assoc Λ T]
   calc
     _ ≤ (Λ * x) ^ 4 / R ^ 3 * Real.exp (2 * Λ) +
-        2 * (Λ * x) ^ 3 / (3 * R ^ 2) * Real.exp Λ :=
-      add_le_add (mul_le_mul_of_nonneg_left
-        (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hscale (by norm_num))) (by positivity))
-        (mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr hscale) (by positivity))
+        2 * (Λ * x) ^ 3 / (3 * R ^ 2) * Real.exp Λ := by gcongr
     _ = (x ^ 3 * a / R ^ 3 + x ^ 2 * b / R ^ 2) / 2 := by dsimp [a, b]; ring
-    _ ≤ ε := by linarith
+    _ ≤ ε := add_powerErrors_div_two_le (a := a) (b := b) hx (by positivity) (by positivity)
+      hε (by decide) (by decide)
 
 /-- The selected high-order count bounds the two terms with their exponential caps. -/
 theorem randomizedSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
@@ -165,29 +172,22 @@ theorem randomizedSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
   have hx : 0 ≤ x := by positivity
   have hg : 0 ≤ g := by positivity
   have hn : 0 < n := by dsimp [n]; have := k.pos; lia
-  have hR : 0 < R := Nat.cast_pos.mpr (randomizedSuzukiSlices_pos k L T Λ ε)
-  have hscale : g * x / R ≤ g := scaled_div_le hg hR (scale_le_sliceCount hx)
-  have ha : x ^ (2 * n + 1) * a / R ^ (2 * n + 1) ≤ ε :=
-    powerError_le_of_rootRate_le (u := a) hx (by unfold a suzukiSquareCoeff; positivity) hε (by lia)
-      (le_max_left ..)
-  have hb : x ^ n * b / R ^ n ≤ ε :=
-    powerError_le_of_rootRate_le (u := b) hx (by unfold b suzukiMeanCoeff; positivity) hε hn
-      (le_max_right ..)
+  have hscale : g * x / R ≤ g := mul_div_sliceCount_le hx hg
   change _ ≤ ε
   rw [mul_assoc g T]
   calc
     _ ≤ 4 * (g * x) ^ (2 * n + 2) / (((n + 1).factorial : ℝ) ^ 2 * R ^ (2 * n + 1)) *
           Real.exp (2 * g) +
-        2 * (g * T) ^ (n + 1) * (L : ℝ) ^ n / ((n - 1).factorial * R ^ n) * Real.exp g :=
-      add_le_add (mul_le_mul_of_nonneg_left
-        (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hscale (by norm_num))) (by positivity))
-        (mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr hscale) (by positivity))
+        2 * (g * T) ^ (n + 1) * (L : ℝ) ^ n / ((n - 1).factorial * R ^ n) * Real.exp g := by
+      gcongr
     _ = (x ^ (2 * n + 1) * a / R ^ (2 * n + 1) + x ^ n * b / R ^ n) / 2 := by
       dsimp only [a, b, suzukiSquareCoeff, suzukiMeanCoeff]
       rw [mul_pow g x, mul_pow g T, show 2 * n + 2 = (2 * n + 1) + 1 by lia, pow_succ x,
         pow_succ T, show x ^ n = T ^ n * (L : ℝ) ^ n from mul_pow ..]
       ring
-    _ ≤ ε := by linarith
+    _ ≤ ε := add_powerErrors_div_two_le (a := a) (b := b) hx
+      (by unfold a suzukiSquareCoeff; positivity) (by unfold b suzukiMeanCoeff; positivity)
+      hε (by lia) hn
 
 /-- The deterministic count bounds the linear unitary-channel error after repetition. -/
 theorem deterministicSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
@@ -205,7 +205,7 @@ theorem deterministicSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
   have hg : 0 ≤ g := by positivity
   have hn : 0 < n := by dsimp [n]; have := k.pos; lia
   have hR : 0 < R := Nat.cast_pos.mpr (deterministicSuzukiSlices_pos k L T Λ ε)
-  have hscale : g * x / R ≤ g := scaled_div_le hg hR (scale_le_sliceCount hx)
+  have hscale : g * x / R ≤ g := mul_div_sliceCount_le hx hg
   have ha : x ^ n * a / R ^ n ≤ ε :=
     powerError_le_of_rootRate_le (u := a) hx (by unfold a suzukiUnitaryCoeff; positivity)
       hε hn le_rfl

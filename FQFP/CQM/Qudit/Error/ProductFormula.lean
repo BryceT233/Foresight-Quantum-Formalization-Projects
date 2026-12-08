@@ -45,6 +45,14 @@ def exactEvolution (A : Fin Γ → Operator H)
   letI : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
   ⟨exp (t • ∑ i, A i), exp_smul_mem_unitary_of_skewAdjoint (sum_skewAdjoint A hA) t⟩
 
+/-- Permuting the generators preserves the evolution of their sum. -/
+lemma exactEvolution_reindex (A : Fin Γ → Operator H)
+    (hA : ∀ i, star (A i) = -(A i)) (t : ℝ) (σ : Equiv.Perm (Fin Γ)) :
+    exactEvolution (A ∘ σ) (fun i => hA (σ i)) t = exactEvolution A hA t := by
+  apply Subtype.ext
+  change exp (t • ∑ i, (A ∘ σ) i) = exp (t • ∑ i, A i)
+  simp only [Function.comp_apply, Equiv.sum_comp σ A]
+
 /-- Exact evolution over equal time slices composes to the full-time unitary. -/
 lemma exactEvolution_eq_pow_of_div (A : Fin Γ → Operator H)
     (hA : ∀ i, star (A i) = -(A i)) (t : ℝ) {r : ℕ} (hr : 0 < r) :

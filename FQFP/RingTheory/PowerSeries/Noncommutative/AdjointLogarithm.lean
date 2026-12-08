@@ -20,14 +20,10 @@ representation, including for products of any length.
 
 namespace FQFP
 
-open PowerSeries Finset
+open PowerSeries
 
 attribute [local instance 100] LieRing.ofAssociativeRing
 variable {A : Type*} [Ring A] [Algebra ℚ A]
-
-private theorem action_exp_ad (W V : PowerSeries A) (hW : constantCoeff W = 0) :
-    seriesLinearAction (formalExp (adjointSeries W)) V =
-      formalExp W * V * formalExp (-W) := adjointSeriesApply_exp W V hW
 
 /-- Adjoint exponentials act by conjugation in the specified order. -/
 theorem seriesLinearAction_expListSeries_ad (l : List A) (V : PowerSeries A) :
@@ -37,10 +33,9 @@ theorem seriesLinearAction_expListSeries_ad (l : List A) (V : PowerSeries A) :
   | nil => simp [expListSeries_nil]
   | cons a l ih =>
     rw [List.map_cons, expListSeries_cons_eq_exponentialCurve, seriesLinearAction_mul, ih,
-      ← formalExp_monomial_one, ← adjointSeries_monomial_one, action_exp_ad]
-    · simp [expListSeries_cons_eq_exponentialCurve, expListSeries_append, ← map_neg,
-        formalExp_monomial_one, expListSeries_nil, mul_assoc]
-    · rw [← coeff_zero_eq_constantCoeff_apply]; simp [coeff_monomial]
+      seriesLinearAction_exponentialCurve_ad, expListSeries_cons_eq_exponentialCurve a l]
+    simp only [List.reverse_cons, List.map_append, List.map_singleton,
+      expListSeries_append, expListSeries_singleton, mul_assoc]
 
 /-- Every homogeneous logarithm coefficient commutes with the adjoint representation. -/
 theorem expListLogCoeff_ad (l : List A) (n : ℕ) :
@@ -56,18 +51,11 @@ theorem expListLogCoeff_ad (l : List A) (n : ℕ) :
   have ha (V : PowerSeries A) :
       seriesLinearAction (expListSeries (l.map (LieAlgebra.ad ℚ A))) V =
         seriesLinearAction (formalExp (adjointSeries W)) V := by
-    rw [seriesLinearAction_expListSeries_ad, action_exp_ad _ _ hw, hx, hi]
-  have hfaith (P : PowerSeries (Module.End ℚ A)) (a : A) (k : ℕ) :
-      coeff k (seriesLinearAction P (C a)) = coeff k P a := by
-    rw [coeff_seriesLinearAction, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
-      sum_eq_single k]
-    · simp
-    · intro i hi hin
-      simp [coeff_C, show k - i ≠ 0 by have := mem_range.mp hi; lia]
-    · simp
+    change _ = adjointSeriesApply (exp ℚ) W V
+    rw [seriesLinearAction_expListSeries_ad, adjointSeriesApply_exp _ _ hw, hx, hi]
   have h : expListSeries (l.map (LieAlgebra.ad ℚ A)) = formalExp (adjointSeries W) := by
     ext k a
-    simpa only [hfaith] using congrArg (coeff k) (ha (C a))
+    simpa only [coeff_seriesLinearAction_C] using congrArg (coeff k) (ha (C a))
   rw [← coeff_formalLog_expListSeries, h, formalLog_formalExp _ (constantCoeff_adjointSeries _ hw),
     coeff_adjointSeries, coeff_formalLog_expListSeries]
 

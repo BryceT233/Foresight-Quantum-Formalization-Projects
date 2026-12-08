@@ -24,6 +24,15 @@ open Finset Finset.Nat PowerSeries
 
 variable {A : Type*} [Semiring A]
 
+/-- A product coefficient depends only on the two input prefixes through that degree. -/
+theorem coeff_mul_congr_of_le {p p' q q' : PowerSeries A} {n : ℕ}
+    (hp : ∀ i ≤ n, coeff i p = coeff i p') (hq : ∀ i ≤ n, coeff i q = coeff i q') :
+    coeff n (p * q) = coeff n (p' * q') := by
+  simp only [coeff_mul]
+  exact sum_congr rfl fun ij hij => by
+    rw [hp _ (HasAntidiagonal.antidiagonal.fst_le hij),
+      hq _ (HasAntidiagonal.antidiagonal.snd_le hij)]
+
 /-- If the left factor vanishes below `n`, only the right constant coefficient contributes. -/
 theorem coeff_mul_of_left_eq_zero_below (p q : PowerSeries A) (n : ℕ)
     (h : ∀ i < n, coeff i p = 0) :

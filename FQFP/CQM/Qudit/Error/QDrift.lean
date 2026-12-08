@@ -102,11 +102,9 @@ theorem diamondNorm_qDriftStep_sub_le (s : ℝ) :
     ((qDriftStep K h hh hpos s).toSuperoperator -
       (ofUnitary (hamiltonianRotation (∑ i, h i • K i) s)).toSuperoperator).diamondNorm ≤
         4 * ((∑ i, h i) * s) ^ 2 := by
-  apply Superoperator.diamondNorm_le
-  intro X hX
-  rw [Superoperator.amplify_sub_apply]
-  exact (traceNorm_amplify_qDriftStep_sub_le K h hh hpos hK s H X).trans
-    (mul_le_of_le_one_right (by positivity) hX)
+  apply Superoperator.diamondNorm_le_of_traceNorm_amplify_le (by positivity)
+  simpa only [Superoperator.amplify_sub_apply] using
+    traceNorm_amplify_qDriftStep_sub_le K h hh hpos hK s H
 
 /-- Full-time trace-norm error for arbitrary inputs, including operators on a reference system. -/
 theorem traceNorm_amplify_qDriftStep_pow_sub_le (t : ℝ) {n : ℕ} (hn : 0 < n)
@@ -135,11 +133,9 @@ theorem diamondNorm_qDriftStep_pow_sub_le (t : ℝ) {n : ℕ} (hn : 0 < n) :
     ((qDriftStep K h hh hpos (t / n)).toSuperoperator ^ n -
       (ofUnitary (hamiltonianRotation (∑ i, h i • K i) t)).toSuperoperator).diamondNorm ≤
         4 * ((∑ i, h i) * t) ^ 2 / n := by
-  apply Superoperator.diamondNorm_le
-  intro X hX
-  rw [Superoperator.amplify_sub_apply]
-  exact (traceNorm_amplify_qDriftStep_pow_sub_le K h hh hpos hK t hn H X).trans
-    (mul_le_of_le_one_right (by positivity) hX)
+  apply Superoperator.diamondNorm_le_of_traceNorm_amplify_le (by positivity)
+  simpa only [Superoperator.amplify_sub_apply] using
+    traceNorm_amplify_qDriftStep_pow_sub_le K h hh hpos hK t hn H
 
 /-- Single-step diamond distance in the half-norm convention. -/
 theorem half_diamondNorm_qDriftStep_sub_le (s : ℝ) :

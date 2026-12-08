@@ -35,8 +35,8 @@ open DaggerCategory MonoidalCategory
 
 /-- A dagger category that is also monoidal, with the dagger compatible with the tensor product
 and the structural isomorphisms. -/
-class CategoryTheory.MonoidalDaggerCategory (C : Type u) [Category.{v} C] extends
-    DaggerCategory C, MonoidalCategory C where
+class CategoryTheory.MonoidalDaggerCategory (C : Type u) [Category.{v} C]
+    [MonoidalCategory C] [DaggerCategory C] : Prop where
   dagger_tensor {H₁ H₂ K₁ K₂ : C} (f₁ : H₁ ⟶ K₁) (f₂ : H₂ ⟶ K₂) : (f₁ ⊗ₘ f₂)† = f₁† ⊗ₘ f₂†
   isUnitary_associator (H₁ H₂ H₃ : C) : DaggerCategory.IsUnitary (α_ H₁ H₂ H₃).hom
   isUnitary_leftUnitor (H : C) : DaggerCategory.IsUnitary (λ_ H).hom
@@ -49,7 +49,7 @@ MonoidalDaggerCategory.isUnitary_leftUnitor MonoidalDaggerCategory.isUnitary_rig
 
 namespace CategoryTheory.MonoidalDaggerCategory
 
-variable [MonoidalDaggerCategory C]
+variable [MonoidalCategory C] [DaggerCategory C] [MonoidalDaggerCategory C]
 
 /-- Tensor products preserve self-adjointness. -/
 theorem isSelfAdjoint_tensorHom {X Y : C} {A : End X} {B : End Y}

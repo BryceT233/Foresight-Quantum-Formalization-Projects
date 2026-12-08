@@ -68,7 +68,11 @@ def Register.liftEnd {H S : C} (r : Register H S) : End S →* End H where
 
 end Monoidal
 
-variable {C : Type u} [Category.{v} C] [MonoidalDaggerCategory C] {H S : C}
+variable {C : Type u} [Category.{v} C] [MonoidalCategory C] [DaggerCategory C] {H S : C}
+
+section
+
+variable [MonoidalDaggerCategory C]
 
 /-- Taking the dagger commutes with extending a gate along a register. -/
 theorem Register.dagger_liftHom (r : Register H S) (f : S ⟶ S) :
@@ -96,6 +100,8 @@ instance Register.isUnitary_liftEnd_asHom (r : Register H S) (A : End S) [IsUnit
   rw [r.liftEnd_asHom]
   infer_instance
 
+end
+
 /-- A straight-line program of local unitary gates in a monoidal dagger category. -/
 inductive UnitaryProgram (H : C) : Type (max u v) where
   /-- Apply a unitary endomorphism to its selected register. -/
@@ -118,13 +124,15 @@ def denoteEnd : UnitaryProgram H → End H
 abbrev denoteHom (p : UnitaryProgram H) : H ⟶ H := p.denoteEnd.asHom
 
 /-- The denotation of every unitary program is unitary. -/
-instance isUnitary_denoteHom (p : UnitaryProgram H) : IsUnitary p.denoteHom := by
+instance isUnitary_denoteHom [MonoidalDaggerCategory C] (p : UnitaryProgram H) :
+    IsUnitary p.denoteHom := by
   induction p with
   | gate r U => exact inferInstanceAs (IsUnitary (r.liftEnd U).asHom)
   | seq p q hp hq => exact inferInstanceAs (IsUnitary (p.denoteHom ≫ q.denoteHom))
 
 /-- The program operator belongs to the unitary group of the endomorphism monoid. -/
-theorem denoteEnd_mem_unitary (p : UnitaryProgram H) : p.denoteEnd ∈ unitary (End H) :=
+theorem denoteEnd_mem_unitary [MonoidalDaggerCategory C] (p : UnitaryProgram H) :
+    p.denoteEnd ∈ unitary (End H) :=
   (End.mem_unitary_iff _).mpr (isUnitary_denoteHom p)
 
 /-- The operator of a local gate is its register extension. -/

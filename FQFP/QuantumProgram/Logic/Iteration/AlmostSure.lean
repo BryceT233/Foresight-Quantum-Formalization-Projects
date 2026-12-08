@@ -84,8 +84,8 @@ theorem validTot_while_of_contraction {b : Store → Bool} {p : Command Store Ce
       | true =>
         have step : exitWeight s = p.outputWeight exitWeight s :=
           Configuration.PostH_whileDo_of_true p hb (J.mandNot b).isPositive
-        have body := hbody s
-        rw [J.mand_of_true hb, ← p.outputWeight_expectation s J.isPositive] at body
+        have body := validTot_mand_iff.mp hbody s hb
+        rw [← p.outputWeight_expectation s J.isPositive] at body
         apply body.trans
         calc p.outputWeight (fun t => ENNReal.ofReal (t.expectation (J t.store))) s
             ≤ p.outputWeight (fun t => exitWeight t + (a : ℝ≥0∞) ^ n * retry t) s :=

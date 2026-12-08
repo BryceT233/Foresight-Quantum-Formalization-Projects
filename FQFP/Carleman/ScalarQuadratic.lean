@@ -60,7 +60,7 @@ private lemma compressedDerivation_X_pow (N k : ℕ) :
 
 private lemma liftedCoordinate_initial (a : ℝ) (N k : ℕ) (hk : k ≤ N) :
     liftedCoordinate a N k 0 = a ^ k := by
-  simp [liftedCoordinate, carlemanLiftedApproximant_initial, truncTotal_X_pow, hk]
+  simp [liftedCoordinate, carlemanLiftedApproximant_initial_rangeRestrict, truncTotal_X_pow, hk]
 
 private lemma liftedCoordinate_eq_zero (a : ℝ) (N k : ℕ) (hk : N < k) (t : ℝ) :
     liftedCoordinate a N k t = 0 := by
@@ -187,13 +187,15 @@ lemma solution_sub_carlemanApproximant (a : ℝ) (N : ℕ) (t : ℝ)
   field_simp
   linear_combination -a * hgeom
 
+private lemma abs_mul_le_of_mem_Icc (a : ℝ) {T t : ℝ} (ht : t ∈ Set.Icc (-T) T) :
+    |a * t| ≤ |a| * T := by
+  rw [abs_mul]
+  exact mul_le_mul_of_nonneg_left (abs_le.mpr ht) (abs_nonneg a)
+
 /-- The interval hypothesis gives a positive denominator uniformly away from the pole. -/
 lemma one_sub_mul_pos_of_mem_Icc (a T t : ℝ) (hq : |a| * T < 1)
-    (ht : t ∈ Set.Icc (-T) T) : 0 < 1 - a * t := by
-  have hat : |a * t| ≤ |a| * T := by
-    rw [abs_mul]
-    exact mul_le_mul_of_nonneg_left (abs_le.mpr ht) (abs_nonneg a)
-  linarith [le_abs_self (a * t)]
+    (ht : t ∈ Set.Icc (-T) T) : 0 < 1 - a * t :=
+  sub_pos.mpr ((le_abs_self _).trans_lt ((abs_mul_le_of_mem_Icc a ht).trans_lt hq))
 
 /-- The exact ODE holds within the certified closed interval, including its endpoints. -/
 lemma solution_hasDerivWithinAt_of_mem_Icc (a T t : ℝ) (hq : |a| * T < 1)
@@ -207,9 +209,7 @@ lemma abs_solution_sub_carlemanApproximant_le (a T : ℝ) (hT : 0 ≤ T)
     |solution a t - carlemanApproximant vectorField (fun _ => a) N t ()| ≤
       |a| * (|a| * T) ^ N / (1 - |a| * T) := by
   have hden := one_sub_mul_pos_of_mem_Icc a T t hq ht
-  have hat : |a * t| ≤ |a| * T := by
-    rw [abs_mul]
-    exact mul_le_mul_of_nonneg_left (abs_le.mpr ht) (abs_nonneg a)
+  have hat := abs_mul_le_of_mem_Icc a ht
   rw [solution_sub_carlemanApproximant a N t hden.ne', abs_div, abs_mul, abs_pow,
     abs_of_pos hden]
   apply div_le_div₀

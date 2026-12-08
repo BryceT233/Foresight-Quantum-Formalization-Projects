@@ -87,9 +87,9 @@ theorem whileDo (b : Store → Bool) (hp : p'.Refines p) :
     (Command.whileDo b p').Refines (.whileDo b p) := by
   intro B
   apply (isLeast_whileWpStep b p B).2
+  refine le_trans ?_ (isFixedPt_whileWpStep b p' B).le
   intro σ
-  rw [wp_whileDo b p' B σ]
-  change (if b σ then wp p (wp (.whileDo b p') B) σ else B σ) ≤ _
+  simp only [whileWpStep, OrderHom.coe_mk]
   split
   · exact hp _ σ
   · exact le_rfl
@@ -218,14 +218,6 @@ def Command.CompletelyRefines [DecidableEq Store] (q p : Command Store Cell H) :
   ∀ σ τ, ((q.outputProcess σ τ).toSuperoperator -
     (p.outputProcess σ τ).toSuperoperator).IsCompletelyPositive
 
-private theorem tensor_sub_left {R : Qudit} (F G : Superoperator H H) :
-    Superoperator.tensor (F - G) (LinearMap.id : Superoperator R R) =
-      Superoperator.tensor F LinearMap.id - Superoperator.tensor G LinearMap.id := by
-  apply Operator.tensor_ext
-  intro A B
-  simp only [Superoperator.tensor_apply, LinearMap.sub_apply]
-  simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_sub, LinearMap.sub_apply]
-
 section Reference
 
 open CategoryTheory MonoidalCategory
@@ -236,7 +228,7 @@ theorem completelyRefines_iff_amplified_le [DecidableEq Store] :
       Superoperator.tensor (p.outputProcess σ τ).toSuperoperator LinearMap.id A ≤
         Superoperator.tensor (q.outputProcess σ τ).toSuperoperator LinearMap.id A := by
   simp only [Command.CompletelyRefines, Superoperator.IsCompletelyPositive,
-    Superoperator.IsPositive, ← LinearMap.nonneg_iff_isPositive, tensor_sub_left,
+    Superoperator.IsPositive, ← LinearMap.nonneg_iff_isPositive, Superoperator.tensor_sub_left,
     LinearMap.sub_apply, sub_nonneg]
 
 /-- Complete refinement increases every output of the reference-extended kernel. -/

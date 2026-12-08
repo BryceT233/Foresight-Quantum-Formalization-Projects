@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.Channel.Process.Category
 public import FQFP.CategoryTheory.Semiadditive.Basic
+import FQFP.CQM.Qudit.Channel.Choi
 
 /-!
 # Addition of completely positive processes

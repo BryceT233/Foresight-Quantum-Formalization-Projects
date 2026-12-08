@@ -10,6 +10,7 @@ public import FQFP.CQM.Qudit.Dagger
 public import FQFP.CQM.Qudit.Monoidal
 public import FQFP.Analysis.InnerProductSpace.PositiveTrace
 public import Mathlib.CategoryTheory.Linear.Basic
+import Mathlib.LinearAlgebra.Eigenspace.Minpoly
 
 /-!
 # Operators on a qudit
@@ -206,6 +207,28 @@ lemma sum_outer_basis (b : OrthonormalBasis ι ℂ H.state) (A : Operator H) :
   ext x
   simpa only [LinearMap.sum_apply, outer_apply, ← map_smul, ← map_sum] using
     congrArg A (b.sum_repr' x)
+
+/-- A power of an operator acts on each eigenvector by the corresponding power of its eigenvalue. -/
+lemma pow_apply_of_eigenvector {A : Operator H} {v : H.state} {a : ℂ}
+    (hv : A v = a • v) (n : ℕ) : (A ^ n) v = a ^ n • v := by
+  simpa only [map_pow, Polynomial.aeval_X, Polynomial.eval_pow, Polynomial.eval_X] using
+    Module.End.aeval_apply_of_mem_apply_eq_smul (p := Polynomial.X ^ n) hv
+
+/-- If an operator acts on a symmetric operator's eigenbasis by a function of its eigenvalues,
+it acts by that same function on each eigenspace. -/
+lemma apply_of_eigenvector_of_eigenbasis (b : OrthonormalBasis ι ℂ H.state)
+    {A B : Operator H} (hA : A.IsSymmetric) {w : ι → ℝ} (f : ℝ → ℂ)
+    (hw : ∀ i, A (b i) = (w i : ℂ) • b i) (hB : ∀ i, B (b i) = f (w i) • b i)
+    {v : H.state} {a : ℝ} (hv : A v = (a : ℂ) • v) : B v = f a • v := by
+  rw [← b.sum_repr' v, map_sum, Finset.smul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [map_smul, hB, smul_smul, smul_smul]
+  by_cases hi : inner ℂ (b i) v = 0
+  · simp [hi]
+  · have h := hA (b i) v
+    rw [hw i, hv, inner_smul_left, inner_smul_right, Complex.conj_ofReal] at h
+    rw [Complex.ofReal_injective (mul_right_cancel₀ hi h), mul_comm]
 
 /-- The quadratic form of an operator with a real orthonormal diagonalization. -/
 lemma re_inner_apply_eq_sum_of_eigenbasis (b : OrthonormalBasis ι ℂ H.state) (A : Operator H)

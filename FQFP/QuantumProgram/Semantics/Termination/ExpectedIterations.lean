@@ -72,7 +72,7 @@ theorem LoopBodyContraction.whileActiveMass_succ_le {q : ℝ≥0}
     whileActiveMass b p (n + 1) s ≤ q * whileActiveMass b p n s := by
   rw [whileActiveMass_succ_eq_whileEntryWeight, ← whileEntryWeight_const_mul_mass]
   refine whileEntryWeight_mono b p (fun t ht => ?_) n s
-  simpa only [Assertion.identity, CQState.expectation_one, ENNReal.ofReal_coe_nnreal] using hc t ht
+  simpa only [Assertion.identity, CQState.ofReal_expectation_one] using hc t ht
 
 /-- A fixed return ratio for one body invocation gives the same ratio at every iteration. -/
 theorem whileActiveMass_succ_eq_of_return {q : ℝ≥0∞}
@@ -158,11 +158,10 @@ theorem LoopBodyContraction.of_exit_probability {e : ℝ≥0} {he : e ≤ 1}
       (Assertion.identity.mandNot b)) : LoopBodyContraction b p Assertion.identity (1 - e) := by
   intro s hb
   let c := Configuration.mk (some p) s
-  have h := hexit s
-  rw [Assertion.mand_of_true _ hb, s.ofReal_expectation_scaled] at h
-  simp only [Assertion.identity, CQState.expectation_one, ENNReal.ofReal_coe_nnreal] at h ⊢
-  rw [c.PostH_mand_identity_eq_sub, coe_one_sub_mul]
-  exact tsub_le_tsub c.terminatingMass_le h
+  rw [c.PostH_mand_identity_eq_sub, Assertion.identity, s.ofReal_expectation_one, coe_one_sub_mul]
+  apply tsub_le_tsub c.terminatingMass_le
+  simpa only [s.ofReal_expectation_scaled, Assertion.identity, s.ofReal_expectation_one] using
+    validTot_mand_iff.mp hexit s hb
 
 /-- A total triple certifying exit probability at least `e` bounds the weighted count by
 the initial entry mass divided by `e`. -/
@@ -197,8 +196,7 @@ theorem expectedIterations_eq_of_wp_exit {e : ℝ≥0} (he : e ≤ 1)
         ((1 - e : ℝ≥0) : ℝ≥0∞) * t.mass := by
     rw [Configuration.PostH_mand_identity_eq_sub, (validTot_mand_identity_iff b p).mp hbody t hb,
       ← expectation_wp p (Assertion.identity.mandNot b), hexit t.store hb,
-      t.ofReal_expectation_scaled, coe_one_sub_mul]
-    simp only [Assertion.identity, CQState.expectation_one, ENNReal.ofReal_coe_nnreal]
+      t.ofReal_expectation_scaled, Assertion.identity, t.ofReal_expectation_one, coe_one_sub_mul]
   simpa only [one_sub_coe_one_sub he] using expectedIterations_eq_of_return hret s
 
 end QuantumProgram

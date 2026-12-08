@@ -100,9 +100,7 @@ theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
     ∀ t : ℝ, 0 ≤ t →
       ‖exp (t • B) * exp (t • A) - exp (t • (A + B))‖ ≤ (t ^ 2 / 2) * ‖⁅B, A⁆‖ := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  have hAB : star (A + B) = -(A + B) := by
-    rw [star_add, hA, hB]
-    abel
+  have hAB : star (A + B) = -(A + B) := (skewAdjoint 𝔸).add_mem hA hB
   intro t ht
   calc
     ‖exp (t • B) * exp (t • A) - exp (t • (A + B))‖
@@ -114,25 +112,14 @@ theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
             ‖exp ((t - τ) • (A + B)) * (expSMulConj B A τ - A) * exp (τ • B) * exp (τ • A)‖ ≤
               ‖⁅B, A⁆‖ * τ := by
           intro τ hτ
-          have hτpos : 0 ≤ τ := le_of_lt hτ.1
           have hunitAB := exp_smul_mem_unitary_of_skewAdjoint hAB (t - τ)
           have hunitB := exp_smul_mem_unitary_of_skewAdjoint hB τ
           have hunitA := exp_smul_mem_unitary_of_skewAdjoint hA τ
           have hconj : ‖expSMulConj B A τ - A‖ ≤ ‖⁅B, A⁆‖ * τ := by
-            have hFTC := expSMulConj_sub_eq_integral B A τ
-            rw [hFTC]
-            have hpoint' : ∀ s ∈ Set.Ioc (0 : ℝ) τ, ‖expSMulConj B ⁅B, A⁆ s‖ ≤ ‖⁅B, A⁆‖ := by
-              intro s hs
-              exact (norm_expSMulConj_eq_of_skewAdjoint B ⁅B, A⁆ hB s).le
-            calc
-              ‖∫ s in 0..τ, expSMulConj B ⁅B, A⁆ s‖
-                  ≤ ∫ s in 0..τ, ‖⁅B, A⁆‖ := by
-                      exact intervalIntegral.norm_integral_le_of_norm_le hτpos
-                        (by filter_upwards with s hs; exact hpoint' s hs)
-                        (continuous_const.intervalIntegrable (μ := MeasureTheory.volume) 0 τ)
-              _ = ‖⁅B, A⁆‖ * τ := by
-                  rw [intervalIntegral.integral_const]
-                  ring
+            rw [expSMulConj_sub_eq_integral]
+            simpa only [sub_zero, abs_of_nonneg hτ.1.le] using
+              intervalIntegral.norm_integral_le_of_norm_le_const (a := 0) (b := τ)
+                (fun s _ => (norm_expSMulConj_eq_of_skewAdjoint B ⁅B, A⁆ hB s).le)
           rw [CStarRing.norm_mul_mem_unitary _ hunitA, CStarRing.norm_mul_mem_unitary _ hunitB,
             CStarRing.norm_mem_unitary_mul _ hunitAB]
           exact hconj
@@ -141,19 +128,9 @@ theorem firstOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
         exact intervalIntegral.norm_integral_le_of_norm_le ht
           (by filter_upwards with τ hτ; exact hpoint τ hτ)
           (hcont_g.intervalIntegrable (μ := MeasureTheory.volume) 0 t)
-    _ = ‖⁅B, A⁆‖ * (t ^ 2 / 2) := by
-        rw [intervalIntegral.integral_const_mul]
-        have hpow : (∫ τ in 0..t, τ) = t ^ 2 / 2 := by
-          calc
-            ∫ τ in 0..t, τ = ∫ τ in 0..t, τ ^ 1 := by
-              apply intervalIntegral.integral_congr_uIoo
-              intro x hx
-              simp
-            _ = t ^ 2 / 2 := by
-              rw [integral_pow]
-              ring
-        rw [hpow]
-    _ = (t ^ 2 / 2) * ‖⁅B, A⁆‖ := by ring
+    _ = (t ^ 2 / 2) * ‖⁅B, A⁆‖ := by
+        rw [intervalIntegral.integral_const_mul, integral_id, zero_pow (by decide : (2 : ℕ) ≠ 0),
+          sub_zero, mul_comm]
 
 /-! ### General-Γ first-order bound -/
 
@@ -358,14 +335,9 @@ lemma norm_expSMulConj_taylor_remainder_le_of_skew {𝔸 : Type*} [NormedRing �
     ‖∫ s in 0..τ, expSMulConj A Y (τ - s) * (s : 𝔸)‖ ≤ ‖Y‖ * (|τ| ^ 2 / 2) := by
   have hpoint : ∀ s ∈ Set.uIoc (0 : ℝ) τ,
       ‖expSMulConj A Y (τ - s) * (s : 𝔸)‖ ≤ ‖Y‖ * |s| := by
-    intro s hs
-    calc
-      ‖expSMulConj A Y (τ - s) * (s : 𝔸)‖ = ‖s • expSMulConj A Y (τ - s)‖ := by
-          rw [smul_eq_mul_right s (expSMulConj A Y (τ - s))]
-      _ = |s| * ‖expSMulConj A Y (τ - s)‖ := by rw [norm_smul, Real.norm_eq_abs]
-      _ ≤ |s| * ‖Y‖ := mul_le_mul_of_nonneg_left
-          (norm_expSMulConj_eq_of_skewAdjoint A Y hA (τ - s)).le (abs_nonneg s)
-      _ = ‖Y‖ * |s| := by ring
+    intro s _
+    rw [← smul_eq_mul_right, norm_smul, Real.norm_eq_abs,
+      norm_expSMulConj_eq_of_skewAdjoint A Y hA, mul_comm]
   have hcont_g : Continuous (fun s : ℝ => ‖Y‖ * |s|) := by fun_prop
   calc
     ‖∫ s in 0..τ, expSMulConj A Y (τ - s) * (s : 𝔸)‖
@@ -421,9 +393,7 @@ theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 
       ‖exp ((t / 2) • A) * exp (t • B) * exp ((t / 2) • A) - exp (t • (A + B))‖ ≤
         (t ^ 3 / 12) * ‖adPow B 2 A‖ + (t ^ 3 / 24) * ‖adPow A 2 B‖ := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  have hAB : star (A + B) = -(A + B) := by
-    rw [star_add, hA, hB]
-    abel
+  have hAB : star (A + B) = -(A + B) := (skewAdjoint 𝔸).add_mem hA hB
   intro t ht
   have hpoint : ∀ τ ∈ Set.Ioc (0 : ℝ) t,
       ‖exp ((t - τ) • (A + B)) * exp ((τ / 2) • A) * secondOrderKernel A B τ *
@@ -457,30 +427,10 @@ theorem secondOrder_twoTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 
             MeasureTheory.volume 0 t :=
           (by fun_prop : Continuous (fun τ : ℝ => τ ^ 2 / 8 * ‖adPow A 2 B‖)).intervalIntegrable
             0 t
-        rw [intervalIntegral.integral_add hf hg,
-          intervalIntegral.integral_mul_const, intervalIntegral.integral_mul_const]
-        have hpow2 : (∫ τ in 0..t, τ ^ 2) = t ^ 3 / 3 := by
-          rw [integral_pow]
-          ring
-        have hpow4 : (∫ τ in 0..t, τ ^ 2 / 4) = t ^ 3 / 12 := by
-          calc
-            (∫ τ in 0..t, τ ^ 2 / 4) = (∫ τ in 0..t, (1 / 4 : ℝ) * τ ^ 2) := by
-                apply intervalIntegral.integral_congr_uIoo
-                intro τ hτ
-                ring
-            _ = (1 / 4 : ℝ) * (∫ τ in 0..t, τ ^ 2) := by rw [intervalIntegral.integral_const_mul]
-            _ = (1 / 4 : ℝ) * (t ^ 3 / 3) := by rw [hpow2]
-            _ = t ^ 3 / 12 := by ring
-        have hpow8 : (∫ τ in 0..t, τ ^ 2 / 8) = t ^ 3 / 24 := by
-          calc
-            (∫ τ in 0..t, τ ^ 2 / 8) = (∫ τ in 0..t, (1 / 8 : ℝ) * τ ^ 2) := by
-                apply intervalIntegral.integral_congr_uIoo
-                intro τ hτ
-                ring
-            _ = (1 / 8 : ℝ) * (∫ τ in 0..t, τ ^ 2) := by rw [intervalIntegral.integral_const_mul]
-            _ = (1 / 8 : ℝ) * (t ^ 3 / 3) := by rw [hpow2]
-            _ = t ^ 3 / 24 := by ring
-        rw [hpow4, hpow8]
+        rw [intervalIntegral.integral_add hf hg]
+        simp only [intervalIntegral.integral_mul_const, intervalIntegral.integral_div, integral_pow]
+        norm_num
+        ring
 
 /-! ### General-Γ second-order bound -/
 

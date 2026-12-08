@@ -28,12 +28,6 @@ noncomputable section
 
 variable {H : Qudit} {ι : Type*} [Fintype ι]
 
-private lemma norm_unitary_le (U : unitary (Operator H)) : ‖U.val‖ ≤ 1 := by
-  rcases subsingleton_or_nontrivial (Operator H) with h | h
-  · rw [Subsingleton.elim U.val 0, norm_zero]
-    exact zero_le_one
-  · exact (CStarRing.norm_coe_unitary U).le
-
 private lemma traceNorm_sandwich_le {R : Qudit} (A X B : Operator R) {a b : ℝ}
     (ha : ‖A‖ ≤ a) (hb : ‖B‖ ≤ b) :
     LinearMap.traceNorm (A * X * star B) ≤ a * b * LinearMap.traceNorm X := by
@@ -62,7 +56,7 @@ lemma amplify_randomUnitary_apply (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs :
 lemma traceNorm_amplify_ofUnitary_le (V : unitary (Operator H)) (R : Qudit)
     (X : Operator (H ⊗ R)) :
     LinearMap.traceNorm ((ofUnitary V).toSuperoperator.amplify R X) ≤ LinearMap.traceNorm X := by
-  have h := (Operator.norm_tensorOneHom_le R V.val).trans (norm_unitary_le V)
+  have h := (Operator.norm_tensorOneHom_le R V.val).trans (Operator.norm_unitary_le_one V)
   simpa only [ofUnitary, Superoperator.amplify_conjugate, mul_one, one_mul] using
     traceNorm_sandwich_le _ X _ h h
 
@@ -70,28 +64,20 @@ lemma traceNorm_amplify_ofUnitary_le (V : unitary (Operator H)) (R : Qudit)
 theorem diamondNorm_ofUnitary_sub_le (U V : unitary (Operator H)) :
     ((ofUnitary U).toSuperoperator - (ofUnitary V).toSuperoperator).diamondNorm ≤
       2 * ‖U.val - V.val‖ := by
-  apply Superoperator.diamondNorm_le
-  intro X hX
-  let R := H
-  let T := Operator.tensorOneHom H R
-  have hU : ‖T U.val‖ ≤ 1 := (Operator.norm_tensorOneHom_le R _).trans (norm_unitary_le U)
-  have hV : ‖T V.val‖ ≤ 1 := (Operator.norm_tensorOneHom_le R _).trans (norm_unitary_le V)
+  apply Superoperator.diamondNorm_le_of_traceNorm_amplify_le (by positivity)
+  intro X
+  let T := Operator.tensorOneHom H H
+  have hU : ‖T U.val‖ ≤ 1 :=
+    (Operator.norm_tensorOneHom_le H _).trans (Operator.norm_unitary_le_one U)
+  have hV : ‖T V.val‖ ≤ 1 :=
+    (Operator.norm_tensorOneHom_le H _).trans (Operator.norm_unitary_le_one V)
   have hD : ‖T U.val - T V.val‖ ≤ ‖U.val - V.val‖ := by
-    rw [← map_sub]
-    exact Operator.norm_tensorOneHom_le R _
+    simpa only [map_sub] using Operator.norm_tensorOneHom_le H (U.val - V.val)
   rw [Superoperator.amplify_sub_apply]
-  change LinearMap.traceNorm ((Superoperator.conjugate U.val).amplify R X -
-    (Superoperator.conjugate V.val).amplify R X) ≤ _
-  rw [Superoperator.amplify_conjugate, Superoperator.amplify_conjugate, show
-    T U.val * X * star (T U.val) - T V.val * X * star (T V.val) =
-      (T U.val - T V.val) * X * star (T U.val) +
-        T V.val * X * star (T U.val - T V.val) by rw [star_sub]; noncomm_ring]
-  calc
-    _ ≤ (2 * ‖U.val - V.val‖) * LinearMap.traceNorm X := by
-      refine (LinearMap.traceNorm_add_le _ _).trans ?_
-      simpa only [one_mul, mul_one, two_mul, add_mul] using
-        add_le_add (traceNorm_sandwich_le _ X _ hD hU) (traceNorm_sandwich_le _ X _ hV hD)
-    _ ≤ _ := mul_le_of_le_one_right (by positivity) hX
+  simp only [ofUnitary, Superoperator.amplify_conjugate]
+  exact (LinearMap.traceNorm_conjugate_sub_le X (T U.val) (T V.val) hU hV).trans
+    (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hD zero_le_two)
+      (LinearMap.traceNorm_nonneg X))
 
 /-- Every amplification of a random unitary channel contracts the trace norm. -/
 lemma traceNorm_amplify_randomUnitary_le (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs : ∑ i, p i = 1)
@@ -143,7 +129,8 @@ lemma traceNorm_amplify_randomUnitary_sub_le
   let T := Operator.tensorOneHom H R
   let D i := T (U i).val - T V.val
   let M := ∑ i, (p i : ℂ) • D i
-  have hV : ‖T V.val‖ ≤ 1 := (Operator.norm_tensorOneHom_le R V.val).trans (norm_unitary_le V)
+  have hV : ‖T V.val‖ ≤ 1 :=
+    (Operator.norm_tensorOneHom_le R V.val).trans (Operator.norm_unitary_le_one V)
   have hD (i : ι) : ‖D i‖ ≤ a := by
     rw [show D i = T ((U i).val - V.val) from (map_sub T _ _).symm]
     exact (Operator.norm_tensorOneHom_le R _).trans (ha i)
@@ -174,12 +161,10 @@ theorem diamondNorm_randomUnitary_sub_le
     (ha : ∀ i, ‖(U i).val - V.val‖ ≤ a)
     (hb : ‖(∑ i, (p i : ℂ) • (U i).val) - V.val‖ ≤ b) :
     ((randomUnitary p hp hs U).toSuperoperator - (ofUnitary V).toSuperoperator).diamondNorm ≤
-      a ^ 2 + 2 * b := by
-  apply Superoperator.diamondNorm_le
-  intro X hX
-  exact (traceNorm_amplify_randomUnitary_sub_le p hp hs U V ha hb H X).trans
-    (mul_le_of_le_one_right
-      (add_nonneg (sq_nonneg a) (mul_nonneg (by norm_num) ((norm_nonneg _).trans hb))) hX)
+      a ^ 2 + 2 * b :=
+  Superoperator.diamondNorm_le_of_traceNorm_amplify_le
+    (add_nonneg (sq_nonneg a) (mul_nonneg (by norm_num) ((norm_nonneg _).trans hb)))
+    (traceNorm_amplify_randomUnitary_sub_le p hp hs U V ha hb H)
 
 /-- Independent repetitions accumulate at most the sum of their one-step mixing bounds. -/
 theorem diamondNorm_randomUnitary_pow_sub_pow_le

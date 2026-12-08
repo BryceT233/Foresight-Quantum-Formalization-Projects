@@ -76,7 +76,8 @@ def attachTeleportationResource (A : C) {R B : C} (η : 𝟙_ C ⟶ R ⊗ B) :
 
 /-- A normalized resource, expressed as an isometry from the tensor unit, gives an
 isometric preparation on every input. -/
-instance {D : Type*} [Category D] [MonoidalDaggerCategory D] (A : D) {R B : D}
+instance {D : Type*} [Category D] [MonoidalCategory D] [DaggerCategory D]
+    [MonoidalDaggerCategory D] (A : D) {R B : D}
     (η : 𝟙_ D ⟶ R ⊗ B) [IsIsometry η] : IsIsometry (attachTeleportationResource A η) := by
   unfold attachTeleportationResource
   infer_instance

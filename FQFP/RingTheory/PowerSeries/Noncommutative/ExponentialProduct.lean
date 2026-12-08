@@ -24,17 +24,14 @@ open PowerSeries
 /-- The list and pair exponential coefficient conventions agree in every degree. -/
 theorem expListTerm_pair {A : Type*} [Ring A] [Algebra ℚ A] (a b : A) (n : ℕ) :
     expListTerm [a, b] n = expMulTerm a b n := by
-  rw [← coeff_expListSeries]
-  rw [expListSeries_cons_eq_exponentialCurve, expListSeries_cons_eq_exponentialCurve,
-    expListSeries_nil, mul_one]
-  simp only [coeff_mul, coeff_exponentialCurve, expMulTerm]
+  simp only [← coeff_expListSeries, expListSeries_eq_prod, List.map_cons, List.map_nil,
+    List.prod_cons, List.prod_nil, mul_one, coeff_mul, coeff_exponentialCurve, expMulTerm]
 
 /-- The list and triple exponential coefficient conventions agree in every degree. -/
 theorem expListTerm_triple {A : Type*} [Ring A] [Algebra ℚ A] (a b c : A) (n : ℕ) :
     expListTerm [a, b, c] n = expMulMulTerm a b c n := by
-  rw [← coeff_expListSeries]
-  rw [expListSeries_cons_eq_exponentialCurve, expListSeries_cons_eq_exponentialCurve,
-    expListSeries_cons_eq_exponentialCurve, expListSeries_nil, mul_one, ← mul_assoc]
-  simp only [coeff_mul, coeff_exponentialCurve, expMulMulTerm, expMulTerm]
+  simp only [← coeff_expListSeries, expListSeries_eq_prod, List.map_cons, List.map_nil,
+    List.prod_cons, List.prod_nil, mul_one, ← mul_assoc, coeff_mul, coeff_exponentialCurve,
+    expMulMulTerm, expMulTerm]
 
 end FQFP

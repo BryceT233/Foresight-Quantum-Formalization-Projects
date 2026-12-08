@@ -62,6 +62,11 @@ def continuousLinearMapEquiv : Operator H ≃ₗᵢ[ℂ] (H.state →L[ℂ] H.st
 @[simp] theorem norm_toContinuousLinearMap {H : Qudit} (A : Operator H) :
     ‖LinearMap.toContinuousLinearMap A‖ = ‖A‖ := rfl
 
+/-- A unitary operator has norm at most one, including on a zero-dimensional space. -/
+theorem norm_unitary_le_one {H : Qudit} (U : unitary (Operator H)) : ‖U.val‖ ≤ 1 := by
+  rw [← mul_one U.val, CStarRing.norm_coe_unitary_mul U 1]
+  exact ContinuousLinearMap.norm_id_le
+
 /-- Taking the real part of the trace preserves the sum of an operator series. -/
 theorem hasSum_re_trace {H : Qudit} {ι : Type*} {f : ι → Operator H} {A : Operator H}
     (h : HasSum f A) : HasSum (fun i => (f i).trace.re) A.trace.re :=
@@ -74,6 +79,12 @@ theorem ofReal_trace_eq_tsum {H : Qudit} {ι : Type*} {f : ι → Operator H} {A
     ENNReal.ofReal A.trace.re = ∑' i, ENNReal.ofReal (f i).trace.re := by
   have hs := hasSum_re_trace h
   rw [← hs.tsum_eq, ENNReal.ofReal_tsum_of_nonneg hn hs.summable]
+
+/-- Taking the extended nonnegative trace commutes with a convergent sum of positive operators. -/
+theorem ofReal_trace_eq_tsum_of_nonneg {H : Qudit} {ι : Type*} {f : ι → Operator H}
+    {A : Operator H} (h : HasSum f A) (hf : ∀ i, 0 ≤ f i) :
+    ENNReal.ofReal A.trace.re = ∑' i, ENNReal.ofReal (f i).trace.re :=
+  ofReal_trace_eq_tsum h fun i => (LinearMap.nonneg_iff_isPositive.mp (hf i)).re_trace_nonneg
 
 /-- The operator norm of a positive operator is bounded by its real trace. -/
 theorem norm_le_re_trace_of_isPositive {H : Qudit} {A : Operator H} (hA : A.IsPositive) :
@@ -99,7 +110,7 @@ theorem summable_norm_of_tsum_ofReal_trace_ne_top {H : Qudit} {ι : Type*} {f : 
     (hf : ∀ i, (f i).IsPositive) (h : (∑' i, ENNReal.ofReal (f i).trace.re) ≠ ⊤) :
     Summable fun i => ‖f i‖ := by
   apply summable_norm_of_summable_re_trace hf
-  have hn i := (norm_nonneg (f i)).trans (norm_le_re_trace_of_isPositive (hf i))
+  have hn (i : ι) : 0 ≤ (f i).trace.re := (hf i).re_trace_nonneg
   simpa only [ENNReal.toReal_ofReal (hn _)] using ENNReal.summable_toReal h
 
 end

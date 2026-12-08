@@ -95,7 +95,7 @@ lemma hasMarginals_swap (d : Φ.Dilation E) :
 def symm (d : Φ.Dilation E) : d.complementary.Dilation K where
   toHom := d.toHom ≫ (β_ K E).hom
   isIsometry := inferInstance
-  channel_eq := congrArg QuantumChannel.toSuperoperator
+  channel_eq := congrArg (fun Φ => Φ.toSuperoperator)
     (hasMarginals_iff.mp d.hasMarginals_swap).1.symm
 
 /-- For a fixed dilation, taking the complementary channel twice recovers the original. -/
@@ -126,14 +126,14 @@ lemma partialTraceRight_lift (d : Φ.Dilation E) (R : Qudit) :
     (Operator.partialTraceRight : Superoperator (K ⊗ (E ⊗ R)) K) ∘ₗ
         Superoperator.conjugate (d.lift R).hom =
       Φ.toSuperoperator ∘ₗ (Operator.partialTraceRight : Superoperator (H ⊗ R) H) :=
-  congrArg QuantumChannel.toSuperoperator (hasMarginals_iff.mp (d.hasMarginals_lift R)).1
+  congrArg (fun Φ => Φ.toSuperoperator) (hasMarginals_iff.mp (d.hasMarginals_lift R)).1
 
 /-- The other marginal is the complementary channel with the reference left untouched. -/
 lemma partialTraceLeft_lift (d : Φ.Dilation E) (R : Qudit) :
     (Operator.partialTraceLeft : Superoperator (K ⊗ (E ⊗ R)) (E ⊗ R)) ∘ₗ
         Superoperator.conjugate (d.lift R).hom =
       (d.complementary.tensor (id R)).toSuperoperator :=
-  congrArg QuantumChannel.toSuperoperator (hasMarginals_iff.mp (d.hasMarginals_lift R)).2
+  congrArg (fun Φ => Φ.toSuperoperator) (hasMarginals_iff.mp (d.hasMarginals_lift R)).2
 
 /-- A lifted pure state purifies the channel output on its input marginal. -/
 lemma partialTraceRight_pure_lift (d : Φ.Dilation E) {R : Qudit}
@@ -199,6 +199,6 @@ noncomputable def isometryDilation {H K : Qudit} (f : H ⟶ K) [IsIsometry f] :
           (ofIsometry f).asHom := by simp [fst_def]
       rw [CausalQudit.fst_eq_partialTraceRight] at e
       exact e
-    exact congrArg toSuperoperator h.symm
+    exact congrArg (fun Φ => Φ.toSuperoperator) h.symm
 
 end Qudit.QuantumChannel

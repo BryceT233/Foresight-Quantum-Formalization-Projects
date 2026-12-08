@@ -50,7 +50,7 @@ instance : Category CausalQudit where
 /-- Include a channel as a general CP process. -/
 def inclusion : CausalQudit ⥤ CPQudit where
   obj H := ⟨H.toQudit⟩
-  map f := ⟨f.toSuperoperator, f.completelyPositive⟩
+  map f := f.toCPMap
 
 instance : inclusion.Faithful where
   map_injective h := QuantumChannel.ext (congrArg CPMap.toSuperoperator h)
@@ -64,7 +64,7 @@ lemma isCausal_inclusion {H K : CausalQudit} (f : H ⟶ K) :
 def homEquiv (H K : CausalQudit) :
     (H ⟶ K) ≃ {f : inclusion.obj H ⟶ inclusion.obj K // CPQudit.IsCausal f} where
   toFun f := ⟨inclusion.map f, isCausal_inclusion f⟩
-  invFun f := ⟨f.1.toSuperoperator, f.1.completelyPositive, (CPQudit.isCausal_iff _).mp f.2⟩
+  invFun f := ⟨f.1, (CPQudit.isCausal_iff _).mp f.2⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
@@ -155,8 +155,7 @@ instance : SymmetricCategory CausalQudit := SymmetricCategory.ofFaithful inclusi
 
 /-- Discarding, now regarded as a deterministic process. -/
 def discard (H : CausalQudit) : H ⟶ 𝟙_ CausalQudit :=
-  ⟨Superoperator.discard H.toQudit, Superoperator.isCompletelyPositive_discard H.toQudit,
-    Superoperator.isTracePreserving_discard H.toQudit⟩
+  ⟨CPQudit.discard ⟨H.toQudit⟩, Superoperator.isTracePreserving_discard H.toQudit⟩
 
 /-- There is a unique deterministic effect: discarding. -/
 lemma eq_discard {H : CausalQudit} (f : H ⟶ 𝟙_ CausalQudit) : f = discard H := by

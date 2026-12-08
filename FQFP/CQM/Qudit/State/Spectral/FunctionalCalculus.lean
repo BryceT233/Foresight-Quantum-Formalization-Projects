@@ -49,27 +49,9 @@ lemma spectralMap_apply_eigenbasis (ρ : Density H) (f : ℝ → ℝ)
 /-- Spectral calculus acts by `f a` on every eigenvector of eigenvalue `a`. -/
 lemma spectralMap_apply_of_eigenvector (ρ : Density H) (f : ℝ → ℝ)
     {v : H.state} {a : ℝ} (hv : ρ.op v = (a : ℂ) • v) :
-    ρ.spectralMap f v = (f a : ℂ) • v := by
-  have hc (i) : (ρ.eigenvalue i : ℂ) * ρ.eigenbasis.repr v i =
-      (a : ℂ) * ρ.eigenbasis.repr v i := by
-    have he := ρ.positive.isSymmetric.eigenvectorBasis_apply_self_apply rfl v i
-    change ρ.eigenbasis.repr (ρ.op v) i = _ at he
-    rw [hv, map_smul] at he
-    exact he.symm
-  calc
-    _ = ρ.spectralMap f (∑ i, ρ.eigenbasis.repr v i • ρ.eigenbasis i) :=
-      congrArg (ρ.spectralMap f) (ρ.eigenbasis.sum_repr v).symm
-    _ = (f a : ℂ) • (∑ i, ρ.eigenbasis.repr v i • ρ.eigenbasis i) := by
-      rw [map_sum, Finset.smul_sum]
-      apply Finset.sum_congr rfl
-      intro i _
-      rw [map_smul, spectralMap_apply_eigenbasis, smul_smul, smul_smul]
-      by_cases hi : ρ.eigenbasis.repr v i = 0
-      · simp [hi]
-      · have ha : ρ.eigenvalue i = a :=
-          Complex.ofReal_injective (mul_right_cancel₀ hi (hc i))
-        simp [ha, mul_comm]
-    _ = _ := by rw [ρ.eigenbasis.sum_repr v]
+    ρ.spectralMap f v = (f a : ℂ) • v :=
+  Operator.apply_of_eigenvector_of_eigenbasis ρ.eigenbasis ρ.positive.isSymmetric
+    (fun x ↦ (f x : ℂ)) ρ.apply_eigenbasis (ρ.spectralMap_apply_eigenbasis f) hv
 
 /-- Evaluate a spectral function in any orthonormal eigenbasis. -/
 lemma spectralMap_eq_sum_of_eigenbasis {ι : Type*} [Fintype ι] (ρ : Density H)

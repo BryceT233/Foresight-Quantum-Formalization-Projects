@@ -182,8 +182,7 @@ theorem uncompute_basis (i a b c : Fin 2) :
     TensorProduct.tmul_smul]
   change denote (inverseBlock preGates)
     ((Real.sqrt 2 : ℂ)⁻¹ • basisState a (a + b) (a + c) 0) = _
-  rw [map_smul]
-  rw [← pre_basis, inverseBlock_apply]
+  rw [map_smul, ← pre_basis, inverseBlock_apply]
 
 /-- Arbitrary coherent input amplitudes, with only the carry constrained to zero. -/
 noncomputable def cleanState (v : Fin 2 → Fin 2 → Fin 2 → ℂ) : (qubitMemory 4).state :=
@@ -201,32 +200,16 @@ theorem compute_cleanState (v : Fin 2 → Fin 2 → Fin 2 → ℂ) :
 /-- Neither measurement outcome reveals information about the coherent input. -/
 theorem uncompute_encodedState (i : Fin 2) (v : Fin 2 → Fin 2 → Fin 2 → ℂ) :
     uncomputeKraus i (encodedState v) = (Real.sqrt 2 : ℂ)⁻¹ • cleanState v := by
-  simp only [encodedState, cleanState, map_sum, map_smul, uncompute_basis, Finset.smul_sum]
-  congr 1
-  funext a
-  congr 1
-  funext b
-  congr 1
-  funext c
-  exact smul_comm _ _ _
+  simp only [encodedState, cleanState, map_sum, map_smul, uncompute_basis, Finset.smul_sum,
+    smul_smul, mul_comm]
 
 /-- Branchwise preservation of off-diagonal density terms, each with weight one half. -/
 theorem uncompute_outer (i : Fin 2) (v w : Fin 2 → Fin 2 → Fin 2 → ℂ) :
     Superoperator.conjugate (uncomputeKraus i)
       (Operator.outer (encodedState v) (encodedState w)) =
         (1 / 2 : ℂ) • Operator.outer (cleanState v) (cleanState w) := by
-  rw [Superoperator.conjugate_outer, uncompute_encodedState, uncompute_encodedState]
-  apply LinearMap.ext
-  intro x
-  simp only [Operator.outer_apply, inner_smul_left, smul_smul, LinearMap.smul_apply]
-  have hs : (Real.sqrt 2 : ℂ)⁻¹ ^ 2 = 1 / 2 := by
-    rw [inv_pow, ← Complex.ofReal_pow]
-    norm_num
-  simp only [map_inv₀, Complex.conj_ofReal]
-  congr 1
-  calc
-    _ = (Real.sqrt 2 : ℂ)⁻¹ ^ 2 * inner ℂ (cleanState w) x := by ring
-    _ = _ := by rw [hs]
+  rw [Superoperator.conjugate_outer, uncompute_encodedState, uncompute_encodedState,
+    TemporaryAnd.outer_smul_inv_sqrt_two]
 
 /-- Summing the native erasure outcomes gives exact coherent recovery of the clean input. -/
 theorem compute_uncompute_outer (v w : Fin 2 → Fin 2 → Fin 2 → ℂ) :

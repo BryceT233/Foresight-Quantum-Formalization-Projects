@@ -81,9 +81,9 @@ lemma mix_outputEnsemble (I : Instrument H K ι) (ρ : Density H) (fallback : De
 /-- Run an independent channel on the left while retaining the instrument's outcomes. -/
 def tensorLeft (I : Instrument H K ι) (Φ : QuantumChannel R S) :
     Instrument (R ⊗ H) (S ⊗ K) ι where
-  branch i := Superoperator.tensor Φ.toSuperoperator (I.branch i)
-  completelyPositive i := Φ.completelyPositive.tensor (I.completelyPositive i)
+  operation i := Φ.toCPMap.tensor (I.operation i)
   tracePreserving := by
+    simp only [CPMap.tensor]
     rw [← Superoperator.tensor_sum_right]
     exact Φ.tracePreserving.tensor I.tracePreserving
 
@@ -96,9 +96,9 @@ lemma toChannel_tensorLeft (I : Instrument H K ι) (Φ : QuantumChannel R S) :
 /-- Run an independent channel on the right while retaining the instrument's outcomes. -/
 def tensorRight (I : Instrument H K ι) (Φ : QuantumChannel R S) :
     Instrument (H ⊗ R) (K ⊗ S) ι where
-  branch i := Superoperator.tensor (I.branch i) Φ.toSuperoperator
-  completelyPositive i := (I.completelyPositive i).tensor Φ.completelyPositive
+  operation i := (I.operation i).tensor Φ.toCPMap
   tracePreserving := by
+    simp only [CPMap.tensor]
     rw [← Superoperator.tensor_sum_left]
     exact I.tracePreserving.tensor Φ.tracePreserving
 

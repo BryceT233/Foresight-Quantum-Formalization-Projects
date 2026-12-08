@@ -36,12 +36,6 @@ def toPolynomial : PolynomialModule ℚ A →ₗ[ℚ] Polynomial A where
 theorem coeff_toPolynomial (p : PolynomialModule ℚ A) (n : ℕ) :
     (toPolynomial p).coeff n = p.coeff n := rfl
 
-theorem toPolynomial_injective : Function.Injective (toPolynomial (A := A)) := by
-  intro p q h
-  apply PolynomialModule.ext
-  ext n
-  exact congrArg (fun r : Polynomial A ↦ r.coeff n) h
-
 @[simp]
 theorem toPolynomial_single (n : ℕ) (a : A) :
     toPolynomial (single ℚ n a) = Polynomial.monomial n a := rfl
@@ -62,6 +56,9 @@ theorem toPolynomial_ofPolynomial (p : Polynomial A) : toPolynomial (ofPolynomia
 @[simp]
 theorem ofPolynomial_toPolynomial (p : PolynomialModule ℚ A) :
     ofPolynomial (toPolynomial p) = p := rfl
+
+theorem toPolynomial_injective : Function.Injective (toPolynomial (A := A)) :=
+  Function.LeftInverse.injective ofPolynomial_toPolynomial
 
 /-- Evaluate the central polynomial variable at a rational scalar in the coefficient algebra. -/
 def evalPolynomial (r : ℚ) : Polynomial A →ₐ[ℚ] A :=
@@ -89,18 +86,9 @@ theorem eval_toPolynomial (r : ℚ) (p : PolynomialModule ℚ A) :
 /-- Differentiation is preserved by polynomial realization. -/
 theorem toPolynomial_derivative (p : PolynomialModule ℚ A) :
     toPolynomial (derivative p) = Polynomial.derivative (toPolynomial p) := by
-  induction p using induction_linear with
-  | zero => simp
-  | add p q hp hq => simp only [map_add, hp, hq]
-  | single n a =>
-    cases n with
-    | zero => simp
-    | succ n =>
-      simp only [derivative_single, Nat.add_sub_cancel, LinearMap.map_smul, toPolynomial_single,
-        Polynomial.derivative_monomial_succ]
-      rw [Polynomial.smul_monomial]
-      congr 1
-      simp only [← Nat.cast_add_one, Nat.cast_smul_eq_nsmul, nsmul_eq_mul]
-      exact (Nat.cast_commute _ _).eq
+  ext n
+  simp only [coeff_toPolynomial, coeff_derivative, Polynomial.coeff_derivative,
+    ← Nat.cast_add_one, Nat.cast_smul_eq_nsmul, nsmul_eq_mul]
+  exact (Nat.cast_commute _ _).eq
 
 end PolynomialModule

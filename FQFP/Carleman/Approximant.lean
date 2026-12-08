@@ -40,6 +40,14 @@ lemma carlemanLiftedApproximant_initial
       (aeval x₀).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype :=
   (carlemanLiftedApproximant_spec F x₀ N).1
 
+/-- The initial lifted trajectory evaluates each projected observable at the initial state. -/
+lemma carlemanLiftedApproximant_initial_rangeRestrict
+    (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) (p : MvPolynomial σ ℝ) :
+    carlemanLiftedApproximant F x₀ N 0 ((truncTotal σ ℝ (N + 1)).rangeRestrict p) =
+      aeval x₀ (truncTotal σ ℝ (N + 1) p) :=
+  congrArg (fun ℓ => ℓ ((truncTotal σ ℝ (N + 1)).rangeRestrict p))
+    (carlemanLiftedApproximant_initial F x₀ N)
+
 lemma carlemanLiftedApproximant_hasDerivAt
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) (t : ℝ)
     (p : (truncTotal σ ℝ (N + 1)).range) :
@@ -86,7 +94,7 @@ lemma carlemanLiftedApproximant_one
         ((truncTotal σ ℝ (N + 1)).rangeRestrict 1) :=
       is_const_of_deriv_eq_zero (fun s => (hderiv s).differentiableAt)
         (fun s => (hderiv s).deriv) t 0
-    _ = 1 := by simp [carlemanLiftedApproximant_initial, htrunc]
+    _ = 1 := by simp only [carlemanLiftedApproximant_initial_rangeRestrict, htrunc, map_one]
 
 /-- Recover the state by reading the projected linear observables. -/
 def carlemanApproximant (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) :
@@ -98,8 +106,8 @@ lemma carlemanApproximant_initial
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) (hN : 1 ≤ N) :
     carlemanApproximant F x₀ N 0 = x₀ := by
   funext i
-  simp [carlemanApproximant, carlemanLiftedApproximant_initial,
-    truncTotal_X (N + 1) (by lia)]
+  simp only [carlemanApproximant, carlemanLiftedApproximant_initial_rangeRestrict,
+    truncTotal_X (N + 1) (by lia), aeval_X]
 
 lemma carlemanApproximant_zero_order
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (t : ℝ) :

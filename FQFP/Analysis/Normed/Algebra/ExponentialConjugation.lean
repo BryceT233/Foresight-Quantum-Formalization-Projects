@@ -212,28 +212,23 @@ lemma expSMulConj_taylor_two {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ
     intro s _
     norm_num
 
+/-- Conjugation by `exp A` grows the norm by at most `exp (2 * ‖A‖)`. -/
+theorem norm_exp_mul_mul_exp_neg_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+    [NormOneClass 𝔸] (A Y : 𝔸) :
+    ‖exp A * Y * exp (-A)‖ ≤ ‖Y‖ * Real.exp (2 * ‖A‖) := by
+  have hneg : ‖exp (-A)‖ ≤ Real.exp ‖A‖ := by
+    simpa only [norm_neg] using FQFP.norm_exp_le (-A)
+  calc
+    _ ≤ Real.exp ‖A‖ * ‖Y‖ * Real.exp ‖A‖ :=
+      norm_mul_le_of_le (norm_mul_le_of_le (FQFP.norm_exp_le A) le_rfl) hneg
+    _ = _ := by rw [two_mul, Real.exp_add, mul_comm (Real.exp ‖A‖) ‖Y‖, mul_assoc]
+
 /-- The norm of a single conjugation is bounded by `‖Y‖ * exp (2 * |t| * ‖A‖)`. -/
 theorem norm_expSMulConj_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸]
     [NormOneClass 𝔸] (A Y : 𝔸) (t : ℝ) :
     ‖expSMulConj A Y t‖ ≤ ‖Y‖ * Real.exp (2 * |t| * ‖A‖) := by
-  calc
-    ‖exp (t • A) * Y * exp ((-t) • A)‖
-        ≤ ‖exp (t • A)‖ * ‖Y‖ * ‖exp ((-t) • A)‖ :=
-            (norm_mul_le (exp (t • A) * Y) (exp ((-t) • A))).trans
-              (mul_le_mul_of_nonneg_right (norm_mul_le (exp (t • A)) Y) (norm_nonneg _))
-    _ ≤ Real.exp (|t| * ‖A‖) * ‖Y‖ * Real.exp (|t| * ‖A‖) := by
-            have h1 : ‖exp (t • A)‖ ≤ Real.exp (|t| * ‖A‖) := by
-              simpa [norm_smul] using FQFP.norm_exp_le (t • A)
-            have h2 : ‖exp ((-t) • A)‖ ≤ Real.exp (|t| * ‖A‖) := by
-              simpa [norm_smul] using FQFP.norm_exp_le ((-t) • A)
-            exact mul_le_mul (mul_le_mul h1 (le_refl ‖Y‖) (norm_nonneg _) (by positivity)) h2
-              (norm_nonneg _) (by positivity)
-    _ = ‖Y‖ * Real.exp (2 * |t| * ‖A‖) := by
-            calc
-              Real.exp (|t| * ‖A‖) * ‖Y‖ * Real.exp (|t| * ‖A‖)
-                  = ‖Y‖ * (Real.exp (|t| * ‖A‖) * Real.exp (|t| * ‖A‖)) := by ring
-              _ = ‖Y‖ * Real.exp (|t| * ‖A‖ + |t| * ‖A‖) := by rw [Real.exp_add]
-              _ = ‖Y‖ * Real.exp (2 * |t| * ‖A‖) := by ring_nf
+  simpa only [expSMulConj, neg_smul, norm_smul, Real.norm_eq_abs, mul_assoc] using
+    norm_exp_mul_mul_exp_neg_le (t • A) Y
 
 /-- Conjugation by the exponential of a skew-adjoint element preserves the norm. -/
 lemma norm_expSMulConj_eq_of_skewAdjoint {𝔸 : Type*} [NormedRing 𝔸]

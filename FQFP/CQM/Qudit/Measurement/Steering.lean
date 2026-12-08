@@ -89,13 +89,13 @@ end POVM
 namespace Density
 
 /-- An auxiliary effect determines the unnormalized state retained after that outcome. -/
-def steeringMap (ρ : Density (H ⊗ K)) : Operator K →ₗ[ℂ] Operator H where
-  toFun E := Operator.partialTraceRight (Operator.tensor 1 E * ρ.op)
-  map_add' E F := by
-    simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_add, add_mul]
-  map_smul' c E := by
-    simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_smul, smul_mul_assoc]
-    rfl
+def steeringMap (ρ : Density (H ⊗ K)) : Operator K →ₗ[ℂ] Operator H :=
+  Operator.partialTraceRight ∘ₗ LinearMap.mulRight ℂ ρ.op ∘ₗ
+    Operator.tensorBilinear H K 1
+
+/-- Steering multiplies by the lifted effect and traces out the measured subsystem. -/
+lemma steeringMap_apply (ρ : Density (H ⊗ K)) (E : Operator K) :
+    ρ.steeringMap E = Operator.partialTraceRight (Operator.tensor 1 E * ρ.op) := rfl
 
 /-- The identity auxiliary effect recovers the retained marginal. -/
 lemma steeringMap_one (ρ : Density (H ⊗ K)) : ρ.steeringMap 1 = ρ.partialTraceRight.op := by
@@ -108,6 +108,7 @@ lemma steeringMap_outer (ρ : Density (H ⊗ K)) (a : K.state) :
     ρ.steeringMap (Operator.outer a a) =
       ((TensorProduct.mk ℂ H.state K.state).flip a).adjoint ∘ₗ ρ.op ∘ₗ
         (TensorProduct.mk ℂ H.state K.state).flip a := by
+  rw [steeringMap_apply]
   let b := stdOrthonormalBasis ℂ K.state
   ext y
   apply ext_inner_left ℂ

@@ -8,6 +8,7 @@ module
 public import FQFP.RingTheory.PowerSeries.Noncommutative.Palindromic
 public import Mathlib.Basic.Real.Basic
 
+import Mathlib.Algebra.Module.BigOperators
 import Mathlib.Data.Nat.Choose.Cast
 import Mathlib.Data.Nat.Choose.Sum
 import Mathlib.Tactic.FieldSimp
@@ -44,8 +45,7 @@ private lemma coeff_mul_sub_mul_eq_add (p p' q q' : PowerSeries A) (n : ℕ)
 private lemma constantCoeff_prod_eq_one (l : List (PowerSeries A))
     (h : ∀ p ∈ l, constantCoeff p = 1) : coeff 0 l.prod = 1 := by
   rw [coeff_zero_eq_constantCoeff_apply, map_list_prod]
-  exact List.prod_eq_one (by simpa only [List.mem_map, forall_exists_index, and_imp,
-    forall_apply_eq_imp_iff₂] using h)
+  exact List.prod_eq_one (List.forall_mem_map.mpr h)
 
 /-- At the first possibly differing degree, coefficient differences add under multiplication. -/
 lemma coeff_prod_sub_eq_sum_of_lt (l : List (PowerSeries A × PowerSeries A)) (n : ℕ)
@@ -65,15 +65,9 @@ lemma coeff_prod_sub_eq_sum_of_lt (l : List (PowerSeries A × PowerSeries A)) (n
       intro j hj
       apply sub_eq_zero.mp
       rw [ih j ht₀ (fun q hq i hi => ht q hq i (hi.trans hj))]
-      exact List.sum_eq_zero (by
-        intro x hx
-        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hx
-        rw [ht q hq j hj, sub_self])
-    have htail₀ : coeff 0 (l.map Prod.fst).prod = 1 := by
-      apply constantCoeff_prod_eq_one
-      intro x hx
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hx
-      exact (ht₀ q hq).1
+      exact List.sum_eq_zero (List.forall_mem_map.mpr fun q hq => sub_eq_zero.mpr (ht q hq j hj))
+    have htail₀ : coeff 0 (l.map Prod.fst).prod = 1 :=
+      constantCoeff_prod_eq_one _ (List.forall_mem_map.mpr fun q hq => (ht₀ q hq).1)
     simp only [List.map_cons, List.prod_cons, List.sum_cons]
     rw [coeff_mul_sub_mul_eq_add _ _ _ _ n
       (by simpa only [coeff_zero_eq_constantCoeff_apply] using hp₀.2)
@@ -122,16 +116,7 @@ private lemma prod_exponentialCurve_smul (a : A) (w : List ℝ) :
   | nil => simp
   | cons c w ih =>
     simp only [List.map_cons, List.prod_cons, List.sum_cons, ih, add_smul]
-    apply exponentialCurve_mul_of_commute
-    change (c • a) * (w.sum • a) = (w.sum • a) * (c • a)
-    rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm c]
-
-private lemma expListSeries_flatMap_scale (l : List A) (w : List ℝ) :
-    expListSeries (w.flatMap fun c => l.map (c • ·)) =
-      (w.map fun c => expListSeries (l.map (c • ·))).prod := by
-  induction w with
-  | nil => simp [expListSeries_nil]
-  | cons c w ih => simp [List.flatMap_cons, expListSeries_append, ih]
+    exact exponentialCurve_mul_of_commute (((Commute.refl a).smul_left c).smul_right w.sum)
 
 private lemma coeff_scaled_difference (l : List A) (a : A) (c : ℝ) (s : ℕ) :
     coeff s (expListSeries (l.map (c • ·))) - coeff s (exponentialCurve (c • a)) =
@@ -142,9 +127,8 @@ private lemma coeff_scaled_difference (l : List A) (a : A) (c : ℝ) (s : ℕ) :
 omit [Algebra ℚ A] in
 private lemma sum_map_pow_smul (w : List ℝ) (s : ℕ) (a : A) :
     (w.map fun c => c ^ s • a).sum = (w.map fun c => c ^ s).sum • a := by
-  induction w with
-  | nil => simp
-  | cons c w ih => simp [ih, add_smul]
+  simpa only [List.map_map, Function.comp_def] using
+    (List.sum_smul (l := w.map (· ^ s)) (x := a)).symm
 
 /-- A palindromic rescaling with normalized linear sum and vanishing odd power sum
 raises agreement through degree `d - 1` to agreement through degree `d + 1`. -/
@@ -161,36 +145,32 @@ theorem expListTerm_flatMap_scale_eq_of_odd (l : List A) (a : A) (w : List ℝ) 
       expListTerm u i = (i.factorial : ℚ)⁻¹ • a ^ i := by
     let pairs := w.map fun c => (expListSeries (l.map (c • ·)), exponentialCurve (c • a))
     have hconst : ∀ p ∈ pairs, constantCoeff p.1 = 1 ∧ constantCoeff p.2 = 1 := by
-      intro p hpairs
-      obtain ⟨c, _, rfl⟩ := List.mem_map.mp hpairs
+      simp only [pairs, List.forall_mem_map]
+      intro c _
       simp [expListSeries]
     have hagree : ∀ p ∈ pairs, ∀ j < i, coeff j p.1 = coeff j p.2 := by
-      intro p hpairs j hj
-      obtain ⟨c, _, rfl⟩ := List.mem_map.mp hpairs
+      simp only [pairs, List.forall_mem_map]
+      intro c _ j hj
       apply sub_eq_zero.mp
       rw [coeff_scaled_difference, h j (hj.trans_le hi), sub_self, smul_zero]
     have he := coeff_prod_sub_eq_sum_of_lt pairs i hconst hagree
     simp only [pairs, List.map_map, Function.comp_def, coeff_scaled_difference,
       sum_map_pow_smul] at he
-    simp only [← expListSeries_flatMap_scale, prod_exponentialCurve_smul, hs, one_smul,
+    simp only [← expListSeries_flatMap, prod_exponentialCurve_smul, hs, one_smul,
       coeff_expListSeries, coeff_exponentialCurve] at he
     apply sub_eq_zero.mp
     change expListTerm u i - (i.factorial : ℚ)⁻¹ • a ^ i = 0
     rcases hi.lt_or_eq with hi | rfl
     · rw [he, h i hi, sub_self, smul_zero]
     · rw [he, hp, zero_smul]
-  have hsng : expListSeries [a] = exponentialCurve a := by
-    rw [expListSeries_cons_eq_exponentialCurve, expListSeries_nil, mul_one]
   intro i hi
-  by_cases hid : i ≤ d
-  · exact hdeg i hid
-  · have hieq : i = d + 1 := by lia
-    subst i
-    have heven : Even (d + 1) := by simpa using hd.add_odd (by decide : Odd 1)
+  rcases hi.lt_or_eq with hi | rfl
+  · exact hdeg i (by lia)
+  · have heven : Even (d + 1) := by simpa using hd.add_odd (by decide : Odd 1)
     have he := expListTerm_eq_of_palindromic_of_even u [a] hu (by simp) heven (by
       intro j hj
-      rw [← coeff_expListSeries [a], hsng, coeff_exponentialCurve]
+      rw [← coeff_expListSeries [a], expListSeries_singleton, coeff_exponentialCurve]
       exact hdeg j (by lia))
-    simpa only [← coeff_expListSeries [a], hsng, coeff_exponentialCurve] using he
+    simpa only [← coeff_expListSeries [a], expListSeries_singleton, coeff_exponentialCurve] using he
 
 end FQFP

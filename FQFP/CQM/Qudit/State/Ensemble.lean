@@ -16,7 +16,6 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.State.Composite.Basic
-public import Mathlib.Geometry.Convex.ConvexSpace.Defs
 import FQFP.CQM.Qudit.State.Spectral.OperatorSqrt
 
 /-!
@@ -71,19 +70,20 @@ lemma sum_weight (e : Ensemble H ι) : ∑ i, e.weight i = 1 :=
 /-- Construct an ensemble from a normalized family of real probabilities. -/
 def ofWeights (w : ι → ℝ) (hw : ∀ i, 0 ≤ w i) (hs : ∑ i, w i = 1)
     (ρ : ι → Density H) : Ensemble H ι where
-  distribution :=
-    { weights := Finsupp.equivFunOnFinite.symm w
-      nonneg i := by simpa using hw i
-      total := by simpa [Finsupp.sum_fintype] using hs }
+  distribution := .ofWeights w hw hs
   state := ρ
 
 /-- Forget the classical label and form the density mixture. -/
 def mix (e : Ensemble H ι) : Density H :=
-  Density.mixture e.weight e.weight_nonneg e.sum_weight e.state
+  Density.mixtureOfDistribution e.distribution e.state
 
 /-- The operator of an ensemble is its probability-weighted sum. -/
 @[simp]
 lemma op_mix (e : Ensemble H ι) : e.mix.op = ∑ i, (e.weight i : ℂ) • (e.state i).op := rfl
+
+/-- The operator of a mixture is the real weighted sum of its components. -/
+lemma op_mix_real (e : Ensemble H ι) : e.mix.op = ∑ i, e.weight i • (e.state i).op :=
+  Density.op_mixture_real e.weight e.weight_nonneg e.sum_weight e.state
 
 /-- A nonzero-weight component's operator range is contained in the mixture's range. -/
 lemma range_state_le_range_mix (e : Ensemble H ι) (i : ι) (hi : e.weight i ≠ 0) :
@@ -135,7 +135,7 @@ lemma mix_reindex (e : Ensemble H ι) (f : κ ≃ ι) : (e.reindex f).mix = e.mi
 /-- Expectations commute with forgetting the classical label. -/
 lemma expectation_mix (e : Ensemble H ι) (A : Operator H) :
     e.mix.expectation A = ∑ i, e.weight i * (e.state i).expectation A :=
-  Density.expectation_mixture _ _ _ _ _
+  Density.expectation_mixture e.weight e.weight_nonneg e.sum_weight e.state A
 
 /-- A mixture equals a state shared by all its nonzero-weight components. -/
 lemma mix_eq_of_state_eq (e : Ensemble H ι) (ρ : Density H)
@@ -169,20 +169,12 @@ lemma mix_tensor {K : Qudit} (e : Ensemble H ι) (f : Ensemble K κ) :
     (e.tensor f).mix = e.mix.tensor f.mix := by
   apply Density.ext
   change (∑ i : ι × κ, ((e.weight i.1 * f.weight i.2 : ℝ) : ℂ) •
-    TensorProduct.map (e.state i.1).op (f.state i.2).op) =
-      TensorProduct.map (∑ i, (e.weight i : ℂ) • (e.state i).op)
+    Operator.tensor (e.state i.1).op (f.state i.2).op) =
+      Operator.tensor (∑ i, (e.weight i : ℂ) • (e.state i).op)
         (∑ j, (f.weight j : ℂ) • (f.state j).op)
-  change _ = TensorProduct.mapBilinear _ _ _ _ _
-    (∑ i, (e.weight i : ℂ) • (e.state i).op) (∑ j, (f.weight j : ℂ) • (f.state j).op)
-  simp only [map_sum, map_smul, LinearMap.sum_apply, LinearMap.smul_apply,
-    Finset.smul_sum, smul_smul, Fintype.sum_prod_type, Complex.ofReal_mul]
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro j _
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [mul_comm]
-  rfl
+  rw [Operator.tensor_sum_left]
+  simp only [Fintype.sum_prod_type, Operator.tensor_sum_right, Operator.tensor_smul_left,
+    Operator.tensor_smul_right, smul_smul, Complex.ofReal_mul, mul_comm]
 
 end
 

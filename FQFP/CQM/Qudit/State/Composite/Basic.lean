@@ -101,6 +101,32 @@ namespace Operator
 /-- The tensor product of two operators on qudits. -/
 def tensor (A : Operator H) (B : Operator K) : Operator (H ⊗ K) := TensorProduct.map A B
 
+/-- The operator tensor product as a complex bilinear map. -/
+def tensorBilinear (H K : Qudit) : Operator H →ₗ[ℂ] Operator K →ₗ[ℂ] Operator (H ⊗ K) :=
+  TensorProduct.mapBilinear (RingHom.id ℂ) H.state K.state H.state K.state
+
+/-- Evaluating the bilinear map gives the tensor product of the two operators. -/
+lemma tensorBilinear_apply (A : Operator H) (B : Operator K) :
+    tensorBilinear H K A B = tensor A B := rfl
+
+/-- Tensoring operators distributes over a finite sum in the first factor. -/
+lemma tensor_sum_left {ι : Type*} (s : Finset ι) (A : ι → Operator H) (B : Operator K) :
+    tensor (∑ i ∈ s, A i) B = ∑ i ∈ s, tensor (A i) B :=
+  (tensorBilinear H K).map_sum₂ s A B
+
+/-- Tensoring operators distributes over a finite sum in the second factor. -/
+lemma tensor_sum_right {ι : Type*} (s : Finset ι) (A : Operator H) (B : ι → Operator K) :
+    tensor A (∑ i ∈ s, B i) = ∑ i ∈ s, tensor A (B i) :=
+  map_sum (tensorBilinear H K A) B s
+
+/-- Scaling the first factor scales the tensor product of operators. -/
+lemma tensor_smul_left (c : ℂ) (A : Operator H) (B : Operator K) :
+    tensor (c • A) B = c • tensor A B := (tensorBilinear H K).map_smul₂ c A B
+
+/-- Scaling the second factor scales the tensor product of operators. -/
+lemma tensor_smul_right (c : ℂ) (A : Operator H) (B : Operator K) :
+    tensor A (c • B) = c • tensor A B := map_smul (tensorBilinear H K A) c B
+
 /-- A product operator acts separately on the two factors. -/
 @[simp]
 lemma tensor_apply (A : Operator H) (B : Operator K) (x : H.state) (y : K.state) :

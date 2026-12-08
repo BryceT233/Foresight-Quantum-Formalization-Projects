@@ -11,6 +11,7 @@ public import Mathlib.Data.List.OfFn
 public import Mathlib.Data.List.FinRange
 public import Mathlib.Data.Fintype.Fin
 public import Mathlib.Data.List.ProdSigma
+import Mathlib.Data.List.NodupEquivFin
 
 /-!
 # Ordered list products and finite-index reindexing
@@ -37,6 +38,14 @@ lemma sum_map_sum {ι κ M : Type*} [AddCommMonoid M]
     (l : List ι) (s : Finset κ) (f : ι → κ → M) :
     (l.map fun a ↦ ∑ k ∈ s, f a k).sum = ∑ k ∈ s, (l.map fun a ↦ f a k).sum := by
   simpa using (Multiset.sum_map_sum (m := (l : Multiset ι)) (s := s) (f := f))
+
+/-- A filtered sum can be taken over the original list by assigning zero to omitted entries. -/
+lemma sum_map_filter_eq_sum_map_ite {α M : Type*} [AddMonoid M]
+    (l : List α) (keep : α → Bool) (weight : α → M) :
+    ((l.filter keep).map weight).sum = (l.map fun d => if keep d then weight d else 0).sum := by
+  induction l with
+  | nil => rfl
+  | cons d ds ih => cases h : keep d <;> simp [h, ih]
 
 /-! ### Products over sublists -/
 
@@ -85,19 +94,20 @@ of `l`, using `l.idxOf i` as the inverse of `l.get`. -/
 lemma sum_get_eq_sum_idxOf {ι A : Type*} [Fintype ι] [BEq ι] [LawfulBEq ι] [AddCommMonoid A]
     {l : List ι} (hnodup : l.Nodup) (hmem : ∀ i : ι, i ∈ l) (G : ι → ℕ → A) :
     (∑ k : Fin l.length, G (l.get k) (k : ℕ)) = ∑ i : ι, G i (l.idxOf i) := by
-  refine (Finset.sum_bij (fun i _ => ⟨l.idxOf i, List.idxOf_lt_length_iff.mpr (hmem i)⟩)
-    (fun i _ => Finset.mem_univ _) ?_ ?_ ?_).symm
-  · intro a₁ ha₁ a₂ ha₂ h
-    have h₁ := List.idxOf_get (List.idxOf_lt_length_iff.mpr (hmem a₁))
-    have h₂ := List.idxOf_get (List.idxOf_lt_length_iff.mpr (hmem a₂))
-    exact h₁.symm.trans ((congrArg l.get h).trans h₂)
-  · intro b hb
-    refine ⟨l.get b, Finset.mem_univ _, ?_⟩
-    ext; exact List.get_idxOf hnodup b
-  · intro a ha
-    rw [List.idxOf_get (List.idxOf_lt_length_iff.mpr (hmem a))]
+  let e : Fin l.length ≃ ι :=
+    Equiv.ofBijective l.get (hnodup.getBijectionOfForallMemList l hmem).2
+  calc
+    _ = ∑ k : Fin l.length, G (e k) (l.idxOf (e k)) :=
+      Finset.sum_congr rfl fun k _ => congrArg (G (e k)) (List.get_idxOf hnodup k).symm
+    _ = _ := e.sum_comp fun i => G i (l.idxOf i)
 
 /-! ### Products of `List.ofFn` suffixes -/
+
+private theorem ofFn_drop_eq_append_last {α : Type*} {n : ℕ} (f : Fin (n + 1) → α)
+    {k : ℕ} (hk : k ≤ n) :
+    (List.ofFn f).drop k =
+      ((List.ofFn (fun i : Fin n => f i.castSucc)).drop k) ++ [f (Fin.last n)] := by
+  rw [List.ofFn_succ', List.concat_eq_append, List.drop_append_of_le_length (by simpa using hk)]
 
 /-- Peeling the outermost entry off a dropped suffix of a `List.ofFn`: the reverse product of the
 suffix of `f : Fin (s+1) → 𝔸` is `f (Fin.last s)` times the reverse product of the corresponding
@@ -106,10 +116,7 @@ lemma ofFn_castSucc_drop_reverse_prod {s} {𝔸 : Type*} [Monoid 𝔸] (f : Fin 
     (hk : k ≤ s) :
     f (Fin.last s) * ((List.ofFn (fun i : Fin s => f i.castSucc)).drop k).reverse.prod
       = ((List.ofFn f).drop k).reverse.prod := by
-  rw [List.ofFn_succ', List.concat_eq_append]
-  rw [List.drop_append_of_le_length (l₁ := List.ofFn (fun i : Fin s => f i.castSucc))
-    (l₂ := [f (Fin.last s)]) (by simpa using hk)]
-  rw [List.reverse_concat', List.prod_cons]
+  rw [ofFn_drop_eq_append_last f hk, List.reverse_concat', List.prod_cons]
 
 /-- Peeling the outermost entry off a dropped suffix of a `List.ofFn` (no reversal): the product of
 the suffix of `f : Fin (s+1) → 𝔸` is the product of the inner `Fin s` suffix times
@@ -118,10 +125,7 @@ lemma ofFn_castSucc_drop_prod {s} {𝔸 : Type*} [Monoid 𝔸] (f : Fin (s + 1) 
     (hk : k ≤ s) :
     ((List.ofFn (fun i : Fin s => f i.castSucc)).drop k).prod * f (Fin.last s)
       = ((List.ofFn f).drop k).prod := by
-  rw [List.ofFn_succ', List.concat_eq_append]
-  rw [List.drop_append_of_le_length (l₁ := List.ofFn (fun i : Fin s => f i.castSucc))
-    (l₂ := [f (Fin.last s)]) (by simpa using hk)]
-  rw [List.prod_append, List.prod_singleton]
+  rw [ofFn_drop_eq_append_last f hk, List.prod_append, List.prod_singleton]
 
 /-- `List.product` of two `List.ofFn` lists is the `List.ofFn` of the `divNat`/`modNat` pairing. -/
 lemma product_ofFn {α β : Type*} {m n : ℕ} (f : Fin m → α) (g : Fin n → β) :
@@ -155,10 +159,10 @@ lemma product_ofFn {α β : Type*} {m n : ℕ} (f : Fin m → α) (g : Fin n →
           apply Prod.ext
           · apply congrArg f
             apply Fin.ext
-            rw [Fin.val_succ, Fin.coe_divNat, Fin.coe_divNat, Fin.val_cast, Fin.val_natAdd]
-            rw [show (n + k.val) / n = k.val / n + 1 by
-              rw [congrArg (fun x => (x + k.val) / n) (Nat.mul_one n).symm]
-              rw [Nat.mul_add_div (Nat.pos_of_ne_zero hn) 1 k.val, Nat.add_comm]]
+            rw [Fin.val_succ, Fin.coe_divNat, Fin.coe_divNat, Fin.val_cast, Fin.val_natAdd,
+              show (n + k.val) / n = k.val / n + 1 by
+                simpa only [Nat.mul_one, Nat.add_comm (1 : ℕ)] using
+                  (Nat.mul_add_div (Nat.pos_of_ne_zero hn) 1 k.val)]
           · apply congrArg g
             apply Fin.ext
             rw [Fin.coe_modNat, Fin.coe_modNat, Fin.val_cast, Fin.val_natAdd,
@@ -170,7 +174,7 @@ lemma product_ofFn {α β : Type*} {m n : ℕ} (f : Fin m → α) (g : Fin n →
 lemma finRange_add {n m : ℕ} :
     List.finRange (n + m) =
       (List.finRange n).map (Fin.castAdd m) ++ (List.finRange m).map (Fin.natAdd n) := by
-  rw [show List.finRange (n + m) = List.ofFn (fun i : Fin (n + m) => i) from rfl]
+  change List.ofFn (fun i : Fin (n + m) => i) = _
   rw [List.ofFn_add, List.ofFn_eq_map, List.ofFn_eq_map]
   rfl
 

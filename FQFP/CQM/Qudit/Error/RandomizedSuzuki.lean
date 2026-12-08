@@ -49,6 +49,19 @@ lemma toSuperoperator_randomizedSuzukiStep (k : ℕ+) (A : Fin L → Operator H)
         (QuantumChannel.ofUnitary (permutedSuzukiEvolution k A hA t σ)).toSuperoperator := by
   rw [randomizedSuzukiStep, QuantumChannel.toSuperoperator_randomUnitary, Finset.smul_sum]
 
+/-- The Suzuki factorial tail bounds a single slice on any qudit, including dimension zero. -/
+theorem norm_suzukiEvolution_sub_exactEvolution_le (k : ℕ+) (A : Fin L → Operator H)
+    (hA : ∀ i, star (A i) = -(A i)) (t Λ : ℝ) (hΛ : 0 ≤ Λ) (hbound : ∀ i, ‖A i‖ ≤ Λ) :
+    let y := (suzukiStages k : ℝ) * (Λ * |t|) * L
+    ‖(productFormulaEvolution (suzukiData k L) A hA t).val - (exactEvolution A hA t).val‖ ≤
+      2 * (y ^ (2 * (k : ℕ) + 1) / (2 * (k : ℕ) + 1).factorial * Real.exp y) := by
+  dsimp only
+  rcases subsingleton_or_nontrivial (Operator H) with hs | hn
+  · rw [norm_of_subsingleton]
+    positivity
+  let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℝ _
+  exact norm_suzuki_eval_sub_exp_le k A t hΛ hbound
+
 private lemma permutedSuzukiEvolution_bounds (k : ℕ+) (A : Fin L → Operator H)
     (hA : ∀ i, star (A i) = -(A i)) (t Λ : ℝ) (hΛ : 0 ≤ Λ) (hbound : ∀ i, ‖A i‖ ≤ Λ) :
     let z := (suzukiStages k : ℝ) * (Λ * |t|)
@@ -60,17 +73,16 @@ private lemma permutedSuzukiEvolution_bounds (k : ℕ+) (A : Fin L → Operator 
         z ^ (2 * (k : ℕ) + 1) * (L : ℝ) ^ (2 * (k : ℕ)) /
           (2 * (k : ℕ) - 1).factorial * Real.exp y := by
   dsimp only
-  rcases subsingleton_or_nontrivial (Operator H) with hs | hn
-  · have hzero (x : Operator H) : ‖x‖ = 0 := by rw [Subsingleton.elim x 0, norm_zero]
-    simp only [hzero]
-    exact ⟨fun _ => by positivity, by positivity⟩
-  let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℝ _
   constructor
   · intro σ
-    have h := norm_suzuki_eval_sub_exp_le k (A ∘ σ) t hΛ (fun i => hbound (σ i))
-    simp only [Function.comp_apply, Equiv.sum_comp σ A] at h
-    exact h
-  · have h := norm_suzukiOperatorMean_sub_exp_le k A t hΛ hbound
+    simpa only [permutedSuzukiEvolution, exactEvolution_reindex] using
+      norm_suzukiEvolution_sub_exactEvolution_le k (A ∘ σ) (fun i => hA (σ i)) t Λ hΛ
+        (fun i => hbound (σ i))
+  · rcases subsingleton_or_nontrivial (Operator H) with hs | hn
+    · rw [norm_of_subsingleton]
+      positivity
+    let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℝ _
+    have h := norm_suzukiOperatorMean_sub_exp_le k A t hΛ hbound
     rw [suzukiOperatorMean, Finset.smul_sum] at h
     simp only [Complex.coe_smul]
     exact h
@@ -112,9 +124,7 @@ theorem diamondNorm_randomizedSuzuki_le (k : ℕ+) (A : Fin L → Operator H)
   obtain ⟨ha, hb⟩ := permutedSuzukiEvolution_bounds k A hA (t / r) Λ hΛ hbound
   refine (QuantumChannel.diamondNorm_randomUnitary_pow_sub_pow_le _ _ _ _ _
     ha hb r).trans_eq ?_
-  rw [abs_div, abs_of_nonneg (show 0 ≤ (r : ℝ) from Nat.cast_nonneg r)]
-  rw [show (suzukiStages k : ℝ) * (Λ * (|t| / (r : ℝ))) =
-    (suzukiStages k : ℝ) * (Λ * |t|) / r by ring]
+  rw [abs_div, Nat.abs_cast, ← mul_div_assoc Λ, ← mul_div_assoc (suzukiStages k : ℝ)]
   exact suzuki_bound_mul_steps _ L _ _ (by positivity)
 
 /-- The higher-order randomized Suzuki error bound for self-adjoint Hamiltonian terms. -/

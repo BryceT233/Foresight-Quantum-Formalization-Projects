@@ -41,9 +41,7 @@ theorem sum_logCoeff_positivePowerTrunc_eq_sum_symmetricBchLieCoeff (a b : A) (m
       ∑ n ∈ range m, symmetricBchLieCoeff a b n := by
   rw [← funext (expListTerm_triple ((2 : ℚ)⁻¹ • a) b ((2 : ℚ)⁻¹ • a)),
     ← sum_expListLogCoeff]
-  apply sum_congr rfl
-  intro n hn
-  exact (symmetricBchLieCoeff_eq_expListLogCoeff a b n).symm
+  exact sum_congr rfl fun n _ ↦ (symmetricBchLieCoeff_eq_expListLogCoeff a b n).symm
 
 /-- The finite symmetric logarithm through degree six, derived from the all-degree recursion. -/
 theorem sum_logCoeff_positivePowerTrunc_eq_symmetricLie_quintic (a b : A) :
@@ -63,12 +61,9 @@ theorem sum_logCoeff_positivePowerTrunc_eq_symmetricLie_septic (a b : A) :
       positivePowerTrunc (expMulMulTerm ((2 : ℚ)⁻¹ • a) b ((2 : ℚ)⁻¹ • a)) k 9) =
       (a + b) + symmetricBchCubicLieTerm a b + symmetricBchQuinticLieTerm a b +
         symmetricBchLieCoeff a b 7 := by
-  rw [sum_logCoeff_positivePowerTrunc_eq_sum_symmetricBchLieCoeff]
-  simp only [sum_range_succ, sum_range_zero, symmetricBchLieCoeff_zero,
-    symmetricBchLieCoeff_one, symmetricBchLieCoeff_three, symmetricBchLieCoeff_five,
-    symmetricBchLieCoeff_eq_zero_of_even a b 2 (by decide),
-    symmetricBchLieCoeff_eq_zero_of_even a b 4 (by decide),
-    symmetricBchLieCoeff_eq_zero_of_even a b 6 (by decide),
-    symmetricBchLieCoeff_eq_zero_of_even a b 8 (by decide), add_zero, zero_add]
+  rw [sum_logCoeff_positivePowerTrunc_eq_sum_symmetricBchLieCoeff, sum_range_succ, sum_range_succ,
+    symmetricBchLieCoeff_eq_zero_of_even a b 8 (by decide), add_zero,
+    ← sum_logCoeff_positivePowerTrunc_eq_sum_symmetricBchLieCoeff,
+    sum_logCoeff_positivePowerTrunc_eq_symmetricLie_quintic]
 
 end FQFP

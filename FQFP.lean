@@ -516,6 +516,7 @@ public import FQFP.CategoryTheory.Semiadditive.Basic
 public import FQFP.CategoryTheory.Semiadditive.Biproducts
 public import FQFP.Data.Fintype.Fibers
 public import FQFP.Data.Nat.Choose.Multinomial
+public import FQFP.Geometry.Convex.StdSimplex
 public import FQFP.LinearAlgebra.Matrix.Dual
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 public import FQFP.QuantumProgram.Circuit.Basic

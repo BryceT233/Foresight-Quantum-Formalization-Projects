@@ -7,6 +7,8 @@ module
 
 public import FQFP.RingTheory.PowerSeries.Noncommutative.ExponentialDerivative
 
+import FQFP.Algebra.BigOperators.Group.List.Fin
+
 /-!
 # Formal logarithms of palindromic exponential products
 
@@ -30,14 +32,9 @@ variable {A : Type*} [Ring A] [Algebra ℚ A]
 /-- Reversing and negating the arguments gives a right inverse. -/
 theorem expListSeries_mul_reverse_neg (l : List A) :
     expListSeries l * expListSeries (l.reverse.map Neg.neg) = 1 := by
-  induction l with
-  | nil => simp [expListSeries_nil]
-  | cons a l ih =>
-      simp only [List.reverse_cons, List.map_append, List.map_cons, List.map_nil,
-        expListSeries_append, expListSeries_cons_eq_exponentialCurve, expListSeries_nil,
-        mul_one]
-      rw [mul_assoc, ← mul_assoc (expListSeries l), ih, one_mul,
-        exponentialCurve_mul_neg]
+  simpa only [expListSeries_eq_prod, List.map_map] using
+    TrotterError.List.prod_mul_rev_eq_one_of_mul_eq_one l exponentialCurve
+      (exponentialCurve ∘ Neg.neg) exponentialCurve_mul_neg
 
 /-- Formal logarithms of mutually inverse unit-constant series are negatives. -/
 theorem formalLog_eq_neg_of_mul_eq_one (p q : PowerSeries A)

@@ -119,13 +119,9 @@ theorem centered_moment_le (H : Interaction D) (v : UnitState S) (hv : FactorsOn
   have hcard := card_words_without_isolated_le near (fun a b h ↦ by
     simpa [near, overlapNeighborhood, disjoint_comm] using h) hd m
   have hword (w) : ‖word w‖ ≤ J ^ (2 * m) := by
-    have h1 : ‖(1 : Operator S)‖ ≤ 1 := by
-      rcases subsingleton_or_nontrivial (Operator S) with h | h
-      · simp [Subsingleton.elim (1 : Operator S) 0]
-      · exact norm_one.le
     have aux (l : List H.Label) : ‖(l.map A).prod‖ ≤ J ^ l.length := by
       induction l with
-      | nil => simpa using h1
+      | nil => exact ContinuousLinearMap.norm_id_le
       | cons a l ih =>
         simpa [pow_succ'] using (norm_mul_le (A a) (l.map A).prod).trans
           (mul_le_mul (hn a) ih (norm_nonneg _) hJ)
@@ -167,17 +163,14 @@ theorem energy_tail_mul_pow_le_moment (H : Operator S) (hH : H.IsSymmetric) (v :
     change b i - Operator.energyProjection _ _ _ (b i) = _
     rw [Operator.energyProjection_apply_of_eigenvector hH (he i)]
     by_cases h : energy i ≤ μ + x <;> simp [tail, h]
-  have hpow (i) (n : ℕ) : ((H - (μ : ℂ) • 1) ^ n) (b i) =
-      (((energy i - μ) ^ n : ℝ) : ℂ) • b i := by
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      rw [pow_succ', mul_apply_eq_comp, ih, map_smul, LinearMap.sub_apply, he,
-        LinearMap.smul_apply, one_apply_eq_self, ← sub_smul, smul_smul, pow_succ]
-      push_cast
-      rfl
+  have hshift (i) : (H - (μ : ℂ) • 1) (b i) = ((energy i - μ : ℝ) : ℂ) • b i := by
+    simp only [LinearMap.sub_apply, he, LinearMap.smul_apply, one_apply_eq_self,
+      Complex.ofReal_sub, sub_smul]
+  have hpow (i) : ((H - (μ : ℂ) • 1) ^ (2 * m)) (b i) =
+      (((energy i - μ) ^ (2 * m) : ℝ) : ℂ) • b i := by
+    simpa only [Complex.ofReal_pow] using Operator.pow_apply_of_eigenvector (hshift i) (2 * m)
   rw [Operator.re_inner_apply_eq_sum_of_eigenbasis b _ tail hQ,
-    Operator.re_inner_apply_eq_sum_of_eigenbasis b _ _ (fun i ↦ hpow i (2 * m)), mul_sum]
+    Operator.re_inner_apply_eq_sum_of_eigenbasis b _ _ hpow, mul_sum]
   apply sum_le_sum
   intro i _
   rw [← mul_assoc]
@@ -215,10 +208,7 @@ theorem energy_tail_le_gaussian (H : Interaction D) (v : UnitState S)
     simp [A, a, inner_sub_right, inner_smul_right]
   have ha (i) : ‖A i‖ ≤ 2 * J := by
     have hc : ‖a i‖ ≤ J := (norm_expectation_le v _).trans (hn i)
-    have h1 : ‖(1 : Operator S)‖ ≤ 1 := by
-      rcases subsingleton_or_nontrivial (Operator S) with h | h
-      · simp [Subsingleton.elim (1 : Operator S) 0]
-      · exact norm_one.le
+    have h1 : ‖(1 : Operator S)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
     apply (norm_sub_le ..).trans
     rw [norm_smul]
     linarith [hn i, mul_le_of_le_one_right (norm_nonneg (a i)) h1]

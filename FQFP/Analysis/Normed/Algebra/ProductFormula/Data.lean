@@ -42,6 +42,9 @@ open scoped Topology
 variable {Υ Γ : ℕ}
 variable {𝔸 : Type*} [NormedRing 𝔸]
 
+/-- The order of the summands in each stage, independently of their weights. -/
+abbrev StageOrder (Υ Γ : ℕ) := Fin Υ → Equiv.Perm (Fin Γ)
+
 /-- The data of a general product formula `𝒮(t) = ∏_{υ=1}^{Υ} ∏_{γ=1}^{Γ}
 e^{t a_{(υ,γ)} H_{π_υ(γ)}}` (`eq:pf`): `Υ` stages, `Γ` summands, real coefficients
 `a_{(υ,γ)}` and per-stage permutations
@@ -50,7 +53,7 @@ structure ProductFormulaData (Υ Γ : ℕ) where
   /-- Real coefficients `a_{(υ,γ)}`. -/
   coeff : Fin Υ × Fin Γ → ℝ
   /-- Permutation `π_υ` of the summands within stage `υ`. -/
-  perm : Fin Υ → Equiv.Perm (Fin Γ)
+  perm : StageOrder Υ Γ
 
 namespace ProductFormulaData
 
@@ -283,13 +286,21 @@ variable (P : ProductFormulaData Υ Γ)
 
 /-! ### The ordered summands and generators -/
 
+/-- Read a family of summands in stage-major order. -/
+def StageOrder.summands (perm : StageOrder Υ Γ) {A : Type*} (H : Fin Γ → A)
+    (i : Fin (Υ * Γ)) : A := H (perm i.divNat i.modNat)
+
+/-- Stage permutations in multiplication order, reversing both levels of enumeration. -/
+def StageOrder.inEvalOrder (perm : StageOrder Υ Γ) : StageOrder Υ Γ :=
+  fun i => Fin.revPerm.trans (perm (Fin.revPerm i))
+
 /-- The permuted summands in canonical stage-major order: index `i = υ * Γ + γ`
 carries `H_{π_υ(γ)}`. Use `orderedSummandsEval` for the reversed order of `evalIndexList`.
 Here `i.divNat` is the stage and `i.modNat` is the summand index within that stage. -/
 noncomputable def orderedSummands {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
     {𝔸 : Type*} (H : Fin Γ → 𝔸) :
     Fin (Υ * Γ) → 𝔸 :=
-  fun i => H (P.perm (i.divNat) (i.modNat))
+  StageOrder.summands P.perm H
 
 /-- The generators of the product formula in `evalIndexList` order (each carrying its coefficient
 `a_{(υ,γ)}`). -/
@@ -318,7 +329,7 @@ lemma evalIndexList_eq_ofFn :
 Coefficients are unchanged; this is not a reversal of the full weighted product formula. -/
 def reverseStages {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ) : ProductFormulaData Υ Γ where
   coeff := P.coeff
-  perm := fun υ => Fin.revPerm.trans (P.perm (Fin.revPerm υ))
+  perm := StageOrder.inEvalOrder P.perm
 
 /-- Reversing the stage permutations preserves the bound on the unchanged coefficients. -/
 theorem ProductFormulaData.CoeffAbsLeOne.reverseStages {P : ProductFormulaData Υ Γ}
@@ -329,7 +340,7 @@ theorem ProductFormulaData.CoeffAbsLeOne.reverseStages {P : ProductFormulaData �
 noncomputable def orderedSummandsEval {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
     {𝔸 : Type*} (H : Fin Γ → 𝔸) :
     Fin (Υ * Γ) → 𝔸 :=
-  fun k => H (P.perm (Fin.revPerm k.divNat) (Fin.revPerm k.modNat))
+  StageOrder.summands (StageOrder.inEvalOrder P.perm) H
 
 /-- `orderedSummands (reverseStages P) H = orderedSummandsEval P H`. -/
 lemma orderedSummands_reverseStages {𝔸 : Type*} (H : Fin Γ → 𝔸) :
@@ -342,6 +353,18 @@ noncomputable def fullGenerators {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
     Fin (evalIndexList Υ Γ).length → 𝔸 :=
   fun k => H (P.perm ((evalIndexList Υ Γ).get k).1 ((evalIndexList Υ Γ).get k).2)
 
+/-- Erasing the weights gives the list of summands in multiplication order. -/
+theorem ofFn_fullGenerators {A : Type*} (H : Fin Γ → A) :
+    List.ofFn (fullGenerators P H) = P.labeledFactors.map (fun x => H x.1) := by
+  rw [ProductFormulaData.labeledFactors, List.map_map]
+  exact List.ofFn_getElem_eq_map (evalIndexList Υ Γ) (fun i => H (P.perm i.1 i.2))
+
+/-- The numerical index visits the same labels in multiplication order. -/
+theorem ofFn_orderedSummandsEval {A : Type*} (H : Fin Γ → A) :
+    List.ofFn (orderedSummandsEval P H) = P.labeledFactors.map (fun x => H x.1) := by
+  simp only [ProductFormulaData.labeledFactors, evalIndexList_eq_ofFn, List.map_ofFn]
+  rfl
+
 /-- `evalIndexList` has length `Υ * Γ`. -/
 lemma evalIndexList_length : (evalIndexList Υ Γ).length = Υ * Γ := by
   rw [evalIndexList_eq_ofFn]
@@ -352,7 +375,8 @@ lemma fullGenerators_eq_orderedSummandsEval {𝔸 : Type*} (H : Fin Γ → 𝔸)
     (fun i : Fin (Υ * Γ) => fullGenerators P H (Fin.cast (evalIndexList_length).symm i)) =
       orderedSummandsEval P H := by
   funext i
-  simp [fullGenerators, orderedSummandsEval, evalIndexList_eq_ofFn]
+  simp [fullGenerators, orderedSummandsEval, StageOrder.summands, StageOrder.inEvalOrder,
+    evalIndexList_eq_ofFn]
 
 /-- `evalIndexList` has no duplicates. -/
 lemma evalIndexList_nodup : (evalIndexList Υ Γ).Nodup :=

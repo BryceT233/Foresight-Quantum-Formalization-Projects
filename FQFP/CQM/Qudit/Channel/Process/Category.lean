@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.CQM.Qudit.Channel.Choi
+public import FQFP.CQM.Qudit.Channel.Basic
 
 /-!
 # The category of completely positive quantum processes
@@ -28,41 +28,6 @@ open CategoryTheory MonoidalCategory
 
 namespace Qudit
 
-namespace Superoperator
-
-/-- Tensoring distributes over a finite sum in its second argument. -/
-lemma tensor_sum_right {H K L M : Qudit} {ι : Type*} (s : Finset ι)
-    (Φ : Superoperator H K) (Ψ : ι → Superoperator L M) :
-    tensor Φ (∑ i ∈ s, Ψ i) = ∑ i ∈ s, tensor Φ (Ψ i) := by
-  apply Operator.tensor_ext
-  intro A B
-  simp only [tensor_apply, LinearMap.sum_apply]
-  simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_sum]
-
-end Superoperator
-
-/-- A completely positive process, with no normalization constraint. -/
-@[ext]
-structure CPMap (H K : Qudit) where
-  /-- Action on all operators. -/
-  toSuperoperator : Superoperator H K
-  /-- Positivity after every finite-dimensional amplification. -/
-  completelyPositive : toSuperoperator.IsCompletelyPositive
-
-/-- A completely positive map sends nonnegative operators to nonnegative operators. -/
-lemma CPMap.map_nonneg {H K : Qudit} (F : CPMap H K) {A : Operator H} (hA : 0 ≤ A) :
-    0 ≤ F.toSuperoperator A :=
-  LinearMap.nonneg_iff_isPositive.mpr
-    (F.completelyPositive.isPositive A (LinearMap.nonneg_iff_isPositive.mp hA))
-
-/-- A completely positive map is monotone in the Löwner order. -/
-lemma CPMap.monotone {H K : Qudit} (F : CPMap H K) : Monotone F.toSuperoperator :=
-  (monotone_iff_map_nonneg F.toSuperoperator).mpr fun _ => F.map_nonneg
-
-/-- Forget trace preservation while retaining the underlying CP process. -/
-def QuantumChannel.toCPMap {H K : Qudit} (f : QuantumChannel H K) : CPMap H K :=
-  ⟨f.toSuperoperator, f.completelyPositive⟩
-
 /-- A Hilbert space regarded as a full matrix algebra in the CP process category. -/
 structure CPQudit where
   /-- The underlying pure quantum system. -/
@@ -74,9 +39,8 @@ noncomputable section
 
 instance : Category CPQudit where
   Hom H K := CPMap H.toQudit K.toQudit
-  id H := ⟨LinearMap.id, Superoperator.isCompletelyPositive_id H.toQudit⟩
-  comp f g := ⟨g.toSuperoperator ∘ₗ f.toSuperoperator,
-    g.completelyPositive.comp f.completelyPositive⟩
+  id H := CPMap.id H.toQudit
+  comp f g := g.comp f
   id_comp _ := CPMap.ext (LinearMap.comp_id _)
   comp_id _ := CPMap.ext (LinearMap.id_comp _)
   assoc _ _ _ := CPMap.ext (LinearMap.comp_assoc _ _ _)
@@ -98,15 +62,14 @@ lemma hom_comp {H K L : CPQudit} (f : H ⟶ K) (g : K ⟶ L) :
 /-- Pure processes act by conjugation. This functor is not asserted to be faithful. -/
 def pure : Qudit ⥤ CPQudit where
   obj H := ⟨H⟩
-  map f := ⟨Superoperator.conjugate f.hom, Superoperator.isCompletelyPositive_conjugate _⟩
+  map f := CPMap.conjugate f.hom
   map_id H := hom_ext (Superoperator.conjugate_id H)
   map_comp f g := hom_ext (Superoperator.conjugate_comp f.hom g.hom)
 
 /-- Independent parallel composition of CP processes. -/
 def tensor {H K L M : CPQudit} (f : H ⟶ K) (g : L ⟶ M) :
     CPMap (H.toQudit ⊗ L.toQudit) (K.toQudit ⊗ M.toQudit) :=
-  ⟨Superoperator.tensor f.toSuperoperator g.toSuperoperator,
-    f.completelyPositive.tensor g.completelyPositive⟩
+  CPMap.tensor f g
 
 instance : MonoidalCategoryStruct CPQudit where
   tensorObj H K := ⟨H.toQudit ⊗ K.toQudit⟩

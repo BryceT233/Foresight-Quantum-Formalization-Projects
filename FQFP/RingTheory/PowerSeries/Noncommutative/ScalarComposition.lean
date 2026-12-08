@@ -26,8 +26,8 @@ open Finset PowerSeries
 theorem scalarSeriesApply_eq_subst (f c : PowerSeries ℚ) (hc : constantCoeff c = 0) :
     scalarSeriesApply f (fun n ↦ coeff n c) = f.subst c := by
   ext n
-  rw [coeff_subst' (HasSubst.of_constantCoeff_zero' hc)]
-  rw [finsum_eq_sum_of_support_subset _ (s := range (n + 1))]
+  rw [coeff_subst' (HasSubst.of_constantCoeff_zero' hc),
+    finsum_eq_sum_of_support_subset _ (s := range (n + 1))]
   · simp only [scalarSeriesApply, coeff_mk, ← coeff_positiveSeries_pow,
       positiveSeries_coeff c hc]
   · intro k hk
@@ -74,8 +74,7 @@ theorem scalarSeriesApply_subst (f c : PowerSeries ℚ) (hc : constantCoeff c = 
     _ = coeff n (Polynomial.aeval (scalarSeriesApply c u) (trunc (n + 1) f)) := by
       rw [← scalarSeriesApplyHom_apply, ← Polynomial.aeval_algHom_apply,
         scalarSeriesApplyHom_apply]
-    _ = coeff n (scalarSeriesApply f (fun k ↦ coeff k (scalarSeriesApply c u))) := by
-      rw [coeff_scalarSeriesApply_eq_aeval_trunc f _ n (n + 1) (by lia),
-        positiveSeries_coeff _ hc']
+    _ = coeff n (scalarSeriesApply f (fun k ↦ coeff k (scalarSeriesApply c u))) :=
+      (coeff_scalarSeriesApply_eq_aeval_trunc_of_constantCoeff_zero f _ hc' n.lt_succ_self).symm
 
 end FQFP

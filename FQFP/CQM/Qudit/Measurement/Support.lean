@@ -45,11 +45,8 @@ lemma probability_ofSubmodule_eq_one_iff (S : Submodule ℂ H.state) (ρ : Densi
     (ofSubmodule S).probability ρ true = 1 ↔ ρ.support ≤ S := by
   rw [probability_eq_one_iff]
   change ρ.support ≤ LinearMap.ker (1 - S.starProjection.toLinearMap) ↔ _
-  have hk : LinearMap.ker (1 - S.starProjection.toLinearMap) = S := by
-    ext x
-    change x - S.starProjection x = 0 ↔ x ∈ S
-    rw [sub_eq_zero, eq_comm, Submodule.starProjection_eq_self_iff]
-  rw [hk]
+  rw [← ContinuousLinearMap.toLinearMap_one, ← ContinuousLinearMap.toLinearMap_sub,
+    ← S.starProjection_orthogonal', Submodule.ker_starProjection, Submodule.orthogonal_orthogonal]
 
 /-- A binary measurement distinguishes two states perfectly exactly for orthogonal supports. -/
 theorem exists_probability_one_zero_iff (ρ σ : Density H) :

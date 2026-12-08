@@ -48,6 +48,16 @@ theorem positiveAdCoeff_eq_zero_of_lt (u : ℕ → PolynomialModule ℚ L) (x : 
   | zero => simp [positiveAdCoeff, show n ≠ 1 by lia]
   | succ j => simp [positiveAdCoeff, Nat.sub_eq_zero_of_le (by lia : n ≤ j + 1)]
 
+/-- The next adjoint coefficient can be summed over the full positive convolution range. -/
+theorem positiveAdCoeff_succ_eq_sum_range (u : ℕ → PolynomialModule ℚ L) (x : L) (j n : ℕ) :
+    positiveAdCoeff u x (j + 1) n = ∑ i ∈ range n,
+      lieBracket (u (i + 1)) (positiveAdCoeff u x j (n - (i + 1))) := by
+  rw [positiveAdCoeff]
+  apply sum_subset (range_mono (Nat.sub_le n (j + 1)))
+  intro i _ hi
+  have h := mem_range.not.mp hi
+  rw [positiveAdCoeff_eq_zero_of_lt _ _ _ _ (by lia), map_zero]
+
 /-- Only positive homogeneous degrees at most `n - j` contribute. -/
 theorem positiveAdCoeff_congr (u v : ℕ → PolynomialModule ℚ L) (x : L) (j n : ℕ)
     (h : ∀ i, 1 ≤ i → i ≤ n - j → u i = v i) :

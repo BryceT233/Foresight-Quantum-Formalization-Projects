@@ -36,6 +36,13 @@ theorem coeff_seriesLinearAction (P : PowerSeries (Module.End ℚ A))
       ∑ ij ∈ antidiagonal n, (coeff ij.1 P) (coeff ij.2 V) := by
   simp [seriesLinearAction]
 
+/-- Acting on a constant evaluates each operator coefficient on that constant. -/
+theorem coeff_seriesLinearAction_C (P : PowerSeries (Module.End ℚ A)) (a : A) (n : ℕ) :
+    coeff n (seriesLinearAction P (C a)) = coeff n P a := by
+  rw [coeff_seriesLinearAction, ← Finset.Nat.sum_antidiagonal_swap,
+    Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  simp [coeff_C, apply_ite]
+
 /-- Operator convolution acts associatively. -/
 theorem seriesLinearAction_mul (P Q : PowerSeries (Module.End ℚ A)) (V : PowerSeries A) :
     seriesLinearAction (P * Q) V = seriesLinearAction P (seriesLinearAction Q V) := by
@@ -49,8 +56,7 @@ theorem seriesLinearAction_mul (P Q : PowerSeries (Module.End ℚ A)) (V : Power
 @[simp]
 theorem seriesLinearAction_one (V : PowerSeries A) : seriesLinearAction 1 V = V := by
   ext n
-  rw [coeff_seriesLinearAction, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-  rw [sum_eq_single 0]
+  rw [coeff_seriesLinearAction, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, sum_eq_single 0]
   · simp
   · intro i hi hin
     simp [coeff_one, hin]
@@ -80,7 +86,7 @@ theorem coeff_seriesLinearAction_congr (P Q : PowerSeries (Module.End ℚ A))
   simp only [coeff_seriesLinearAction]
   apply sum_congr rfl
   intro ij hij
-  rw [h ij.1 (by have := mem_antidiagonal.mp hij; lia)]
+  rw [h ij.1 (HasAntidiagonal.antidiagonal.fst_le hij)]
 
 /-- Scalar functional calculus of an operator series acts by a finite sum in each degree. -/
 theorem coeff_seriesLinearAction_scalarSeriesApply (c : PowerSeries ℚ)
@@ -90,11 +96,9 @@ theorem coeff_seriesLinearAction_scalarSeriesApply (c : PowerSeries ℚ)
       ∑ j ∈ range (n + 1), coeff j c • coeff n (seriesLinearAction (P ^ j) V) := by
   calc
     _ = coeff n (seriesLinearAction
-        (Polynomial.aeval P (trunc (n + 1) c)) V) := by
-      apply coeff_seriesLinearAction_congr
-      intro k hk
-      rw [coeff_scalarSeriesApply_eq_aeval_trunc c _ k (n + 1) (by lia),
-        positiveSeries_coeff P hP]
+        (Polynomial.aeval P (trunc (n + 1) c)) V) :=
+      coeff_seriesLinearAction_congr _ _ _ _ fun k hk =>
+        coeff_scalarSeriesApply_eq_aeval_trunc_of_constantCoeff_zero c P hP (Nat.lt_succ_of_le hk)
     _ = _ := by
       rw [Polynomial.aeval_def, eval₂_trunc_eq_sum_range]
       simp only [← Algebra.smul_def, seriesLinearAction_sum, seriesLinearAction_smul,

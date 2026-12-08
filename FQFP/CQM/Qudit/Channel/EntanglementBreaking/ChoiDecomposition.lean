@@ -30,6 +30,37 @@ The output factors are the prepared states.
 open CategoryTheory MonoidalCategory
 open scoped TensorProduct ComplexOrder
 
+namespace Qudit.POVM
+
+variable {H K : Qudit} {ι α : Type*} [Fintype ι] [Fintype α]
+
+/-- In the Choi operator of a measure-and-prepare channel, each prepared state is paired with
+its effect transposed in the input basis. -/
+lemma choi_measurePrepare [DecidableEq ι] (M : POVM H α) (σ : α → Density K)
+    (b : OrthonormalBasis ι ℂ H.state) :
+    Superoperator.choi b (M.measurePrepare σ).toSuperoperator =
+      ∑ a, Operator.tensor (σ a).op ((LinearMap.toMatrixOrthonormal b).symm
+        (LinearMap.toMatrixOrthonormal b (M.op a)).transpose) := by
+  let c := stdOrthonormalBasis ℂ K.state
+  apply (LinearMap.toMatrixOrthonormal (c.tensorProduct b)).injective
+  ext ⟨i, k⟩ ⟨j, l⟩
+  change LinearMap.toMatrixOrthonormal (c.tensorProduct b) _ (i, k) (j, l) =
+    LinearMap.toMatrixOrthonormal (c.tensorProduct b) _ (i, k) (j, l)
+  rw [Superoperator.toMatrix_choi b c, M.measurePrepare_apply]
+  simp only [LinearMap.toMatrixOrthonormal_apply_apply, OrthonormalBasis.tensorProduct_apply,
+    LinearMap.sum_apply, inner_sum, LinearMap.smul_apply, inner_smul_right,
+    Operator.trace_mul_outer]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  let e := LinearMap.toMatrixOrthonormal b
+  let T := e.symm (e (M.op a)).transpose
+  have hcoeff : inner ℂ (b k) (T (b l)) = inner ℂ (b l) (M.op a (b k)) := by
+    simpa only [e, Matrix.transpose_apply, LinearMap.toMatrixOrthonormal_apply_apply] using
+      congrArg (fun A : Matrix ι ι ℂ => A k l) (e.apply_symm_apply (e (M.op a)).transpose)
+  change _ = inner ℂ (c i ⊗ₜ[ℂ] b k) ((σ a).op (c j) ⊗ₜ[ℂ] T (b l))
+  rw [TensorProduct.inner_tmul, hcoeff, mul_comm]
+
+end Qudit.POVM
+
 namespace Qudit.QuantumChannel
 
 noncomputable section
@@ -61,18 +92,11 @@ theorem exists_measurePrepare_of_choi_eq_sum_tensor [DecidableEq ι]
         simp only [← Matrix.transpose_sum, ← map_sum, hsum,
           map_one, Matrix.transpose_one] }
   have hM (a : α) : e (M.op a) = (e (R a)).transpose := e.apply_symm_apply _
-  refine ⟨M, hM, QuantumChannel.ext (Operator.basis_outer_ext b ?_)⟩
-  intro i j
-  have hcoeff (a : α) : inner ℂ (b j) (M.op a (b i)) = inner ℂ (b i) (R a (b j)) := by
-    simpa only [e, Matrix.transpose_apply, LinearMap.toMatrixOrthonormal_apply_apply]
-      using congrArg (fun A : Matrix ι ι ℂ => A j i) (hM a)
-  ext y
-  apply ext_inner_left ℂ
-  intro x
-  rw [← Superoperator.inner_choi b Φ.toSuperoperator x y i j, hChoi, M.measurePrepare_apply]
-  simp only [LinearMap.sum_apply, inner_sum, Operator.tensor_apply, TensorProduct.inner_tmul,
-    Operator.trace_mul_outer, hcoeff, LinearMap.smul_apply, inner_smul_right]
-  exact Finset.sum_congr rfl fun a _ => mul_comm _ _
+  refine ⟨M, hM, QuantumChannel.ext (Superoperator.choi_injective b ?_)⟩
+  rw [hChoi, M.choi_measurePrepare]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  change Operator.tensor (σ a).op (R a) = Operator.tensor (σ a).op (e.symm (e (M.op a)).transpose)
+  rw [hM a, Matrix.transpose_transpose, e.symm_apply_apply]
 
 /-- A separable normalized Choi state in any one input basis gives a finite POVM
 and a prepared density for each outcome. -/
@@ -95,7 +119,7 @@ theorem exists_measurePrepare_of_isSeparable_choiState (b : OrthonormalBasis ι 
         rw [smul_smul, mul_inv_cancel₀ hn, one_smul]
       _ = _ := by
         rw [← he, Density.op_mixture, Finset.smul_sum]
-        simp only [R, Density.op_tensor, smul_smul, Operator.tensor, TensorProduct.map_smul_right]
+        simp only [R, Density.op_tensor, smul_smul, Operator.tensor_smul_right]
   obtain ⟨M, _, hM⟩ := exists_measurePrepare_of_choi_eq_sum_tensor b σ R hR hChoi
   exact ⟨α, inferInstance, M, σ, hM⟩
 

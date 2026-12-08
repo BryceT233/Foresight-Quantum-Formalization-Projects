@@ -409,6 +409,17 @@ theorem trotter_error_bound_comm_scaling
   rw [abs_of_nonneg (sub_nonneg.mpr hτ.2)]
   exact sub_le_self t hτ.1.le
 
+private theorem isBigO_norm_of_comm_scaling_bound (H : Fin Γ → 𝔸) (p : ℕ)
+    {f : ℝ → 𝔸} {g : ℝ → ℝ} (hg : ∀ t, 0 ≤ t → 0 ≤ g t)
+    (hbound : ∀ t, 0 ≤ t →
+      ‖f t‖ ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) * g t) :
+    (fun t ↦ ‖f t‖) =O[Filter.atTop] (fun t ↦ αComm p H * t ^ (p + 1) * g t) := by
+  refine IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
+  filter_upwards [Filter.eventually_ge_atTop 0] with t ht
+  have hnonneg := mul_nonneg (mul_nonneg (αComm_nonneg p H) (pow_nonneg ht (p + 1))) (hg t ht)
+  rw [norm_norm, Real.norm_of_nonneg hnonneg]
+  simpa only [mul_assoc] using hbound t ht
+
 /-- `thm:trotter_error_comm_scaling` (general branch): the commuting-scaling bound as `t → ∞`. -/
 theorem trotter_error_comm_scaling
     [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
@@ -416,19 +427,9 @@ theorem trotter_error_comm_scaling
     (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (hΥ : 0 < Υ) :
     (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[Filter.atTop]
       (fun t : ℝ ↦ αComm p H * t ^ (p + 1) *
-        Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) := by
-  have hα : 0 ≤ αComm p H := αComm_nonneg p H
-  refine IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
-  filter_upwards [Filter.eventually_ge_atTop 0] with t ht
-  rw [Real.norm_of_nonneg (norm_nonneg _),
-    Real.norm_of_nonneg (mul_nonneg (mul_nonneg hα (pow_nonneg ht (p + 1))) (Real.exp_pos _).le)]
-  calc
-    ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖
-        ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
-            Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) :=
-            trotter_error_bound_comm_scaling P hCoeff H p hp h_order hΥ t ht
-    _ = (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) *
-          (αComm p H * t ^ (p + 1) * Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) := by ring
+        Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) :=
+  isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p (fun _ _ ↦ (Real.exp_pos _).le)
+    (trotter_error_bound_comm_scaling P hCoeff H p hp h_order hΥ)
 
 /-! ### R4: commuting-scaling bound and Trotter number -/
 
@@ -467,16 +468,10 @@ theorem trotter_error_comm_scaling_of_skewAdjoint
     (hΥ : 0 < Υ) :
     (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[Filter.atTop]
       (fun t : ℝ ↦ αComm p H * t ^ (p + 1)) := by
-  have hα : 0 ≤ αComm p H := αComm_nonneg p H
-  refine IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
-  filter_upwards [Filter.eventually_ge_atTop 0] with t ht
-  rw [Real.norm_of_nonneg (norm_nonneg _),
-    Real.norm_of_nonneg (mul_nonneg hα (pow_nonneg ht (p + 1)))]
-  calc
-    ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖
-        ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) :=
-            trotter_error_bound_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp h_order hΥ t ht
-    _ = (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) * (αComm p H * t ^ (p + 1)) := by ring
+  simpa only [mul_one] using
+    isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p (g := fun _ ↦ 1) (fun _ _ ↦ zero_le_one)
+      (fun t ht ↦ by simpa only [mul_one] using
+        trotter_error_bound_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp h_order hΥ t ht)
 
 /-! ### R3g-multiplicative: the multiplicative error commuting-scaling bound -/
 
@@ -542,19 +537,9 @@ theorem multiplicative_error_comm_scaling
     (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (hΥ : 0 < Υ) :
     (fun t : ℝ ↦ ‖multiplicativeError P H t‖) =O[Filter.atTop]
       (fun t : ℝ ↦ αComm p H * t ^ (p + 1) *
-        Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) := by
-  have hα : 0 ≤ αComm p H := αComm_nonneg p H
-  refine IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
-  filter_upwards [Filter.eventually_ge_atTop 0] with t ht
-  rw [Real.norm_of_nonneg (norm_nonneg _),
-    Real.norm_of_nonneg (mul_nonneg (mul_nonneg hα (pow_nonneg ht (p + 1))) (Real.exp_pos _).le)]
-  calc
-    ‖multiplicativeError P H t‖
-        ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
-            Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) :=
-            multiplicative_error_bound_comm_scaling P hCoeff H p hp h_order hΥ t ht
-    _ = (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) *
-          (αComm p H * t ^ (p + 1) * Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) := by ring
+        Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) :=
+  isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p (fun _ _ ↦ (Real.exp_pos _).le)
+    (multiplicative_error_bound_comm_scaling P hCoeff H p hp h_order hΥ)
 
 /-- In the skew-adjoint case, the multiplicative error is the additive error left-multiplied by a
 unitary, so their norms agree. -/
@@ -597,18 +582,9 @@ theorem multiplicative_error_comm_scaling_of_skewAdjoint
     (h_skew : ∀ γ, star (H γ) = -(H γ)) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H)
     (hΥ : 0 < Υ) :
     (fun t : ℝ ↦ ‖multiplicativeError P H t‖) =O[Filter.atTop]
-      (fun t : ℝ ↦ αComm p H * t ^ (p + 1)) := by
-  have hα : 0 ≤ αComm p H := αComm_nonneg p H
-  refine IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
-  filter_upwards [Filter.eventually_ge_atTop 0] with t ht
-  rw [Real.norm_of_nonneg (norm_nonneg _),
-    Real.norm_of_nonneg (mul_nonneg hα (pow_nonneg ht (p + 1)))]
-  calc
-    ‖multiplicativeError P H t‖
-        ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) :=
-            multiplicative_error_bound_comm_scaling_of_skewAdjoint
-              P hCoeff H h_skew p hp h_order hΥ t ht
-    _ = (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) * (αComm p H * t ^ (p + 1)) := by ring
+      (fun t : ℝ ↦ αComm p H * t ^ (p + 1)) :=
+  (trotter_error_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp h_order hΥ).congr_left
+    (fun t ↦ (norm_multiplicativeError_eq_norm_sub_of_skewAdjoint P H h_skew t).symm)
 
 end TrotterError
 

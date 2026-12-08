@@ -46,9 +46,16 @@ private lemma coefficient_pderiv_second (p : MvPolynomial (Fin 2) ℝ) (i j : �
       (j + 1 : ℝ) * p.coeff (Finsupp.single 0 i + Finsupp.single 1 (j + 1)) := by
   simp [coeff_pderiv, Finsupp.single_add, add_comm, add_left_comm, mul_comm]
 
+private lemma coefficient_first_mul_pderiv (p : MvPolynomial (Fin 2) ℝ) (i j : ℕ) :
+    (X 0 * pderiv 0 p).coeff (Finsupp.single 0 i + Finsupp.single 1 j) =
+      (i : ℝ) * p.coeff (Finsupp.single 0 i + Finsupp.single 1 j) := by
+  cases i with
+  | zero => rw [coefficient_zero_first_mul, Nat.cast_zero, zero_mul]
+  | succ i => rw [coefficient_first_mul, coefficient_pderiv_first, Nat.cast_succ]
+
 private lemma lieDerivation_eq_pderiv (α γ β : ℝ) (p : MvPolynomial (Fin 2) ℝ) :
     (mkDerivation ℝ (vectorField α γ β)) p =
-      C (-α) * X 0 * pderiv 0 p + C β * X 0 * X 1 * pderiv 0 p +
+      C (-α) * X 0 * pderiv 0 p + C β * X 1 * X 0 * pderiv 0 p +
         C (-γ) * X 1 * pderiv 1 p + C (-β) * X 0 ^ 2 * pderiv 1 p := by
   calc
     (mkDerivation ℝ (vectorField α γ β)) p =
@@ -60,6 +67,25 @@ private lemma lieDerivation_eq_pderiv (α γ β : ℝ) (p : MvPolynomial (Fin 2)
       simp only [vectorField, Matrix.cons_val_zero, Matrix.cons_val_one]
       ring
 
+/-- The Lie derivative at `aⁱ b^(j+1)` receives a diagonal term and up to two nonlinear terms. -/
+private theorem coefficient_lieDerivation_succ (α γ β : ℝ) (i j : ℕ)
+    (p : MvPolynomial (Fin 2) ℝ) :
+    ((mkDerivation ℝ (vectorField α γ β)) p).coeff
+        (Finsupp.single 0 i + Finsupp.single 1 (j + 1)) =
+      -((i : ℝ) * α + γ * (j + 1 : ℝ)) * p.coeff (Finsupp.single 0 i + Finsupp.single 1 (j + 1)) +
+        (i : ℝ) * β * p.coeff (Finsupp.single 0 i + Finsupp.single 1 j) -
+        (if 2 ≤ i then β * (j + 2 : ℝ) *
+          p.coeff (Finsupp.single 0 (i - 2) + Finsupp.single 1 (j + 2)) else 0) := by
+  rw [lieDerivation_eq_pderiv]
+  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, mul_assoc, coeff_C_mul,
+    coefficient_second_mul, coefficient_first_mul_pderiv, coeff_first_pow_mul]
+  split_ifs with hi
+  · rw [coefficient_pderiv_second, coefficient_pderiv_second]
+    push_cast
+    ring
+  · rw [coefficient_pderiv_second]
+    ring
+
 /-- The `a b^(j+1)` coefficient obeys a triangular recurrence. -/
 theorem coefficient_one_lieDerivation (α γ β : ℝ) (j : ℕ) (p : MvPolynomial (Fin 2) ℝ) :
     ((mkDerivation ℝ (vectorField α γ β)) p).coeff
@@ -67,13 +93,7 @@ theorem coefficient_one_lieDerivation (α γ β : ℝ) (j : ℕ) (p : MvPolynomi
       -(α + γ * (j + 1 : ℝ)) *
           p.coeff (Finsupp.single 0 1 + Finsupp.single 1 (j + 1)) +
         β * p.coeff (Finsupp.single 0 1 + Finsupp.single 1 j) := by
-  rw [lieDerivation_eq_pderiv]
-  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply,
-    mul_assoc, coeff_C_mul]
-  rw [coefficient_first_mul, coefficient_first_mul, coefficient_second_mul,
-    coefficient_second_mul, coeff_first_pow_mul, ite_eq_right (by decide : ¬ 2 ≤ 1),
-    coefficient_pderiv_first, coefficient_pderiv_first, coefficient_pderiv_second]
-  ring
+  simpa using coefficient_lieDerivation_succ α γ β 1 j p
 
 /-- The `a² b^(j+1)` coefficient has two incoming nonlinear terms. -/
 theorem coefficient_two_lieDerivation (α γ β : ℝ) (j : ℕ) (p : MvPolynomial (Fin 2) ℝ) :
@@ -83,13 +103,7 @@ theorem coefficient_two_lieDerivation (α γ β : ℝ) (j : ℕ) (p : MvPolynomi
           p.coeff (Finsupp.single 0 2 + Finsupp.single 1 (j + 1)) +
         2 * β * p.coeff (Finsupp.single 0 2 + Finsupp.single 1 j) -
           β * (j + 2 : ℝ) * p.coeff (Finsupp.single 0 0 + Finsupp.single 1 (j + 2)) := by
-  rw [lieDerivation_eq_pderiv]
-  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply,
-    mul_assoc, coeff_C_mul]
-  simp only [coefficient_first_mul, coefficient_second_mul, coeff_first_pow_mul,
-    le_refl, ↓reduceIte, Nat.sub_self, coefficient_pderiv_first, coefficient_pderiv_second]
-  push_cast
-  ring
+  simpa using coefficient_lieDerivation_succ α γ β 2 j p
 
 /-- Pure powers of `b` only undergo the linear damping term. -/
 theorem coefficient_zero_lieDerivation (α γ β : ℝ) (j : ℕ) (p : MvPolynomial (Fin 2) ℝ) :
@@ -97,12 +111,7 @@ theorem coefficient_zero_lieDerivation (α γ β : ℝ) (j : ℕ) (p : MvPolynom
         (Finsupp.single 0 0 + Finsupp.single 1 (j + 1)) =
       -(γ * (j + 1 : ℝ)) *
         p.coeff (Finsupp.single 0 0 + Finsupp.single 1 (j + 1)) := by
-  rw [lieDerivation_eq_pderiv]
-  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply,
-    mul_assoc, coeff_C_mul,
-    coefficient_zero_first_mul, coeff_first_pow_mul, ite_eq_right (by decide : ¬ 2 ≤ 0)]
-  rw [coefficient_second_mul, coefficient_pderiv_second]
-  ring
+  simpa using coefficient_lieDerivation_succ α γ β 0 j p
 
 /-- Each Lie derivative multiplies the coefficient of a pure positive power
 of the second coordinate by its linear damping rate. -/

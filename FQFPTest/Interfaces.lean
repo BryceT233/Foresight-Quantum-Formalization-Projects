@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
 import FQFP.Algebra.Word.Compatibility
+import FQFP.Analysis.Normed.Algebra.ProductFormula.Data
+import FQFP.CQM.Qudit.Channel.RandomUnitary
 import FQFP.QuantumProgram.Semantics.Cost.Oracle
 import FQFP.QuantumProgram.Semantics.Output.Terminal
 
@@ -13,6 +15,44 @@ import FQFP.QuantumProgram.Semantics.Output.Terminal
 
 open CategoryTheory MonoidalCategory Qudit QuantumProgram
 open scoped ENNReal
+
+section Dagger
+
+variable {C : Type*} [Category* C] [MonoidalCategory C] [DaggerCategory C] {H S : C}
+
+-- A register chosen before the compatibility instance uses the same tensor and dagger.
+example (r : Register H S) [MonoidalDaggerCategory C] (f : S ⟶ S) :
+    (r.liftHom f)† = r.liftHom f† := r.dagger_liftHom f
+
+end Dagger
+
+section Processes
+
+variable {H K L : Qudit} {ι : Type*} [Fintype ι]
+
+example (I : Instrument H K ι) (Φ : ι → QuantumChannel K L) (i : ι) :
+    (I.postprocess Φ).operation i = (Φ i).toCPMap.comp (I.operation i) := rfl
+
+example (p : Convexity.StdSimplex ℝ ι) (U : ι → unitary (Operator H)) :
+    QuantumChannel.randomUnitary p.weights p.weights_nonneg p.total_of_fintype U =
+      QuantumChannel.randomUnitaryOfDistribution p U := rfl
+
+end Processes
+
+section Order
+
+open TrotterError
+
+-- Both the reversed stages and the within-stage permutation matter for these distinct weights.
+private def schedule : ProductFormulaData 2 2 where
+  coeff i := 2 * (i.1.val : ℝ) + i.2.val
+  perm i := if i = 0 then Equiv.refl _ else Fin.revPerm
+
+example : schedule.labeledFactors = [(0, 3), (1, 2), (1, 1), (0, 0)] := by
+  norm_num [ProductFormulaData.labeledFactors, ProductFormulaData.evalIndexList,
+    List.finRange_succ, List.product, schedule, Fin.revPerm]
+
+end Order
 
 section Observation
 

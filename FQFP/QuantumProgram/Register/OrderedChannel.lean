@@ -119,8 +119,8 @@ theorem orderedChannel_id :
 def orderedInstrument {ι : Type*} [Fintype ι]
     (I : Instrument (tensorMemory (D ∘ r)) (tensorMemory (D ∘ r)) ι) :
     Instrument (tensorMemory D) (tensorMemory D) ι where
-  branch i := orderedSuperoperator D r (I.branch i)
-  completelyPositive i := orderedSuperoperator_cp D r (I.completelyPositive i)
+  operation i := ⟨orderedSuperoperator D r (I.branch i),
+    orderedSuperoperator_cp D r (I.completelyPositive i)⟩
   tracePreserving := by
     rw [← map_sum]
     exact (orderedChannel D r I.toChannel).tracePreserving

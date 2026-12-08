@@ -93,18 +93,22 @@ lemma vectorize_unvectorize (b : OrthonormalBasis ι ℂ H.state) (v : (K ⊗ H)
   rfl
 
 /-- The unnormalized Choi operator, ordered as output tensor input reference. -/
-def choi (b : OrthonormalBasis ι ℂ H.state) : Superoperator H K →ₗ[ℂ] Operator (K ⊗ H) where
-  toFun Φ := ∑ i, ∑ j, Operator.tensor (Φ (Operator.outer (b i) (b j)))
-    (Operator.outer (b i) (b j))
-  map_add' Φ Ψ := by
-    simp [Operator.tensor, ← TensorProduct.mapBilinear_apply, Finset.sum_add_distrib]
-  map_smul' c Φ := by
-    simp [Operator.tensor, ← TensorProduct.mapBilinear_apply, Finset.smul_sum]
+def choi (b : OrthonormalBasis ι ℂ H.state) : Superoperator H K →ₗ[ℂ] Operator (K ⊗ H) :=
+  let v := ∑ i, b i ⊗ₜ[ℂ] b i
+  (LinearMap.applyₗ (Operator.outer v v)).comp ((tensorBilinear H K H H).flip LinearMap.id)
+
+/-- Choi is amplification applied to the unnormalized maximally entangled projector. -/
+lemma choi_eq_tensor_apply (b : OrthonormalBasis ι ℂ H.state) (Φ : Superoperator H K) :
+    choi b Φ = tensor Φ (LinearMap.id : Superoperator H H)
+      (Operator.outer (∑ i, b i ⊗ₜ[ℂ] b i) (∑ i, b i ⊗ₜ[ℂ] b i)) := rfl
 
 /-- The matrix-unit expansion of the Choi operator. -/
 lemma choi_apply (b : OrthonormalBasis ι ℂ H.state) (Φ : Superoperator H K) :
     choi b Φ = ∑ i, ∑ j, Operator.tensor (Φ (Operator.outer (b i) (b j)))
-      (Operator.outer (b i) (b j)) := rfl
+      (Operator.outer (b i) (b j)) := by
+  rw [choi_eq_tensor_apply, Operator.outer_sum_left]
+  simp only [Operator.outer_sum_right, ← Operator.tensor_outer,
+    map_sum, tensor_apply, LinearMap.id_apply]
 
 /-- Choi coefficients are the coefficients of the images of basis matrix units. -/
 lemma inner_choi (b : OrthonormalBasis ι ℂ H.state) (Φ : Superoperator H K)
@@ -125,14 +129,6 @@ lemma choi_injective (b : OrthonormalBasis ι ℂ H.state) :
   apply ext_inner_left ℂ
   intro x
   rw [← inner_choi b Φ x y i j, ← inner_choi b Ψ x y i j, h]
-
-/-- Choi is amplification applied to the unnormalized maximally entangled projector. -/
-lemma choi_eq_tensor_apply (b : OrthonormalBasis ι ℂ H.state) (Φ : Superoperator H K) :
-    choi b Φ = tensor Φ (LinearMap.id : Superoperator H H)
-      (Operator.outer (∑ i, b i ⊗ₜ[ℂ] b i) (∑ i, b i ⊗ₜ[ℂ] b i)) := by
-  rw [Operator.outer_sum_left]
-  simp only [Operator.outer_sum_right, ← Operator.tensor_outer,
-    map_sum, tensor_apply, LinearMap.id_apply, choi_apply]
 
 /-- Complete positivity implies positivity of the Choi operator in every input basis. -/
 lemma IsCompletelyPositive.choi_positive {Φ : Superoperator H K}

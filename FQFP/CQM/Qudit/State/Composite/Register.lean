@@ -57,23 +57,6 @@ theorem inner_registerVector {n : ℕ} (D : Fin n → Qudit) (v w : (i : Fin n) 
     exact (TensorProduct.inner_tmul ℂ (v 0) (w 0) _ _).trans
       (congrArg (inner ℂ (v 0) (w 0) * ·) (ih (Fin.tail D) (Fin.tail v) (Fin.tail w)))
 
-/-- Scaling one local vector scales the entire tensor product by the same scalar. -/
-theorem registerVector_update_smul {n : ℕ} (D : Fin n → Qudit) (i : Fin n)
-    (v : (j : Fin n) → (D j).state) (z : ℂ) :
-    registerVector D (Function.update v i (z • v i)) = z • registerVector D v := by
-  induction n with
-  | zero => exact i.elim0
-  | succ n ih =>
-    cases i using Fin.cases with
-    | zero =>
-      simp only [registerVector, Function.update_self, Fin.tail_update_zero]
-      exact TensorProduct.smul_tmul' ..
-    | succ j =>
-      simp only [registerVector, Function.update_of_ne (Ne.symm (Fin.succ_ne_zero j)),
-        Fin.tail_update_succ]
-      exact (congrArg (fun w => v 0 ⊗ₜ[ℂ] w) (ih (Fin.tail D) j (Fin.tail v))).trans
-        (TensorProduct.tmul_smul ..)
-
 /-- Tensor a family of normalized states in register order. -/
 def UnitState.registerProduct {n : ℕ} (D : Fin n → Qudit) (v : (i : Fin n) → UnitState (D i)) :
     UnitState (tensorRegister D) :=
@@ -108,5 +91,12 @@ theorem registerSiteOp_registerVector {n : ℕ} (D : Fin n → Qudit) (i : Fin n
       rw [Operator.tensor_apply, Fin.tail_update_succ,
         Function.update_of_ne (Ne.symm (Fin.succ_ne_zero j))]
       exact congrArg (fun w => v 0 ⊗ₜ[ℂ] w) (ih (Fin.tail D) j A (Fin.tail v))
+
+/-- Scaling one local vector scales the entire tensor product by the same scalar. -/
+theorem registerVector_update_smul {n : ℕ} (D : Fin n → Qudit) (i : Fin n)
+    (v : (j : Fin n) → (D j).state) (z : ℂ) :
+    registerVector D (Function.update v i (z • v i)) = z • registerVector D v := by
+  simpa only [map_smul, map_one, LinearMap.smul_apply, one_apply_eq_self] using
+    (registerSiteOp_registerVector D i (z • (1 : Operator (D i))) v).symm
 
 end Qudit

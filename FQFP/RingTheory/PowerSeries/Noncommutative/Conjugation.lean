@@ -72,18 +72,12 @@ theorem scalarSeriesApply_conjugate (c : PowerSeries ℚ) (u v p : PowerSeries A
       u * scalarSeriesApply c (fun n ↦ coeff n p) * v := by
   have hconj : constantCoeff (u * p * v) = 0 := by simp [hp]
   ext n
-  rw [coeff_scalarSeriesApply_eq_aeval_trunc c _ n (n + 1) (by lia),
-    positiveSeries_coeff _ hconj, aeval_conjugate u v p huv hvu]
-  simp only [coeff_mul]
-  apply sum_congr rfl
-  intro ij hij
-  have hij' := mem_antidiagonal.mp hij
-  congr 1
-  apply sum_congr rfl
-  intro kl hkl
-  have hkl' := mem_antidiagonal.mp hkl
-  rw [coeff_scalarSeriesApply_eq_aeval_trunc c _ kl.2 (n + 1) (by lia),
-    positiveSeries_coeff p hp]
+  rw [coeff_scalarSeriesApply_eq_aeval_trunc_of_constantCoeff_zero c _ hconj n.lt_succ_self,
+    aeval_conjugate u v p huv hvu]
+  refine coeff_mul_congr_of_le (fun i hi => ?_) (fun _ _ => rfl)
+  exact coeff_mul_congr_of_le (fun _ _ => rfl) fun j hj =>
+    (coeff_scalarSeriesApply_eq_aeval_trunc_of_constantCoeff_zero c p hp
+      ((hj.trans hi).trans_lt n.lt_succ_self)).symm
 
 /-- The formal logarithm is equivariant under conjugation. -/
 theorem formalLog_conjugate (u v p : PowerSeries A)
@@ -103,19 +97,23 @@ theorem adjointSeries_monomial_one (a : A) :
   simp only [coeff_adjointSeries, coeff_monomial]
   split_ifs <;> simp
 
+/-- Exponentiating a single adjoint acts by conjugating by its exponential curve. -/
+theorem seriesLinearAction_exponentialCurve_ad (a : A) (V : PowerSeries A) :
+    seriesLinearAction (exponentialCurve (LieAlgebra.ad ℚ A a)) V =
+      exponentialCurve a * V * exponentialCurve (-a) := by
+  rw [← formalExp_monomial_one (LieAlgebra.ad ℚ A a), ← adjointSeries_monomial_one]
+  change adjointSeriesApply (exp ℚ) (monomial 1 a) V = _
+  have hz : constantCoeff (monomial 1 a) = 0 := by
+    rw [← coeff_zero_eq_constantCoeff_apply]
+    simp [coeff_monomial]
+  rw [adjointSeriesApply_exp _ _ hz, formalExp_monomial_one, ← map_neg, formalExp_monomial_one]
+
 /-- A linear exponential conjugates each coefficient by finite ordinary adjoint powers. -/
 theorem coeff_exponentialCurve_conjugate (a : A) (p : PowerSeries A) (n : ℕ) :
     coeff n (exponentialCurve a * p * exponentialCurve (-a)) =
       ∑ j ∈ range (n + 1), (Nat.factorial j : ℚ)⁻¹ •
         (LieAlgebra.ad ℚ A a ^ j) (coeff (n - j) p) := by
-  have hz : constantCoeff (monomial 1 a) = 0 := by
-    rw [← coeff_zero_eq_constantCoeff_apply]
-    simp [coeff_monomial]
-  rw [← formalExp_monomial_one a, ← formalExp_monomial_one (-a), map_neg]
-  rw [← adjointSeriesApply_exp _ p hz, adjointSeriesApply,
-    adjointSeries_monomial_one]
-  change coeff n (seriesLinearAction (formalExp (monomial 1 (LieAlgebra.ad ℚ A a))) p) = _
-  rw [formalExp_monomial_one, coeff_seriesLinearAction,
+  rw [← seriesLinearAction_exponentialCurve_ad, coeff_seriesLinearAction,
     Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
   simp only [coeff_exponentialCurve, LinearMap.smul_apply]
 

@@ -64,7 +64,7 @@ lemma hasMarginals_tensor (d : Φ.Dilation E) (e : Ψ.Dilation E') :
 def tensor (d : Φ.Dilation E) (e : Ψ.Dilation E') : (Φ.tensor Ψ).Dilation (E ⊗ E') where
   toHom := (d.toHom ⊗ₘ e.toHom) ≫ tensorμ B E B' E'
   isIsometry := inferInstance
-  channel_eq := congrArg QuantumChannel.toSuperoperator
+  channel_eq := congrArg (fun Φ => Φ.toSuperoperator)
     (hasMarginals_iff.mp (hasMarginals_tensor d e)).1.symm
 
 /-- The environment of a product dilation receives the product complementary channel. -/

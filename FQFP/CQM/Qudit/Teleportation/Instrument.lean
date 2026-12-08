@@ -62,9 +62,7 @@ lemma trace_teleportationMeasurementKraus (i : Fin 4) (A : Operator Qubit) :
 
 /-- The four uncorrected Bell measurement branches form an instrument. -/
 def teleportationMeasurement : Instrument Qubit Qubit (Fin 4) where
-  branch i := Superoperator.conjugate (teleportationMeasurementKraus i)
-  completelyPositive i := Superoperator.isCompletelyPositive_conjugate
-    (teleportationMeasurementKraus i)
+  operation i := CPMap.conjugate (teleportationMeasurementKraus i)
   tracePreserving A := by
     rw [LinearMap.sum_apply, Operator.trace, map_sum]
     change ∑ i, (Superoperator.conjugate (teleportationMeasurementKraus i) A).trace = A.trace

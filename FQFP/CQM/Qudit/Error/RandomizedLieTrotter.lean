@@ -78,8 +78,7 @@ private lemma lieTrotterBranch_bounds
   let x := Λ * |t| * (L : ℝ)
   have hx : 0 ≤ x := by positivity
   rcases subsingleton_or_nontrivial (Operator H) with hs | hn
-  · have hzero (y : Operator H) : ‖y‖ = 0 := by rw [Subsingleton.elim y 0, norm_zero]
-    simp only [hzero]
+  · simp only [norm_of_subsingleton]
     exact ⟨fun _ => by positivity, by positivity⟩
   let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
   let l := (List.finRange L).map fun i => t • A i
@@ -131,9 +130,7 @@ theorem diamondNorm_randomizedLieTrotter_le
   refine (QuantumChannel.diamondNorm_randomUnitary_pow_sub_pow_le _ _ _ _ _
     ha hmean r).trans_eq ?_
   have heq : x = Λ * |t| * L / r := by
-    dsimp [x]
-    rw [abs_div, abs_of_nonneg (show 0 ≤ (r : ℝ) from Nat.cast_nonneg r)]
-    ring
+    simp only [x, abs_div, Nat.abs_cast, ← mul_div_assoc, div_mul_eq_mul_div]
   change (r : ℝ) * ((x ^ 2 * Real.exp x) ^ 2 + 2 * (x ^ 3 / 3 * Real.exp x)) = _
   rw [heq, mul_pow, ← Real.exp_nat_mul]
   push_cast

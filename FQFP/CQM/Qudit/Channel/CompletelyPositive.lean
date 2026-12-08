@@ -142,6 +142,14 @@ lemma kraus_apply {ι : Type*} [Fintype ι] (f : ι → H.state →ₗ[ℂ] K.st
     (A : Operator H) : kraus f A = ∑ i, f i ∘ₗ A ∘ₗ (f i).adjoint :=
   LinearMap.sum_apply _ _ _
 
+/-- Tensoring two Kraus maps tensors their operators over the product of the index types. -/
+lemma tensor_kraus {ι κ : Type*} [Fintype ι] [Fintype κ]
+    (f : ι → H.state →ₗ[ℂ] K.state) (g : κ → L.state →ₗ[ℂ] M.state) :
+    tensor (kraus f) (kraus g) = kraus (fun p : ι × κ => TensorProduct.map (f p.1) (g p.2)) := by
+  unfold kraus
+  rw [tensor_sum_left]
+  simp only [tensor_sum_right, Fintype.sum_prod_type, conjugate_tensor]
+
 /-- Every finite Kraus family defines a completely positive map. -/
 lemma isCompletelyPositive_kraus {ι : Type*} [Fintype ι]
     (f : ι → H.state →ₗ[ℂ] K.state) : (kraus f).IsCompletelyPositive :=
@@ -229,3 +237,43 @@ lemma isCompletelyPositive_partialTraceLeft (H K : Qudit) :
 end
 
 end Qudit.Superoperator
+
+namespace Qudit
+
+/-- A completely positive process, with no normalization constraint. -/
+@[ext]
+structure CPMap (H K : Qudit) where
+  /-- Action on all operators. -/
+  toSuperoperator : Superoperator H K
+  /-- Positivity after every finite-dimensional amplification. -/
+  completelyPositive : toSuperoperator.IsCompletelyPositive
+
+/-- A completely positive map sends nonnegative operators to nonnegative operators. -/
+lemma CPMap.map_nonneg {H K : Qudit} (F : CPMap H K) {A : Operator H} (hA : 0 ≤ A) :
+    0 ≤ F.toSuperoperator A :=
+  LinearMap.nonneg_iff_isPositive.mpr
+    (F.completelyPositive.isPositive A (LinearMap.nonneg_iff_isPositive.mp hA))
+
+/-- A completely positive map is monotone in the Löwner order. -/
+lemma CPMap.monotone {H K : Qudit} (F : CPMap H K) : Monotone F.toSuperoperator :=
+  (monotone_iff_map_nonneg F.toSuperoperator).mpr fun _ => F.map_nonneg
+
+/-- Identity completely positive map. -/
+def CPMap.id (H : Qudit) : CPMap H H :=
+  ⟨LinearMap.id, Superoperator.isCompletelyPositive_id H⟩
+
+/-- Compose two completely positive maps in function order. -/
+def CPMap.comp {H K L : Qudit} (g : CPMap K L) (f : CPMap H K) : CPMap H L :=
+  ⟨g.toSuperoperator ∘ₗ f.toSuperoperator, g.completelyPositive.comp f.completelyPositive⟩
+
+/-- Tensor two completely positive maps on independent systems. -/
+noncomputable def CPMap.tensor {H K L M : Qudit} (f : CPMap H K) (g : CPMap L M) :
+    CPMap (H ⊗ L) (K ⊗ M) :=
+  ⟨Superoperator.tensor f.toSuperoperator g.toSuperoperator, f.completelyPositive.tensor
+    g.completelyPositive⟩
+
+/-- Conjugation by a linear map as a completely positive operation. -/
+noncomputable def CPMap.conjugate {H K : Qudit} (f : H.state →ₗ[ℂ] K.state) : CPMap H K :=
+  ⟨Superoperator.conjugate f, Superoperator.isCompletelyPositive_conjugate f⟩
+
+end Qudit

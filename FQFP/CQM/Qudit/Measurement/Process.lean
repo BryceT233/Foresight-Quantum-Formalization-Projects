@@ -108,13 +108,10 @@ namespace Instrument
 
 variable {H K L C : Qudit} {ι : Type*} [Fintype ι]
 
-/-- An existing instrument branch regarded as a categorical CP process. -/
-def branchCPMap (I : Instrument H K ι) (i : ι) : (⟨H⟩ : CPQudit) ⟶ ⟨K⟩ :=
-  ⟨I.branch i, I.completelyPositive i⟩
+/-- The outcome operation as an arrow of the category of completely positive processes. -/
+abbrev branchCPMap (I : Instrument H K ι) (i : ι) : (⟨H⟩ : CPQudit) ⟶ ⟨K⟩ := I.operation i
 
-/-- Forgetting the branch wrapper recovers the original superoperator. -/
-@[simp]
-lemma toSuperoperator_branchCPMap (I : Instrument H K ι) (i : ι) :
+@[simp] lemma toSuperoperator_branchCPMap (I : Instrument H K ι) (i : ι) :
     (I.branchCPMap i).toSuperoperator = I.branch i := rfl
 
 /-- An individual branch need not preserve trace, but cannot increase it. -/
@@ -129,8 +126,7 @@ lemma sum_branchCPMap (I : Instrument H K ι) :
 /-- Build an instrument from CP arrows satisfying categorical normalization. -/
 def ofCPMaps (f : ι → ((⟨H⟩ : CPQudit) ⟶ ⟨K⟩)) (hf : CPQudit.discarding.IsInstrument f) :
     Instrument H K ι where
-  branch i := (f i).toSuperoperator
-  completelyPositive i := (f i).completelyPositive
+  operation := f
   tracePreserving := by
     rw [← CPMap.toSuperoperator_sum]
     exact (CPQudit.isCausal_iff _).mp hf

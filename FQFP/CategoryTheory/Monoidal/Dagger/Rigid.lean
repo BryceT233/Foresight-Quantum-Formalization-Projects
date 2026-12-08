@@ -52,7 +52,8 @@ open DaggerCategory MonoidalDaggerCategory
 
 universe u v
 
-variable {C : Type u} [Category.{v} C] [MonoidalDaggerCategory C]
+variable {C : Type u} [Category.{v} C] [MonoidalCategory C] [DaggerCategory C]
+  [MonoidalDaggerCategory C]
 
 section ExactPairingDagger
 

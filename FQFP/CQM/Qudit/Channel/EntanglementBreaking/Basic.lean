@@ -66,22 +66,27 @@ lemma referenceInstrument_branch_tensor (M : POVM H ι) (R : Qudit) (i : ι)
   rw [Superoperator.tensor_apply, LinearMap.id_apply, Operator.partialTraceRight_tensor,
     M.trace_luders_branch]
 
+/-- The extended channel sums the reference branches followed by tensoring the preparations. -/
+lemma tensor_measurePrepare (M : POVM H ι) (σ : ι → Density K) (R : Qudit) :
+    ((QuantumChannel.id R).tensor (M.measurePrepare σ)).toSuperoperator =
+      ∑ i, ((Operator.tensorBilinear R K).flip (σ i).op).comp
+        ((M.referenceInstrument R).branch i) := by
+  apply Operator.tensor_ext
+  intro A B
+  change Superoperator.tensor LinearMap.id (M.measurePrepare σ).toSuperoperator
+    (Operator.tensor A B) = _
+  simp only [Superoperator.tensor_apply, LinearMap.id_apply, M.measurePrepare_apply,
+    LinearMap.sum_apply, LinearMap.comp_apply, LinearMap.flip_apply, Operator.tensorBilinear_apply,
+    referenceInstrument_branch_tensor, Operator.tensor_sum_right, Operator.tensor_smul_right,
+    Operator.tensor_smul_left]
+
 /-- The joint output is a sum of unnormalized reference branches tensored with prepared states. -/
 lemma tensor_measurePrepare_apply (M : POVM H ι) (σ : ι → Density K) (R : Qudit)
     (A : Operator (R ⊗ H)) :
     ((QuantumChannel.id R).tensor (M.measurePrepare σ)).toSuperoperator A =
       ∑ i, Operator.tensor ((M.referenceInstrument R).branch i A) (σ i).op := by
-  induction A using Operator.tensor_induction_on with
-  | htensor A B =>
-    change Superoperator.tensor LinearMap.id (M.measurePrepare σ).toSuperoperator
-      (Operator.tensor A B) = _
-    rw [Superoperator.tensor_apply, LinearMap.id_apply, M.measurePrepare_apply]
-    simp only [referenceInstrument_branch_tensor]
-    simp only [Operator.tensor,
-      ← TensorProduct.mapBilinear_apply, map_sum, map_smul, LinearMap.smul_apply]
-  | hadd A B hA hB =>
-    simp only [map_add, hA, hB, Operator.tensor, TensorProduct.map_add_left,
-      Finset.sum_add_distrib]
+  simp only [tensor_measurePrepare, LinearMap.sum_apply, LinearMap.comp_apply,
+    LinearMap.flip_apply, Operator.tensorBilinear_apply]
 
 /-- Measurement and preparation give separable outputs even from entangled joint inputs. -/
 lemma isEntanglementBreaking_measurePrepare (M : POVM H ι) (σ : ι → Density K) :
@@ -95,9 +100,8 @@ lemma isEntanglementBreaking_measurePrepare (M : POVM H ι) (σ : ι → Density
     rw [QuantumChannel.op_map, tensor_measurePrepare_apply, Density.op_mixture]
     apply Finset.sum_congr rfl
     intro i _
-    rw [Density.op_tensor]
-    rw [← Instrument.weight_smul_outputEnsemble _ ρ ρ.partialTraceRight i]
-    exact TensorProduct.map_smul_left _ _ _
+    rw [Density.op_tensor, ← Instrument.weight_smul_outputEnsemble _ ρ ρ.partialTraceRight i,
+      Operator.tensor_smul_left]
   rw [heq]
   exact Density.isSeparable_mixture_tensor _ _ _ _ _
 

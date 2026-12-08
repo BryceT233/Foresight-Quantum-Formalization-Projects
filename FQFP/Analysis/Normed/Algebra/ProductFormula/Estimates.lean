@@ -317,15 +317,9 @@ lemma star_generator_of_skew [NormedSpace ℝ 𝔸] [Star 𝔸] [StarModule ℝ 
 
 /-- `αCommConj` of `fullGenerators` equals that of `orderedSummandsEval`. -/
 lemma αCommConj_fullGenerators_eq [Algebra ℝ 𝔸] (H : Fin Γ → 𝔸) (B : 𝔸) (p : ℕ) :
-    αCommConj (fullGenerators P H) B p = αCommConj (orderedSummandsEval P H) B p := by
-  have hlen : (evalIndexList Υ Γ).length = Υ * Γ := evalIndexList_length
-  calc
-    αCommConj (fullGenerators P H) B p
-        = αCommConj
-            (fun i : Fin (Υ * Γ) => fullGenerators P H (Fin.cast hlen.symm i)) B p :=
-            (αCommConj_cast hlen (fullGenerators P H) B p).symm
-    _ = αCommConj (orderedSummandsEval P H) B p := by
-            rw [fullGenerators_eq_orderedSummandsEval P H]
+    αCommConj (fullGenerators P H) B p = αCommConj (orderedSummandsEval P H) B p :=
+  αCommConj_congr_of_ofFn_eq ((ofFn_fullGenerators P H).trans (ofFn_orderedSummandsEval P H).symm)
+    B p
 
 /-- Dropping the coefficients of `orderedGenerators` does not increase `αCommConj`. -/
 lemma αCommConj_orderedGenerators_le [NormedAlgebra ℝ 𝔸]

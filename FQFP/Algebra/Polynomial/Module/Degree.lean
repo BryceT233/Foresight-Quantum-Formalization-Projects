@@ -70,9 +70,9 @@ theorem DegreeLE.le_of_mem_support {p : PolynomialModule ℚ M} {n i : ℕ}
 /-- Taking a zero-constant primitive increases the auxiliary degree by at most one. -/
 theorem DegreeLE.integralZero {p : PolynomialModule ℚ M} {n : ℕ}
     (hp : DegreeLE p n) : DegreeLE (integralZero p) (n + 1) := by
-  change DegreeLE (p.coeff.sum fun i m ↦ (i + 1 : ℚ)⁻¹ • single ℚ (i + 1) m) (n + 1)
-  apply degreeLE_sum
-  intro i hi
-  exact (degreeLE_single _ (by have := hp.le_of_mem_support hi; lia)).smul _
+  intro k hk
+  cases k with
+  | zero => exact coeff_integralZero_zero p
+  | succ k => rw [coeff_integralZero_succ, hp k (by lia), smul_zero]
 
 end PolynomialModule

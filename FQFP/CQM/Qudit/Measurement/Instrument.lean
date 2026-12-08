@@ -32,18 +32,24 @@ namespace Qudit
 /-- A finite quantum instrument, with quantum input/output and a classical outcome. -/
 @[ext]
 structure Instrument (H K : Qudit) (ι : Type*) [Fintype ι] where
-  /-- The unnormalized operation for each outcome. -/
-  branch : ι → Superoperator H K
-  /-- Each outcome operation is completely positive. -/
-  completelyPositive : ∀ i, (branch i).IsCompletelyPositive
+  /-- The completely positive operation for each outcome. -/
+  operation : ι → CPMap H K
   /-- Forgetting the outcome preserves trace. -/
-  tracePreserving : (∑ i, branch i).IsTracePreserving
+  tracePreserving : (∑ i, (operation i).toSuperoperator).IsTracePreserving
 
 namespace Instrument
 
 noncomputable section
 
 variable {H K L : Qudit} {ι : Type*} [Fintype ι]
+
+/-- The superoperator of an outcome. -/
+abbrev branch (I : Instrument H K ι) (i : ι) : Superoperator H K :=
+  (I.operation i).toSuperoperator
+
+/-- Each branch is completely positive. -/
+theorem completelyPositive (I : Instrument H K ι) (i : ι) : (I.branch i).IsCompletelyPositive :=
+  (I.operation i).completelyPositive
 
 /-- The quantum channel obtained by forgetting the classical result. -/
 def toChannel (I : Instrument H K ι) : QuantumChannel H K where
@@ -137,23 +143,20 @@ lemma op_toChannel_map (I : Instrument H K ι) (ρ : Density H) :
 /-- A normalized family of single Kraus operators, one per observed outcome. -/
 def ofOperators (f : ι → H.state →ₗ[ℂ] K.state)
     (hf : ∑ i, (f i).adjoint ∘ₗ f i = 1) : Instrument H K ι where
-  branch i := Superoperator.conjugate (f i)
-  completelyPositive i := Superoperator.isCompletelyPositive_conjugate (f i)
+  operation i := CPMap.conjugate (f i)
   tracePreserving := Superoperator.isTracePreserving_kraus f hf
 
 /-- Each observed outcome may itself contain several unobserved Kraus alternatives. -/
 def ofKraus {κ : Type*} [Fintype κ] (f : ι → κ → H.state →ₗ[ℂ] K.state)
     (hf : ∑ i, ∑ j, (f i j).adjoint ∘ₗ f i j = 1) : Instrument H K ι where
-  branch i := Superoperator.kraus (f i)
-  completelyPositive i := Superoperator.isCompletelyPositive_kraus _
+  operation i := ⟨Superoperator.kraus (f i), Superoperator.isCompletelyPositive_kraus _⟩
   tracePreserving A := by
     simp only [LinearMap.sum_apply, map_sum, Superoperator.trace_kraus]
     rw [← map_sum, ← Finset.sum_mul, hf, one_mul]
 
 /-- Apply an outcome-dependent quantum channel after observing the instrument result. -/
 def postprocess (I : Instrument H K ι) (Φ : ι → QuantumChannel K L) : Instrument H L ι where
-  branch i := (Φ i).toSuperoperator ∘ₗ I.branch i
-  completelyPositive i := (Φ i).completelyPositive.comp (I.completelyPositive i)
+  operation i := (Φ i).toCPMap.comp (I.operation i)
   tracePreserving A := by
     rw [LinearMap.sum_apply, Operator.trace, map_sum]
     change ∑ i, ((Φ i).toSuperoperator (I.branch i A)).trace = A.trace

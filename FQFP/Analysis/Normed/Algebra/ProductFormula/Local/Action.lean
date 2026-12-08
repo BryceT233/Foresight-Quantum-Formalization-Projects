@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ExponentialCalculus
 public import Mathlib.Analysis.Complex.PhragmenLindelof
+import FQFP.Analysis.Normed.Algebra.ExponentialConjugation
 import Mathlib.Analysis.Complex.Liouville
 import Mathlib.Analysis.Complex.ExponentialBounds
 
@@ -65,7 +66,7 @@ theorem norm_deriv_zero_le_of_exp_type {E : Type*} [NormedAddCommGroup E] [Norme
     ‖deriv f 0‖ ≤ 3 * σ * C := by
   have hb (z : ℂ) : ‖f z‖ ≤ C * Real.exp (σ * |z.re|) := by
     rcases le_total 0 z.re with hz | hz
-    · rw [abs_of_nonneg hz]; exact norm_le_exp_re hf hσ.le hg hi z hz
+    · simpa only [abs_of_nonneg hz] using norm_le_exp_re hf hσ.le hg hi z hz
     · have h := norm_le_exp_re (f := fun w ↦ f (-w)) (hf.comp differentiable_neg) hσ.le
         (fun w ↦ by simpa using hg (-w)) (fun y ↦ by simpa using hi (-y)) (-z) (by simpa)
       simpa [abs_of_nonpos hz] using h
@@ -92,8 +93,7 @@ private theorem conjugateExp_remove {P Q X : A} (h : Commute Q (P - Q))
     rw [← exp_add_of_commute ((h.smul_left v).smul_right v), ← smul_add]
     simp
   have hi : exp (z • R) * exp ((-z) • R) = 1 := by
-    rw [neg_smul, ← exp_add_of_commute (Commute.refl _).neg_right, add_neg_cancel,
-      NormedSpace.exp_zero]
+    simpa only [neg_smul] using exp_mul_neg_self (z • R)
   unfold conjugateExp
   rw [he, he (-z), ((h.smul_left (-z)).smul_right (-z)).exp.eq]
   calc
@@ -116,17 +116,10 @@ theorem norm_lie_le_of_local_parts [StarRing A] [CStarRing A] [StarModule ℂ A]
     | mem Y hY =>
       obtain ⟨Q, hc, hy, hq⟩ := hparts Y hY
       refine ⟨‖Y‖, fun z ↦ ?_⟩
-      rw [conjugateExp_remove hc hy]
-      calc
-        _ ≤ (Real.exp (‖z‖ * b) * ‖Y‖) * Real.exp (‖z‖ * b) := by
-          apply (norm_mul_le ..).trans
-          apply mul_le_mul _ _ (norm_nonneg _) (by positivity)
-          · apply (norm_mul_le ..).trans
-            gcongr
-            exact (FQFP.norm_exp_le _).trans (Real.exp_le_exp.mpr (by rw [norm_smul]; gcongr))
-          · apply (FQFP.norm_exp_le _).trans (Real.exp_le_exp.mpr ?_)
-            rw [norm_smul, norm_neg]; gcongr
-        _ = _ := by rw [show 2 * b * ‖z‖ = ‖z‖ * b + ‖z‖ * b by ring, Real.exp_add]; ring
+      rw [conjugateExp_remove hc hy, conjugateExp, neg_smul]
+      apply (norm_exp_mul_mul_exp_neg_le (z • Q) Y).trans
+      rw [norm_smul, ← mul_assoc, mul_right_comm (2 : ℝ) b ‖z‖]
+      gcongr
     | zero => exact ⟨0, by simp [conjugateExp]⟩
     | add x y _ _ hx hy =>
       obtain ⟨B, hB⟩ := hx
@@ -146,14 +139,13 @@ theorem norm_lie_le_of_local_parts [StarRing A] [CStarRing A] [StarModule ℂ A]
     (fun z ↦ (hd z).differentiableAt) (by positivity : 0 < 2 * b) (norm_nonneg X) hB
     (fun y ↦ by
       let v := ((y : ℂ) * I) • P
-      have hv : star v = -v := by simp [v, star_smul, hP]
-      let u : unitary A := ⟨exp v, exp_mem_unitary_of_mem_skewAdjoint hv⟩
-      let w : unitary A := ⟨exp (-v), exp_mem_unitary_of_mem_skewAdjoint
-        (show star (-v) = -(-v) by rw [star_neg, hv])⟩
+      have hv : v ∈ skewAdjoint A := by
+        change star v = -v
+        simp [v, star_smul, hP]
       change ‖NormedSpace.exp v * X * NormedSpace.exp ((-((y : ℂ) * I)) • P)‖ ≤ ‖X‖
-      rw [neg_smul]
-      exact (show ‖(u : A) * X * (w : A)‖ = ‖X‖ by
-        rw [CStarRing.norm_mul_coe_unitary, CStarRing.norm_coe_unitary_mul]).le)
+      rw [neg_smul,
+        CStarRing.norm_mul_mem_unitary _ (exp_mem_unitary_of_mem_skewAdjoint (neg_mem hv)),
+        CStarRing.norm_mem_unitary_mul _ (exp_mem_unitary_of_mem_skewAdjoint hv)])
   have hd₀ : HasDerivAt (conjugateExp P X) (P * X - X * P) 0 :=
     (hd 0).congr_deriv (by simp [sub_eq_add_neg])
   rw [hd₀.deriv] at h

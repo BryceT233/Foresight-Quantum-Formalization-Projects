@@ -31,19 +31,17 @@ theorem orderedLift_succ (H : Qudit) {n k : ℕ} (r : Fin k ↪ Fin n)
     exact (map_smul (Operator.oneTensorHom H _) X.trace 1).trans
       (congrArg (X.trace • ·) (map_one (Operator.oneTensorHom H _))) |>.symm
   | succ k ih =>
-    induction X using Operator.tensor_induction_on with
-    | htensor A B =>
-      refine (orderedLift_tensor (fun _ => H) (r.trans (Fin.succEmb n)) A B).trans ?_
-      exact (congrArg₂ (· * ·) (show
-          (Register.site (fun _ => H) ((r.trans (Fin.succEmb n)) 0)).liftOperator A =
-            (Operator.oneTensorHom H _) ((Register.site (fun _ => H) (r 0)).liftOperator A)
-          from rfl) (ih ((Fin.succEmb k).trans r) B)).trans
-        ((map_mul (Operator.oneTensorHom H _) _ _).symm.trans
-          (congrArg (Operator.tensor 1) (orderedLift_tensor (fun _ => H) r A B).symm))
-    | hadd A B ha hb =>
-      let F := (Operator.oneTensorHom H _).comp (orderedLift (fun _ => H) r)
-      exact (map_add (orderedLift (fun _ => H) (r.trans (Fin.succEmb n))) A B).trans
-        ((congrArg₂ (· + ·) ha hb).trans (map_add F A B).symm)
+    let F := orderedLift (fun _ => H) (r.trans (Fin.succEmb n))
+    let G := (Operator.oneTensorHom H _).comp (orderedLift (fun _ => H) r)
+    suffices h : F.toAlgHom.toLinearMap = G.toAlgHom.toLinearMap from LinearMap.congr_fun h X
+    apply Operator.tensor_ext
+    intro A B
+    have hhead : (Register.site (fun _ => H) ((r.trans (Fin.succEmb n)) 0)).liftOperator A =
+        (Operator.oneTensorHom H _) ((Register.site (fun _ => H) (r 0)).liftOperator A) := rfl
+    refine (orderedLift_tensor (fun _ => H) (r.trans (Fin.succEmb n)) A B).trans ?_
+    exact (congrArg₂ (· * ·) hhead (ih ((Fin.succEmb k).trans r) B)).trans
+      ((map_mul (Operator.oneTensorHom H _) _ _).symm.trans
+        (congrArg (Operator.tensor 1) (orderedLift_tensor (fun _ => H) r A B).symm))
 
 /-- Selecting every site in its original order leaves an arbitrary joint operator unchanged. -/
 theorem orderedLift_refl (H : Qudit) (n : ℕ)
@@ -59,17 +57,18 @@ theorem orderedLift_refl (H : Qudit) (n : ℕ)
     intro (z : ℂ)
     exact hs X z
   | succ n ih =>
-    induction X using Operator.tensor_induction_on with
-    | htensor A B =>
-      refine (orderedLift_tensor (fun _ => H) (Function.Embedding.refl (Fin (n + 1))) A B).trans ?_
-      have ht := (orderedLift_succ H (Function.Embedding.refl (Fin n)) B).trans
-        (congrArg (Operator.tensor 1) (ih B))
-      exact (congrArg (fun Y : Operator (tensorMemory (fun _ : Fin (n + 1) => H)) =>
-        (Register.site (fun _ => H) (0 : Fin (n + 1))).liftOperator A * Y) ht).trans
-        ((Operator.tensor_mul_tensor A (1 : Operator H)
-          (1 : Operator (tensorMemory (fun _ : Fin n => H))) B).trans
-          (congrArg₂ Operator.tensor (mul_one A) (one_mul B)))
-    | hadd A B ha hb => exact (map_add _ A B).trans (congrArg₂ (· + ·) ha hb)
+    let F := orderedLift (fun _ => H) (Function.Embedding.refl (Fin (n + 1)))
+    suffices h : F.toAlgHom.toLinearMap = LinearMap.id from LinearMap.congr_fun h X
+    apply Operator.tensor_ext
+    intro A B
+    refine (orderedLift_tensor (fun _ => H) (Function.Embedding.refl (Fin (n + 1))) A B).trans ?_
+    have ht := (orderedLift_succ H (Function.Embedding.refl (Fin n)) B).trans
+      (congrArg (Operator.tensor 1) (ih B))
+    exact (congrArg (fun Y : Operator (tensorMemory (fun _ : Fin (n + 1) => H)) =>
+      (Register.site (fun _ => H) (0 : Fin (n + 1))).liftOperator A * Y) ht).trans
+      ((Operator.tensor_mul_tensor A (1 : Operator H)
+        (1 : Operator (tensorMemory (fun _ : Fin n => H))) B).trans
+        (congrArg₂ Operator.tensor (mul_one A) (one_mul B)))
 
 /-- Selecting the entire tail is exactly the right tensor-factor embedding. -/
 theorem orderedLift_tail (H : Qudit) (n : ℕ)

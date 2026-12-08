@@ -85,6 +85,32 @@ theorem phaseGate_neg (i j : Fin n) (θ : ℝ) :
     (phaseGate i j (-θ)).denoteHom = (phaseGate i j θ).denoteHom† :=
   congrArg End.asHom (denoteEnd_phaseGate_neg i j θ)
 
+private theorem phaseGate_productState_update (i j : Fin n) (hij : i < j) (θ : ℝ)
+    (v : Fin n → UnitState Qubit) (u : UnitState Qubit)
+    (hhead : ∀ {m : ℕ} (k : Fin m) (w : Fin m → UnitState Qubit), w k = v j →
+      (headPhaseGate k θ).toOperator
+        ((v i).val ⊗ₜ[ℂ] (registerProductState (fun _ => Qubit) w).val) =
+          u.val ⊗ₜ[ℂ] (registerProductState (fun _ => Qubit) w).val) :
+    (phaseGate i j θ).toOperator (registerProductState (fun _ => Qubit) v).val =
+      (registerProductState (fun _ => Qubit) (Function.update v i u)).val := by
+  induction n with
+  | zero => exact i.elim0
+  | succ n ih =>
+    cases j using Fin.cases with
+    | zero => exact (Fin.not_lt_zero i hij).elim
+    | succ j =>
+      cases i using Fin.cases with
+      | zero =>
+        simp only [registerProductState_succ, Function.update_self, Fin.tail_update_zero]
+        exact hhead j (Fin.tail v) rfl
+      | succ i =>
+        simp only [registerProductState_succ, Function.update_of_ne (Ne.symm (Fin.succ_ne_zero i)),
+          Fin.tail_update_succ]
+        change TensorProduct.map LinearMap.id (phaseGate i j θ).toOperator
+          ((v 0).val ⊗ₜ[ℂ] _) = _
+        exact congrArg (fun w => (v 0).val ⊗ₜ[ℂ] w)
+          (ih i j (Fin.succ_lt_succ_iff.mp hij) (Fin.tail v) hhead)
+
 /-- A rung adds the phase selected by its basis target and fixes every spectator factor. -/
 theorem phaseGate_productState (i j : Fin n) (hij : i < j) (θ φ : ℝ) (b : Fin 2)
     (v : Fin n → UnitState Qubit) (hi : v i = Qubit.phaseState φ)
@@ -92,56 +118,31 @@ theorem phaseGate_productState (i j : Fin n) (hij : i < j) (θ φ : ℝ) (b : Fi
     (phaseGate i j θ).toOperator (registerProductState (fun _ => Qubit) v).val =
       (registerProductState (fun _ => Qubit) (Function.update v i
         (Qubit.phaseState (φ + if b = 0 then 0 else θ)))).val := by
-  induction n with
-  | zero => exact i.elim0
-  | succ n ih =>
-    cases j using Fin.cases with
-    | zero => exact (Fin.not_lt_zero i hij).elim
-    | succ j =>
-      cases i using Fin.cases with
-      | zero =>
-        let V := (Register.site (fun _ : Fin n => Qubit) j).liftEnd (Qubit.phaseShift θ)
-        let w := registerProductState (fun _ : Fin n => Qubit) (Fin.tail v)
-        let δ : ℝ := if b = 0 then 0 else θ
-        have hw : V.asHom w.val = Complex.exp (δ * Complex.I) • w.val := by
-          apply Register.liftEnd_site_productState_eigen
-          change (Qubit.phaseShift θ).asHom (v j.succ).val = _ • (v j.succ).val
-          rw [hj]
-          by_cases h : b = 0 <;> simpa [δ, h] using Qubit.phaseShift_basis θ b
-        simp only [registerProductState_succ, Function.update_self, Fin.tail_update_zero]
-        change Qubit.controlledOp V.asHom.hom ((v 0).val ⊗ₜ[ℂ] w.val) =
-          (Qubit.phaseState (φ + δ)).val ⊗ₜ[ℂ] w.val
-        rw [hi, Qubit.controlledOp_tmul_eigen _ hw, Qubit.phaseShift_phaseState]
-      | succ i =>
-        simp only [registerProductState_succ, Function.update_of_ne (Ne.symm (Fin.succ_ne_zero i)),
-          Fin.tail_update_succ]
-        change TensorProduct.map LinearMap.id (phaseGate i j θ).toOperator
-          ((v 0).val ⊗ₜ[ℂ] _) = _
-        exact congrArg (fun w => (v 0).val ⊗ₜ[ℂ] w)
-          (ih i j (Fin.succ_lt_succ_iff.mp hij) (Fin.tail v) hi hj)
+  refine phaseGate_productState_update i j hij θ v _ ?_
+  intro m k w hk
+  let V := (Register.site (fun _ : Fin m => Qubit) k).liftEnd (Qubit.phaseShift θ)
+  let ψ := registerProductState (fun _ : Fin m => Qubit) w
+  let δ : ℝ := if b = 0 then 0 else θ
+  have hψ : V.asHom ψ.val = Complex.exp (δ * Complex.I) • ψ.val := by
+    apply Register.liftEnd_site_productState_eigen
+    rw [hk, hj]
+    by_cases h : b = 0 <;> simpa [δ, h] using Qubit.phaseShift_basis θ b
+  change Qubit.controlledOp V.asHom.hom ((v i).val ⊗ₜ[ℂ] ψ.val) =
+    (Qubit.phaseState (φ + δ)).val ⊗ₜ[ℂ] ψ.val
+  rw [hi, Qubit.controlledOp_tmul_eigen _ hψ, Qubit.phaseShift_phaseState]
 
 /-- A zero control disables the phase gate for any target and spectator factors. -/
 theorem phaseGate_productState_of_control_zero (i j : Fin n) (hij : i < j) (θ : ℝ)
     (v : Fin n → UnitState Qubit) (hi : v i = UnitState.ofBasis (ZBasis 2) 0) :
     (phaseGate i j θ).toOperator (registerProductState (fun _ => Qubit) v).val =
       (registerProductState (fun _ => Qubit) v).val := by
-  induction n with
-  | zero => exact i.elim0
-  | succ n ih =>
-    cases j using Fin.cases with
-    | zero => exact (Fin.not_lt_zero i hij).elim
-    | succ j =>
-      cases i using Fin.cases with
-      | zero =>
-        let V := (Register.site (fun _ : Fin n => Qubit) j).liftEnd (Qubit.phaseShift θ)
-        let w := (registerProductState (fun _ => Qubit) (Fin.tail v)).val
-        change Qubit.controlledOp V.asHom.hom ((v 0).val ⊗ₜ[ℂ] w) = (v 0).val ⊗ₜ[ℂ] w
-        rw [hi, UnitState.coe_ofBasis, Qubit.controlledOp_basis, ite_eq_left rfl]
-      | succ i =>
-        change TensorProduct.map LinearMap.id (phaseGate i j θ).toOperator
-          ((v 0).val ⊗ₜ[ℂ] _) = (v 0).val ⊗ₜ[ℂ] _
-        exact congrArg (fun w => (v 0).val ⊗ₜ[ℂ] w)
-          (ih i j (Fin.succ_lt_succ_iff.mp hij) (Fin.tail v) hi)
+  have h := phaseGate_productState_update i j hij θ v (v i) (by
+    intro m k w _
+    let V := (Register.site (fun _ : Fin m => Qubit) k).liftEnd (Qubit.phaseShift θ)
+    let ψ := (registerProductState (fun _ : Fin m => Qubit) w).val
+    change Qubit.controlledOp V.asHom.hom ((v i).val ⊗ₜ[ℂ] ψ) = (v i).val ⊗ₜ[ℂ] ψ
+    rw [hi, UnitState.coe_ofBasis, Qubit.controlledOp_basis, ite_eq_left rfl])
+  simpa only [Function.update_eq_self] using h
 
 /-- The Fourier angle of a big-endian binary fraction, including its leading bit. -/
 def basisAngle {k : ℕ} (x : Fin k → Fin 2) : ℝ :=

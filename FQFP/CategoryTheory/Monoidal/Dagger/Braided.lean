@@ -29,10 +29,11 @@ open DaggerCategory
 
 universe u v
 
-/-- A braided monoidal dagger category has a unitary braiding on the monoidal structure
-inherited from its monoidal dagger category, as in Definition 2.37. -/
-class BraidedMonoidalDaggerCategory (C : Type u) [Category.{v} C] extends
-    MonoidalDaggerCategory C, BraidedCategory C where
+/-- In a braided monoidal dagger category, the given braiding is unitary with respect to the
+chosen dagger, as in Definition 2.37. -/
+class BraidedMonoidalDaggerCategory (C : Type u) [Category.{v} C]
+    [MonoidalCategory C] [DaggerCategory C] [BraidedCategory C] : Prop extends
+    MonoidalDaggerCategory C where
   /-- Every component of the braiding is unitary. -/
   isUnitary_braiding (X Y : C) : IsUnitary (β_ X Y).hom
 
@@ -40,7 +41,8 @@ attribute [instance] BraidedMonoidalDaggerCategory.isUnitary_braiding
 
 /-- A symmetric monoidal dagger category has a unitary symmetric braiding, as in
 Definition 2.37. -/
-class SymmetricMonoidalDaggerCategory (C : Type u) [Category.{v} C] extends
-    BraidedMonoidalDaggerCategory C, SymmetricCategory C
+class SymmetricMonoidalDaggerCategory (C : Type u) [Category.{v} C]
+    [MonoidalCategory C] [DaggerCategory C] [SymmetricCategory C] : Prop extends
+    BraidedMonoidalDaggerCategory C
 
 end CategoryTheory

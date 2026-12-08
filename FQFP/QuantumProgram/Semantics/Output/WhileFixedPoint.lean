@@ -71,9 +71,8 @@ theorem summable_terminalState (τ : Store) : Summable fun σ => F.val (c.termin
 private theorem trace_tsum_terminalState (τ : Store) :
     ENNReal.ofReal (∑' σ, F.val (c.terminalState σ) τ).trace.re =
       ∑' σ, ENNReal.ofReal (F.val (c.terminalState σ) τ).trace.re :=
-  Operator.ofReal_trace_eq_tsum (F.summable_terminalState c τ).hasSum fun σ =>
-    (Complex.nonneg_iff.mp
-      (LinearMap.nonneg_iff_isPositive.mp ((F.property (c.terminalState σ)).1 τ)).trace_nonneg).1
+  Operator.ofReal_trace_eq_tsum_of_nonneg (F.summable_terminalState c τ).hasSum fun σ =>
+    (F.property (c.terminalState σ)).1 τ
 
 end OutputBound
 
@@ -160,11 +159,9 @@ theorem outputBound_whileDo_le {F : OutputBound Store H} (hF : whileOpStep b p F
   rintro _ ⟨n, rfl⟩
   rw [← iterate_whileOpStep_bot]
   change (whileOpStep b p)^[n] ⊥ ≤ F
-  induction n with
-  | zero => exact bot_le
-  | succ n ih =>
-    rw [Function.iterate_succ_apply']
-    exact ((whileOpStep b p).monotone ih).trans hF
+  have hmap : Set.MapsTo (whileOpStep b p) (Set.Iic F) (Set.Iic F) :=
+    fun _ hG => ((whileOpStep b p).monotone hG).trans hF
+  exact Set.mem_Iic.mp (hmap.iterate n (Set.mem_Iic.mpr bot_le))
 
 /-- The operational loop output is the least fixed point of the monotone guard step. -/
 theorem isLeast_fixedPoints_whileOpStep :

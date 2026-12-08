@@ -24,10 +24,6 @@ variable {S : Qudit} {H : Operator S}
 /-- The exponential acts by the scalar exponential on each eigenvector. -/
 theorem exp_apply_of_eigenvector {T : Operator S} {v : S.state} {z : ℂ}
     (he : T v = z • v) : NormedSpace.exp T v = Complex.exp z • v := by
-  have hp (n : ℕ) : (T ^ n) v = z ^ n • v := by
-    induction n with
-    | zero => simp
-    | succ n ih => rw [pow_succ, mul_apply_eq_comp, he, map_smul, ih, smul_smul, pow_succ']
   let ev := (LinearMap.applyₗ (R := ℂ) (M₂ := S.state) v).toContinuousLinearMap
   have h₁ := (NormedSpace.expSeries_summable' (𝕂 := ℂ) T).hasSum.mapL ev
   have h₂ := (NormedSpace.expSeries_summable' (𝕂 := ℂ) z).hasSum.smul_const v
@@ -38,7 +34,7 @@ theorem exp_apply_of_eigenvector {T : Operator S} {v : S.state} {z : ℂ}
   funext n
   rw [map_smul]
   change _ • (T ^ n) v = _ • v
-  rw [hp, smul_smul]
+  rw [pow_apply_of_eigenvector he, smul_smul]
   rfl
 
 /-- Orthogonal spectral projection of a Hermitian Hamiltonian onto energies at most `E`. -/
@@ -58,26 +54,11 @@ private lemma energyProjection_basis (hH : H.IsSymmetric) (E : ℝ) (i) :
 theorem energyProjection_apply_of_eigenvector (hH : H.IsSymmetric) {v : S.state} {a : ℝ}
     (hv : H v = (a : ℂ) • v) (E : ℝ) :
     energyProjection H hH E v = if a ≤ E then v else 0 := by
-  let b := hH.eigenvectorBasis rfl
-  have hz (i) (hne : a ≠ hH.eigenvalues rfl i) : b.repr v i = 0 := by
-    have h := hH.eigenvectorBasis_apply_self_apply rfl v i
-    rw [hv, map_smul] at h
-    change (a : ℂ) * b.repr v i = _ at h
-    by_contra hn
-    exact hne (Complex.ofReal_injective (mul_right_cancel₀ hn h))
-  conv_lhs => rw [← b.sum_repr v, map_sum]
-  conv_rhs => rw [← b.sum_repr v]
-  split_ifs with ha
-  · apply Finset.sum_congr rfl
-    intro i _
-    by_cases hi : hH.eigenvalues rfl i ≤ E
-    · simp [map_smul, b, energyProjection_basis, hi]
-    · simp [hz i (fun h ↦ hi (h ▸ ha))]
-  · apply Finset.sum_eq_zero
-    intro i _
-    by_cases hi : hH.eigenvalues rfl i ≤ E
-    · simp [hz i (fun h ↦ ha (h ▸ hi))]
-    · simp [map_smul, b, energyProjection_basis, hi]
+  simpa only [ite_smul, one_smul, zero_smul] using
+    apply_of_eigenvector_of_eigenbasis (hH.eigenvectorBasis rfl) hH (w := hH.eigenvalues rfl)
+      (fun x ↦ if x ≤ E then 1 else 0) (hH.apply_eigenvectorBasis rfl)
+      (fun i ↦ by
+        simpa only [ite_smul, one_smul, zero_smul] using energyProjection_basis hH E i) hv
 
 /-- Two closed energy cutoffs compose to the smaller cutoff. -/
 theorem energyProjection_mul (hH : H.IsSymmetric) (E F : ℝ) :

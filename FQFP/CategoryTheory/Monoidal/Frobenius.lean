@@ -77,10 +77,10 @@ def FrobeniusObj.exactPairing {X : C} (A : FrobeniusObj X) : ExactPairing X X wh
 
 end Monoidal
 
-variable [MonoidalDaggerCategory C]
+variable [MonoidalCategory C] [DaggerCategory C]
 
 /-- For adjoint copying and merging, the two Frobenius equations are daggers of each other. -/
-lemma frobenius_right_of_dagger_left {X : C} (d : X ⟶ X ⊗ X)
+lemma frobenius_right_of_dagger_left [MonoidalDaggerCategory C] {X : C} (d : X ⟶ X ⊗ X)
     (h : (d ▷ X) ≫ (α_ X X X).hom ≫ (X ◁ d†) = d† ≫ d) :
     (X ◁ d) ≫ (α_ X X X).inv ≫ (d† ▷ X) = d† ≫ d := by
   simpa only [dagger_comp, dagger_whiskerLeft, dagger_whiskerRight, involutive_dagger,
@@ -94,7 +94,7 @@ lemma braiding_comp_dagger_of_cocomm [BraidedCategory C] {X : C} [IsUnitary (β_
   exact ((β_ X X).inv_comp_eq.mp hd).symm
 /-- Taking daggers turns a comonoid into a monoid. The choice remains explicit. -/
 @[instance_reducible]
-def ComonObj.dagger {X : C} (A : ComonObj X) : MonObj X where
+def ComonObj.dagger [MonoidalDaggerCategory C] {X : C} (A : ComonObj X) : MonObj X where
   one := A.counit†
   mul := A.comul†
   one_mul := by

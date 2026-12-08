@@ -56,6 +56,11 @@ theorem CQState.expectation_one (s : CQState Store H) : s.expectation 1 = s.mass
   rw [expectation, one_mul]
   rfl
 
+/-- The identity observable reads the branch mass as an extended nonnegative real. -/
+theorem CQState.ofReal_expectation_one (s : CQState Store H) :
+    ENNReal.ofReal (s.expectation 1) = s.mass := by
+  rw [s.expectation_one, ENNReal.ofReal_coe_nnreal]
+
 /-- The zero observable contributes no expectation. -/
 theorem CQState.expectation_zero (s : CQState Store H) : s.expectation 0 = 0 := by
   simp [expectation, Operator.trace]
@@ -74,8 +79,7 @@ theorem CQState.expectation_mono (s : CQState Store H) {A B : Operator H} (h : A
 /-- An observable below the identity contributes at most the branch mass as a nonnegative weight. -/
 theorem CQState.ofReal_expectation_le_mass (s : CQState Store H) {A : Operator H} (hA : A ≤ 1) :
     ENNReal.ofReal (s.expectation A) ≤ s.mass :=
-  (ENNReal.ofReal_le_ofReal ((s.expectation_mono hA).trans_eq s.expectation_one)).trans_eq
-    ENNReal.ofReal_coe_nnreal
+  (ENNReal.ofReal_le_ofReal (s.expectation_mono hA)).trans_eq s.ofReal_expectation_one
 
 /-- Pulling back the output effect gives its expectation in the evolved branch. -/
 theorem CQState.expectation_pullbackEffect {K : Qudit} (s : CQState Store H)
@@ -413,6 +417,13 @@ theorem validTot_mask_iff {A B : Assertion Store H} {p : Command Store Cell H} {
     · simpa only [A.mask_of_pos hs] using h s hs
     · simp only [A.mask_of_neg hs, CQState.expectation_zero, ENNReal.ofReal_zero, zero_le]
 
+/-- A guarded total precondition only tests inputs for which the guard is true. -/
+theorem validTot_mand_iff {A B : Assertion Store H} {p : Command Store Cell H} {b : Store → Bool} :
+    validTot (A.mand b) p B ↔ ∀ s : CQState Store H, b s.store = true →
+      ENNReal.ofReal (s.expectation (A s.store)) ≤
+        (Configuration.mk (some p) s).PostH B.toPositive :=
+  validTot_mask_iff
+
 /-- Partial validity includes the residual mass of the run in the upper bound. -/
 def validPar (A : Assertion Store H) (p : Command Store Cell H) (B : Assertion Store H) : Prop :=
   ∀ s : CQState Store H, ENNReal.ofReal (s.expectation (A s.store)) ≤
@@ -437,7 +448,7 @@ theorem validSafePar_identity_iff (p : Command Store Cell H) :
   change ENNReal.ofReal (s.expectation 1) ≤
     c.PostH ⟨fun _ => 1, fun _ => LinearMap.isPositive_one⟩ + c.divergingMass ↔
       c.addressFaultMass = 0
-  rw [s.expectation_one, ENNReal.ofReal_coe_nnreal, c.PostH_one]
+  rw [s.ofReal_expectation_one, c.PostH_one]
   have he := c.terminatingMass_add_addressFaultMass_add_divergingMass
   rw [add_right_comm] at he
   have hfin : c.terminatingMass + c.divergingMass ≠ ∞ :=
@@ -481,8 +492,8 @@ theorem validPar_conseq {A A' B' B : Assertion Store H} {p : Command Store Cell 
 theorem validTot_identity_iff (p : Command Store Cell H) :
     validTot Assertion.identity p Assertion.identity ↔
       ∀ s : CQState Store H, (Configuration.mk (some p) s).terminatingMass = s.mass := by
-  simp only [validTot, Assertion.toPositive, Assertion.identity, CQState.expectation_one,
-    ENNReal.ofReal_coe_nnreal, Configuration.PostH_one]
+  simp only [validTot, Assertion.toPositive, Assertion.identity, CQState.ofReal_expectation_one,
+    Configuration.PostH_one]
   exact forall_congr' fun s => ⟨fun h => le_antisymm (Configuration.terminatingMass_le _) h,
     fun h => h.ge⟩
 
@@ -490,8 +501,8 @@ theorem validTot_identity_iff (p : Command Store Cell H) :
 theorem validPar_identity (p : Command Store Cell H) :
     validPar Assertion.identity p Assertion.identity := by
   intro s
-  simpa only [Assertion.toPositive, Assertion.identity, CQState.expectation_one,
-    ENNReal.ofReal_coe_nnreal, Configuration.PostH_one] using
+  simpa only [Assertion.toPositive, Assertion.identity, CQState.ofReal_expectation_one,
+    Configuration.PostH_one] using
     (Configuration.terminatingMass_add_nonterminatingMass (Configuration.mk (some p) s)).symm.le
 
 end QuantumProgram

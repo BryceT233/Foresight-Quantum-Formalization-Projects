@@ -84,18 +84,21 @@ theorem frontier_withGhost (n : ℕ) :
 private theorem isNone_withGhost : (c.withGhost z).control.isNone = c.control.isNone := by
   obtain ⟨_ | p, s⟩ := c <;> rfl
 
+private theorem filter_frontier_withGhost (n : ℕ) :
+    ((c.withGhost z).frontier n).filter (·.control.isNone) =
+      ((c.frontier n).filter (·.control.isNone)).map (·.withGhost z) := by
+  simp only [frontier_withGhost, List.filter_map, Function.comp_def, isNone_withGhost]
+
 /-- The ghost preserves the mass terminating at each depth. -/
 theorem terminalMassAt_withGhost (n : ℕ) :
     (c.withGhost z).terminalMassAt n = c.terminalMassAt n := by
-  simp only [terminalMassAt, frontier_withGhost, List.filter_map, List.map_map, Function.comp_def,
-    isNone_withGhost]
+  simp only [terminalMassAt, filter_frontier_withGhost, List.map_map]
   rfl
 
 /-- At a fixed depth, evaluate the terminal observable on the initial ghost slice. -/
 theorem postAt_withGhost (n : ℕ) (A : S × R → Operator H) :
     (c.withGhost z).postAt n A = c.postAt n (fun σ => A (σ, z)) := by
-  simp only [postAt_eq_sum_frontier, frontier_withGhost, List.filter_map, List.map_map,
-    Function.comp_def, isNone_withGhost]
+  simp only [postAt_eq_sum_frontier, filter_frontier_withGhost, List.map_map]
   rfl
 
 /-- Terminal post-expectation is evaluated on the same ghost slice at every depth. -/
@@ -115,29 +118,30 @@ theorem nonterminatingMass_withGhost :
 
 end Configuration
 
+private theorem forall_withGhost_iff {P : CQState (S × R) H → Prop} :
+    (∀ s, P s) ↔ ∀ z (s : CQState S H), P (s.withGhost z) :=
+  ⟨fun h z s => h (s.withGhost z), fun h ⟨⟨σ, z⟩, ρ, hρ⟩ => h z ⟨σ, ρ, hρ⟩⟩
+
 /-- A total triple on the product store holds exactly when it holds for every fixed parameter. -/
 theorem validTot_mapStore_fst_iff (A B : Assertion (S × R) H) (p : Command S Cell H) :
     validTot A (p.mapStore StoreLens.fst) B ↔
       ∀ z, validTot (fun σ => A (σ, z)) p (fun σ => B (σ, z)) := by
-  have slice (s : CQState S H) (z : R) :=
-    (Configuration.mk (some p) s).PostH_withGhost z B.toPositive
-  constructor
-  · intro h z s
-    exact (h (s.withGhost z)).trans_eq (slice s z)
-  · rintro h ⟨⟨σ, z⟩, ρ, hρ⟩
-    exact (h z ⟨σ, ρ, hρ⟩).trans_eq (slice ⟨σ, ρ, hρ⟩ z).symm
+  simp only [validTot, forall_withGhost_iff]
+  refine forall_congr' fun z => forall_congr' fun s => ?_
+  let c : Configuration S Cell H := ⟨some p, s⟩
+  change (_ ≤ (c.withGhost z).PostH B.toPositive) ↔ _
+  rw [c.PostH_withGhost]
+  rfl
 
 /-- Partial correctness on a product store is equivalent to partial correctness on all slices. -/
 theorem validPar_mapStore_fst_iff (A B : Assertion (S × R) H) (p : Command S Cell H) :
     validPar A (p.mapStore StoreLens.fst) B ↔
       ∀ z, validPar (fun σ => A (σ, z)) p (fun σ => B (σ, z)) := by
-  have slice (s : CQState S H) (z : R) := congrArg₂ (· + ·)
-    ((Configuration.mk (some p) s).PostH_withGhost z B.toPositive)
-    ((Configuration.mk (some p) s).nonterminatingMass_withGhost z)
-  constructor
-  · intro h z s
-    exact (h (s.withGhost z)).trans_eq (slice s z)
-  · rintro h ⟨⟨σ, z⟩, ρ, hρ⟩
-    exact (h z ⟨σ, ρ, hρ⟩).trans_eq (slice ⟨σ, ρ, hρ⟩ z).symm
+  simp only [validPar, forall_withGhost_iff]
+  refine forall_congr' fun z => forall_congr' fun s => ?_
+  let c : Configuration S Cell H := ⟨some p, s⟩
+  change (_ ≤ (c.withGhost z).PostH B.toPositive + (c.withGhost z).nonterminatingMass) ↔ _
+  rw [c.PostH_withGhost, c.nonterminatingMass_withGhost]
+  rfl
 
 end QuantumProgram

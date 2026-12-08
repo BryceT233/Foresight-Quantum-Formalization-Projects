@@ -29,14 +29,9 @@ attribute [local instance 100] LieRing.ofAssociativeRing
 /-- The finite Lie convolution is the commutator of polynomial realizations. -/
 theorem toPolynomial_lieBracket (p q : PolynomialModule ℚ A) :
     toPolynomial (lieBracket p q) = ⁅toPolynomial p, toPolynomial q⁆ := by
-  induction p using induction_linear with
-  | zero => simp
-  | add p p' hp hp' => simp [hp, hp', add_lie]
-  | single i a =>
-    induction q using induction_linear with
-    | zero => simp
-    | add q q' hq hq' => simp [hq, hq', lie_add]
-    | single j b =>
-      simp [Ring.lie_def, Polynomial.monomial_mul_monomial, add_comm]
+  refine map_lieBracket_of_single toPolynomial (LieAlgebra.ad ℚ (Polynomial A)).toLinearMap
+    ?_ p q
+  intro i j a b
+  simp [Ring.lie_def, Polynomial.monomial_mul_monomial, add_comm]
 
 end PolynomialModule

@@ -187,22 +187,19 @@ lemma dagger_discard_apply (H : CPQudit) (B : Operator (of ℂ)) :
 /-- The Heisenberg dual respects independent tensor products. -/
 lemma dagger_tensor {H K L M : CPQudit} (f : H ⟶ K) (g : L ⟶ M) :
     (f ⊗ₘ g)† = f† ⊗ₘ g† := by
-  apply (CPMap.dual_eq_iff _ _).mpr
-  intro A B
-  change (Superoperator.tensor f.dual.toSuperoperator g.dual.toSuperoperator B * A).trace =
-    (B * Superoperator.tensor f.toSuperoperator g.toSuperoperator A).trace
-  induction A using Operator.tensor_induction_on with
-  | htensor A C =>
-    induction B using Operator.tensor_induction_on with
-    | htensor B D =>
-      rw [Superoperator.tensor_apply f.dual.toSuperoperator g.dual.toSuperoperator B D,
-        Superoperator.tensor_apply f.toSuperoperator g.toSuperoperator A C,
-        Operator.tensor_mul_tensor, Operator.tensor_mul_tensor,
-        Operator.trace_tensor, Operator.trace_tensor, f.trace_dual, g.trace_dual]
-    | hadd B D hB hD =>
-      simpa only [map_add, add_mul, Operator.trace] using congrArg₂ (· + ·) hB hD
-  | hadd A C hA hC =>
-    simpa only [map_add, mul_add, Operator.trace] using congrArg₂ (· + ·) hA hC
+  obtain ⟨n, a, ha⟩ := f.completelyPositive.exists_kraus
+  obtain ⟨m, b, hb⟩ := g.completelyPositive.exists_kraus
+  have hfg : (CPMap.tensor f g).toSuperoperator =
+      Superoperator.kraus (fun p : Fin n × Fin m => TensorProduct.map (a p.1) (b p.2)) := by
+    change Superoperator.tensor f.toSuperoperator g.toSuperoperator = _
+    rw [ha, hb, Superoperator.tensor_kraus]
+  apply CPMap.ext
+  change (CPMap.tensor f g).dual.toSuperoperator =
+    Superoperator.tensor f.dual.toSuperoperator g.dual.toSuperoperator
+  rw [(CPMap.tensor f g).dual_toSuperoperator_eq_kraus hfg,
+    f.dual_toSuperoperator_eq_kraus ha, g.dual_toSuperoperator_eq_kraus hb,
+    Superoperator.tensor_kraus]
+  exact congrArg Superoperator.kraus (funext fun p => TensorProduct.adjoint_map (a p.1) (b p.2))
 
 /-- The pure functor takes unitary processes to unitary CP processes. -/
 instance isUnitary_pure {H K : Qudit} (f : H ⟶ K) [IsUnitary f] :
@@ -213,8 +210,6 @@ instance isUnitary_pure {H K : Qudit} (f : H ⟶ K) [IsUnitary f] :
     rw [dagger_pure, ← pure.map_comp, IsUnitary.dagger_comp_eq_id, pure.map_id]
 
 instance : MonoidalDaggerCategory CPQudit where
-  toDaggerCategory := inferInstance
-  toMonoidalCategory := inferInstance
   dagger_tensor := dagger_tensor
   isUnitary_associator H K L := isUnitary_pure (α_ H.toQudit K.toQudit L.toQudit).hom
   isUnitary_leftUnitor H := isUnitary_pure (λ_ H.toQudit).hom

@@ -47,7 +47,7 @@ private theorem hasSum_re_trace_mul_terminalOp_seqWith (τ : Store)
   let B : Assertion Store H := fun _ => E
   let w (d : Configuration Store Cell H) := ((E : Operator H) * d.terminalOp τ).trace.re
   have hw (d) : 0 ≤ w d :=
-    (Complex.nonneg_iff.mp ((B.isPositive τ).trace_mul_nonneg (d.isPositive_terminalOp τ))).1
+    (B.isPositive τ).re_trace_mul_nonneg (d.isPositive_terminalOp τ)
   have he : ENNReal.ofReal (w (c.seqWith q)) =
       ∑' σ, ENNReal.ofReal (w ⟨some q, c.terminalState σ⟩) := by
     simpa only [PostH_mask_singleton] using c.PostH_seqWith_eq_tsum_terminalState q (B.mask (· = τ))

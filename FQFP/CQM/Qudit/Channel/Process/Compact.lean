@@ -82,13 +82,10 @@ lemma discard_dual (b : OrthonormalBasis ι ℂ H.state) :
       (Superoperator.conjugate (ρ_ H).hom.hom (Operator.tensor A B))
   rw [Superoperator.tensor_apply, LinearMap.id_apply, dagger_discard_apply,
     Superoperator.conjugate_rightUnitor_tensor]
-  have ht : Operator.tensor A (B.trace • (1 : Operator H)) =
-      B.trace • Operator.tensor A 1 := by
-    simp only [Operator.tensor, ← TensorProduct.mapBilinear_apply, map_smul]
   change Superoperator.conjugate (H := H ⊗ H) (K := of ℂ) (basisEvaluation b).hom
     (Operator.tensor (H := H) (K := H) A (B.trace • 1)) =
       Superoperator.discard H (B.trace • A)
-  rw [ht, map_smul, map_smul, Superoperator.discard_apply]
+  rw [Operator.tensor_smul_right, map_smul, map_smul, Superoperator.discard_apply]
   exact congrArg (B.trace • ·) (cap_tensor_one b A)
 
 end

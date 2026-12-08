@@ -29,25 +29,14 @@ noncomputable section
 
 variable {Store Cell : Type*} {H : Qudit}
 
-private def identityProcess (H : Qudit) : CPMap H H := (QuantumChannel.id H).toCPMap
-
-private def compProcess (f g : CPMap H H) : CPMap H H :=
-  ⟨g.toSuperoperator ∘ₗ f.toSuperoperator, g.completelyPositive.comp f.completelyPositive⟩
-
 variable [DecidableEq Store]
 
 private def terminalProcessAt (τ : Store) :
     ℕ → Option (Command Store Cell H) → Store → CPMap H H
-  | 0, none, σ => if σ = τ then identityProcess H else 0
+  | 0, none, σ => if σ = τ then CPMap.id H else 0
   | 0, some _, _ | _ + 1, none, _ => 0
   | n + 1, some p, σ => (((p.transitions σ).getD []).map fun t =>
-      compProcess t.process (terminalProcessAt τ n t.control t.store)).sum
-
-private theorem terminalOpAt_succ (c : Configuration Store Cell H) (n : ℕ) (τ : Store) :
-    c.terminalOpAt (n + 1) τ = (c.next.map (·.terminalOpAt n τ)).sum := by
-  rw [Configuration.terminalOpAt, Configuration.frontier_succ, List.filter_flatMap,
-    List.map_flatMap, List.flatMap_def, List.sum_flatten]
-  simp only [List.map_map, Function.comp_def, Configuration.terminalOpAt]
+      (terminalProcessAt τ n t.control t.store).comp t.process).sum
 
 private theorem apply_terminalProcessAt (c : Configuration Store Cell H) (n : ℕ) (τ : Store) :
     (terminalProcessAt τ n c.control c.state.store).toSuperoperator c.state.op =
@@ -57,27 +46,21 @@ private theorem apply_terminalProcessAt (c : Configuration Store Cell H) (n : �
     obtain ⟨_ | p, s⟩ := c
     · by_cases h : s.store = τ
       · simp [terminalProcessAt, Configuration.terminalOpAt, Configuration.frontier, h,
-          identityProcess, QuantumChannel.toCPMap, QuantumChannel.id]
+          CPMap.id]
       · simp only [terminalProcessAt, Configuration.terminalOpAt,
           Configuration.frontier, List.filter_cons, Option.isNone, h, decide_false, Bool.and_false,
           List.filter_nil]
         rfl
     · rfl
   | succ n ih =>
-    rw [terminalOpAt_succ]
+    rw [c.terminalOpAt_succ]
     obtain ⟨_ | p, s⟩ := c
     · rfl
-    change _ = ((p.step s).map _).sum
-    rw [Command.step, List.map_map]
-    simp only [terminalProcessAt]
-    induction (p.transitions s.store).getD [] with
-    | nil => rfl
-    | cons t ts hts =>
-      simp only [List.map_cons, List.sum_cons, Function.comp_apply] at hts ⊢
-      change (terminalProcessAt τ n t.control t.store).toSuperoperator
-        (t.process.toSuperoperator s.op) + _ = _
-      rw [← ih (t.apply s), ← hts]
-      rfl
+    let eval := (LinearMap.evalAddMonoidHom s.op).comp
+      (CPMap.toSuperoperatorHom (H := H) (K := H))
+    change eval ((_ : List (CPMap H H)).sum) = ((p.step s).map _).sum
+    rw [map_list_sum, Command.step, List.map_map, List.map_map]
+    exact congrArg List.sum (List.map_congr_left fun t _ => ih (t.apply s))
 
 private theorem summable_trace_terminalProcessAt (p : Command Store Cell H) (σ τ : Store)
     (A : Operator H) (hA : A.IsPositive) :
@@ -177,8 +160,7 @@ structure OutputKernel (Store : Type*) (H : Qudit) where
 on joint inputs, including entangled ones. -/
 def OutputKernel.withReference (K : OutputKernel Store H) (R : Qudit) :
     OutputKernel Store (H ⊗ R) where
-  process σ τ := ⟨Superoperator.tensor (K.process σ τ).toSuperoperator LinearMap.id,
-    (K.process σ τ).completelyPositive.tensor_id R⟩
+  process σ τ := (K.process σ τ).tensor (CPMap.id R)
   trace_le s := by
     let t : CQState Store H := ⟨s.store, Operator.partialTraceRight s.op,
       s.positive.partialTraceRight⟩

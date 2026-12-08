@@ -123,10 +123,9 @@ theorem validTot_while_source {b : Store → Bool} {A : Assertion Store H} {φ :
   let c := Configuration.mk (some p) s
   have hr := (validTot_mask_iff.mp (hRank (t s.store))) s ⟨hs, hb, rfl⟩
   change ENNReal.ofReal (s.expectation 1) ≤ _ at hr
-  rw [CQState.expectation_one, ENNReal.ofReal_coe_nnreal] at hr
-  have hi := hInv s
-  rw [(A.mask φ).mand_of_true hb, A.mask_of_pos hs,
-    ← c.PostH_mask_eq_of_mass_le (A.mask φ) hr] at hi
+  rw [s.ofReal_expectation_one] at hr
+  have hi := validTot_mand_iff.mp hInv s hb
+  rw [A.mask_of_pos hs, ← c.PostH_mask_eq_of_mass_le (A.mask φ) hr] at hi
   refine hi.trans (c.PostH_mono ?_)
   change (A.mask φ).mask (fun σ => t σ < t s.store) ≤
     A.mask (fun σ => φ σ ∧ (t σ).toNat < n)

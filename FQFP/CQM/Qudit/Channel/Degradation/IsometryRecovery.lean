@@ -60,7 +60,7 @@ theorem exists_leftInverse_ofIsometry (J : H ⟶ K) [IsIsometry J] (Γ : Quantum
       LinearMap.adjoint_adjoint, hQadj, show Q ∘ₗ Q = Q from hQ]
     change Operator.trace (P * A) + Operator.trace (Q * A) = _
     rw [← map_add, ← add_mul, show P + Q = 1 by simp [Q], one_mul]
-  refine ⟨⟨S, hcp, htp⟩, QuantumChannel.ext ?_⟩
+  refine ⟨⟨⟨S, hcp⟩, htp⟩, QuantumChannel.ext ?_⟩
   change S ∘ₗ Superoperator.conjugate J.hom = LinearMap.id
   dsimp only [S]
   rw [LinearMap.add_comp, LinearMap.comp_assoc, ← Superoperator.conjugate_comp,

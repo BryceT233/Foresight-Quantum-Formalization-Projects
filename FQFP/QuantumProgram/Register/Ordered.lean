@@ -142,8 +142,9 @@ theorem orderedLift_site {n k : ℕ} (D : Fin n → Qudit) (r : Fin k ↪ Fin n)
     | zero => exact (orderedLift_tensor D r X 1).trans (by rw [map_one, mul_one])
     | succ j =>
       let tail := (Fin.succEmb k).trans r
-      exact (orderedLift_tensor D r 1 ((Register.site (D ∘ tail) j).liftOperator X)).trans
-        (by rw [map_one, one_mul]; exact ih tail j X)
+      refine (orderedLift_tensor D r 1 ((Register.site (D ∘ tail) j).liftOperator X)).trans ?_
+      rw [map_one, one_mul]
+      exact ih tail j X
 
 /-- Embedding an operator twice is embedding it along the composite ordered selection. -/
 theorem orderedLift_trans {n k l : ℕ} (D : Fin n → Qudit)
@@ -156,18 +157,17 @@ theorem orderedLift_trans {n k l : ℕ} (D : Fin n → Qudit)
       _ = orderedLift D r (X.trace • 1) := by rw [map_smul, map_one]
       _ = _ := congrArg (orderedLift D r) (orderedLift_empty (D ∘ r) s X).symm
   | succ l ih =>
-    induction X using Operator.tensor_induction_on with
-    | htensor A B =>
-      calc
-        _ = _ := orderedLift_tensor D (s.trans r) A B
-        _ = _ := congrArg₂ (· * ·) (orderedLift_site D r (s 0) A).symm
-          (ih ((Fin.succEmb l).trans s) B)
-        _ = _ := (map_mul (orderedLift D r) _ _).symm
-        _ = _ := congrArg (orderedLift D r) (orderedLift_tensor (D ∘ r) s A B).symm
-    | hadd A B ha hb =>
-      let F := (orderedLift D r).comp (orderedLift (D ∘ r) s)
-      exact (map_add (orderedLift D (s.trans r)) A B).trans
-        ((congrArg₂ (· + ·) ha hb).trans (map_add F A B).symm)
+    let F := orderedLift D (s.trans r)
+    let G := (orderedLift D r).comp (orderedLift (D ∘ r) s)
+    suffices h : F.toAlgHom.toLinearMap = G.toAlgHom.toLinearMap from LinearMap.congr_fun h X
+    apply Operator.tensor_ext
+    intro A B
+    calc
+      _ = _ := orderedLift_tensor D (s.trans r) A B
+      _ = _ := congrArg₂ (· * ·) (orderedLift_site D r (s 0) A).symm
+        (ih ((Fin.succEmb l).trans s) B)
+      _ = _ := (map_mul (orderedLift D r) _ _).symm
+      _ = _ := congrArg (orderedLift D r) (orderedLift_tensor (D ∘ r) s A B).symm
 
 /-- Disjoint ordered selections commute for arbitrary joint operators on either selection. -/
 theorem commute_orderedLift {n k l : ℕ} (D : Fin n → Qudit) (r : Fin k ↪ Fin n) (s : Fin l ↪ Fin n)
