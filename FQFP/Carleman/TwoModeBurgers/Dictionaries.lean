@@ -51,17 +51,6 @@ private lemma pair_degree (i j : ℕ) :
     (Finsupp.single (0 : Fin 2) i + Finsupp.single 1 j).degree = i + j := by
   simp [index_degree]
 
-private lemma pair_eq_pair_iff (i j k l : ℕ) :
-    (Finsupp.single (0 : Fin 2) i + Finsupp.single 1 j =
-      Finsupp.single 0 k + Finsupp.single 1 l) ↔ i = k ∧ j = l := by
-  constructor
-  · intro h
-    have h₀ := congrArg (fun d : Fin 2 →₀ ℕ => d 0) h
-    have h₁ := congrArg (fun d : Fin 2 →₀ ℕ => d 1) h
-    exact ⟨by simpa using h₀, by simpa using h₁⟩
-  · rintro ⟨rfl, rfl⟩
-    rfl
-
 private lemma pow_mul_pow_mem_supported_iff (S : Set (Fin 2 →₀ ℕ)) (i j : ℕ) :
     (X 0 : MvPolynomial (Fin 2) ℝ) ^ i * X 1 ^ j ∈
       AddMonoidAlgebra.supported ℝ ℝ S ↔ Finsupp.single 0 i + Finsupp.single 1 j ∈ S := by
@@ -105,13 +94,6 @@ private lemma truncTotal_pow_mul_pow (N i j : ℕ) :
       if i + j ≤ N then X 0 ^ i * X 1 ^ j else 0 := by
   simp only [pow_mul_pow_eq_monomial, truncTotal_monomial, pair_degree, Nat.lt_add_one_iff]
 
-private lemma truncTotal_C_mul (N : ℕ) (c : ℝ)
-    (p : MvPolynomial (Fin 2) ℝ) :
-    truncTotal (Fin 2) ℝ (N + 1) (C c * p) =
-      C c * truncTotal (Fin 2) ℝ (N + 1) p := by
-  simpa only [Algebra.smul_def, C_eq_algebraMap] using
-    (map_smul (truncTotal (Fin 2) ℝ (N + 1)) c p)
-
 /-- The truncated operator sends a monomial to its three retained transitions. -/
 theorem truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j : ℕ) :
     truncatedLie α γ β N
@@ -125,9 +107,8 @@ theorem truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j : ℕ) :
   change truncTotal (Fin 2) ℝ (N + 1)
       ((mkDerivation ℝ (vectorField α γ β)) (X 0 ^ i * X 1 ^ j)) = _
   rw [lieDerivation_pow_mul_pow, map_sub, map_add]
-  simp only [mul_assoc, neg_mul, map_neg, truncTotal_C_mul,
-    truncTotal_pow_mul_pow]
-  simp only [add_assoc]
+  simp only [mul_assoc, ← map_neg]
+  simp only [C_mul', map_smul, truncTotal_pow_mul_pow, add_assoc]
 
 private lemma coeff_truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j k l : ℕ)
     (hdegree : k + l ≤ N) :
@@ -138,10 +119,8 @@ private lemma coeff_truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j k l : ℕ)
         (if i + 2 = k ∧ j - 1 = l then β * j else 0) := by
   rw [truncatedLie, LinearMap.comp_apply, coeff_truncTotal, pair_degree,
     ite_eq_left (Nat.lt_succ_of_le hdegree), Derivation.coeFn_coe, lieDerivation_pow_mul_pow]
-  simp only [mul_assoc, pow_mul_pow_eq_monomial,
-    AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply, AddMonoidAlgebra.coeff_add, Finsupp.add_apply,
-    neg_mul, AddMonoidAlgebra.coeff_neg, Finsupp.coe_neg, Pi.neg_apply, coeff_C_mul,
-    coeff_monomial, pair_eq_pair_iff, mul_ite, mul_one, mul_zero, neg_ite, neg_zero]
+  simp only [mul_assoc, ← map_neg, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply,
+    AddMonoidAlgebra.coeff_add, Finsupp.add_apply, coeff_C_mul_pow_mul_pow]
 
 private lemma truncatedLie_rise_coefficient (α γ β : ℝ) (N i j : ℕ)
     (hdegree : i + j + 1 ≤ N) :
@@ -218,27 +197,22 @@ theorem supported_truncatedLie_invariant_iff (α γ β : ℝ) (N : ℕ) (S : Set
     have hterm (c : ℝ) (i j : ℕ)
         (hmem : c ≠ 0 → i + j ≤ N → Finsupp.single 0 i + Finsupp.single 1 j ∈ S) :
         C c * (if i + j ≤ N then X 0 ^ i * X 1 ^ j else 0) ∈ V := by
-      by_cases hc : c = 0
-      · simp [hc]
-      rw [C_mul']
-      apply V.smul_mem
+      simp only [mul_ite, mul_zero, pow_mul_pow_eq_monomial, C_mul_monomial, mul_one]
       split_ifs with hdegree
-      · exact (pow_mul_pow_mem_supported_iff S i j).2 (hmem hc hdegree)
+      · exact (monomial_mem_restrictSupport ℝ).2 (or_iff_not_imp_right.2 (hmem · hdegree))
       · exact V.zero_mem
-    change restrictSupport ℝ S ≤ V.comap (truncatedLie α γ β N)
-    rw [restrictSupport_eq_span, Submodule.span_le, Set.image_subset_iff]
-    intro d hd
+    change Set.MapsTo (truncatedLie α γ β N) (restrictSupport ℝ S) V
+    rw [Set.mapsTo_iff_image_subset, restrictSupport_eq_span, Submodule.image_span_subset]
+    rintro _ ⟨d, hd, rfl⟩
     change truncatedLie α γ β N (monomial d 1) ∈ V
-    rw [monomial_decompose d, truncatedLie_pow_mul_pow, neg_mul]
+    rw [monomial_decompose d, truncatedLie_pow_mul_pow, ← map_neg]
     have hd' : Finsupp.single 0 (d 0) + Finsupp.single 1 (d 1) ∈ S := index_decompose d ▸ hd
-    apply V.sub_mem
-    · apply V.add_mem
-      · exact V.neg_mem (hterm _ _ _ fun _ _ => hd')
-      · rw [Nat.add_assoc]
-        apply hterm
-        intro hc hdegree
-        exact (hS (left_ne_zero_of_mul hc)).rise hd'
-          (Nat.pos_of_ne_zero (by exact_mod_cast right_ne_zero_of_mul hc)) (by lia)
+    refine V.sub_mem (V.add_mem (hterm _ _ _ fun _ _ ↦ hd') ?_) ?_
+    · rw [Nat.add_assoc]
+      apply hterm
+      intro hc hdegree
+      exact (hS (left_ne_zero_of_mul hc)).rise hd'
+        (Nat.pos_of_ne_zero (by exact_mod_cast right_ne_zero_of_mul hc)) (by lia)
     · apply hterm
       intro hc hdegree
       have hj : 0 < d 1 := Nat.pos_of_ne_zero (by exact_mod_cast right_ne_zero_of_mul hc)

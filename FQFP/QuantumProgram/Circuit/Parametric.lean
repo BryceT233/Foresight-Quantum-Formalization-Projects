@@ -54,8 +54,8 @@ inductive Instruction (n : ℕ) where
   | cnot (wires : Fin 2 ↪ Fin n)
   | globalPhase (angle : ℝ)
 
-/-- Phase gate with a real-valued angle. Use `.phaseGate .halfPi` or `.phaseGate .negHalfPi`
-to record an exact quarter turn for the circuit optimizer. -/
+/-- The phase shift `diag(1, exp(i a))` with a real-valued angle. Use the symbolic angles
+`.phaseGate .halfPi` and `.phaseGate .negHalfPi` for quarter turns recognized by the optimizer. -/
 def Instruction.phase (a : ℝ) (r : Fin 1 ↪ Fin n) : Instruction n := .phaseGate (.radians a) r
 
 /-- Ordered register selected by an instruction. -/

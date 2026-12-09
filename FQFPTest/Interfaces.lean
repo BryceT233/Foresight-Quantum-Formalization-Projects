@@ -6,12 +6,113 @@ Authors: FQFP authors
 import FQFP.Algebra.Word.Compatibility
 import FQFP.Analysis.Normed.Algebra.ProductFormula.Data
 import FQFP.CQM.Qudit.Channel.RandomUnitary
+import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
+import FQFP.QuantumProgram.Circuit.Parametric.Optimize
 import FQFP.QuantumProgram.Semantics.Cost.Oracle
 import FQFP.QuantumProgram.Semantics.Output.Terminal
 
 /-!
-# Public interface regressions for observations, queries and word collection
+# Public interface regressions for circuit rewrites, observations, queries and word collection
 -/
+
+section CircuitRewrite
+
+-- Expand X in the window [X, H] as H-Z-H, then cancel across both decomposition boundaries.
+open QuantumProgram QuantumProgram.CliffordT
+
+private abbrev H := Instruction.onWire .h (0 : Fin 1)
+private abbrev X := Instruction.onWire .x (0 : Fin 1)
+private abbrev Z := Instruction.onWire .z (0 : Fin 1)
+
+private def expandX : StraightLine.ExactPairRule (Instruction.program (n := 1)) := fun g h =>
+  if hit : g = X ∧ h = H then
+    some ⟨[H, Z, H, H], by
+      obtain ⟨rfl, rfl⟩ := hit
+      have hx : denote [H, Z, H] = denote [X] := (denote_optimize [H, Z, H]).symm
+      exact StraightLine.denote_replace Instruction.program hx [] [H]⟩
+  else none
+
+private def fuseSquares : StraightLine.ExactPairRule (Instruction.program (n := 1)) := fun g h =>
+  if same : g = h then
+    some ⟨g.squareReduction.val, by simpa only [← same] using g.squareReduction.property⟩
+  else none
+
+private def run (rule : StraightLine.ExactPairRule (Instruction.program (n := 1))) :=
+  StraightLine.rewritePairs [rule] (fun _ _ => false)
+
+private theorem denote_run (rule : StraightLine.ExactPairRule (Instruction.program (n := 1)))
+    (xs : List (Instruction 1)) : denote (run rule xs) = denote xs :=
+  StraightLine.denote_rewritePairs [rule] (by simp) xs
+
+example (xs : List (Instruction 1)) : denote (run fuseSquares (run expandX xs)) = denote xs :=
+  (denote_run _ _).trans (denote_run _ _)
+
+example :
+    let xs := [H, X, H]
+    let expanded := run expandX xs
+    let fused := run fuseSquares expanded
+    expanded = [H, H, Z, H, H] ∧ fused = [Z] ∧
+      (xs.length, expanded.length, fused.length) = (3, 5, 1) := ⟨rfl, rfl, rfl⟩
+
+private abbrev cx : Instruction 2 := ⟨.cnot, Function.Embedding.refl _⟩
+private abbrev controlGate (g : Gate 1) := Instruction.onWire g (0 : Fin 2)
+private abbrev targetGate (g : Gate 1) := Instruction.onWire g (1 : Fin 2)
+
+-- A control phase exposes the CNOT square. The same phase on the target blocks it.
+example (g : Gate 1) (hg : g ∈ [.z, .s, .t]) :
+    optimize [cx, controlGate g, cx] = [controlGate g] ∧
+      optimize [cx, targetGate g, cx] = [cx, targetGate g, cx] := by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+  rcases hg with rfl | rfl | rfl <;> exact ⟨rfl, rfl⟩
+
+example : optimize [cx, controlGate .x, cx] = [cx, controlGate .x, cx] := rfl
+
+example :
+    let reversed : Instruction 2 := ⟨.cnot, (Equiv.swap 0 1).toEmbedding⟩
+    let t₀ := controlGate .t
+    let t₁ := targetGate .t
+    optimize [t₀, reversed, t₀] = [t₀, reversed, t₀] ∧
+      optimize [t₁, reversed, t₁] = [reversed, targetGate .s] := ⟨rfl, rfl⟩
+
+-- The four T gates fuse across the CNOT, and the two resulting S gates fuse to Z.
+example :
+    let t := controlGate .t
+    let s := controlGate .s
+    let source := [t, cx] ++ [s] ++ [t]
+    let expanded := [t, cx] ++ [t, t] ++ [t]
+    let result := optimize expanded
+    denote result = denote source ∧ result = [cx, controlGate .z] ∧
+      (source.countP (Instruction.isGate .t), result.countP (Instruction.isGate .t)) = (2, 0) := by
+  dsimp only
+  refine ⟨(denote_optimize _).trans (denote_replace ?_ _ _), rfl, rfl⟩
+  exact (controlGate .t).squareReduction.property.symm
+
+-- A semantic family product and a cost-certified backend rule share the same matcher.
+namespace QuantumProgram.Parametric
+
+example :
+    let r := Function.Embedding.refl (Fin 1)
+    let rules : List (StraightLine.ExactPairRule (Instruction.program (n := 1))) :=
+      [Instruction.phaseFamily.pairRule Instruction.exactPhaseProduct,
+       StraightLine.PairRule.toExact
+         (Instruction.hadamardFamily.pairRule Instruction.hadamardProduct)]
+    StraightLine.rewritePairs rules Instruction.canPass
+      [.h r, .phaseGate .halfPi r, .phaseGate .negHalfPi r, .h r] = [] := rfl
+
+-- A full Hamiltonian turn retains its minus sign even after optimization.
+example (r : Fin 1 ↪ Fin n) : denote (optimize (rotationZ r (2 * Real.pi))) = -1 := by
+  have hp : (Instruction.phase (2 * Real.pi) r).program.toOperator = 1 := by
+    change StraightLine.singleSiteLift (fun _ => Qudit.Qubit) r
+      (Qudit.Qubit.phaseShift (2 * Real.pi)) = 1
+    rw [two_mul, ← Qudit.Qubit.phaseShift_mul, Qudit.Qubit.phaseShift_pi,
+      Qudit.Qubit.pauliZ_mul_self, map_one]
+  rw [denote_optimize]
+  simp [rotationZ, denote, StraightLine.denote_pair, hp, toOperator_globalPhase,
+    show 2 * Real.pi / 2 = Real.pi by ring, neg_mul, Complex.exp_neg]
+
+end QuantumProgram.Parametric
+
+end CircuitRewrite
 
 open CategoryTheory MonoidalCategory Qudit QuantumProgram
 open scoped ENNReal

@@ -544,6 +544,7 @@ public import FQFP.QuantumProgram.Circuit.Fourier.Operator
 public import FQFP.QuantumProgram.Circuit.Fourier.Reversal
 public import FQFP.QuantumProgram.Circuit.Fourier.Stages
 public import FQFP.QuantumProgram.Circuit.HeraldedBlock
+public import FQFP.QuantumProgram.Circuit.PauliRotation
 public import FQFP.QuantumProgram.Circuit.Parametric
 public import FQFP.QuantumProgram.Circuit.Parametric.Relations
 public import FQFP.QuantumProgram.Circuit.Parametric.MultiControl
@@ -586,6 +587,7 @@ public import FQFP.QuantumProgram.Examples.Fourier.Uniform
 public import FQFP.QuantumProgram.Examples.Hadamard.ForList
 public import FQFP.QuantumProgram.Examples.Hadamard.Preparation
 public import FQFP.QuantumProgram.Examples.Hadamard.Subregister
+public import FQFP.QuantumProgram.Examples.MixedFieldIsing
 public import FQFP.QuantumProgram.Examples.RUS.Bounded
 public import FQFP.QuantumProgram.Examples.RUS.BoundedSource
 public import FQFP.QuantumProgram.Examples.RUS.HeraldedBlock

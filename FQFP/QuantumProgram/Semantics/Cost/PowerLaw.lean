@@ -112,27 +112,23 @@ theorem eventually_eval_lt_of_lt {m k : PowerLawCost} (h : m < k) :
 
 variable {ι : Type*} {l : Filter ι} [NeBot l] {size : ι → ℝ≥0} {m k : PowerLawCost}
 
-/-- Strict comparison is equivalent to eventual strict inequality along any sizes tending to
-infinity, including natural problem sizes. -/
-theorem lt_iff_eventually_eval_lt (hs : Tendsto size l atTop) :
-    m < k ↔ ∀ᶠ i in l, m.eval (size i) < k.eval (size i) := by
-  refine ⟨fun h => hs.eventually (eventually_eval_lt_of_lt h), fun h => ?_⟩
-  rcases lt_trichotomy m k with hlt | rfl | hgt
-  · exact hlt
-  · obtain ⟨i, hi⟩ := h.exists
-    exact (lt_irrefl _ hi).elim
-  · obtain ⟨i, hi, hi'⟩ := (h.and (hs.eventually (eventually_eval_lt_of_lt hgt))).exists
-    exact (lt_asymm hi hi').elim
-
 /-- The lexicographic order is exactly eventual domination along sizes tending to infinity. -/
 theorem le_iff_eventually_eval_le (hs : Tendsto size l atTop) :
     m ≤ k ↔ ∀ᶠ i in l, m.eval (size i) ≤ k.eval (size i) := by
   refine ⟨fun h => ?_, fun h => le_of_not_gt fun hgt => ?_⟩
   · rcases h.lt_or_eq with hlt | rfl
-    · exact ((lt_iff_eventually_eval_lt hs).mp hlt).mono fun _ hi => hi.le
+    · exact (hs.eventually (eventually_eval_lt_of_lt hlt)).mono fun _ hi => hi.le
     · exact .of_forall fun _ => le_rfl
-  · obtain ⟨i, hi, hi'⟩ := (h.and ((lt_iff_eventually_eval_lt hs).mp hgt)).exists
+  · obtain ⟨i, hi, hi'⟩ := (h.and (hs.eventually (eventually_eval_lt_of_lt hgt))).exists
     exact hi.not_gt hi'
+
+/-- Strict comparison is equivalent to eventual strict inequality along any sizes tending to
+infinity, including natural problem sizes. -/
+theorem lt_iff_eventually_eval_lt (hs : Tendsto size l atTop) :
+    m < k ↔ ∀ᶠ i in l, m.eval (size i) < k.eval (size i) := by
+  refine ⟨fun h => hs.eventually (eventually_eval_lt_of_lt h), fun h => lt_of_not_ge fun hge => ?_⟩
+  obtain ⟨i, hi, hle⟩ := (h.and ((le_iff_eventually_eval_le hs).mp hge)).exists
+  exact hi.not_ge hle
 
 /-- A single power law bounding the sum at sizes at least one. -/
 def sumBound (m k : PowerLawCost) : PowerLawCost :=
@@ -155,8 +151,7 @@ theorem eval_product (m k : PowerLawCost) (x : ℝ≥0) :
     (m.product k).eval x = m.eval x * k.eval x := by
   rw [product, eval_monomial, NNRat.cast_mul, NNRat.cast_add,
     NNReal.rpow_add_of_nonneg x (by positivity) (by positivity)]
-  simp only [eval]
-  ac_rfl
+  exact mul_mul_mul_comm _ _ _ _
 
 end PowerLawCost
 

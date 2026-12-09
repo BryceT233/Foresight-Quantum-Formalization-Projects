@@ -35,6 +35,17 @@ lemma pow_mul_pow_eq_monomial (i j : ℕ) :
       monomial (Finsupp.single 0 i + Finsupp.single 1 j) 1 := by
   simp only [X_pow_eq_monomial, monomial_mul_monomial, mul_one]
 
+/-- A scaled coordinate monomial has its coefficient at the matching exponent pair. -/
+lemma coeff_C_mul_pow_mul_pow (c : R) (i j k l : ℕ) :
+    (C c * ((X 0 : MvPolynomial (Fin 2) R) ^ i * X 1 ^ j)).coeff
+        (Finsupp.single 0 k + Finsupp.single 1 l) =
+      if i = k ∧ j = l then c else 0 := by
+  have hpair : (Finsupp.single (0 : Fin 2) i + Finsupp.single 1 j =
+      Finsupp.single 0 k + Finsupp.single 1 l) ↔ i = k ∧ j = l := by
+    rw [Finsupp.ext_iff, Fin.forall_fin_two]
+    simp
+  simp only [pow_mul_pow_eq_monomial, C_mul_monomial, mul_one, coeff_monomial, hpair]
+
 /-- Multiplication by `aᵏ bˡ` shifts both exponents. A coefficient below either shift is zero. -/
 lemma coeff_pow_mul_pow_mul (p : MvPolynomial (Fin 2) R) (k l i j : ℕ) :
     (X 0 ^ k * X 1 ^ l * p).coeff (Finsupp.single 0 i + Finsupp.single 1 j) =

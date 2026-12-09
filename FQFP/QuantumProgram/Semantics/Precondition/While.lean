@@ -28,7 +28,6 @@ module
 
 public import FQFP.QuantumProgram.Semantics.Precondition.Weakest
 public import Mathlib.Dynamics.FixedPoints.Defs
-import Mathlib.Order.Iterate
 
 /-!
 # Finite unrollings of a loop's weakest precondition
@@ -65,19 +64,23 @@ noncomputable def whileWpApprox : ℕ → Assertion Store H
   | 0 => Assertion.zero
   | n + 1 => whileWpStep b p B (whileWpApprox n)
 
+/-- One more guard test runs the body with the previous approximant or returns the exit effect. -/
+theorem whileWpApprox_succ_apply (n : ℕ) (σ : Store) :
+    whileWpApprox b p B (n + 1) σ = if b σ then wp p (whileWpApprox b p B n) σ else B σ := rfl
+
 /-- Increasing the number of guard tests can only increase the accepted effect. -/
 theorem monotone_whileWpApprox : Monotone (whileWpApprox b p B) := by
   apply monotone_nat_of_le_succ
   intro n
-  exact (whileWpStep b p B).monotone.seq_le_seq
-    (x := whileWpApprox b p B) (y := fun k => whileWpApprox b p B (k + 1))
-    n (Assertion.zero_le _) (fun _ _ => le_rfl) (fun _ _ => le_rfl)
+  induction n with
+  | zero => exact Assertion.zero_le _
+  | succ n ih => exact (whileWpStep b p B).monotone ih
 
 private theorem whileWpApprox_le_of_step_le {X : Assertion Store H}
-    (hX : whileWpStep b p B X ≤ X) (n : ℕ) : whileWpApprox b p B n ≤ X :=
-  (whileWpStep b p B).monotone.seq_le_seq
-    (x := whileWpApprox b p B) (y := fun _ => X)
-    n (Assertion.zero_le X) (fun _ _ => le_rfl) (fun _ _ => hX)
+    (hX : whileWpStep b p B X ≤ X) (n : ℕ) : whileWpApprox b p B n ≤ X := by
+  induction n with
+  | zero => exact Assertion.zero_le X
+  | succ n ih => exact ((whileWpStep b p B).monotone ih).trans hX
 
 /-- Every finite unrolling lies below the precondition of the whole loop. -/
 theorem whileWpApprox_le_wp (n : ℕ) : whileWpApprox b p B n ≤ wp (.whileDo b p) B :=
@@ -87,27 +90,24 @@ theorem whileWpApprox_le_wp (n : ℕ) : whileWpApprox b p B n ≤ wp (.whileDo b
 theorem postUpTo_le_expectation_whileWpApprox (n : ℕ) (s : CQState Store H) :
     (Configuration.mk (some (.whileDo b p)) s).postUpTo n (fun σ => B σ) ≤
       ENNReal.ofReal (s.expectation (whileWpApprox b p B n s.store)) := by
-  induction n using Nat.strong_induction_on generalizing s with
-  | _ n ih =>
-    cases n with
-    | zero => simp [Configuration.postUpTo]
-    | succ n =>
+  induction n using Nat.case_strong_induction_on generalizing s with
+  | zero => simp [Configuration.postUpTo]
+  | succ n ih =>
+    rw [whileWpApprox_succ_apply]
+    cases hb : b s.store with
+    | false =>
+      apply (Configuration.postUpTo_le_PostH _ (n + 1) B.isPositive).trans_eq
+      exact Configuration.PostH_of_step_terminal (next_whileDo_of_false p hb) B.toPositive
+    | true =>
       let c := Configuration.mk (some p) s
-      let loop := Command.whileDo b p
-      cases hb : b s.store with
-      | false =>
-        have h := (Configuration.mk (some loop) s).postUpTo_le_PostH (n + 1) B.isPositive
-        rw [← expectation_wp, wp_whileDo b p B s.store] at h
-        simpa [whileWpApprox, whileWpStep, hb] using h
-      | true =>
-        rw [Configuration.postUpTo_succ_singleton (next_whileDo_of_true p hb),
-          Configuration.postUpTo_seqWith]
-        simp only [whileWpApprox, whileWpStep, OrderHom.coe_mk, hb, ite_true, expectation_wp]
-        rw [c.PostH_eq_tsum_terminalWeightAt (whileWpApprox b p B n).isPositive]
-        refine (Finset.sum_le_sum fun j _ => c.terminalWeightAt_mono j fun t => ?_).trans
-          (sum_le_tsum _)
-        exact (ih (n - j) (by lia) t).trans (ENNReal.ofReal_le_ofReal (t.expectation_mono
-          (monotone_whileWpApprox b p B (Nat.sub_le n j) t.store)))
+      rw [Configuration.postUpTo_succ_singleton (next_whileDo_of_true p hb),
+        Configuration.postUpTo_seqWith, ite_eq_left rfl, expectation_wp,
+        c.PostH_eq_tsum_terminalWeightAt (whileWpApprox b p B n).isPositive]
+      refine (Finset.sum_le_sum fun j _ => c.terminalWeightAt_mono j fun t => ?_).trans
+        (sum_le_tsum _)
+      have hnj := Nat.sub_le n j
+      exact (ih (n - j) hnj t).trans (ENNReal.ofReal_le_ofReal (t.expectation_mono
+        (monotone_whileWpApprox b p B hnj t.store)))
 
 /-- The expectations of the guard-bounded approximants converge to the terminal expectation. -/
 theorem tendsto_expectation_whileWpApprox (s : CQState Store H) :

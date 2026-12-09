@@ -46,17 +46,13 @@ theorem expListLogCoeff_suzukiHalf_through_seven (a b : A) (p : ℝ)
         (List.ofFn (fiveStageStrangHalfGenerator a b p) ++
           (List.ofFn (fiveStageStrangHalfGenerator a b p)).reverse) n =
         expListLogCoeff (fiveStageStrangArguments a b p 1) n := by
-      unfold expListLogCoeff
-      apply sum_congr rfl
-      intro k hk
-      congr 1
-      apply positivePowerCoeff_congr
-      intro j hj hjn
+      apply expListLogCoeff_congr
+      intro j _ hjn
+      have hj6 := hjn.trans_lt hn
       rw [← coeff_expListSeries, expListSeries_append,
-        coeff_symmetricHalfSeries_fiveStageStrang a b p hp ⟨j, by lia⟩,
-        expListTerm_fiveStageStrang_through_six a b p hp ⟨j, by lia⟩]
-      have hj6 : j ≠ 6 := by lia
-      simp [Fin.ext_iff, hj6]
+        coeff_symmetricHalfSeries_fiveStageStrang a b p hp ⟨j, hj6⟩,
+        expListTerm_fiveStageStrang_through_six a b p hp ⟨j, Nat.lt_succ_of_lt hj6⟩]
+      simp [Fin.ext_iff, hj6.ne]
     rw [he, expListLogCoeff_fiveStageStrang_through_five a b p hp ⟨n, hn⟩]
     simp only [Fin.ext_iff]
     split_ifs <;> first | rfl | lia

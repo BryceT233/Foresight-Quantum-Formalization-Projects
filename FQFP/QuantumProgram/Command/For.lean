@@ -49,6 +49,14 @@ theorem Command.forList_foldr_rel {β : Type*} (l : List ι) {body : ι → Comm
     r (.forList l body) (l.foldr step init) :=
   List.foldr_rel (r := r) hnil hcons
 
+/-- An interpretation of skip and sequential composition interprets the list by a right fold. -/
+theorem Command.forList_foldr_hom {β : Type*} (l : List ι) {body : ι → Command Store Cell H}
+    (f : Command Store Cell H → β) {step : ι → β → β} {init : β}
+    (hskip : f .skip = init) (hseq : ∀ i p, f ((body i).seq p) = step i (f p)) :
+    f (.forList l body) = l.foldr step init := by
+  rw [← hskip]
+  exact (List.foldr_hom f fun i p => (hseq i p).symm).symm
+
 /-- A specification that adds the price of each command uses their sum for the whole list. -/
 theorem Command.forList_sum_rel {β : Type*} [Add β] [Zero β] (l : List ι)
     {body : ι → Command Store Cell H} {price : ι → β} {r : Command Store Cell H → β → Prop}

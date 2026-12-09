@@ -85,29 +85,27 @@ theorem channel (f : Store → QuantumChannel H H) {a : ℝ≥0}
     CostBound model (.channel f : Command Store Cell H) a :=
   fun s => mul_le_mul_left (ENNReal.coe_le_coe.mpr (h s.store)) _
 
+open Classical in
+private theorem checkedCost_le {k : ℕ} {r : Fin k → Cell} {price : Function.Injective r → ℕ}
+    {a : ℝ≥0} (h : ∀ hr, (price hr : ℝ≥0) ≤ a) (mass : ℝ≥0∞) :
+    (if hr : Function.Injective r then price hr * mass else 0) ≤ a * mass := by
+  split
+  · exact mul_le_mul_left (ENNReal.coe_le_coe.mpr (h _)) _
+  · exact zero_le
+
 /-- Only executable register selections require a bound on the unitary price. -/
 theorem unitary {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) {a : ℝ≥0}
     (h : ∀ σ hr, (model.unitaryCost (U σ hr) : ℝ≥0) ≤ a) :
-    CostBound model (.checkedGlobalUnitary r U) a := by
-  intro s
-  rw [expectedCost_unitary]
-  refine mul_le_mul_left ?_ _
-  split
-  · exact ENNReal.coe_le_coe.mpr (h _ _)
-  · exact zero_le
+    CostBound model (.checkedGlobalUnitary r U) a :=
+  fun s => checkedCost_le (h s.store) s.mass
 
 /-- Bound the full instrument price once on each valid register selection. -/
 theorem measure {k m : ℕ} (r : Store → Fin k → Cell)
     (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m)) (upd : Fin m → Store → Store)
     {a : ℝ≥0} (h : ∀ σ hr, (model.measurementCost (I σ hr) : ℝ≥0) ≤ a) :
-    CostBound model (.checkedGlobalMeasure r I upd) a := by
-  intro s
-  rw [expectedCost_measure]
-  refine mul_le_mul_left ?_ _
-  split
-  · exact ENNReal.coe_le_coe.mpr (h _ _)
-  · exact zero_le
+    CostBound model (.checkedGlobalMeasure r I upd) a :=
+  fun s => checkedCost_le (h s.store) s.mass
 
 /-- Sequential bounds add because at most the input trace can reach the second command. -/
 theorem seq {a d : ℝ≥0} (hp : CostBound model p a) (hq : CostBound model q d) :
@@ -132,9 +130,9 @@ theorem ite (b : Store → Bool) {a d : ℝ≥0} (hp : CostBound model p a) (hq 
     CostBound model (.ite b p q) (max a d) := by
   intro s
   rw [expectedCost_ite]
-  cases hb : b s.store with
-  | false => simpa [hb] using hq.mono (le_max_right _ _) s
-  | true => simpa [hb] using hp.mono (le_max_left _ _) s
+  split
+  · exact hp.mono (le_max_left _ _) s
+  · exact hq.mono (le_max_right _ _) s
 
 end CostBound
 
@@ -160,9 +158,9 @@ theorem mul_expectedIterations_le_expectedCost {a : ℝ≥0∞}
 theorem expectedCost_whileDo_eq_mul {a : ℝ≥0∞}
     (h : ∀ t : CQState Store H, b t.store = true → expectedCost model p t = a * t.mass)
     (s : CQState Store H) :
-    expectedCost model (.whileDo b p) s = a * expectedIterations b p s := by
-  rw [← whileTotalEntryWeight_const_mul_mass]
-  exact congrFun (whileTotalEntryWeight_congr b p h) s
+    expectedCost model (.whileDo b p) s = a * expectedIterations b p s :=
+  le_antisymm (expectedCost_whileDo_le (fun t ht => (h t ht).le) s)
+    (mul_expectedIterations_le_expectedCost (fun t ht => (h t ht).ge) s)
 
 /-- A per-entry price bound and an expected entry bound multiply to give a loop budget. -/
 theorem expectedCost_whileDo_le_of_expectedIterations_le {a k : ℝ≥0}

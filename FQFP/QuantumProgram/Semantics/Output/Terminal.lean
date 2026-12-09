@@ -57,7 +57,7 @@ theorem summable_norm_terminalOpAt (σ : Store) : Summable fun n => ‖c.termina
     apply c.terminalWeightAt_mono
     intro s
     split <;> simp [CQState.expectation_one]
-  exact ((tsum_le_tsum htrace).trans_lt (c.terminatingMass_le.trans_lt ENNReal.coe_lt_top)).ne
+  exact ((tsum_le_tsum htrace).trans_lt c.terminatingMass_lt_top).ne
 
 /-- The unnormalized output at a classical store, summed over all terminating depths. -/
 noncomputable def terminalOp (σ : Store) : Operator H := ∑' n, c.terminalOpAt n σ

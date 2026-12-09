@@ -21,7 +21,7 @@ public import FQFP.CQM.Qudit.TensorPower
 public import FQFP.QuantumProgram.Logic.Assertion.ExactExpectation
 public import FQFP.QuantumProgram.Logic.Iteration.For
 public import FQFP.QuantumProgram.Logic.Source.Unitary
-public import FQFP.QuantumProgram.Circuit.Trotter
+public import FQFP.QuantumProgram.Circuit.PauliRotation
 public import FQFP.QuantumProgram.Register.TensorPower
 
 /-!
@@ -40,26 +40,6 @@ namespace QuantumProgram
 
 noncomputable section
 
-/-- Pauli X as a self-adjoint single-qubit Hamiltonian. -/
-def pauliXHamiltonian : selfAdjoint (Operator Qubit) :=
-  ⟨_, isSelfAdjoint_hom Qubit.isSelfAdjoint_pauliX⟩
-
-/-- Pauli Z as a self-adjoint single-qubit Hamiltonian. -/
-def pauliZHamiltonian : selfAdjoint (Operator Qubit) :=
-  ⟨_, isSelfAdjoint_hom Qubit.isSelfAdjoint_pauliZ⟩
-
-/-- The rotation `exp(-i θ X/2)` on one qubit. -/
-def rx (θ : ℝ) : End Qubit :=
-  (hamiltonianGate pauliXHamiltonian (θ / 2)).denoteEnd
-
-instance (θ : ℝ) : IsUnitary (rx θ).asHom := by unfold rx; infer_instance
-
-/-- The rotation `exp(-i θ Z/2)` on one qubit. -/
-def rz (θ : ℝ) : End Qubit :=
-  (hamiltonianGate pauliZHamiltonian (θ / 2)).denoteEnd
-
-instance (θ : ℝ) : IsUnitary (rz θ).asHom := by unfold rz; infer_instance
-
 /-- The longitudinal interaction is the tensor product of the two Pauli Z operators. -/
 def pauliZZHamiltonian : selfAdjoint (Operator (Qubit ⊗ Qubit)) :=
   ⟨Operator.tensor pauliZHamiltonian.val pauliZHamiltonian.val, by
@@ -68,16 +48,6 @@ def pauliZZHamiltonian : selfAdjoint (Operator (Qubit ⊗ Qubit)) :=
     rfl⟩
 
 private abbrev cnotOp : Operator (Qubit ⊗ Qubit) := Qubit.CNOT.hom
-
-private theorem pauliZ_zero : pauliZHamiltonian.val (ZBasis 2 0) = ZBasis 2 0 := by
-  change (matrixToEnd _).asHom (ZBasis 2 0) = _
-  rw [matrixToEnd_apply_basis, Fin.sum_univ_two]
-  simp
-
-private theorem pauliZ_one : pauliZHamiltonian.val (ZBasis 2 1) = -ZBasis 2 1 := by
-  change (matrixToEnd _).asHom (ZBasis 2 1) = _
-  rw [matrixToEnd_apply_basis, Fin.sum_univ_two]
-  simp
 
 open scoped TensorProduct in
 private theorem cnot_z :
@@ -91,7 +61,7 @@ private theorem cnot_z :
     (Qubit.CNOT.hom _)
   rw [Qubit.CNOT_basis, Operator.tensor_apply]
   fin_cases i <;> fin_cases j <;>
-    simp [pauliZ_zero, pauliZ_one, TensorProduct.tmul_neg, TensorProduct.neg_tmul,
+    simp [pauliZHamiltonian_apply_basis, TensorProduct.tmul_neg, TensorProduct.neg_tmul,
       Qubit.CNOT_basis]
 
 /-- Embedding a qubit Hamiltonian gate into a register embeds its exponential generator. -/

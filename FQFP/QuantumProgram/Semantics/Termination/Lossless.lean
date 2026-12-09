@@ -119,20 +119,14 @@ theorem ite (b : Store → Bool) {p q : Command Store Cell H} (hp : Lossless p) 
 
 /-- A lossless execution leaves zero residual mass on every input. -/
 theorem nonterminatingMass_eq_zero {p : Command Store Cell H} (hp : Lossless p)
-    (s : CQState Store H) : (Configuration.mk (some p) s).nonterminatingMass = 0 := by
-  simp [Configuration.nonterminatingMass, hp s]
+    (s : CQState Store H) : (Configuration.mk (some p) s).nonterminatingMass = 0 :=
+  (Configuration.nonterminatingMass_eq_zero_iff _).mpr (hp s)
 
 /-- A lossless execution has no positive mass on address faults. -/
 theorem addressFaultMass_eq_zero {p : Command Store Cell H} (hp : Lossless p)
-    (s : CQState Store H) : (Configuration.mk (some p) s).addressFaultMass = 0 := by
-  let c := Configuration.mk (some p) s
-  have h := c.terminatingMass_add_addressFaultMass_le
-  have ht : c.terminatingMass = s.mass := hp s
-  rw [ht] at h
-  have hsum : (s.mass : ℝ≥0∞) + c.addressFaultMass = s.mass + 0 := by
-    rw [add_zero]
-    exact le_antisymm h le_self_add
-  exact (ENNReal.add_right_inj ENNReal.coe_ne_top).mp hsum
+    (s : CQState Store H) : (Configuration.mk (some p) s).addressFaultMass = 0 :=
+  le_zero_iff.mp ((Configuration.addressFaultMass_le_nonterminatingMass _).trans_eq
+    (hp.nonterminatingMass_eq_zero s))
 
 /-- A lossless command has the same total and liberal preconditions for every postcondition. -/
 theorem wp_eq_wlp {p : Command Store Cell H} (hp : Lossless p) (B : Assertion Store H) :
@@ -156,8 +150,8 @@ theorem wp_eq_wlp_iff_lossless (p : Command Store Cell H) (B : Assertion Store H
   have he := expectation_wlp p B s
   rw [← h, expectation_wp] at he
   have hfin := (c.PostH_le_mass B).trans_lt ENNReal.coe_lt_top
-  have hz : 0 = c.nonterminatingMass := (ENNReal.add_right_inj hfin.ne).mp (by
-    simpa only [add_zero] using he)
-  simpa only [← hz, add_zero] using c.terminatingMass_add_nonterminatingMass
+  apply c.nonterminatingMass_eq_zero_iff.mp
+  apply (ENNReal.add_right_inj hfin.ne).mp
+  simpa only [add_zero] using he.symm
 
 end QuantumProgram

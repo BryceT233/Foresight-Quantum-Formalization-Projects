@@ -13,8 +13,9 @@ public import FQFP.QuantumProgram.Circuit.StraightLine.Fusion
 In execution order the pair `[g, h]` has operator `H * G`. An inverse law produces the empty
 replacement, and a product represented by a native gate produces a singleton. A gate family
 recognizes its parameters and ordered operands so the same laws apply at every placement.
-Declare a family rule with `GateFamily.pairRule` and either `Product.involution` or
-`Product.fusion`. A list of such rules can mix families with different parameter and operand types.
+Use `GateFamily.ExactProduct` for operator identities, including length-increasing replacements.
+`GateFamily.pairRule` recognizes the operands for both exact and cost-certified products.
+`ExactPairReduction.withCost` adds bounds for a backend that promises monotone resource use.
 -/
 
 @[expose] public section
@@ -23,11 +24,32 @@ namespace QuantumProgram.StraightLine
 
 variable {Gate Key Param : Type*} {H : Qudit}
 
+/-- An operator identity replacing two instructions by a list of any length. -/
+abbrev ExactPairReduction (act : Gate → UnitaryProgram H) (g h : Gate) :=
+  {ys : List Gate // denote act ys = denote act [g, h]}
+
 /-- A replacement of two gates certified for exact semantics, length and a selected gate count. -/
 abbrev PairReduction (act : Gate → UnitaryProgram H) (counted : Gate → Bool) (g h : Gate) :=
   {ys : List Gate // RefinesCost act counted ys [g, h]}
 
 variable {act : Gate → UnitaryProgram H} {counted : Gate → Bool} {g h : Gate}
+
+/-- Add resource bounds to an existing operator identity. -/
+@[macro_inline] def ExactPairReduction.withCost (r : ExactPairReduction act g h)
+    (length_le : r.val.length ≤ [g, h].length)
+    (countP_le : r.val.countP counted ≤ [g, h].countP counted) : PairReduction act counted g h :=
+  ⟨r.val, r.property, length_le, countP_le⟩
+
+/-- Erase two gates using their left inverse law. -/
+@[macro_inline] def ExactPairReduction.cancel (law : (act h).toOperator * (act g).toOperator = 1) :
+    ExactPairReduction act g h :=
+  ⟨[], by simpa only [denote_nil, denote_pair] using law.symm⟩
+
+/-- Replace two gates by their native product in execution order. -/
+@[macro_inline] def ExactPairReduction.fuse (k : Gate)
+    (law : (act h).toOperator * (act g).toOperator = (act k).toOperator) :
+    ExactPairReduction act g h :=
+  ⟨[k], by simpa only [denote_singleton, denote_pair] using law.symm⟩
 
 /-- Erasing a pair reduction's certificate retains its semantic and cost guarantees. -/
 theorem PairReduction.refinesCost {result : Option (PairReduction act counted g h)} {ys : List Gate}
@@ -38,20 +60,17 @@ theorem PairReduction.refinesCost {result : Option (PairReduction act counted g 
 /-- Cancel gates from a left inverse law, including an involution applied twice. -/
 @[macro_inline] def PairReduction.cancel (law : (act h).toOperator * (act g).toOperator = 1) :
     PairReduction act counted g h :=
-  ⟨[], by
-    refine ⟨?_, by simp, Nat.zero_le _⟩
-    simpa only [denote_nil, denote_pair] using law.symm⟩
+  (ExactPairReduction.cancel law).withCost (Nat.zero_le _) (Nat.zero_le _)
 
 /-- Fuse a pair into a native product. If the product is counted, some input must be counted. -/
 @[macro_inline] def PairReduction.fuse (k : Gate)
     (law : (act h).toOperator * (act g).toOperator = (act k).toOperator)
     (cost : counted k = true → counted g = true ∨ counted h = true) :
     PairReduction act counted g h :=
-  ⟨[k], by
-    refine ⟨?_, by simp, ?_⟩
-    · simpa only [denote_singleton, denote_pair] using law.symm
-    · simp only [List.countP_cons, List.countP_nil]
-      cases hk : counted k <;> cases hg : counted g <;> cases hh : counted h <;> simp_all⟩
+  (ExactPairReduction.fuse k law).withCost (Nat.le_succ 1) (by
+    change [k].countP counted ≤ [g, h].countP counted
+    simp only [List.countP_cons, List.countP_nil]
+    cases hk : counted k <;> cases hg : counted g <;> cases hh : counted h <;> simp_all)
 
 /-- A constructor with an executable recognizer for its parameter and operand key. -/
 structure GateFamily (Gate Key Param : Type*) where
@@ -60,12 +79,27 @@ structure GateFamily (Gate Key Param : Type*) where
   /-- Decompose a recognized instruction, certifying the recovered parameter and operands. -/
   read? (h : Gate) : Option {p : Param × Key // h = gate p.1 p.2}
 
+variable {spec : List Gate → List Gate → Prop}
+
+/-- A pair matcher returns a replacement and evidence for the requested relation. -/
+abbrev PairRule.For (spec : List Gate → List Gate → Prop) :=
+  (g h : Gate) → Option {ys : List Gate // spec ys [g, h]}
+
+/-- A pair rule carrying only its exact operator identity. -/
+abbrev ExactPairRule (act : Gate → UnitaryProgram H) :=
+  PairRule.For (fun ys xs => denote act ys = denote act xs)
+
+/-- The product of any two parameters on the same operands preserves the exact operator. -/
+abbrev GateFamily.ExactProduct (family : GateFamily Gate Key Param)
+    (act : Gate → UnitaryProgram H) :=
+  ∀ a b k, ExactPairReduction act (family.gate a k) (family.gate b k)
+
 /-- Try a family law after `g` if the next gate belongs to the family on the same operands.
 Only the operand keys need decidable equality. -/
 @[macro_inline] def GateFamily.reduceAfter [DecidableEq Key] (family : GateFamily Gate Key Param)
     (key : Key)
-    (product : ∀ p, PairReduction act counted g (family.gate p key)) (h : Gate) :
-    Option (PairReduction act counted g h) :=
+    (product : ∀ p, {ys : List Gate // spec ys [g, family.gate p key]}) (h : Gate) :
+    Option {ys : List Gate // spec ys [g, h]} :=
   match family.read? h with
   | none => none
   | some ⟨⟨p, k⟩, recognized⟩ =>
@@ -95,7 +129,11 @@ abbrev GateFamily.Product (family : GateFamily Gate Key Param) (act : Gate → U
 
 /-- A certified rule on arbitrary instructions in execution order. -/
 abbrev PairRule (act : Gate → UnitaryProgram H) (counted : Gate → Bool) :=
-  (g h : Gate) → Option (PairReduction act counted g h)
+  PairRule.For (RefinesCost act counted)
+
+/-- Reuse a backend rule in an exact pass by retaining its operator identity on every hit. -/
+@[macro_inline] def PairRule.toExact (rule : PairRule act counted) : ExactPairRule act :=
+  fun g h => (rule g h).map fun r => ⟨r.val, r.property.denote_eq⟩
 
 /-- Each replacement returned by a pair rule costs at most its two input gates. -/
 def PairRule.RespectsCost (rule : PairRule act counted) (price : Gate → ℕ) : Prop :=
@@ -103,7 +141,8 @@ def PairRule.RespectsCost (rule : PairRule act counted) (price : Gate → ℕ) :
 
 /-- Recognize both inputs of a family product and check their operand keys. -/
 @[macro_inline] def GateFamily.pairRule [DecidableEq Key] (family : GateFamily Gate Key Param)
-    (product : family.Product act counted) : PairRule act counted := fun g h =>
+    (product : ∀ a b k, {ys : List Gate // spec ys [family.gate a k, family.gate b k]}) :
+    PairRule.For spec := fun g h =>
   match family.read? g with
   | none => none
   | some ⟨(a, k), hg⟩ =>
@@ -111,13 +150,34 @@ def PairRule.RespectsCost (rule : PairRule act counted) (price : Gate → ℕ) :
       ⟨result.val, by simpa only [hg] using result.property⟩
 
 /-- Try registered rules in order, taking the first successful product of the two gates. -/
-@[macro_inline] def PairRule.first? (rules : List (PairRule act counted)) : PairRule act counted :=
+@[macro_inline] def PairRule.first? (rules : List (PairRule.For spec)) : PairRule.For spec :=
   fun g h => rules.findSome? (fun rule => rule g h)
 
 /-- Search for a fusion partner using the supplied family rules and commutation test. -/
-@[macro_inline] def PairRule.rewrite (rules : List (PairRule act counted))
+@[macro_inline] def PairRule.rewrite (rules : List (PairRule.For spec))
     (canPass : Gate → Gate → Bool) : RewriteRule Gate := fun g =>
   fuseFirst? (fun h => (first? rules g h).map Subtype.val) (canPass g)
+
+/-- A semantic pair rule preserves the operator across every gate passed by the scan. -/
+theorem ExactPairRule.denote_rewrite (rules : List (ExactPairRule act))
+    {canPass : Gate → Gate → Bool}
+    (comm : ∀ g h, canPass g h = true → Commute (act g).toOperator (act h).toOperator)
+    {g : Gate} {xs ys : List Gate} (hit : PairRule.rewrite rules canPass g xs = some ys) :
+    denote act ys = denote act (g :: xs) := by
+  obtain ⟨mid, h, tail, repl, rfl, rfl, matched, passed⟩ := fuseFirst?_split hit
+  obtain ⟨result, _, rfl⟩ := Option.map_eq_some_iff.mp matched
+  exact denote_fuse_pair result.property (fun j hj => comm g j (passed j hj))
+
+/-- Apply exact pair identities once from right to left, across gates allowed by `canPass`. -/
+@[macro_inline] def rewritePairs (rules : List (ExactPairRule act)) (canPass : Gate → Gate → Bool)
+    (xs : List Gate) : List Gate :=
+  RewriteRule.optimize (PairRule.rewrite rules canPass) xs
+
+/-- Local product identities and sound commutations suffice for an exact whole-circuit pass. -/
+theorem denote_rewritePairs (rules : List (ExactPairRule act)) {canPass : Gate → Gate → Bool}
+    (comm : ∀ g h, canPass g h = true → Commute (act g).toOperator (act h).toOperator)
+    (xs : List Gate) : denote act (rewritePairs rules canPass xs) = denote act xs :=
+  RewriteRule.denote_optimize _ act (fun _ _ _ => ExactPairRule.denote_rewrite rules comm) xs
 
 /-- Any collection of certified pair rules gives an exact rewrite across commuting gates. -/
 theorem PairRule.refinesCost_rewrite (rules : List (PairRule act counted))

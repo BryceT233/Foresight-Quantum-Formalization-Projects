@@ -46,13 +46,12 @@ theorem PostH_eq_terminatingMass_iff (A : Assertion Store H) :
     c.PostH A.toPositive = c.terminatingMass ↔
       ∀ σ, (c.terminalState σ).expectation (A.compl σ) = 0 := by
   have h := c.PostH_add_PostH_compl A
-  have hfin := (c.terminatingMass_le.trans_lt ENNReal.coe_lt_top).ne
   have hz : c.PostH A.toPositive = c.terminatingMass ↔
       c.PostH A.compl.toPositive = 0 := by
     constructor
     · intro he
       rw [he] at h
-      exact (ENNReal.add_right_inj hfin).mp (h.trans (add_zero _).symm)
+      exact (ENNReal.add_right_inj c.terminatingMass_lt_top.ne).mp (h.trans (add_zero _).symm)
     · intro he
       simpa only [he, add_zero] using h
   rw [hz, c.PostH_eq_tsum_trace_mul_terminalOp A.compl.isPositive, tsum_eq_zero_iff]

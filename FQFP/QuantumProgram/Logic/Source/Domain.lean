@@ -40,11 +40,10 @@ def SourceEffect.onDomain (A : SourceEffect S H) (d : S → Prop) : SourceEffect
 /-- A source domain restriction masks the already interpreted classical–quantum assertion. -/
 theorem SourceEffect.toAssn_under_onDomain (A : SourceEffect S H) (φ d : S → Prop) :
     ((A.onDomain d).under φ).toAssn = (A.under φ).toAssn.mask d := by
-  funext σ
-  change A.effect.mask (fun τ => φ τ ∧ A.defined τ ∧ d τ) σ =
-    ((A.effect.mask fun τ => φ τ ∧ A.defined τ).mask d) σ
-  simp only [Assertion.mask]
-  split_ifs <;> grind
+  change A.effect.mask (fun σ => φ σ ∧ A.defined σ ∧ d σ) =
+    (A.effect.mask fun σ => φ σ ∧ A.defined σ).mask d
+  rw [Assertion.mask_mask]
+  simp only [and_assoc]
 
 private noncomputable def selector (d : S → Prop) (σ : S) (b : Bool) : Operator H :=
   open Classical in if decide (d σ) = b then 1 else 0
@@ -90,10 +89,7 @@ theorem validTot.mask_of_preserves {A B : Assertion S H} {p : Command S Cell H}
     validTot (A.mask d) p (B.mask d) := by
   rw [← selector_mask A, ← selector_mask B]
   apply validTot_kraus _ _ (selector_frame d hp)
-  intro b
-  cases b with
-  | false => exact (DerivTot.zeroPre p Assertion.zero).sound
-  | true => exact h
+  exact Bool.forall_bool.mpr ⟨(DerivTot.zeroPre p Assertion.zero).sound, h⟩
 
 /-- Partial correctness on a preserved domain shares residual mass with the inactive branch. -/
 theorem validPar.mask_of_preserves {A B : Assertion S H} {p : Command S Cell H}
@@ -101,10 +97,7 @@ theorem validPar.mask_of_preserves {A B : Assertion S H} {p : Command S Cell H}
     validPar (A.mask d) p (B.mask d) := by
   rw [← selector_mask A, ← selector_mask B]
   apply validPar_kraus _ (selector_complete d) (selector_frame d hp)
-  intro b
-  cases b with
-  | false => exact (DerivTot.zeroPre p Assertion.zero).sound.validPar
-  | true => exact h
+  exact Bool.forall_bool.mpr ⟨(DerivTot.zeroPre p Assertion.zero).sound.validPar, h⟩
 
 private theorem selector_under (A : Assertion S H) (φ d : S → Prop) :
     ((SourceEffect.kraus (selector d) (fun σ => (selector_complete d σ).le)
@@ -125,40 +118,20 @@ private theorem restrict_post (B : SourceEffect S H) (ψ d : S → Prop) :
 theorem SourceDerivTot.onDomain {A B : SourceEffect S H} {φ ψ : S → Prop} {p : Command S Cell H}
     (h : SourceDerivTot (A.under φ) p (B.under ψ)) (d : S → Prop) (hp : p.PreservesParameters d) :
     SourceDerivTot ((A.onDomain d).under φ) p ((B.onDomain d).under ψ) := by
-  let pre := (A.under φ).cls
-  let post := (B.under ψ).cls
-  have hf := accum2 pre post (fun b => SourceEffect.total (active A.effect b))
-    (fun b => SourceEffect.total (active B.effect b)) (selector d) (selector_complete d) p
-    (selector_frame d hp) (fun _ _ _ => trivial)
-  have hm : SourceDerivTot (.ofEffect (A.effect.mask d) pre) p
-      (.ofEffect (B.effect.mask d) post) := by
-    rw [← selector_under A.effect pre, ← selector_under B.effect post]
-    apply hf
-    intro b
-    rw [SourceEffect.total_under, SourceEffect.total_under]
-    cases b with
-    | false => exact zeroPre pre p _
-    | true => exact h
-  exact conseq (restrict_pre A φ d) (mask hm) (restrict_post B ψ d)
+  refine conseq (restrict_pre A φ d) (mask ?_) (restrict_post B ψ d)
+  rw [← selector_under A.effect, ← selector_under B.effect]
+  apply accum2 (hK := selector_complete d) (hp := selector_frame d hp) (hd := fun _ _ _ => trivial)
+  simp only [SourceEffect.total_under, Bool.forall_bool]
+  exact ⟨zeroPre _ p _, h⟩
 
 /-- Restrict a partial source proof, including either accumulation rule, to a preserved domain. -/
 theorem SourceDerivPar.onDomain {A B : SourceEffect S H} {φ ψ : S → Prop} {p : Command S Cell H}
     (h : SourceDerivPar (A.under φ) p (B.under ψ)) (d : S → Prop) (hp : p.PreservesParameters d) :
     SourceDerivPar ((A.onDomain d).under φ) p ((B.onDomain d).under ψ) := by
-  let pre := (A.under φ).cls
-  let post := (B.under ψ).cls
-  have hf := accum2 pre post (fun b => SourceEffect.total (active A.effect b))
-    (fun b => SourceEffect.total (active B.effect b)) (selector d) (selector_complete d) p
-    (selector_frame d hp) (fun _ _ _ => trivial)
-  have hm : SourceDerivPar (.ofEffect (A.effect.mask d) pre) p
-      (.ofEffect (B.effect.mask d) post) := by
-    rw [← selector_under A.effect pre, ← selector_under B.effect post]
-    apply hf
-    intro b
-    rw [SourceEffect.total_under, SourceEffect.total_under]
-    cases b with
-    | false => exact zeroPre pre p _
-    | true => exact h
-  exact conseq (restrict_pre A φ d) (mask hm) (restrict_post B ψ d)
+  refine conseq (restrict_pre A φ d) (mask ?_) (restrict_post B ψ d)
+  rw [← selector_under A.effect, ← selector_under B.effect]
+  apply accum2 (hK := selector_complete d) (hp := selector_frame d hp) (hd := fun _ _ _ => trivial)
+  simp only [SourceEffect.total_under, Bool.forall_bool]
+  exact ⟨zeroPre _ p _, h⟩
 
 end QuantumProgram

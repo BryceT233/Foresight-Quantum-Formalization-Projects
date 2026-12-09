@@ -165,17 +165,17 @@ theorem expectation_whileWpApprox_add_whileActiveMass
       whileActiveMass b p n s = s.mass := by
   induction n generalizing s with
   | zero =>
+    rw [whileWpApprox_succ_apply]
     cases hb : b s.store <;>
-      simp [whileWpApprox, whileWpStep, whileActiveMass_zero, hb, Assertion.zero,
+      simp [whileWpApprox, whileActiveMass_zero, hb, Assertion.zero,
         Assertion.identity, CQState.expectation_zero, CQState.expectation_one]
   | succ n ih =>
+    rw [whileWpApprox_succ_apply, whileActiveMass_succ]
     cases hb : b s.store with
-    | false => simp [whileWpApprox, whileWpStep, whileActiveMass_succ, hb, Assertion.identity,
-        CQState.expectation_one]
+    | false => simp [Assertion.identity, CQState.expectation_one]
     | true =>
       let A := whileWpApprox b p Assertion.identity (n + 1)
-      rw [whileWpApprox, whileActiveMass_succ]
-      simp only [whileWpStep, OrderHom.coe_mk, hb, ite_true]
+      simp only [ite_true]
       rw [expectation_wp, ← p.outputWeight_expectation s A.isPositive, ← p.outputWeight_add,
         funext ih, p.outputWeight_mass]
       exact (validTot_mand_identity_iff b p).mp hbody s hb
@@ -199,12 +199,9 @@ theorem terminatingMass_whileDo_eq_iff
     (hbody : validTot (Assertion.identity.mand b) p Assertion.identity) (s : CQState Store H) :
     (Configuration.mk (some (.whileDo b p)) s).terminatingMass = s.mass ↔
       Tendsto (fun n => whileActiveMass b p n s) atTop (𝓝 0) := by
+  rw [← Configuration.nonterminatingMass_eq_zero_iff]
   have ht := tendsto_whileActiveMass hbody s
-  refine ⟨fun h => ?_, fun h => ?_⟩
-  · simpa only [Configuration.nonterminatingMass, h, tsub_self] using ht
-  · have hz := tendsto_nhds_unique ht h
-    simpa only [hz, add_zero] using
-      (Configuration.mk (some (.whileDo b p)) s).terminatingMass_add_nonterminatingMass
+  exact ⟨fun h => h ▸ ht, tendsto_nhds_unique ht⟩
 
 /-- A loop is lossless exactly when its body preserves trace on guarded inputs and the
 mass entering later iterations tends to zero on every input. -/
@@ -216,8 +213,7 @@ theorem lossless_whileDo_iff :
     have hw := lossless_iff_wp_identity.mp h
     have hbody : validTot (Assertion.identity.mand b) p Assertion.identity :=
       validTot_iff_le_wp.mpr <| Assertion.mask_le_iff.mpr fun σ hb => by
-        have hs := congrFun (isFixedPt_whileWpStep b p Assertion.identity).eq σ
-        simpa only [whileWpStep, OrderHom.coe_mk, hw, ite_eq_left hb] using hs.ge
+        simpa only [hw, ite_eq_left hb] using (wp_whileDo b p Assertion.identity σ).le
     exact ⟨hbody, fun s => (terminatingMass_whileDo_eq_iff hbody s).mp (h s)⟩
   · exact fun ⟨hbody, ht⟩ s => (terminatingMass_whileDo_eq_iff hbody s).mpr (ht s)
 

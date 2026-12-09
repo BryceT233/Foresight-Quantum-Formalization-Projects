@@ -136,9 +136,19 @@ theorem terminatingMass_le (c : Configuration Store Cell H) :
   rw [← ENNReal.ofNNReal_finsetSum, ENNReal.coe_le_coe]
   exact (le_add_of_nonneg_right zero_le).trans (c.sum_terminalMassAt_add_frontier_le n)
 
+/-- The total terminating mass is finite even when infinitely many depths contribute. -/
+theorem terminatingMass_lt_top (c : Configuration Store Cell H) : c.terminatingMass < ∞ :=
+  c.terminatingMass_le.trans_lt ENNReal.coe_lt_top
+
 /-- The nontermination quantity of QHL⁺ equation (8), including blocked mass. -/
 noncomputable def nonterminatingMass (c : Configuration Store Cell H) : ℝ≥0∞ :=
   (c.state.mass : ℝ≥0∞) - c.terminatingMass
+
+/-- The residual mass vanishes exactly when terminating histories return the full input trace. -/
+theorem nonterminatingMass_eq_zero_iff (c : Configuration Store Cell H) :
+    c.nonterminatingMass = 0 ↔ c.terminatingMass = c.state.mass := by
+  rw [nonterminatingMass, tsub_eq_zero_iff_le]
+  exact ⟨le_antisymm c.terminatingMass_le, Eq.ge⟩
 
 /-- Terminating mass and the residual mass sum to the original unnormalized trace. -/
 theorem terminatingMass_add_nonterminatingMass (c : Configuration Store Cell H) :
@@ -180,6 +190,12 @@ theorem terminatingMass_add_addressFaultMass_le (c : Configuration Store Cell H)
   rw [← ENNReal.ofNNReal_finsetSum, ENNReal.coe_le_coe]
   exact (le_add_of_nonneg_right zero_le).trans
     (c.sum_exits_add_frontier_le (·.exitReason.isSome) (fun _ => next_eq_nil_of_exitReason) n)
+
+/-- The mass lost to address faults is bounded by the total mass that fails to terminate. -/
+theorem addressFaultMass_le_nonterminatingMass (c : Configuration Store Cell H) :
+    c.addressFaultMass ≤ c.nonterminatingMass :=
+  ENNReal.le_sub_of_add_le_left c.terminatingMass_lt_top.ne
+    c.terminatingMass_add_addressFaultMass_le
 
 /-- Mass that remains after accounting for both successful exits and address faults. -/
 noncomputable def divergingMass (c : Configuration Store Cell H) : ℝ≥0∞ :=

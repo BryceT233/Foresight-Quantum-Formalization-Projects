@@ -38,12 +38,11 @@ open MvPolynomial
 lemma lieDerivation_energy_pow (α β : ℝ) (k : ℕ) :
     (mkDerivation ℝ (vectorField α α β)) (energy ^ k) =
       C (-(2 * α * (k : ℝ))) * energy ^ k := by
-  induction k with
+  cases k with
   | zero => simp
-  | succ k ih =>
-    rw [pow_succ, Derivation.leibniz, ih, lieDerivation_energy_of_equal_damping]
-    simp only [smul_eq_mul, map_neg, map_mul, map_ofNat, map_natCast,
-      map_add, map_one, Nat.cast_add, Nat.cast_one]
+  | succ k =>
+    rw [Derivation.leibniz_pow, lieDerivation_energy_of_equal_damping]
+    simp only [Nat.succ_sub_one, smul_eq_mul, nsmul_eq_mul, map_neg, map_mul, map_natCast, pow_succ]
     ring
 
 /-- Every polynomial function of energy has finite polynomial closure at equal damping. -/
@@ -62,19 +61,15 @@ theorem polynomial_energy_has_finite_closure (α β : ℝ) (P : Polynomial ℝ) 
     apply Submodule.sum_mem
     intro k hk
     exact V.smul_mem _ (hpow (by simpa using hk))
-  have hV : ∀ p ∈ V, (mkDerivation ℝ (vectorField α α β)) p ∈ V := by
-    intro p hp
-    have hspan : V ≤ V.comap (mkDerivation ℝ (vectorField α α β)).toLinearMap := by
-      apply Submodule.span_le.mpr
-      intro q hq
-      obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hq
-      change (mkDerivation ℝ (vectorField α α β)) (energy ^ k) ∈ V
-      rw [lieDerivation_energy_pow]
-      simpa only [Algebra.smul_def, C_eq_algebraMap] using
-        V.smul_mem (-(2 * α * (k : ℝ)))
-          (Submodule.subset_span (Finset.mem_coe.mpr hq))
-    exact hspan hp
-  exact ⟨V, inferInstance, hP, hV⟩
+  refine ⟨V, inferInstance, hP, ?_⟩
+  change Set.MapsTo (mkDerivation ℝ (vectorField α α β)).toLinearMap
+    (Submodule.span ℝ (s : Set (MvPolynomial (Fin 2) ℝ))) V
+  rw [Set.mapsTo_iff_image_subset, Submodule.image_span_subset]
+  intro q hq
+  obtain ⟨k, _, rfl⟩ := Finset.mem_image.mp hq
+  change (mkDerivation ℝ (vectorField α α β)) (energy ^ k) ∈ V
+  rw [lieDerivation_energy_pow, C_mul']
+  exact V.smul_mem _ (Submodule.subset_span hq)
 
 private lemma energy_pow_pure_coefficient (r : ℕ) :
     (energy ^ r).coeff
@@ -96,15 +91,9 @@ private lemma energy_pow_pure_coefficient (r : ℕ) :
     simp [pow_succ']
 
 private lemma energy_totalDegree_le_two : energy.totalDegree ≤ 2 := by
-  have hmul := totalDegree_mul (C (1 / 2 : ℝ) : MvPolynomial (Fin 2) ℝ)
-    ((X 0 : MvPolynomial (Fin 2) ℝ) ^ 2 + X 1 ^ 2)
-  have hadd := totalDegree_add ((X 0 : MvPolynomial (Fin 2) ℝ) ^ 2) (X 1 ^ 2)
-  have hzero := totalDegree_pow (X 0 : MvPolynomial (Fin 2) ℝ) 2
-  have hone := totalDegree_pow (X 1 : MvPolynomial (Fin 2) ℝ) 2
-  simp only [totalDegree_C, totalDegree_X] at hmul hzero hone
-  change (C (1 / 2 : ℝ) * (X 0 ^ 2 + X 1 ^ 2) :
-    MvPolynomial (Fin 2) ℝ).totalDegree ≤ 2
-  lia
+  rw [energy, C_eq_algebraMap, ← Algebra.smul_def]
+  refine (totalDegree_smul_le _ _).trans ((totalDegree_add _ _).trans_eq ?_)
+  rw [totalDegree_X_pow, totalDegree_X_pow, max_self]
 
 private lemma energy_pow_totalDegree_le (k : ℕ) : (energy ^ k).totalDegree ≤ 2 * k := by
   calc
@@ -169,20 +158,6 @@ private lemma lieDerivation_polynomial_energy_totalDegree_le (α γ β : ℝ)
   · have hzero : P.natDegree = 0 := by lia
     rw [Polynomial.eq_C_of_natDegree_eq_zero hzero]
     simp
-
-private lemma lieDerivation_second_energy (α γ β : ℝ) :
-    (mkDerivation ℝ (vectorField α γ β))
-        ((mkDerivation ℝ (vectorField α γ β)) energy) =
-      C (2 * α ^ 2) * X 0 ^ 2 + C (2 * γ ^ 2) * X 1 ^ 2 +
-        C (2 * β * (γ - α)) * X 0 ^ 2 * X 1 := by
-  rw [lieDerivation_energy]
-  simp only [map_sub, Derivation.leibniz, Derivation.leibniz_pow,
-    Nat.add_one_sub_one, pow_one, mkDerivation_X, vectorField,
-    Matrix.cons_val_zero, Matrix.cons_val_one, derivation_C,
-    smul_eq_mul, nsmul_eq_mul, Nat.cast_ofNat, map_neg,
-    mul_zero]
-  simp only [map_mul, map_pow, map_sub, map_ofNat]
-  ring
 
 private lemma lieIterate_two_polynomial_energy (α γ β : ℝ) (P : Polynomial ℝ) :
     (((mkDerivation ℝ (vectorField α γ β))^[2])

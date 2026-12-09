@@ -137,7 +137,7 @@ theorem Configuration.sum_nonterminatingMass_krausMap (c : Configuration S Cell 
     (K : S → ι → Operator H) (hK : ∀ σ, ∑ i, (K σ i).adjoint ∘ₗ K σ i = 1)
     (hc : ∀ i, c.KrausFrame (fun σ => K σ i)) :
     ∑ i, (c.krausMap (fun σ => K σ i)).nonterminatingMass = c.nonterminatingMass := by
-  apply (ENNReal.add_right_inj (ne_top_of_le_ne_top ENNReal.coe_ne_top c.terminatingMass_le)).mp
+  apply (ENNReal.add_right_inj c.terminatingMass_lt_top.ne).mp
   conv_lhs => rw [← c.sum_terminatingMass_krausMap K hK hc, ← sum_add_distrib]
   simpa only [terminatingMass_add_nonterminatingMass, krausMap] using c.state.sum_mass_krausMap K hK
 

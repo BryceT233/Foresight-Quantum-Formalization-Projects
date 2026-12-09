@@ -74,8 +74,7 @@ lemma truncTotal_X (n : ℕ) (hn : 1 < n) (i : σ) :
 lemma truncTotal_comp (m n : ℕ) :
     (truncTotal σ R m).comp (truncTotal σ R n) = truncTotal σ R (min m n) := by
   ext p d
-  simp only [LinearMap.comp_apply, coeff_truncTotal, lt_min_iff]
-  split_ifs <;> simp_all
+  simp only [LinearMap.comp_apply, coeff_truncTotal, lt_min_iff, ite_and]
 
 /-- Total-degree truncation is an idempotent linear endomorphism. -/
 lemma isIdempotentElem_truncTotal (n : ℕ) : IsIdempotentElem (truncTotal σ R n) := by

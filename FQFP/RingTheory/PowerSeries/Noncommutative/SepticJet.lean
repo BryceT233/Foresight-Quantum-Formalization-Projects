@@ -41,14 +41,9 @@ theorem expListTerm_seven_of_log_jet (l : List A) (G L K : A)
       if n = 1 then G else if n = 5 then L else if n = 7 then K else 0) :
     expListTerm l 7 = (1 / 5040 : ℚ) • G ^ 7 + K +
       (1 / 6 : ℚ) • (G ^ 2 * L + G * L * G + L * G ^ 2) := by
-  rw [expListTerm_eq_sum_log_powers]
-  have hc (k : ℕ) : positivePowerCoeff (expListLogCoeff l) k 7 =
-      positivePowerCoeff
-        (fun j ↦ if j = 1 then G else if j = 5 then L else if j = 7 then K else 0) k 7 := by
-    apply positivePowerCoeff_congr
-    intro i _ hi
-    simpa [Fin.ext_iff] using hlog ⟨i, by lia⟩
-  simp only [hc]
+  rw [expListTerm_eq_sum_log_powers_of_eq l 7
+    (fun j ↦ if j = 1 then G else if j = 5 then L else if j = 7 then K else 0) (fun i _ hi ↦ by
+      simpa [Fin.ext_iff] using hlog ⟨i, Nat.lt_succ_of_le hi⟩)]
   norm_num only [positivePowerCoeff, sum_range_succ, sum_range_zero, Nat.factorial,
     Nat.reduceSub, Nat.reduceAdd, ite_true, ite_false, zero_mul, mul_zero,
     zero_smul, one_smul, add_zero, zero_add, mul_one, one_mul, smul_zero, pow_succ,
@@ -68,17 +63,10 @@ theorem expListTerm_through_seven_of_log_jet (l : List A) (G L K : A)
   by_cases hn : (n : ℕ) = 7
   · simpa [Fin.ext_iff, hn, Nat.factorial, add_assoc] using
       expListTerm_seven_of_log_jet l G L K hlog
-  · have hn7 : (n : ℕ) < 7 := by
-      have := n.isLt
-      lia
+  · have hn7 : (n : ℕ) < 7 := lt_of_le_of_ne (Nat.le_of_lt_succ n.isLt) hn
     have hlow (i : Fin 7) : expListLogCoeff l i =
         if i = 1 then G else if i = 5 then L else 0 := by
-      have hi : (i : ℕ) ≠ 7 := by
-        have := i.isLt
-        lia
-      simpa [Fin.ext_iff, hi] using hlog ⟨i, by
-        have := i.isLt
-        lia⟩
+      simpa [Fin.ext_iff, i.isLt.ne] using hlog (i.castSucc)
     simpa [Fin.ext_iff, hn] using expListTerm_through_six_of_log_jet l G L hlow ⟨n, hn7⟩
 
 end Exponential

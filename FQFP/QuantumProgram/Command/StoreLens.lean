@@ -75,10 +75,8 @@ theorem Command.preservesParameters_mapStore (p : Command S Cell H) (l : StoreLe
 /-- Transport commutes with iteration over a list. -/
 theorem Command.mapStore_forList {ι : Type*} (l : StoreLens T S) (xs : List ι)
     (body : ι → Command S Cell H) :
-    (forList xs body).mapStore l = forList xs fun i => (body i).mapStore l := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp only [forList_cons, mapStore, ih]
+    (forList xs body).mapStore l = forList xs fun i => (body i).mapStore l :=
+  forList_foldr_hom xs (·.mapStore l) rfl (fun _ _ => rfl)
 
 /-- A counter on a component can be used in the larger store if writes can be read back. -/
 def CounterLens.pullback (c : CounterLens S) (l : WritableStoreLens T S) : CounterLens T where

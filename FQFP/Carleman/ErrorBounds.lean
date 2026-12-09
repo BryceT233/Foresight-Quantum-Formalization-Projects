@@ -39,14 +39,15 @@ lemma norm_sub_carlemanApproximant_le_of_basis_contains_X [Fintype σ] [Fintype 
     (κ : σ → ι) (hB : ∀ i, (B (κ i) : MvPolynomial σ ℝ) = X i) (t : ℝ) :
     ‖x - carlemanApproximant F x₀ N t‖ ≤
       ‖fun j => aeval x (B j : MvPolynomial σ ℝ) - carlemanLiftedApproximant F x₀ N t (B j)‖ := by
-  let E := fun j => aeval x (B j : MvPolynomial σ ℝ) - carlemanLiftedApproximant F x₀ N t (B j)
+  let E := (aeval x).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
+    carlemanLiftedApproximant F x₀ N t
   have hobs (i : σ) : B (κ i) = (truncTotal σ ℝ (N + 1)).rangeRestrict (X i) :=
     Subtype.ext ((hB i).trans (truncTotal_X (N + 1) (by lia) i).symm)
-  have hrecover : x - carlemanApproximant F x₀ N t = E ∘ κ := by
+  have hrecover : x - carlemanApproximant F x₀ N t = (fun j ↦ E (B j)) ∘ κ := by
     funext i
-    simp [E, hobs, carlemanApproximant, truncTotal_X (N + 1) (by lia)]
+    exact (carlemanApproximant_error_eq F x₀ x N hN t i).trans (congrArg E (hobs i).symm)
   rw [hrecover]
-  exact pi_norm_comp_le E κ
+  exact pi_norm_comp_le (fun j ↦ E (B j)) κ
 
 variable [Finite σ] [Fintype ι] [DecidableEq ι]
 
@@ -62,13 +63,11 @@ lemma hasDerivAt_aeval_sub_carlemanLiftedApproximant_coordinates
     let r := fun s i => aeval (x s)
       (D (B i) - truncTotal σ ℝ (N + 1) (D (B i)))
     HasDerivAt E (A.mulVec (E t) + r t) t := by
-  dsimp only
-  apply hasDerivAt_pi.mpr
-  intro i
-  let E := (aeval (x t)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-    carlemanLiftedApproximant F x₀ N t
-  exact (hasDerivAt_aeval_sub_carlemanLiftedApproximant F x₀ x t hx N (B i)).congr_deriv
-    (congrArg (· + _) (LinearMap.dualMap_coordinates B _ E i).symm)
+  let E := fun s ↦ (aeval (x s)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
+    carlemanLiftedApproximant F x₀ N s
+  exact (LinearMap.hasDerivAt_dual_coordinates_iff B
+    (compressedDerivation (mkDerivation ℝ F) (N + 1)) E t _).2
+      fun i ↦ hasDerivAt_aeval_sub_carlemanLiftedApproximant F x₀ x t hx N (B i)
 
 /-- A quantitative lifted error bound in any finite observable basis.
 The residual is exactly the evaluation of the discarded high-degree part. -/
@@ -116,8 +115,10 @@ lemma norm_aeval_sub_carlemanLiftedApproximant_le_mul_exp
       carlemanLiftedApproximant F x₀ N t (B i)‖ ≤ ε * t * Real.exp (K * t) := by
   have hinit : ‖fun i => aeval (x 0) (B i : MvPolynomial σ ℝ) -
       carlemanLiftedApproximant F x₀ N 0 (B i)‖ ≤ 0 := by
-    simp [hx₀, carlemanLiftedApproximant_initial]
-    rfl
+    change ‖fun i ↦ ((aeval (x 0)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
+      carlemanLiftedApproximant F x₀ N 0) (B i)‖ ≤ 0
+    rw [carlemanLiftedApproximant_error_initial F x₀ x hx₀ N]
+    exact (norm_zero (E := ι → ℝ)).le
   have hbound := norm_aeval_sub_carlemanLiftedApproximant_le_gronwallBound
     F x₀ x N B 0 T 0 K ε hx hinit hK hr t ht
   simp only [sub_zero] at hbound

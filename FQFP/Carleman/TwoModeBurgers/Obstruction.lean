@@ -51,16 +51,14 @@ theorem finiteDimensional_span_lieIterate_iff (α γ β : ℝ) (p : MvPolynomial
     ∃ V : Submodule ℝ (MvPolynomial (Fin 2) ℝ), FiniteDimensional ℝ V ∧ p ∈ V ∧
       ∀ q ∈ V, (mkDerivation ℝ (vectorField α γ β)) q ∈ V := by
   let D := mkDerivation ℝ (vectorField α γ β)
-  let V := Submodule.span ℝ (Set.range fun n : ℕ ↦ D^[n] p)
+  let orbit := Set.range fun n : ℕ ↦ D^[n] p
+  let V := Submodule.span ℝ orbit
   constructor
   · intro hfin
-    have hmem (n : ℕ) : D^[n] p ∈ V := Submodule.subset_span ⟨n, rfl⟩
-    have hV : V ≤ V.comap D.toLinearMap := by
-      apply Submodule.span_le.mpr
+    have hOrbit : Set.MapsTo D.toLinearMap orbit orbit := by
       rintro _ ⟨n, rfl⟩
-      change D (D^[n] p) ∈ V
-      simpa only [Function.iterate_succ_apply'] using hmem (n + 1)
-    exact ⟨V, hfin, hmem 0, fun _ hq ↦ hV hq⟩
+      exact ⟨n + 1, Function.iterate_succ_apply' D n p⟩
+    exact ⟨V, hfin, Submodule.subset_span ⟨0, rfl⟩, fun _ hq ↦ hOrbit.submoduleSpan hq⟩
   · rintro ⟨W, hfin, hp, hW⟩
     apply Submodule.finiteDimensional_of_le (S₂ := W)
     apply Submodule.span_le.mpr

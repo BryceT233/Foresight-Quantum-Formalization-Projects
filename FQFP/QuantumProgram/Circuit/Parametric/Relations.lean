@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.Parametric
+public import FQFP.QuantumProgram.Circuit.PauliRotation
 
 /-!
 # Exact relations for parameterized circuits
@@ -174,6 +175,23 @@ private theorem phase_target_basis (a : ℝ) (i j : Fin 2) :
       (if j = 0 then 1 else exp (a * I)) • (ZBasis 2 i ⊗ₜ[ℂ] ZBasis 2 j) := by
   rw [Operator.tensor_apply, one_apply_eq_self, ← TensorProduct.tmul_smul, ← Qubit.phaseShift_basis]
 
+/-- Conjugating Z on the target by CNOT gives Z on each operand. -/
+theorem denote_cnot_target_z_cnot (r : Fin 2 ↪ Fin n) (a : PhaseAngle)
+    (ha : Qubit.phaseShift a.value = Qubit.pauliZ) :
+    denote [.cnot r, .phaseGate a (targetWire r), .cnot r] =
+      denote [.phaseGate a (controlWire r), .phaseGate a (targetWire r)] := by
+  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul,
+    pairLift_cnot, pairLift_target_phase, pairLift_control_phase, ha, ← Qubit.phaseShift_pi,
+    ← map_mul (pairLift r)]
+  apply congrArg (pairLift r)
+  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
+  rintro ⟨i, j⟩
+  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply, mul_apply_eq_comp]
+  rw [Qubit.CNOT_basis i j, phase_target_basis _ i (i + j), phase_control_basis _ i j]
+  simp only [map_smul]
+  rw [Qubit.CNOT_basis i (i + j), phase_target_basis _ i j]
+  fin_cases i <;> fin_cases j <;> norm_num [smul_smul]
+
 /-- The Hadamard and the phase-polynomial implementations of controlled Z coincide (CZ). -/
 theorem denote_controlled_z_decompositions (r : Fin 2 ↪ Fin n) :
     denote [.h (targetWire r), .cnot r, .h (targetWire r)] =
@@ -197,6 +215,18 @@ theorem denote_controlled_z_decompositions (r : Fin 2 ↪ Fin n) :
   rw [Qubit.CNOT_basis i (i + j)]
   fin_cases i <;> fin_cases j <;> norm_num [exp_pi_div_two_mul_I, exp_neg_pi_div_two_mul_I,
     smul_smul, I_mul_I]
+
+/-- Z-axis rotation on the selected wire, including the scalar phase `exp(-i a/2)`. -/
+def rotationZ (r : Fin 1 ↪ Fin n) (a : ℝ) : List (Instruction n) :=
+  [.globalPhase (-(a / 2)), .phase a r]
+
+/-- The circuit realizes the Hamiltonian Z rotation on its ordered operand exactly. -/
+theorem denote_rotationZ (r : Fin 1 ↪ Fin n) (a : ℝ) :
+    denote (rotationZ r a) = StraightLine.singleSiteLift (fun _ => Qubit) r (rz a) := by
+  simp only [rotationZ, denote, StraightLine.denote_pair, toOperator_globalPhase,
+    mul_smul_comm, mul_one]
+  change _ • StraightLine.singleSiteLift (fun _ => Qubit) r (Qubit.phaseShift a) = _
+  rw [singleSiteLift_eq, singleSiteLift_eq, rz_eq_smul_phaseShift, map_smul]
 
 /-- X-axis rotation as the list in Figure 2 (1), including its scalar phase. -/
 def rotationX (r : Fin 1 ↪ Fin n) (a : ℝ) : List (Instruction n) :=
@@ -234,6 +264,11 @@ theorem denote_h_eq_phase_rotationX_phase (r : Fin 1 ↪ Fin n) :
 /-- Reverse the control and target order of an operand pair. -/
 def reverseWires (r : Fin 2 ↪ Fin n) : Fin 2 ↪ Fin n :=
   (Equiv.swap (0 : Fin 2) 1).toEmbedding.trans r
+
+/-- Reversing the ordered operands twice restores their original order. -/
+theorem reverseWires_reverseWires (r : Fin 2 ↪ Fin n) : reverseWires (reverseWires r) = r := by
+  ext i
+  simp [reverseWires]
 
 private abbrev swapOp : Operator (Qubit ⊗ Qubit) :=
   (TensorProduct.comm ℂ Qubit.state Qubit.state).toLinearMap

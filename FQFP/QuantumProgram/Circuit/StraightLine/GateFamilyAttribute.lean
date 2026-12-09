@@ -55,10 +55,8 @@ private def ruleFor? (decl : Name) (target : Expr) (goal : MVarId) : MetaM (Opti
     unless ← isDefEq (← mkAppM ``PairRule #[act, counted]) target do return none
     synthAppInstances `collect_gate_family_laws goal args binders false true
     if ← args.anyM (fun arg => return !(← arg.mvarId!.isAssigned)) then return none
-    let some dec ← synthInstance? (← mkAppM ``DecidableEq #[key]) | return none
-    let rule ← mkAppOptM ``GateFamily.pairRule
-      #[none, none, none, none, some act, some counted, some dec, some family,
-        some (mkAppN law args)]
+    let some _ ← synthInstance? (← mkAppM ``DecidableEq #[key]) | return none
+    let rule ← mkAppM ``GateFamily.pairRule #[family, mkAppN law args]
     return some (← instantiateMVars rule)
 
 /-- Collect the currently visible, applicable gate-family laws into an executable list. -/

@@ -21,24 +21,6 @@ namespace QuantumProgram.CliffordT
 
 variable {n : ℕ}
 
-/-- Commutation test allowing shared CNOT controls and targets. -/
-def Instruction.cnotCanPass (g h : Instruction n) : Bool :=
-  decide (g.Disjoint h) || match g, h with
-    | ⟨.cnot, r⟩, ⟨.cnot, s⟩ => decide (r 0 ≠ s 1 ∧ s 0 ≠ r 1)
-    | _, _ => false
-
-/-- The extended CNOT scan is exact on the whole memory. -/
-theorem Instruction.commute_of_cnotCanPass {g h : Instruction n}
-    (pass : g.cnotCanPass h = true) :
-    Commute g.program.toOperator h.program.toOperator := by
-  rcases Bool.or_eq_true_iff.mp pass with hd | hc
-  · exact (of_decide_eq_true hd : g.Disjoint h).commute
-  · obtain ⟨g, r⟩ := g
-    obtain ⟨gate, s⟩ := h
-    cases g <;> cases gate <;> simp only [Bool.false_eq_true] at hc
-    exact Parametric.commute_cnot_cnot r s (of_decide_eq_true hc).1
-      (of_decide_eq_true hc).2
-
 /-- Search for a matching CNOT through gates certified to commute with it. -/
 def cancelCnot? : StraightLine.RewriteRule (Instruction n) := fun g xs =>
   match g with

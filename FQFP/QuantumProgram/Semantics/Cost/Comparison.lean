@@ -25,25 +25,21 @@ namespace QuantumProgram
 variable {H : Qudit} {Store Cell : Type*}
 
 /-- Models are ordered pointwise on the prices for each kind of primitive operation. -/
-instance : PartialOrder (CostModel H) where
-  le x y := x.assignmentCost ≤ y.assignmentCost ∧ x.channelCost ≤ y.channelCost ∧
-    x.unitaryCost ≤ y.unitaryCost ∧ ∀ n, @x.measurementCost n ≤ @y.measurementCost n
-  le_refl _ := ⟨le_rfl, le_rfl, le_rfl, fun _ => le_rfl⟩
-  le_trans _ _ _ h k := by
-    obtain ⟨ha, hc, hu, hm⟩ := h
-    obtain ⟨ka, kc, ku, km⟩ := k
-    exact ⟨ha.trans ka, hc.trans kc, hu.trans ku, fun n => (hm n).trans (km n)⟩
-  le_antisymm x y h k := by
-    obtain ⟨ha, hc, hu, hm⟩ := h
-    obtain ⟨ha', hc', hu', hm'⟩ := k
-    cases x
-    cases y
-    congr
-    · exact le_antisymm ha ha'
-    · exact le_antisymm hc hc'
-    · exact le_antisymm hu hu'
-    · funext n
-      exact le_antisymm (hm n) (hm' n)
+instance : PartialOrder (CostModel H) :=
+  PartialOrder.lift
+    (fun m => (m.assignmentCost, m.channelCost, m.unitaryCost, fun n => @m.measurementCost n))
+    (by
+      rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ h
+      simpa only [Prod.mk.injEq, CostModel.mk.injEq] using h)
+
+open Classical in
+private theorem checkedCost_mono {k : ℕ} {r : Fin k → Cell}
+    {price price' : Function.Injective r → ℕ} (h : ∀ hr, price hr ≤ price' hr) (mass : ℝ≥0∞) :
+    (if hr : Function.Injective r then price hr * mass else 0) ≤
+      (if hr : Function.Injective r then price' hr * mass else 0) := by
+  split
+  · exact mul_le_mul_left (Nat.cast_le.mpr (h _)) _
+  · exact le_rfl
 
 /-- Raising primitive prices can only increase the expected cost, including on diverging runs. -/
 theorem expectedCost_mono {x y : CostModel H} (h : x ≤ y) (p : Command Store Cell H) :
@@ -54,19 +50,9 @@ theorem expectedCost_mono {x y : CostModel H} (h : x ≤ y) (p : Command Store C
   | assign f => exact fun _ => mul_le_mul_left (Nat.cast_le.mpr ha) _
   | channel f => exact fun s => mul_le_mul_left (Nat.cast_le.mpr (hc (f s.store))) _
   | checkedGlobalUnitary r U =>
-    intro s
-    simp only [expectedCost_unitary]
-    refine mul_le_mul_left ?_ _
-    split
-    · exact Nat.cast_le.mpr (hu _)
-    · exact le_rfl
+    exact fun s => checkedCost_mono (fun hr => hu (U s.store hr)) s.mass
   | checkedGlobalMeasure r I upd =>
-    intro s
-    simp only [expectedCost_measure]
-    refine mul_le_mul_left ?_ _
-    split
-    · exact Nat.cast_le.mpr (hm _ _)
-    · exact le_rfl
+    exact fun s => checkedCost_mono (fun hr => hm _ (I s.store hr)) s.mass
   | seq p q hp hq => exact fun s => add_le_add (hp s) (p.outputWeight_mono hq s)
   | ite b p q hp hq =>
     intro s

@@ -12,9 +12,10 @@ public import FQFP.QuantumProgram.Circuit.StraightLine.GateFamilyAttribute
 # Exact optimization of parameterized gate lists
 
 The CZ pass replaces the two-CNOT phase decomposition by Hadamards around a single CNOT.
-The next scan fuses phase angles and cancels pairs of Hadamards or CNOTs. It skips disjoint gates
-and can move a phase through a CNOT on its control wire. Two CNOTs can pass if neither changes
-the other's control. A phase on the target blocks the scan.
+The next scan removes symbolic full turns, replaces a CNOT conjugation of target Z by Z on both
+operands, and fuses phases modulo four when their angles are signed quarter turns. It cancels
+pairs of Hadamards or CNOTs across disjoint gates. A phase can pass a CNOT on its control wire.
+Two CNOTs can pass if neither changes the other's control.
 Scalar phases have empty support. Matching uses the ordered operands.
 
 Tag a definition of `GateFamily.Product` with `@[gate_family_law]` to include it in subsequent
@@ -46,17 +47,6 @@ def Instruction.canPass (g h : Instruction n) : Bool :=
     | .cnot r, .phaseGate _ s | .phaseGate _ s, .cnot r => decide (s = controlWire r)
     | .cnot r, .cnot s => decide (r 0 ≠ s 1 ∧ s 0 ≠ r 1)
     | _, _ => false
-
-/-- CNOTs commute when neither one writes the control bit read by the other. -/
-theorem commute_cnot_cnot (r s : Fin 2 ↪ Fin n) (hrs : r 0 ≠ s 1) (hsr : s 0 ≠ r 1) :
-    Commute (Instruction.cnot r).program.toOperator (Instruction.cnot s).program.toOperator := by
-  apply (registerBasis (Qudit.ZBasis 2) n).toBasis.ext
-  intro x
-  simp only [OrthonormalBasis.coe_toBasis, mul_apply_eq_comp, cnot_apply_registerBasis]
-  apply congrArg (registerBasis (Qudit.ZBasis 2) n)
-  funext i
-  by_cases ht : r 1 = s 1 <;> by_cases hi : i = r 1 <;> by_cases hj : i = s 1 <;>
-    simp_all [Function.update_apply, add_left_comm]
 
 /-- Every exchange performed by the scan preserves the exact operator. -/
 theorem Instruction.commute_of_canPass {g h : Instruction n} (pass : g.canPass h = true) :
@@ -112,13 +102,83 @@ theorem phaseGate_mul_eq_one (r : Fin 1 ↪ Fin n) (a b : PhaseAngle)
   change F (Qudit.Qubit.phaseShift b.value) * F (Qudit.Qubit.phaseShift a.value) = 1
   rw [← map_mul, Qudit.Qubit.phaseShift_mul, hab, Qudit.Qubit.phaseShift_zero, map_one]
 
-/-- Cancel opposite signed quarter turns and add all other phase angles on the same wire. -/
-@[gate_family_law] def Instruction.phaseProduct : (phaseFamily (n := n)).Product program isCnot
-  | .halfPi, .negHalfPi, r => .cancel (phaseGate_mul_eq_one r _ _ (by simp [PhaseAngle.value,
-      neg_div]))
-  | .negHalfPi, .halfPi, r => .cancel (phaseGate_mul_eq_one r _ _ (by simp [PhaseAngle.value,
-      neg_div]))
-  | a, b, r => .fuse _ (phaseGate_mul a b r) (fun h => by contradiction)
+/-- The residue modulo one turn of an angle built entirely from signed quarter turns. -/
+def PhaseAngle.quarterTurns? : PhaseAngle → Option (Fin 4)
+  | .radians _ => none
+  | .halfPi => some 1
+  | .negHalfPi => some 3
+  | .sum a b => return (← a.quarterTurns?) + (← b.quarterTurns?)
+
+private theorem s_pow_four : Qudit.Qubit.S ^ 4 = 1 := by
+  rw [show (4 : ℕ) = 2 * 2 from rfl, pow_mul, pow_two, pow_two, Qudit.Qubit.S_mul_self,
+    Qudit.Qubit.pauliZ_mul_self]
+
+/-- A recognized phase acts by the corresponding power of the quarter-turn gate. -/
+theorem PhaseAngle.phaseShift_of_quarterTurns {a : PhaseAngle} {k : Fin 4}
+    (h : a.quarterTurns? = some k) :
+    Qudit.Qubit.phaseShift a.value = Qudit.Qubit.S ^ k.val := by
+  induction a generalizing k with
+  | radians => contradiction
+  | halfPi =>
+    obtain rfl := Option.some.inj h
+    exact (pow_one _).symm
+  | negHalfPi =>
+    obtain rfl := Option.some.inj h
+    apply left_inv_eq_right_inv (a := Qudit.Qubit.S)
+    · rw [Qudit.Qubit.S, Qudit.Qubit.phaseShift_mul]
+      simp [PhaseAngle.value, neg_div]
+    · exact (pow_succ' Qudit.Qubit.S 3).symm.trans s_pow_four
+  | sum a b ha hb =>
+    obtain ⟨i, hi, rest⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨j, hj, hk⟩ := Option.bind_eq_some_iff.mp rest
+    obtain rfl := Option.some.inj hk
+    rw [PhaseAngle.value, ← Qudit.Qubit.phaseShift_mul, ha hi, hb hj, ← pow_add]
+    exact pow_eq_pow_mod _ s_pow_four
+
+/-- A canonical signed phase expression for each quarter-turn residue. -/
+def PhaseAngle.ofQuarterTurns : Fin 4 → PhaseAngle :=
+  ![.sum .halfPi .negHalfPi, .halfPi, .sum .halfPi .halfPi, .negHalfPi]
+
+/-- Reading back a canonical quarter-turn expression recovers the residue. -/
+theorem PhaseAngle.quarterTurns?_ofQuarterTurns (k : Fin 4) :
+    (ofQuarterTurns k).quarterTurns? = some k := by
+  fin_cases k <;> rfl
+
+/-- The placed product of two phases with a known total quarter-turn residue. -/
+theorem phaseGate_mul_of_quarterTurns (a b : PhaseAngle) (r : Fin 1 ↪ Fin n) {k : Fin 4}
+    (h : (a.sum b).quarterTurns? = some k) :
+    (Instruction.phaseGate b r).program.toOperator *
+        (Instruction.phaseGate a r).program.toOperator =
+      StraightLine.singleSiteLift (fun _ => Qudit.Qubit) r (Qudit.Qubit.S ^ k.val) := by
+  let F := StraightLine.singleSiteLift (fun _ => Qudit.Qubit) r
+  change F (Qudit.Qubit.phaseShift b.value) * F (Qudit.Qubit.phaseShift a.value) = _
+  rw [← map_mul, Qudit.Qubit.phaseShift_mul, add_comm b.value a.value]
+  exact congrArg F (PhaseAngle.phaseShift_of_quarterTurns (a := a.sum b) h)
+
+/-- Fuse signed quarter turns modulo four and otherwise retain the ordinary angle sum. -/
+def Instruction.exactPhaseProduct (a b : PhaseAngle) (r : Fin 1 ↪ Fin n) :
+    StraightLine.ExactPairReduction program (phaseGate a r) (phaseGate b r) :=
+  match h : (PhaseAngle.sum a b).quarterTurns? with
+  | none => .fuse _ (phaseGate_mul a b r)
+  | some k =>
+    if hk : k = 0 then
+      .cancel (by simpa [hk] using phaseGate_mul_of_quarterTurns a b r h)
+    else
+      .fuse (phaseGate (.ofQuarterTurns k) r) ((phaseGate_mul_of_quarterTurns a b r h).trans
+        (congrArg (StraightLine.singleSiteLift (fun _ => Qudit.Qubit) r)
+          (PhaseAngle.phaseShift_of_quarterTurns (PhaseAngle.quarterTurns?_ofQuarterTurns k)).symm))
+
+/-- Phase fusion emits at most one instruction and introduces no CNOTs. -/
+@[gate_family_law] def Instruction.phaseProduct : (phaseFamily (n := n)).Product program isCnot :=
+  fun a b r => by
+    have bounds : (exactPhaseProduct a b r).val.length ≤ 2 ∧
+        (exactPhaseProduct a b r).val.countP isCnot = 0 := by
+      unfold exactPhaseProduct
+      split
+      · simp [StraightLine.ExactPairReduction.fuse, isCnot]
+      · split <;> simp [StraightLine.ExactPairReduction.cancel,
+          StraightLine.ExactPairReduction.fuse, isCnot]
+    exact (exactPhaseProduct a b r).withCost bounds.1 (bounds.2 ▸ Nat.zero_le _)
 
 /-- Scalar phases fuse by angle addition at any width. -/
 @[gate_family_law] def Instruction.globalPhaseProduct :
@@ -147,11 +207,6 @@ def fusePair? (g : Instruction n) (xs : List (Instruction n))
     (rules : PairRules n := by collect_gate_family_laws) : Option (List (Instruction n)) :=
   StraightLine.PairRule.rewrite rules Instruction.canPass g xs
 
-/-- Insert an instruction, attempting a single rewrite in the already optimized suffix. -/
-def insertGate (g : Instruction n) (xs : List (Instruction n))
-    (rules : PairRules n := by collect_gate_family_laws) : List (Instruction n) :=
-  StraightLine.RewriteRule.step (StraightLine.PairRule.rewrite rules Instruction.canPass) g xs
-
 /-- Contract the paper's five-gate phase decomposition of CZ at the head of a circuit. -/
 def contractCZ? : StraightLine.RewriteRule (Instruction n)
   | .phaseGate .halfPi c, .phaseGate .halfPi t :: .cnot r ::
@@ -166,12 +221,67 @@ def contractCZ? : StraightLine.RewriteRule (Instruction n)
 def contractCZ (g : Instruction n) (xs : List (Instruction n)) : List (Instruction n) :=
   StraightLine.RewriteRule.step contractCZ? g xs
 
-/-- Contract CZ decompositions, then fuse pairs using the supplied rules in priority order. -/
+/-- Drop symbolic full turns and contract CNOT conjugations of a symbolic target Z. -/
+def contractPhase? : StraightLine.RewriteRule (Instruction n)
+  | .phaseGate a _, tail => if a.quarterTurns? = some 0 then some tail else none
+  | .cnot r, .phaseGate a w :: .cnot s :: tail =>
+    if a.quarterTurns? = some 2 ∧ w = targetWire r ∧ s = r then
+      some (.phaseGate a (controlWire r) :: .phaseGate a w :: tail)
+    else none
+  | _, _ => none
+
+private theorem contractPhase?_rel {R : List (Instruction n) → List (Instruction n) → Prop}
+    (zero : ∀ a w tail, a.quarterTurns? = some 0 → R tail (.phaseGate a w :: tail))
+    (target : ∀ a r tail, a.quarterTurns? = some 2 →
+      R (.phaseGate a (controlWire r) :: .phaseGate a (targetWire r) :: tail)
+        (.cnot r :: .phaseGate a (targetWire r) :: .cnot r :: tail))
+    (g : Instruction n) (xs ys : List (Instruction n)) (hit : contractPhase? g xs = some ys) :
+    R ys (g :: xs) := by
+  unfold contractPhase? at hit
+  split at hit
+  · split at hit
+    · cases hit
+      exact zero _ _ _ ‹_›
+    · contradiction
+  · split at hit
+    · obtain ⟨ha, rfl, rfl⟩ := ‹_ ∧ _ ∧ _›
+      cases hit
+      exact target _ _ _ ha
+    · contradiction
+  · contradiction
+
+private theorem contractPhase?_spec (g : Instruction n) (xs ys : List (Instruction n))
+    (hit : contractPhase? g xs = some ys) :
+    StraightLine.RefinesCost Instruction.program Instruction.isCnot ys (g :: xs) := by
+  apply contractPhase?_rel (g := g) (xs := xs) (ys := ys) (hit := hit)
+  · intro a w tail ha
+    have hid : (Instruction.phaseGate a w).program.toOperator = 1 := by
+      change StraightLine.singleSiteLift (fun _ => Qudit.Qubit) w (Qudit.Qubit.phaseShift _) = 1
+      simp [PhaseAngle.phaseShift_of_quarterTurns ha]
+    exact ⟨by simp [StraightLine.denote_cons, hid], by simp, by simp [Instruction.isCnot]⟩
+  · intro a r tail ha
+    have hz : Qudit.Qubit.phaseShift a.value = Qudit.Qubit.pauliZ := by
+      rw [PhaseAngle.phaseShift_of_quarterTurns ha]
+      exact (pow_two _).trans Qudit.Qubit.S_mul_self
+    apply StraightLine.RefinesCost.append (xs := [.cnot r, .phaseGate a (targetWire r), .cnot r])
+      (ys := [.phaseGate a (controlWire r), .phaseGate a (targetWire r)]) _ (.refl tail)
+    exact ⟨(denote_cnot_target_z_cnot r a hz).symm, by simp, Nat.zero_le _⟩
+
+/-- Try an exact phase contraction before searching the suffix for a fusion partner. -/
+def reduceHead? (rules : PairRules n) : StraightLine.RewriteRule (Instruction n) :=
+  fun g tail => contractPhase? g tail <|> fusePair? g tail rules
+
+/-- Insert an instruction, contracting a symbolic phase or fusing a pair in the optimized suffix. -/
+def insertGate (g : Instruction n) (xs : List (Instruction n))
+    (rules : PairRules n := by collect_gate_family_laws) : List (Instruction n) :=
+  StraightLine.RewriteRule.step (reduceHead? rules) g xs
+
+/-- Contract CZ decompositions, then reduce symbolic phases and pairs on the same scan. -/
 def optimizeWith (rules : PairRules n) (xs : List (Instruction n)) : List (Instruction n) :=
-  StraightLine.RewriteRule.optimize (StraightLine.PairRule.rewrite rules Instruction.canPass)
+  StraightLine.RewriteRule.optimize (reduceHead? rules)
     (StraightLine.RewriteRule.optimize contractCZ? xs)
 
-/-- Contract contiguous CZ decompositions before scanning with the declared family laws. -/
+/-- Contract CZ blocks and optimize symbolic phases with the declared pair rules. -/
 def optimize (xs : List (Instruction n)) (rules : PairRules n := by collect_gate_family_laws) :
     List (Instruction n) := optimizeWith rules xs
 
@@ -234,13 +344,15 @@ private theorem contractCZ?_spec (g : Instruction n) (xs ys : List (Instruction 
 /-- Any choice and order of certified rules preserves the operator, length bound and CNOT bound. -/
 theorem optimizeWith_spec (rules : PairRules n) (xs : List (Instruction n)) :
     StraightLine.RefinesCost Instruction.program Instruction.isCnot (optimizeWith rules xs) xs := by
-  refine (StraightLine.RewriteRule.refinesCost_optimize _ ?_ _).trans
+  refine (StraightLine.RewriteRule.refinesCost_optimize (reduceHead? rules) ?_ _).trans
     (StraightLine.RewriteRule.refinesCost_optimize contractCZ? contractCZ?_spec xs)
   intro g tail ys hit
-  exact StraightLine.PairRule.refinesCost_rewrite rules
-    (fun _ _ => Instruction.commute_of_canPass) hit
+  rcases (Option.orElse_eq_some _ _ _).mp hit with h | ⟨_, h⟩
+  · exact contractPhase?_spec g tail ys h
+  · exact StraightLine.PairRule.refinesCost_rewrite rules
+      (fun _ _ => Instruction.commute_of_canPass) h
 
-/-- Both passes preserve the operator and bound total length and CNOT count simultaneously. -/
+/-- Optimization preserves the operator and bounds total length and CNOT count simultaneously. -/
 theorem optimize_spec (xs : List (Instruction n))
     {rules : PairRules n} :
     StraightLine.RefinesCost Instruction.program Instruction.isCnot (optimize xs rules) xs :=
@@ -256,30 +368,42 @@ theorem length_optimize_le (xs : List (Instruction n))
     {rules : PairRules n} : (optimize xs rules).length ≤ xs.length :=
   (optimize_spec xs (rules := rules)).length_le
 
-/-- Both passes together never increase the number of CNOT gates. -/
+/-- Optimization never increases the number of CNOT gates. -/
 theorem cnotCount_optimize_le (xs : List (Instruction n))
     {rules : PairRules n} :
     cnotCount (optimize xs rules) ≤ cnotCount xs := (optimize_spec xs (rules := rules)).countP_le
 
-/-- A placement- and parameter-dependent price decreases weakly if the pair rules and the
-canonical CZ contraction each respect it. The two leading CZ phases can occur in either order. -/
+/-- A placement- and parameter-dependent price decreases weakly when respected by the pair and
+CZ rules, and when the two removed CNOTs pay for the extra Z on the control. -/
 theorem weightedCost_optimize_le (price : Instruction n → ℕ) (xs : List (Instruction n))
     {rules : PairRules n} (hpair : ∀ rule ∈ rules, rule.RespectsCost price)
     (hcz : ∀ r : Fin 2 ↪ Fin n,
       StraightLine.weightedCost price [.h (targetWire r), .cnot r, .h (targetWire r)] ≤
         StraightLine.weightedCost price
           [.phaseGate .halfPi (controlWire r), .phaseGate .halfPi (targetWire r), .cnot r,
-            .phaseGate .negHalfPi (targetWire r), .cnot r]) :
+            .phaseGate .negHalfPi (targetWire r), .cnot r])
+    (htarget : ∀ (a : PhaseAngle) (r : Fin 2 ↪ Fin n), a.quarterTurns? = some 2 →
+      price (.phaseGate a (controlWire r)) ≤ 2 * price (.cnot r)) :
     StraightLine.weightedCost price (optimize xs rules) ≤ StraightLine.weightedCost price xs := by
-  refine (StraightLine.RewriteRule.weightedCost_optimize_le _ price
-    (fun _ _ _ => StraightLine.PairRule.weightedCost_rewrite_le rules price hpair) _).trans ?_
-  apply StraightLine.RewriteRule.weightedCost_optimize_le
-  intro g tail ys hit
-  obtain ⟨r, c, t, suffix, order, hin, rfl⟩ := contractCZ?_split hit
-  rw [hin]
-  apply StraightLine.weightedCost_append_le
-  rw [← StraightLine.weightedCost_eq_of_perm price (czPhaseBlock_perm r order)]
-  exact hcz r
+  refine (StraightLine.RewriteRule.weightedCost_optimize_le (reduceHead? rules) price ?_ _).trans
+    (StraightLine.RewriteRule.weightedCost_optimize_le contractCZ? price ?_ _)
+  · intro g tail ys hit
+    rcases (Option.orElse_eq_some _ _ _).mp hit with h | ⟨_, h⟩
+    · apply contractPhase?_rel (R := fun ys xs =>
+        StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price xs) _ _ g tail ys h
+      · intro a w suffix _
+        simp [StraightLine.weightedCost_cons]
+      · intro a r suffix ha
+        simp only [StraightLine.weightedCost_cons]
+        specialize htarget a r ha
+        lia
+    · exact StraightLine.PairRule.weightedCost_rewrite_le rules price hpair h
+  · intro g tail ys hit
+    obtain ⟨r, c, t, suffix, order, hin, rfl⟩ := contractCZ?_split hit
+    rw [hin]
+    apply StraightLine.weightedCost_append_le
+    rw [← StraightLine.weightedCost_eq_of_perm price (czPhaseBlock_perm r order)]
+    exact hcz r
 
 /-- The optimizer eliminates both CNOTs around an arbitrary phase on their control. -/
 theorem optimize_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
@@ -287,15 +411,17 @@ theorem optimize_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
   let c := Instruction.cnot r
   let p := Instruction.phase a (controlWire r)
   let pair (g h : Instruction n) := g.fuse? h
-  let scan (g : Instruction n) := StraightLine.fuseFirst? (pair g) (g.canPass)
+  let scan (g : Instruction n) (tail : List (Instruction n)) :=
+    contractPhase? g tail <|> StraightLine.fuseFirst? (pair g) g.canPass tail
   change StraightLine.RewriteRule.optimize scan [c, p, c] = [p]
   have pairHit : pair c c = some [] := by
     simp [pair, c, Instruction.fuse?, Instruction.reducePair?, StraightLine.PairRule.first?,
       List.findSome?, StraightLine.GateFamily.pairRule, Instruction.hadamardFamily,
       Instruction.cnotFamily, StraightLine.GateFamily.reduceAfter, Instruction.cnotProduct,
-      StraightLine.GateFamily.Product.involution, StraightLine.PairReduction.cancel]
+      StraightLine.GateFamily.Product.involution, StraightLine.PairReduction.cancel,
+      StraightLine.ExactPairReduction.cancel, StraightLine.ExactPairReduction.withCost]
   have pass : c.canPass p = true := by simp [c, p, Instruction.phase, Instruction.canPass]
-  have middle : scan p [c] = none := StraightLine.fuseFirst?_singleton _ _ _
+  have middle : scan p [c] = none := StraightLine.fuseFirst?_singleton (pair p) p.canPass c
   have head : scan c [p, c] = some [p] := by
     change StraightLine.fuseFirst? (pair c) c.canPass [p, c] = some [p]
     rw [StraightLine.fuseFirst?_cons_of_skip (show pair c p = none from rfl) pass,
@@ -312,6 +438,25 @@ private abbrev spare : Fin 1 ↪ Fin 3 := ⟨fun _ => 2, Function.injective_of_s
 -- Real angles retain the same representation through a parameterized circuit builder.
 private def realPhase (a : ℝ) : Instruction 3 := .phase a spare
 
+-- A single symbolic full turn disappears and exposes the two surrounding Hadamards.
+example :
+    let zero := Instruction.phaseGate (.sum .halfPi .negHalfPi) spare
+    optimize [zero] = [] ∧ optimize [.h spare, zero, .h spare] = [] := ⟨rfl, rfl⟩
+
+-- Two target quarter turns first fuse into Z, exposing the conjugation in the same scan.
+example :
+    let s := Instruction.phaseGate .halfPi (targetWire edge)
+    let z := Instruction.phaseGate (.sum .halfPi .halfPi)
+    optimize [.cnot edge, s, s, .cnot edge] = [z (controlWire edge), z (targetWire edge)] := rfl
+
+-- A negative half turn also gives Z; reversed CNOT operands block the contraction.
+example :
+    let z := Instruction.phaseGate (.sum .negHalfPi .negHalfPi)
+    let t := z (targetWire edge)
+    optimize [.cnot edge, t, .cnot edge] = [z (controlWire edge), t] ∧
+      optimize [.cnot edge, t, .cnot (reverseWires edge)] =
+        [.cnot edge, t, .cnot (reverseWires edge)] := ⟨rfl, rfl⟩
+
 example : optimize [.phase (Real.pi / 2) spare, .phase (-Real.pi / 2) spare] =
     optimize [realPhase (Real.pi / 2), realPhase (-Real.pi / 2)] := rfl
 
@@ -322,6 +467,20 @@ example :
     let p := Instruction.phaseGate .halfPi (controlWire edge)
     let q := Instruction.phaseGate .negHalfPi (controlWire edge)
     optimize [p, .cnot edge, q] = [.cnot edge] ∧ optimize [q, p] = [] := ⟨rfl, rfl⟩
+
+-- Four quarter turns cancel. Nested signed sums normalize to the same representative.
+example :
+    let p := Instruction.phaseGate .halfPi spare
+    let q := Instruction.phaseGate .negHalfPi spare
+    let half := Instruction.phaseGate (.sum .halfPi .halfPi) spare
+    optimize [p, p, p, p] = [] ∧ optimize [q, q, q] = [p] ∧
+      optimize [half, half] = [] ∧ optimize [q, q] = [half] := ⟨rfl, rfl, rfl, rfl⟩
+
+-- A real-valued leaf keeps the mixed expression exact, even inside a nested sum.
+example (θ : ℝ) :
+    let a := PhaseAngle.sum .halfPi (.radians θ)
+    optimize [.phaseGate a spare, .phaseGate .negHalfPi spare] =
+      [.phaseGate (.sum a .negHalfPi) spare] := rfl
 
 -- The same angles on distinct wires do not cancel.
 example :

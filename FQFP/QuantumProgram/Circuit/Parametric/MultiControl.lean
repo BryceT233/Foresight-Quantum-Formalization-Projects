@@ -89,6 +89,32 @@ theorem cnot_apply_registerBasis (r : Fin 2 ↪ Fin n) (x : Fin n → Fin 2) :
   generalize h : x (r 0) = b
   fin_cases b <;> simp
 
+/-- CNOTs commute when neither one writes the control bit read by the other. -/
+theorem commute_cnot_cnot (r s : Fin 2 ↪ Fin n) (hrs : r 0 ≠ s 1) (hsr : s 0 ≠ r 1) :
+    Commute (Instruction.cnot r).program.toOperator (Instruction.cnot s).program.toOperator := by
+  apply (registerBasis (Qudit.ZBasis 2) n).toBasis.ext
+  intro x
+  simp only [OrthonormalBasis.coe_toBasis, mul_apply_eq_comp, cnot_apply_registerBasis]
+  apply congrArg (registerBasis (Qudit.ZBasis 2) n)
+  funext i
+  by_cases ht : r 1 = s 1 <;> by_cases hi : i = r 1 <;> by_cases hj : i = s 1 <;>
+    simp_all [Function.update_apply, add_left_comm]
+
+/-- A target bit flip commutes with the controlled bit flip on the same target. -/
+theorem commute_cnot_target_x (r : Fin 2 ↪ Fin n) :
+    Commute (Instruction.cnot r).program.toOperator
+      ((Register.site (fun _ => Qubit) (r 1)).liftOperator Qubit.pauliX.asHom.hom) := by
+  have flip (x : Fin n → Fin 2) :
+      (Register.site (fun _ => Qubit) (r 1)).liftOperator Qubit.pauliX.asHom.hom (word x) =
+        word (Function.update x (r 1) (1 + x (r 1))) := by
+    simpa only [one_smul] using site_step (r 1) x _ _ 1
+      (by simpa only [one_smul] using Qubit.pauliX_basis (x (r 1)))
+  apply (registerBasis (ZBasis 2) n).toBasis.ext
+  intro x
+  simp only [OrthonormalBasis.coe_toBasis, mul_apply_eq_comp, flip, cnot_apply_registerBasis,
+    Function.update_self, Function.update_of_ne (r.injective.ne (by decide : (0 : Fin 2) ≠ 1)),
+    Function.update_idem, add_left_comm]
+
 /-- Figure 2 (5) expanded as primitive instructions; an empty control list gives one phase gate. -/
 def multiControlledPhase : (cs : List (Fin n)) → (t : Fin n) → (t :: cs).Nodup →
     ℝ → List (Instruction n)

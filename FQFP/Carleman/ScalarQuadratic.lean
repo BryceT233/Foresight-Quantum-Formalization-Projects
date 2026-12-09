@@ -76,38 +76,39 @@ private lemma liftedCoordinate_hasDerivAt (a : ℝ) (N k : ℕ) (t : ℝ) :
       ((truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ k))
 
 private def coordinatePolynomial (a : ℝ) (k r : ℕ) (t : ℝ) : ℝ :=
-  ∑ j ∈ Finset.range (r + 1), ((k + j - 1).choose j : ℝ) * a ^ (k + j) * t ^ j
+  ∑ j ∈ Finset.range (r + 1), (Nat.multichoose k j : ℝ) * a ^ (k + j) * t ^ j
 
 private lemma coordinatePolynomial_initial (a : ℝ) (k r : ℕ) :
     coordinatePolynomial a k r 0 = a ^ k := by
-  simp only [coordinatePolynomial, Finset.sum_range_succ']
-  simp
+  simp [coordinatePolynomial, Finset.sum_range_succ']
 
 private lemma coordinatePolynomial_zero (a : ℝ) (k : ℕ) :
     coordinatePolynomial a k 0 = fun _ => a ^ k := by
   funext t
   simp [coordinatePolynomial]
 
+private lemma multichoose_succ_mul (k j : ℕ) :
+    (Nat.multichoose k (j + 1) : ℝ) * (j + 1) =
+      (k : ℝ) * (Nat.multichoose (k + 1) j : ℝ) := by
+  rw [Nat.multichoose_eq, Nat.multichoose_eq,
+    show k + (j + 1) - 1 = k + j by lia, show k + 1 + j - 1 = k + j by lia]
+  exact_mod_cast (by simpa [Nat.add_sub_cancel, Nat.mul_comm] using
+    Nat.choose_succ_right_eq (k + j) j)
+
 private lemma coordinatePolynomial_hasDerivAt (a : ℝ) (k r : ℕ) (t : ℝ) :
     HasDerivAt (coordinatePolynomial a k (r + 1))
       ((k : ℝ) * coordinatePolynomial a (k + 1) r t) t := by
   have hterm (j : ℕ) : HasDerivAt
-      (fun s => ((k + (j + 1) - 1).choose (j + 1) : ℝ) * a ^ (k + (j + 1)) * s ^ (j + 1))
-      ((k : ℝ) * ((k + 1 + j - 1).choose j : ℝ) * a ^ (k + 1 + j) * t ^ j) t := by
-    have hc : ((k + j).choose (j + 1) : ℝ) * (j + 1 : ℝ) =
-        (k : ℝ) * ((k + j).choose j : ℝ) := by
-      exact_mod_cast (by simpa [Nat.add_sub_cancel, Nat.mul_comm] using
-        Nat.choose_succ_right_eq (k + j) j)
-    convert (hasDerivAt_pow (j + 1) t).const_mul
-      (((k + (j + 1) - 1).choose (j + 1) : ℝ) * a ^ (k + (j + 1))) using 1
-    rw [show k + (j + 1) - 1 = k + j by lia,
-      show k + 1 + j - 1 = k + j by lia,
-      show k + (j + 1) = k + 1 + j by lia]
-    simp only [Nat.cast_add, Nat.cast_one, Nat.add_sub_cancel]
+      (fun s ↦ (Nat.multichoose k (j + 1) : ℝ) * a ^ (k + (j + 1)) * s ^ (j + 1))
+      ((k : ℝ) * ((Nat.multichoose (k + 1) j : ℝ) * a ^ (k + 1 + j) * t ^ j)) t := by
+    refine ((hasDerivAt_pow (j + 1) t).const_mul
+      ((Nat.multichoose k (j + 1) : ℝ) * a ^ (k + (j + 1)))).congr_deriv ?_
+    rw [show k + (j + 1) = k + 1 + j by lia, Nat.cast_add, Nat.cast_one, Nat.add_sub_cancel]
     calc
-      _ = (((k + j).choose (j + 1) : ℝ) * (j + 1 : ℝ)) * a ^ (k + 1 + j) * t ^ j := by
-        rw [hc]
-      _ = _ := by ring
+      _ = ((Nat.multichoose k (j + 1) : ℝ) * (j + 1)) * a ^ (k + 1 + j) * t ^ j := by ac_rfl
+      _ = _ := by
+        rw [multichoose_succ_mul]
+        ac_rfl
   have hsum :=
     (HasDerivAt.fun_sum (u := Finset.range (r + 1)) (fun j _ => hterm j)).add_const (a ^ k)
   convert hsum using 1
@@ -115,9 +116,6 @@ private lemma coordinatePolynomial_hasDerivAt (a : ℝ) (k r : ℕ) (t : ℝ) :
     simp only [coordinatePolynomial, Finset.sum_range_succ']
     simp
   · simp only [coordinatePolynomial, Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro j hj
-    ring
 
 private lemma liftedCoordinate_eq_polynomial (a : ℝ) (N k r : ℕ) (hkr : k + r = N) :
     liftedCoordinate a N k = coordinatePolynomial a k r := by
@@ -147,7 +145,8 @@ lemma carlemanLiftedApproximant_pow_eq (a : ℝ) (N k r : ℕ) (hkr : k + r = N)
     carlemanLiftedApproximant vectorField (fun _ => a) N t
         ((truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ k)) =
       ∑ j ∈ Finset.range (r + 1), ((k + j - 1).choose j : ℝ) * a ^ (k + j) * t ^ j :=
-  congrFun (liftedCoordinate_eq_polynomial a N k r hkr) t
+  by simpa only [liftedCoordinate, coordinatePolynomial, Nat.multichoose_eq] using
+    congrFun (liftedCoordinate_eq_polynomial a N k r hkr) t
 
 /-- Order `N` retains exactly the first `N` terms of the geometric expansion.
 The identity also covers the zero-order recovery convention. -/
@@ -157,11 +156,9 @@ lemma carlemanApproximant_eq_sum (a : ℝ) (N : ℕ) (t : ℝ) :
   cases N with
   | zero => simp [carlemanApproximant_zero_order]
   | succ N =>
-    have h := carlemanLiftedApproximant_pow_eq a (N + 1) 1 N (by lia) t
-    change carlemanLiftedApproximant vectorField (fun _ => a) (N + 1) t
-      ((truncTotal Unit ℝ (N + 1 + 1)).rangeRestrict (X ())) = _
-    simpa [pow_one, Nat.add_comm, mul_pow, pow_succ, Finset.mul_sum, mul_assoc,
-      mul_left_comm, mul_comm] using h
+    simpa only [liftedCoordinate, carlemanApproximant, pow_one, coordinatePolynomial,
+      Nat.multichoose_one, Nat.cast_one, one_mul, pow_add, mul_pow, Finset.mul_sum, mul_assoc] using
+        congrFun (liftedCoordinate_eq_polynomial a (N + 1) 1 N (by lia)) t
 
 @[simp] lemma solution_initial (a : ℝ) : solution a 0 = a := by
   simp [solution]
@@ -215,8 +212,8 @@ lemma abs_solution_sub_carlemanApproximant_le (a T : ℝ) (hT : 0 ≤ T)
   apply div_le_div₀
   · positivity
   · exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (abs_nonneg (a * t)) hat N) (abs_nonneg a)
-  · linarith
-  · linarith [le_abs_self (a * t)]
+  · exact sub_pos.mpr hq
+  · exact sub_le_sub_left ((le_abs_self _).trans hat) 1
 
 /-- The recovered Carleman trajectories converge uniformly on every certified interval. -/
 lemma tendstoUniformlyOn_carlemanApproximant (a T : ℝ) (hT : 0 ≤ T) (hq : |a| * T < 1) :

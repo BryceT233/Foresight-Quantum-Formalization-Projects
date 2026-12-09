@@ -23,37 +23,28 @@ namespace TwoModeBurgers
 
 open MvPolynomial
 
-private lemma coefficient_lieDerivation_energy_20 (α γ β : ℝ) :
-    ((mkDerivation ℝ (vectorField α γ β)) energy).coeff
-      (Finsupp.single 0 2 + Finsupp.single 1 0) = -α := by
+/-- The second energy derivative has two damping terms and a cubic coupling term. -/
+lemma lieDerivation_second_energy (α γ β : ℝ) :
+    (mkDerivation ℝ (vectorField α γ β))
+        ((mkDerivation ℝ (vectorField α γ β)) energy) =
+      C (2 * α ^ 2) * X 0 ^ 2 + C (2 * γ ^ 2) * X 1 ^ 2 +
+        C (2 * β * (γ - α)) * X 0 ^ 2 * X 1 := by
   rw [lieDerivation_energy]
-  simp [X_pow_eq_monomial, Finsupp.ext_iff, Fin.forall_fin_two]
-
-private lemma coefficient_lieDerivation_energy_02 (α γ β : ℝ) :
-    ((mkDerivation ℝ (vectorField α γ β)) energy).coeff
-      (Finsupp.single 0 0 + Finsupp.single 1 2) = -γ := by
-  rw [lieDerivation_energy]
-  simp [X_pow_eq_monomial, Finsupp.ext_iff, Fin.forall_fin_two]
+  simp only [map_sub, Derivation.leibniz, Derivation.leibniz_pow,
+    Nat.add_one_sub_one, pow_one, mkDerivation_X, vectorField,
+    Matrix.cons_val_zero, Matrix.cons_val_one, derivation_C,
+    smul_eq_mul, nsmul_eq_mul, Nat.cast_ofNat, map_neg,
+    mul_zero, map_mul, map_pow, map_ofNat]
+  ring
 
 /-- The first energy derivative remains quadratic. -/
 lemma lieDerivation_energy_totalDegree_le_two (α γ β : ℝ) :
     ((mkDerivation ℝ (vectorField α γ β)) energy).totalDegree ≤ 2 := by
-  have heq : (mkDerivation ℝ (vectorField α γ β)) energy =
-      C (-α) * (X 0 : MvPolynomial (Fin 2) ℝ) ^ 2 +
-        C (-γ) * (X 1 : MvPolynomial (Fin 2) ℝ) ^ 2 := by
-    rw [lieDerivation_energy]
-    simp only [map_neg]
-    ring
-  rw [heq]
-  have h₁ := totalDegree_mul (C (-α) : MvPolynomial (Fin 2) ℝ) ((X 0 : MvPolynomial (Fin 2) ℝ) ^ 2)
-  have h₂ := totalDegree_mul (C (-γ) : MvPolynomial (Fin 2) ℝ) ((X 1 : MvPolynomial (Fin 2) ℝ) ^ 2)
-  have h₃ := totalDegree_pow (X 0 : MvPolynomial (Fin 2) ℝ) 2
-  have h₄ := totalDegree_pow (X 1 : MvPolynomial (Fin 2) ℝ) 2
-  have hadd := totalDegree_add
-    (C (-α) * (X 0 : MvPolynomial (Fin 2) ℝ) ^ 2)
-    (C (-γ) * (X 1 : MvPolynomial (Fin 2) ℝ) ^ 2)
-  simp only [totalDegree_C, totalDegree_X] at h₁ h₂ h₃ h₄
-  lia
+  simp only [lieDerivation_energy, sub_eq_add_neg, ← neg_mul, ← map_neg]
+  have hquad (a : ℝ) (i : Fin 2) : (C a * X i ^ 2).totalDegree ≤ 2 := by
+    rw [C_eq_algebraMap, ← Algebra.smul_def]
+    exact (totalDegree_smul_le a (X i ^ 2)).trans_eq (totalDegree_X_pow i 2)
+  exact (totalDegree_add _ _).trans (max_le (hquad (-α) 0) (hquad (-γ) 1))
 
 /-- After the first step, each energy iterate gains at most one degree. -/
 theorem lieIterate_energy_totalDegree_le (α γ β : ℝ) (n : ℕ) :
@@ -65,19 +56,13 @@ theorem lieIterate_energy_totalDegree_le (α γ β : ℝ) (n : ℕ) :
 private lemma coefficient_lieIterate_energy_base (α γ β : ℝ) :
     (((mkDerivation ℝ (vectorField α γ β))^[2]) energy).coeff
       (Finsupp.single 0 2 + Finsupp.single 1 1) = 2 * β * (γ - α) := by
-  change (((mkDerivation ℝ (vectorField α γ β))^[1 + 1]) energy).coeff
-    (Finsupp.single 0 2 + Finsupp.single 1 1) = _
-  rw [Function.iterate_succ_apply', coefficient_two_lieDerivation]
-  have hdeg := lieDerivation_energy_totalDegree_le_two α γ β
-  have hzero : (((mkDerivation ℝ (vectorField α γ β))^[1]) energy).coeff
-      (Finsupp.single 0 2 + Finsupp.single 1 1) = 0 :=
-    coefficient_eq_zero_of_totalDegree_lt _ _ _
-      (by simpa only [Function.iterate_succ_apply', Function.iterate_zero, id_eq] using
-        (show ((mkDerivation ℝ (vectorField α γ β)) energy).totalDegree < 2 + 1 by lia))
-  rw [hzero]
-  simp only [Function.iterate_succ_apply', Function.iterate_zero, id_eq]
-  rw [coefficient_lieDerivation_energy_20, coefficient_lieDerivation_energy_02]
-  ring
+  rw [Function.iterate_succ_apply', Function.iterate_one, lieDerivation_second_energy]
+  have hcubic : (X 0 : MvPolynomial (Fin 2) ℝ) ^ 2 * X 1 =
+      monomial (Finsupp.single 0 2 + Finsupp.single 1 1) 1 := by
+    simpa only [pow_one] using (pow_mul_pow_eq_monomial (R := ℝ) 2 1)
+  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, mul_assoc, coeff_C_mul,
+    hcubic, coeff_X_pow, coeff_monomial]
+  simp [Finsupp.ext_iff, Fin.forall_fin_two]
 
 /-- The `a²b^(n+1)` coefficient of the `(n+2)`nd energy iterate. -/
 theorem coefficient_lieIterate_energy (α γ β : ℝ) (n : ℕ) :

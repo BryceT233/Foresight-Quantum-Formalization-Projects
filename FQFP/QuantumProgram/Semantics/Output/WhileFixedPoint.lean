@@ -143,9 +143,9 @@ theorem isLUB_whileOpApprox_apply (s : CQState Store H) (τ : Store) :
 /-- In the pointwise order on output families, the unrollings have the loop kernel as their
 least upper bound. -/
 theorem isLUB_whileOpApprox :
-    IsLUB (Set.range (whileOpApprox b p)) (Command.whileDo b p).outputBound.val :=
-  isLUB_of_tendsto_atTop (monotone_whileOpApprox b p) <| tendsto_pi_nhds.mpr fun s =>
-    tendsto_pi_nhds.mpr fun τ => tendsto_whileOpApprox b p s τ
+    IsLUB (Set.range (whileOpApprox b p)) (Command.whileDo b p).outputBound.val := by
+  simp only [isLUB_pi, ← Set.range_comp]
+  exact isLUB_whileOpApprox_apply b p
 
 /-- The terminal-output kernel of a loop is fixed by one guard unfolding. -/
 theorem isFixedPt_whileOpStep :
@@ -159,9 +159,11 @@ theorem outputBound_whileDo_le {F : OutputBound Store H} (hF : whileOpStep b p F
   rintro _ ⟨n, rfl⟩
   rw [← iterate_whileOpStep_bot]
   change (whileOpStep b p)^[n] ⊥ ≤ F
-  have hmap : Set.MapsTo (whileOpStep b p) (Set.Iic F) (Set.Iic F) :=
-    fun _ hG => ((whileOpStep b p).monotone hG).trans hF
-  exact Set.mem_Iic.mp (hmap.iterate n (Set.mem_Iic.mpr bot_le))
+  induction n with
+  | zero => exact bot_le
+  | succ n ih =>
+    rw [Function.iterate_succ_apply']
+    exact ((whileOpStep b p).monotone ih).trans hF
 
 /-- The operational loop output is the least fixed point of the monotone guard step. -/
 theorem isLeast_fixedPoints_whileOpStep :

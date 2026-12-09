@@ -66,15 +66,17 @@ theorem sourceDeriv_rung (j : Fin n) (θ φ : ℝ) (x : Fin n → Fin 2) (P : St
 theorem derivTot_ladder (θ : Fin n → ℝ) (x : Fin n → Fin 2) (l : List (Fin n)) (φ : ℝ) :
     DerivTot (Store := Store) (Assertion.pure (state x φ)) (.forList l fun j => rung j (θ j))
       (Assertion.pure (state x (φ + (l.map fun j => if x j = 0 then 0 else θ j).sum))) := by
-  induction l generalizing φ with
-  | nil =>
-    simp only [List.map_nil, List.sum_nil, add_zero, Command.forList_nil]
+  refine Command.forList_sum_rel (r := fun p angle => ∀ φ : ℝ,
+    DerivTot (Assertion.pure (state x φ)) p (Assertion.pure (state x (φ + angle)))) l ?_ ?_ φ
+  · intro φ
+    rw [add_zero]
     exact .skip _
-  | cons j l ih =>
-    have h := (sourceDeriv_rung j (θ j) φ x (fun _ : Store => True)).toDerivTot
-    simp only [CQAssertion.toAssn_ofEffect_true] at h
-    simpa only [List.map_cons, List.sum_cons, ← add_assoc, Command.forList_cons] using
-      DerivTot.seq h (ih _)
+  · intro j _ _ _ hrest φ
+    have hrung : DerivTot (Store := Store) (Assertion.pure (state x φ)) (rung j (θ j))
+        (Assertion.pure (state x (φ + if x j = 0 then 0 else θ j))) := by
+      simpa only [CQAssertion.toAssn_ofEffect_true] using
+        (sourceDeriv_rung j (θ j) φ x (fun _ : Store => True)).toDerivTot
+    simpa only [add_assoc] using hrung.seq (hrest _)
 
 /-- Total correctness of the full QFT phase ladder with its dyadic gate angles. -/
 theorem validTot_fourierLadder (x : Fin n → Fin 2) (φ : ℝ) :

@@ -84,8 +84,7 @@ theorem ofReal_trace_whileOpApprox (n : ℕ) (s : CQState Store H) (τ : Store) 
   | succ n ih =>
     cases hb : b s.store with
     | false =>
-      simp only [whileOpApprox, whileWpApprox, whileWpStep, OrderHom.coe_mk, hb, Bool.false_eq_true,
-        ite_false]
+      simp only [whileOpApprox, whileWpApprox_succ_apply, hb, Bool.false_eq_true, ite_false]
       by_cases he : s.store = τ <;>
         simp [he, Assertion.mask, Assertion.identity, CQState.expectation, Operator.trace]
     | true =>
@@ -94,7 +93,7 @@ theorem ofReal_trace_whileOpApprox (n : ℕ) (s : CQState Store H) (τ : Store) 
       have hf (σ) := whileOpApprox_mem_Icc b p n (c.terminalState σ) τ
       have hs : Summable f := summable_of_mem_Icc
         (c.hasSum_terminalOp_seqWith (.whileDo b p) τ).summable hf
-      simp only [whileOpApprox, whileWpApprox, whileWpStep, OrderHom.coe_mk, hb, ite_true]
+      simp only [whileOpApprox, whileWpApprox_succ_apply, hb, ite_true]
       change ENNReal.ofReal (∑' σ, f σ).trace.re = ENNReal.ofReal
         (s.expectation (wp p (whileWpApprox b p B n) s.store))
       rw [Operator.ofReal_trace_eq_tsum_of_nonneg hs.hasSum (fun σ => (hf σ).1), expectation_wp,

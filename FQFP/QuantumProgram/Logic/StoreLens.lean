@@ -114,7 +114,7 @@ theorem wp_mapStore (p : Command S Cell H) (B : Assertion S H) :
       | zero => rfl
       | succ n hn =>
         funext τ
-        simp only [whileWpApprox, whileWpStep, OrderHom.coe_mk, hn, ih, Function.comp_apply]
+        simp only [Function.comp_apply, whileWpApprox_succ_apply, hn, ih]
     apply wp_eq_of_expectation
     intro s
     let t : CQState S H := ⟨l.get s.store, s.op, s.positive⟩

@@ -81,8 +81,7 @@ theorem wp_le_wlp (p : Command Store Cell H) (B : Assertion Store H) : wp p B �
 /-- The liberal precondition of a finite iteration folds the body preconditions over the list. -/
 theorem wlp_forList {ι : Type*} (l : List ι) (body : ι → Command Store Cell H)
     (B : Assertion Store H) : wlp (.forList l body) B = l.foldr (fun i => wlp (body i)) B :=
-  Command.forList_foldr_rel (r := fun p A => wlp p B = A) l (wlp_skip B)
-    (fun _ _ _ _ h => by rw [wlp_seq, h])
+  Command.forList_foldr_hom l (wlp · B) (wlp_skip B) (fun i p => wlp_seq (body i) p B)
 
 /-- Assignment substitutes the new classical store. -/
 @[simp] theorem wlp_assign (f : Store → Store) (B : Assertion Store H) :

@@ -138,7 +138,7 @@ theorem Configuration.PostH_mand_identity_eq_sub (c : Configuration Store Cell H
     (b : Store → Bool) :
     c.PostH ((Assertion.identity (H := H)).mand b).toPositive = c.terminatingMass -
       c.PostH ((Assertion.identity (H := H)).mandNot b).toPositive := by
-  apply ENNReal.eq_sub_of_add_eq' (c.terminatingMass_le.trans_lt ENNReal.coe_lt_top).ne
+  apply ENNReal.eq_sub_of_add_eq' c.terminatingMass_lt_top.ne
   simpa only [Assertion.mand, Assertion.mandNot, Bool.not_eq_true, Assertion.toPositive,
     Assertion.identity, c.PostH_one] using
     c.PostH_mask_split Assertion.identity (fun σ => b σ = true)

@@ -90,15 +90,28 @@ theorem coeff_formalLog_expListSeries (l : List A) (n : ℕ) :
   rw [formalLog, scalarSeriesApply_congr _ _ _ hp]
   simp only [scalarSeriesApply, coeff_mk, coeff_log_eq_logCoeff, expListLogCoeff]
 
+/-- Formal exponential coefficients are finite factorial-weighted power coefficients. -/
+theorem coeff_formalExp (p : PowerSeries A) (n : ℕ) :
+    coeff n (formalExp p) = ∑ k ∈ Finset.range (n + 1),
+      (Nat.factorial k : ℚ)⁻¹ • positivePowerCoeff (fun i ↦ coeff i p) k n := by
+  simp only [formalExp, scalarSeriesApply, coeff_mk, coeff_exp,
+    Algebra.algebraMap_self_apply, one_div]
+
 /-- Exponentiating the logarithm recovers each ordered product coefficient. -/
 theorem expListTerm_eq_sum_log_powers (l : List A) (n : ℕ) :
     expListTerm l n = ∑ k ∈ Finset.range (n + 1),
       (Nat.factorial k : ℚ)⁻¹ • positivePowerCoeff (expListLogCoeff l) k n := by
-  have h := congrArg (coeff n)
-    (formalExp_formalLog (expListSeries l) (by simp [expListSeries]))
-  simpa only [formalExp, scalarSeriesApply, coeff_mk, coeff_exp,
-    Algebra.algebraMap_self_apply, one_div, coeff_formalLog_expListSeries,
-    coeff_expListSeries] using h.symm
+  rw [← coeff_expListSeries, ← formalExp_formalLog (expListSeries l) (by simp [expListSeries]),
+    coeff_formalExp]
+  simp only [coeff_formalLog_expListSeries]
+
+/-- A degree of the product can be recovered from any matching positive logarithm prefix. -/
+theorem expListTerm_eq_sum_log_powers_of_eq (l : List A) (n : ℕ) (u : ℕ → A)
+    (h : ∀ i, 0 < i → i ≤ n → expListLogCoeff l i = u i) :
+    expListTerm l n = ∑ k ∈ Finset.range (n + 1),
+      (Nat.factorial k : ℚ)⁻¹ • positivePowerCoeff u k n := by
+  rw [expListTerm_eq_sum_log_powers]
+  simp only [positivePowerCoeff_congr _ _ n h]
 
 /-- The formal logarithm of one is zero. -/
 @[simp]
@@ -106,13 +119,6 @@ theorem formalLog_one : formalLog (1 : PowerSeries A) = 0 := by
   ext n
   rw [← expListSeries_nil, coeff_formalLog_expListSeries]
   simp
-
-/-- Formal exponential coefficients are finite factorial-weighted power coefficients. -/
-theorem coeff_formalExp (p : PowerSeries A) (n : ℕ) :
-    coeff n (formalExp p) = ∑ k ∈ Finset.range (n + 1),
-      (Nat.factorial k : ℚ)⁻¹ • positivePowerCoeff (fun i ↦ coeff i p) k n := by
-  simp only [formalExp, scalarSeriesApply, coeff_mk, coeff_exp,
-    Algebra.algebraMap_self_apply, one_div]
 
 /-- Formal logarithms depend only on the positive coefficients of the input. -/
 theorem coeff_formalLog (p : PowerSeries A) (n : ℕ) :
@@ -133,6 +139,14 @@ theorem coeff_formalLog_congr (p q : PowerSeries A) (n : ℕ)
   simp only [coeff_formalLog]
   exact Finset.sum_congr rfl fun k _ ↦ congrArg (logCoeff k • ·)
     (positivePowerCoeff_congr _ _ n h k)
+
+/-- The product's logarithm in degree `n` depends only on its positive coefficients up to `n`. -/
+theorem expListLogCoeff_congr (l r : List A) (n : ℕ)
+    (h : ∀ i, 0 < i → i ≤ n → expListTerm l i = expListTerm r i) :
+    expListLogCoeff l n = expListLogCoeff r n := by
+  simpa only [coeff_formalLog_expListSeries] using
+    coeff_formalLog_congr (expListSeries l) (expListSeries r) n fun i hi hin ↦ by
+      simpa only [coeff_expListSeries] using h i hi hin
 
 /-- Equality of positive prefixes is preserved by formal exponentials. -/
 theorem coeff_formalExp_congr (p q : PowerSeries A) (n : ℕ)

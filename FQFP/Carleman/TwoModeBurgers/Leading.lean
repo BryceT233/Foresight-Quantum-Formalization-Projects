@@ -22,36 +22,26 @@ namespace TwoModeBurgers
 
 open MvPolynomial
 
-private lemma coefficient_first_mul (p : MvPolynomial (Fin 2) ℝ) (i j : ℕ) :
-    (X 0 * p).coeff (Finsupp.single 0 (i + 1) + Finsupp.single 1 j) =
-      p.coeff (Finsupp.single 0 i + Finsupp.single 1 j) := by
-  simpa using coeff_first_pow_mul p 1 (i + 1) j
-
 private lemma coefficient_second_mul (p : MvPolynomial (Fin 2) ℝ) (i j : ℕ) :
     (X 1 * p).coeff (Finsupp.single 0 i + Finsupp.single 1 (j + 1)) =
       p.coeff (Finsupp.single 0 i + Finsupp.single 1 j) := by
   simpa using coeff_second_pow_mul p 1 i (j + 1)
-
-private lemma coefficient_zero_first_mul (p : MvPolynomial (Fin 2) ℝ) (j : ℕ) :
-    (X 0 * p).coeff (Finsupp.single 0 0 + Finsupp.single 1 j) = 0 := by
-  simp [coeff_X_mul']
-
-private lemma coefficient_pderiv_first (p : MvPolynomial (Fin 2) ℝ) (i j : ℕ) :
-    (pderiv 0 p).coeff (Finsupp.single 0 i + Finsupp.single 1 j) =
-      (i + 1 : ℝ) * p.coeff (Finsupp.single 0 (i + 1) + Finsupp.single 1 j) := by
-  simp [coeff_pderiv, Finsupp.single_add, add_comm, add_left_comm, add_assoc, mul_comm]
 
 private lemma coefficient_pderiv_second (p : MvPolynomial (Fin 2) ℝ) (i j : ℕ) :
     (pderiv 1 p).coeff (Finsupp.single 0 i + Finsupp.single 1 j) =
       (j + 1 : ℝ) * p.coeff (Finsupp.single 0 i + Finsupp.single 1 (j + 1)) := by
   simp [coeff_pderiv, Finsupp.single_add, add_comm, add_left_comm, mul_comm]
 
-private lemma coefficient_first_mul_pderiv (p : MvPolynomial (Fin 2) ℝ) (i j : ℕ) :
-    (X 0 * pderiv 0 p).coeff (Finsupp.single 0 i + Finsupp.single 1 j) =
-      (i : ℝ) * p.coeff (Finsupp.single 0 i + Finsupp.single 1 j) := by
-  cases i with
-  | zero => rw [coefficient_zero_first_mul, Nat.cast_zero, zero_mul]
-  | succ i => rw [coefficient_first_mul, coefficient_pderiv_first, Nat.cast_succ]
+private lemma coeff_X_mul_pderiv (p : MvPolynomial (Fin 2) ℝ) (i : Fin 2) (d : Fin 2 →₀ ℕ) :
+    (X i * pderiv i p).coeff d = (d i : ℝ) * p.coeff d := by
+  by_cases hi : i ∈ d.support
+  · have hsingle : Finsupp.single i 1 ≤ d :=
+      Finsupp.single_le_iff.mpr (Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi))
+    have hrestore := tsub_add_cancel_of_le hsingle
+    have hval := congrArg (fun e : Fin 2 →₀ ℕ ↦ (e i : ℝ)) hrestore
+    rw [Finsupp.add_apply, Finsupp.single_eq_same, Nat.cast_add, Nat.cast_one] at hval
+    rw [coeff_X_mul', ite_eq_left hi, coeff_pderiv, hrestore, hval, mul_comm]
+  · simp [coeff_X_mul', hi, Finsupp.notMem_support_iff.mp hi]
 
 private lemma lieDerivation_eq_pderiv (α γ β : ℝ) (p : MvPolynomial (Fin 2) ℝ) :
     (mkDerivation ℝ (vectorField α γ β)) p =
@@ -78,13 +68,10 @@ private theorem coefficient_lieDerivation_succ (α γ β : ℝ) (i j : ℕ)
           p.coeff (Finsupp.single 0 (i - 2) + Finsupp.single 1 (j + 2)) else 0) := by
   rw [lieDerivation_eq_pderiv]
   simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, mul_assoc, coeff_C_mul,
-    coefficient_second_mul, coefficient_first_mul_pderiv, coeff_first_pow_mul]
-  split_ifs with hi
-  · rw [coefficient_pderiv_second, coefficient_pderiv_second]
-    push_cast
-    ring
-  · rw [coefficient_pderiv_second]
-    ring
+    coefficient_second_mul, coeff_X_mul_pderiv, coeff_first_pow_mul, coefficient_pderiv_second,
+    Finsupp.single_eq_same, Finsupp.single_eq_of_ne Fin.zero_ne_one,
+    Finsupp.single_eq_of_ne Fin.zero_ne_one.symm, zero_add, add_zero]
+  split_ifs <;> push_cast <;> ring
 
 /-- The `a b^(j+1)` coefficient obeys a triangular recurrence. -/
 theorem coefficient_one_lieDerivation (α γ β : ℝ) (j : ℕ) (p : MvPolynomial (Fin 2) ℝ) :

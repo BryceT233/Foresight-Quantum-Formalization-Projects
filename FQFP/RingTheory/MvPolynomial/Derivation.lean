@@ -58,6 +58,18 @@ lemma mkDerivation_apply_eq_sum_vars (F : σ → MvPolynomial σ R) (p : MvPolyn
       simp [hi, pderiv_X, Pi.single_apply]
     _ = _ := by simp [smul_eq_mul]
 
+/-- Polynomial substitution intertwines two derivations if it does so on the variables. -/
+lemma semiconj_aeval_mkDerivation {A : Type*} [CommSemiring A] [Algebra R A]
+    (f : σ → A) (F : σ → MvPolynomial σ R) (D : Derivation R A A)
+    (h : ∀ i, aeval f (F i) = D (f i)) :
+    Function.Semiconj (aeval f) (mkDerivation R F) D := by
+  intro p
+  induction p using MvPolynomial.induction_on with
+  | C r => simp
+  | add p q hp hq => simp [hp, hq]
+  | mul_X p i hp =>
+    simp only [Derivation.leibniz, smul_eq_mul, map_add, map_mul, mkDerivation_X, aeval_X, hp, h]
+
 /- These examples illustrate the existing API without additional wrappers.
 `D.toLinearMap.dualMap` acts on the algebraic dual by `ℓ.comp D.toLinearMap`.
 This is the algebraic content of linearization. -/
@@ -108,13 +120,11 @@ lemma totalDegree_mkDerivation_le (F : σ → MvPolynomial σ R) (d : ℕ)
     (hF : ∀ i, (F i).totalDegree ≤ d) (p : MvPolynomial σ R) :
     (mkDerivation R F p).totalDegree ≤ p.totalDegree + d - 1 := by
   classical
-  by_cases hp : p.totalDegree = 0
-  · rw [totalDegree_eq_zero_iff_eq_C] at hp
-    rw [hp, derivation_C, totalDegree_zero]
-    exact Nat.zero_le _
   rw [mkDerivation_apply_eq_sum_vars]
   apply totalDegree_finsetSum_le
   intro i hi
+  have hp := (Nat.pos_of_ne_zero (mem_vars_iff_degreeOf_ne_zero.mp hi)).trans_le
+    (degreeOf_le_totalDegree p i)
   have hmul := totalDegree_mul (F i) (pderiv i p)
   have hFi := hF i
   have hpi := totalDegree_pderiv_le i p
@@ -139,11 +149,14 @@ lemma homogeneousComponent_mkDerivation_eq_zero_of_totalDegree_le
   classical
   have hD : mkDerivation R F =
       ∑ r ∈ Finset.range (d + 1), mkDerivation R (fun i => homogeneousComponent r (F i)) := by
-    apply derivation_ext
-    intro i
-    have h := (truncTotal_eq_self_iff (d + 1) (Nat.succ_ne_zero d) (F i)).mpr
-      (Nat.lt_succ_of_le (hF i))
-    simpa [truncTotal] using h.symm
+    change mkDerivationEquiv R F =
+      ∑ r ∈ Finset.range (d + 1), mkDerivationEquiv R (fun i ↦ homogeneousComponent r (F i))
+    rw [← map_sum]
+    congr 1
+    funext i
+    simpa only [Finset.sum_apply, truncTotal, LinearMap.sum_apply] using
+      ((truncTotal_eq_self_iff (d + 1) (Nat.succ_ne_zero d) (F i)).2
+        (Nat.lt_succ_of_le (hF i))).symm
   rw [hD]
   simp only [← Derivation.coeFn_coe, Derivation.coe_sum_linearMap,
     LinearMap.sum_apply, map_sum]

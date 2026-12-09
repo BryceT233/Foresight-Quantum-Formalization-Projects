@@ -97,11 +97,12 @@ theorem whileDo_of_exit_probability {b : ∀ n, Store n → Bool} (hp : PowerLaw
         (Assertion.identity.mandNot (b n)))
     (hinv : ∀ᶠ n : ℕ in atTop, (e n)⁻¹ ≤ k.eval n) :
     PowerLawCostBound model (fun n => .whileDo (b n) (p n)) (m.product k) := by
-  filter_upwards [hp, hexit, hinv] with n hc he hk
+  apply hp.whileDo
+  filter_upwards [hexit, hinv] with n he hk s
   obtain ⟨_, hpos, hwp⟩ := he
-  rw [PowerLawCost.eval_product]
-  exact (hc.whileDo_of_exit_probability hpos hwp).mono
-    (by simpa only [div_eq_mul_inv] using mul_le_mul_right hk (m.eval n))
+  exact (expectedIterations_le_inv_mul_of_exit_probability hpos hwp
+    (whileActiveMass_le_mass (b n) (p n) 0 s)).trans
+      (mul_le_mul_left (ENNReal.coe_le_coe.mpr hk) _)
 
 end PowerLawCostBound
 

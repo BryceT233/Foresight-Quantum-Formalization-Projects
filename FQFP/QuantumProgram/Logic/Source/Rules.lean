@@ -365,17 +365,13 @@ theorem SourceDerivPar.sound {P Q : CQAssertion Store H} {p : Command Store Cell
 
 /-- Empty Convex2 gives the zero effect on both sides under arbitrary classical predicates. -/
 theorem SourceDerivPar.convex2Empty (φ χ : Store → Prop) (p : Command Store Cell H) :
-    SourceDerivPar (.ofEffect Assertion.zero φ) p (.ofEffect Assertion.zero χ) := by
-  let A : Fin 0 → SourceEffect Store H := Fin.elim0
-  let w : Fin 0 → ℝ≥0 := Fin.elim0
-  have hw : ∑ i, w i ≤ 1 := by simp
-  have h := SourceDerivPar.convex2 φ χ A A w hw p (fun _ _ i => i.elim0) (fun i => i.elim0)
-  rwa [SourceEffect.convex_empty w hw A, SourceEffect.total_under, SourceEffect.total_under] at h
+    SourceDerivPar (.ofEffect Assertion.zero φ) p (.ofEffect Assertion.zero χ) :=
+  (SourceDerivTot.convex2Empty φ χ p).toSourceDerivPar
 
 /-- The empty combination also gives arbitrary postconditions in partial source logic. -/
 theorem SourceDerivPar.zeroPre (φ : Store → Prop) (p : Command Store Cell H)
     (B : CQAssertion Store H) : SourceDerivPar (.ofEffect Assertion.zero φ) p B :=
-  .conseq (fun _ hs => ⟨hs, le_rfl⟩) (.convex2Empty φ (fun _ => False) p) (fun _ hs => hs.elim)
+  (SourceDerivTot.zeroPre φ p B).toSourceDerivPar
 
 /-- A source derivation keeps the classical formula and quantum definedness in its judgment.
 Evaluated derivations enter through the embedding with everywhere-defined quantum operands. -/

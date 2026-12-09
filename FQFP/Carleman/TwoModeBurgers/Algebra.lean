@@ -47,27 +47,23 @@ private lemma half_mul_two : (C (1 / 2 : ℝ) : MvPolynomial (Fin 2) ℝ) * 2 = 
 theorem lieDerivation_energy (α γ β : ℝ) :
     (mkDerivation ℝ (vectorField α γ β)) energy =
       -C α * X 0 ^ 2 - C γ * X 1 ^ 2 := by
-  simp only [energy, one_div, Derivation.leibniz, map_add, Derivation.leibniz_pow,
+  simp only [energy, Derivation.leibniz, map_add, Derivation.leibniz_pow,
     Nat.add_one_sub_one, pow_one, mkDerivation_X, vectorField,
     Matrix.cons_val_zero, Matrix.cons_val_one, map_neg, neg_mul, smul_eq_mul,
     nsmul_eq_mul, Nat.cast_ofNat, derivation_C,
     mul_zero, add_zero]
-  calc
-    _ = -((C (1 / 2 : ℝ) : MvPolynomial (Fin 2) ℝ) * 2) * C α * X 0 ^ 2 -
-        ((C (1 / 2 : ℝ) : MvPolynomial (Fin 2) ℝ) * 2) * C γ * X 1 ^ 2 := by ring_nf
-    _ = _ := by rw [half_mul_two]; ring
+  rw [← mul_add, ← mul_assoc, half_mul_two, one_mul]
+  ring
 
 /-- Equal damping rates give an exact one-dimensional energy closure. -/
 theorem lieDerivation_energy_of_equal_damping (α β : ℝ) :
     (mkDerivation ℝ (vectorField α α β)) energy = -C (2 * α) * energy := by
-  rw [lieDerivation_energy]
-  simp only [energy, map_mul, map_ofNat]
-  calc
-    _ = -((C (1 / 2 : ℝ) : MvPolynomial (Fin 2) ℝ) * 2) * C α * X 0 ^ 2 -
-        ((C (1 / 2 : ℝ) : MvPolynomial (Fin 2) ℝ) * 2) * C α * X 1 ^ 2 := by
-          rw [half_mul_two]
-          ring
-    _ = _ := by ring
+  have hscale : -C (2 * α) * C (1 / 2 : ℝ) = (-C α : MvPolynomial (Fin 2) ℝ) := by
+    simp only [← map_neg, ← map_mul]
+    congr 1
+    ring
+  rw [lieDerivation_energy, energy, ← mul_assoc, hscale]
+  ring
 
 /-- Both components of the vector field have total degree at most two. -/
 lemma vectorField_totalDegree_le_two (α γ β : ℝ) (i : Fin 2) :
