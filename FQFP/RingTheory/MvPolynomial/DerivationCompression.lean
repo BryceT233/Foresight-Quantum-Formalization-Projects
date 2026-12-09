@@ -74,14 +74,26 @@ lemma mkDerivation_mem_range_truncTotal_of_totalDegree_le_one
 section CommRing
 variable {S : Type*} [CommRing S]
 
+/-- The part of the derivative of a retained observable discarded by total-degree truncation. -/
+abbrev derivationTruncationResidual
+    (D : Derivation S (MvPolynomial σ S) (MvPolynomial σ S)) (n : ℕ) :
+    (truncTotal σ S n).range →ₗ[S] MvPolynomial σ S :=
+  (LinearMap.id - truncTotal σ S n).comp
+    (D.toLinearMap.comp (truncTotal σ S n).range.subtype)
+
+/-- The truncation residual subtracts the retained projection of the derivative. -/
+lemma derivationTruncationResidual_apply
+    (D : Derivation S (MvPolynomial σ S) (MvPolynomial σ S)) (n : ℕ)
+    (p : (truncTotal σ S n).range) :
+    derivationTruncationResidual D n p = D p - truncTotal σ S n (D p) := rfl
+
 lemma dualMap_restriction_sub_compressed
     (D : Derivation S (MvPolynomial σ S) (MvPolynomial σ S)) (n : ℕ)
     (ℓ : Module.Dual S (MvPolynomial σ S)) :
     (D.toLinearMap.dualMap ℓ).comp (truncTotal σ S n).range.subtype -
         (compressedDerivation D n).dualMap
           (ℓ.comp (truncTotal σ S n).range.subtype) =
-      ℓ.comp ((LinearMap.id - truncTotal σ S n).comp
-        (D.toLinearMap.comp (truncTotal σ S n).range.subtype)) := by
+      ℓ.comp (derivationTruncationResidual D n) := by
   ext p
   simp [LinearMap.dualMap_apply, compressedDerivation, map_sub]
 

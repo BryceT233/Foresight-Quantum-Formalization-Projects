@@ -30,8 +30,8 @@ variable {H K E F : Qudit} {Φ : QuantumChannel H K}
 /-- A channel with a positive-dimensional input has a positive-dimensional output. -/
 lemma finrank_pos_of_input (Γ : QuantumChannel E F) (h : 0 < Module.finrank ℂ E.state) :
     0 < Module.finrank ℂ F.state := by
-  by_contra! hz
-  have : Subsingleton F.state := Module.finrank_zero_iff.mp (Nat.eq_zero_of_le_zero hz)
+  by_contra hz
+  have : Subsingleton F.state := Module.finrank_zero_iff.mp (Nat.eq_zero_of_not_pos hz)
   exact isEmptyElim (Γ.map (Density.maximallyMixed E h.ne'))
 
 /-- A channel exists exactly when a positive-dimensional input has a positive-dimensional
@@ -44,6 +44,14 @@ lemma nonempty_iff_finrank_pos (E F : Qudit) :
   · exact ⟨replacement E (Density.maximallyMixed F (h hE).ne')⟩
   · have hd : Module.finrank ℂ E.state ≤ Module.finrank ℂ F.state := by lia
     exact ⟨ofIsometry (ofLinearIsometry (LinearIsometry.ofFinrankLE hd))⟩
+
+/-- On zero-dimensional input, any channel between the outputs witnesses degradation. -/
+theorem isDegradableTo_iff_nonempty_of_finrank_eq_zero
+    (Γ : QuantumChannel H E) (Ψ : QuantumChannel H F) (hH : Module.finrank ℂ H.state = 0) :
+    Γ.IsDegradableTo Ψ ↔ Nonempty (QuantumChannel E F) := by
+  refine ⟨fun ⟨D, _⟩ ↦ ⟨D⟩, fun ⟨D⟩ ↦ ?_⟩
+  have : Subsingleton H.state := Module.finrank_zero_iff.mp hH
+  exact ⟨D, QuantumChannel.ext (Subsingleton.elim _ _)⟩
 
 namespace Dilation
 
@@ -59,6 +67,14 @@ theorem isDegradableTo_complementary_iff (d : Φ.Dilation E) (d' : Φ.Dilation F
     obtain ⟨D, hD⟩ := exists_leftInverse_ofIsometry J Γ
     refine ⟨D, ?_⟩
     rw [d'.complementary_eq_comp_of_intertwines d J he, ← comp_assoc, hD, id_comp]
+
+/-- The chosen complementary channel degrades to the complement of any explicit dilation. -/
+theorem chosen_complementary_isDegradableTo (d : Φ.Dilation E) :
+    Φ.complementary.IsDegradableTo d.complementary := by
+  apply (Φ.dilation.isDegradableTo_complementary_iff d).mpr
+  refine (nonempty_iff_finrank_pos _ E).mpr fun h ↦ ?_
+  rw [finrank_std] at h
+  exact d.complementary.finrank_pos_of_input (pos_of_mul_pos_right h (Nat.zero_le _))
 
 /-- Two Stinespring complements are mutually degradable exactly when their environments
 are both positive-dimensional or both zero-dimensional. -/
@@ -80,26 +96,39 @@ theorem degradation_iffs (d : Φ.Dilation E) (d' : Φ.Dilation F)
   exact ⟨⟨fun hΦ => hΦ.trans h, fun hΦ => hΦ.trans h'⟩,
     ⟨fun hΦ => h'.trans hΦ, fun hΦ => h.trans hΦ⟩⟩
 
+private lemma environment_finrank_pos_iff (d : Φ.Dilation E) (d' : Φ.Dilation F)
+    (h : 0 < Module.finrank ℂ H.state) :
+    0 < Module.finrank ℂ E.state ↔ 0 < Module.finrank ℂ F.state :=
+  iff_of_true (d.complementary.finrank_pos_of_input h) (d'.complementary.finrank_pos_of_input h)
+
 /-- Any two dilations of a channel with nontrivial input have mutually degradable complements. -/
 theorem mutuallyDegradable_complementary (d : Φ.Dilation E) (d' : Φ.Dilation F)
     (h : 0 < Module.finrank ℂ H.state) :
     d.complementary.IsDegradableTo d'.complementary ∧
-      d'.complementary.IsDegradableTo d.complementary := by
-  apply (d.mutuallyDegradable_complementary_iff d').mpr
-  exact ⟨fun _ => d'.complementary.finrank_pos_of_input h,
-    fun _ => d.complementary.finrank_pos_of_input h⟩
+      d'.complementary.IsDegradableTo d.complementary :=
+  (d.mutuallyDegradable_complementary_iff d').mpr (d.environment_finrank_pos_iff d' h)
 
 /-- Degradability can be checked against the complement of any explicit dilation. -/
 theorem isDegradable_iff (d : Φ.Dilation E) (hH : 0 < Module.finrank ℂ H.state) :
-    Φ.IsDegradable ↔ Φ.IsDegradableTo d.complementary := by
-  obtain ⟨h, h'⟩ := Φ.dilation.mutuallyDegradable_complementary d hH
-  exact ⟨fun hΦ => hΦ.trans h, fun hΦ => hΦ.trans h'⟩
+    Φ.IsDegradable ↔ Φ.IsDegradableTo d.complementary :=
+  (Φ.dilation.degradation_iffs d (Φ.dilation.environment_finrank_pos_iff d hH)).1
 
 /-- Antidegradability can be checked against the complement of any explicit dilation. -/
 theorem isAntidegradable_iff (d : Φ.Dilation E) (hH : 0 < Module.finrank ℂ H.state) :
-    Φ.IsAntidegradable ↔ d.complementary.IsDegradableTo Φ := by
-  obtain ⟨h, h'⟩ := Φ.dilation.mutuallyDegradable_complementary d hH
-  exact ⟨fun hΦ => h'.trans hΦ, fun hΦ => h.trans hΦ⟩
+    Φ.IsAntidegradable ↔ d.complementary.IsDegradableTo Φ :=
+  (Φ.dilation.degradation_iffs d (Φ.dilation.environment_finrank_pos_iff d hH)).2
+
+/-- An explicit complement degrades to the original channel exactly when the channel is
+antidegradable and there exists a channel from the environment to the output. -/
+theorem complementary_isDegradableTo_self_iff (d : Φ.Dilation E) :
+    d.complementary.IsDegradableTo Φ ↔ Φ.IsAntidegradable ∧ Nonempty (QuantumChannel E K) := by
+  constructor
+  · rintro ⟨D, hD⟩
+    exact ⟨d.chosen_complementary_isDegradableTo.trans ⟨D, hD⟩, ⟨D⟩⟩
+  · rintro ⟨hΦ, hEK⟩
+    by_cases hH : 0 < Module.finrank ℂ H.state
+    · exact (d.isAntidegradable_iff hH).mp hΦ
+    · exact (isDegradableTo_iff_nonempty_of_finrank_eq_zero _ _ (Nat.eq_zero_of_not_pos hH)).mpr hEK
 
 end Dilation
 

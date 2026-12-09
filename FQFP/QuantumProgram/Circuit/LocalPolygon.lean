@@ -75,8 +75,7 @@ theorem LocalHamiltonianLayer.toOperator_emit (L : LocalHamiltonianLayer D k) (s
         obtain ⟨j, _, rfl⟩ := List.mem_map.mp hy
         exact hc i j)
       simp [ih, exp_add_of_commute hh]
-  rw [ParallelLocalGates.program, StraightLine.program, UnitaryProgram.toOperator_sequence,
-    ← List.map_reverse, List.map_map]
+  rw [ParallelLocalGates.program, StraightLine.program, UnitaryProgram.toOperator_sequence_map]
   simp only [emit, List.reverse_reverse, List.map_ofFn, Function.comp_def,
     LocalHamiltonianTerm.toOperator_gate]
   change (List.ofFn fun i ↦ exp (X i)).prod = exp (s • ((-Complex.I) • L.interaction.total))
@@ -116,7 +115,7 @@ theorem toOperator_localPolygonLayers (L : Fin m → LocalHamiltonianLayer D k) 
     ⟨(L i).interaction.total, (L i).interaction.star_total⟩
   apply Eq.trans _ (toOperator_exponentialProgram_eq_hamiltonianCircuitOperator H _)
   simp only [localLayersProgram, localPolygonLayers, exponentialProgram, StraightLine.program,
-    UnitaryProgram.toOperator_sequence, ← List.map_reverse, List.map_map, Function.comp_def,
+    List.map_map, UnitaryProgram.toOperator_sequence_map, Function.comp_def,
     LocalHamiltonianLayer.toOperator_emit, H]
 
 /-- Theorem 1(b). On `N` sites the same native schedule approximates the full evolution,

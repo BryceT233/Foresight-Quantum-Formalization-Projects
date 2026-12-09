@@ -5,6 +5,7 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.QuantumProgram.Circuit.Parametric.EulerWord
 public import FQFP.QuantumProgram.Circuit.StraightLine
 public import FQFP.QuantumProgram.Register.TensorPower
 public import FQFP.CQM.Qudit.State.Pure.Qubit
@@ -25,20 +26,6 @@ namespace QuantumProgram.Parametric
 
 variable {n k : ℕ}
 
-/-- Exact phase syntax. Quarter turns can be recognized without deciding equality on reals. -/
-inductive PhaseAngle where
-  | radians (a : ℝ)
-  | halfPi
-  | negHalfPi
-  | sum (a b : PhaseAngle)
-
-/-- Interpret an exact phase expression in radians. -/
-noncomputable def PhaseAngle.value : PhaseAngle → ℝ
-  | .radians a => a
-  | .halfPi => Real.pi / 2
-  | .negHalfPi => -Real.pi / 2
-  | .sum a b => a.value + b.value
-
 /-- Combine ordinary real parameters directly and retain symbolic constants in mixed sums. -/
 def PhaseAngle.fuse : PhaseAngle → PhaseAngle → PhaseAngle
   | .radians a, .radians b => .radians (a + b)
@@ -52,17 +39,28 @@ inductive Instruction (n : ℕ) where
   | h (wires : Fin 1 ↪ Fin n)
   | phaseGate (angle : PhaseAngle) (wires : Fin 1 ↪ Fin n)
   | cnot (wires : Fin 2 ↪ Fin n)
-  | globalPhase (angle : ℝ)
+  | scalarGate (angle : PhaseAngle)
+
+/-- A scalar phase with an ordinary real parameter. -/
+@[match_pattern] def Instruction.globalPhase (a : ℝ) : Instruction n := .scalarGate (.radians a)
 
 /-- The phase shift `diag(1, exp(i a))` with a real-valued angle. Use the symbolic angles
 `.phaseGate .halfPi` and `.phaseGate .negHalfPi` for quarter turns recognized by the optimizer. -/
 def Instruction.phase (a : ℝ) (r : Fin 1 ↪ Fin n) : Instruction n := .phaseGate (.radians a) r
 
+/-- Select CNOT gates for resource accounting. -/
+def Instruction.isCnot : Instruction n → Bool
+  | .cnot _ => true
+  | _ => false
+
+/-- Number of CNOTs in a straight-line circuit. -/
+abbrev cnotCount (xs : List (Instruction n)) : ℕ := xs.countP Instruction.isCnot
+
 /-- Ordered register selected by an instruction. -/
 def Instruction.operands : Instruction n → (k : ℕ) × (Fin k ↪ Fin n)
   | .h r | .phaseGate _ r => ⟨1, r⟩
   | .cnot r => ⟨2, r⟩
-  | .globalPhase _ => ⟨0, Function.Embedding.ofIsEmpty⟩
+  | .scalarGate _ => ⟨0, Function.Embedding.ofIsEmpty⟩
 
 /-- Scalar unitary on the tensor unit for a zero-wire phase instruction. -/
 noncomputable def globalPhase (θ : ℝ) : UnitaryProgram (qubitMemory 0) :=
@@ -79,7 +77,7 @@ noncomputable def Instruction.localProgram : (g : Instruction n) →
   | .phaseGate θ _ => .gate (.left .whole) (Qubit.phaseShift θ.value)
   | .cnot _ => .liftGateHom (S := Qubit ⊗ Qubit)
       (firstPairOp Qubit 0) Qubit.CNOT
-  | .globalPhase θ => Parametric.globalPhase θ
+  | .scalarGate a => Parametric.globalPhase a.value
 
 /-- Whole-memory action of a parameterized instruction. -/
 noncomputable abbrev Instruction.program : Instruction n → UnitaryProgram (qubitMemory n) :=
@@ -98,18 +96,23 @@ theorem toOperator_globalPhase (θ : ℝ) :
     (Complex.exp (θ * Complex.I) • (1 : Operator (qubitMemory 0))) = _
   rw [map_smul, map_one]
 
+/-- A symbolic scalar multiplies every amplitude by its interpreted phase. -/
+theorem toOperator_scalarGate (a : PhaseAngle) :
+    (Instruction.scalarGate (n := n) a).program.toOperator =
+      Complex.exp (a.value * Complex.I) • 1 := toOperator_globalPhase a.value
+
 /-- Place the whole instruction on the image of an ordered subregister. -/
 def Instruction.reindex (r : Fin k ↪ Fin n) : Instruction k → Instruction n
   | .h s => .h (s.trans r)
   | .phaseGate θ s => .phaseGate θ (s.trans r)
   | .cnot s => .cnot (s.trans r)
-  | .globalPhase θ => .globalPhase θ
+  | .scalarGate a => .scalarGate a
 
 /-- Reindexing an instruction lifts its operator along the same ordered register. -/
 theorem Instruction.toOperator_reindex (r : Fin k ↪ Fin n) (g : Instruction k) :
     (g.reindex r).program.toOperator = orderedLift (fun _ => Qubit) r g.program.toOperator := by
   cases g with
-  | globalPhase θ => simp only [reindex, toOperator_globalPhase, map_smul, map_one]
+  | scalarGate a => simp only [reindex, toOperator_scalarGate, map_smul, map_one]
   | h s | phaseGate _ s | cnot s => exact orderedLift_trans (fun _ => Qubit) r s _
 
 /-- Replace a local circuit on any ordered wires, leaving its surrounding gates in place. -/
@@ -139,5 +142,40 @@ theorem denote_phaseGate_pair (r : Fin 1 ↪ Fin n) (a b : PhaseAngle) :
 theorem denote_phase_pair (r : Fin 1 ↪ Fin n) (a b : ℝ) :
     denote [.phase a r, .phase b r] = denote [.phase (a + b) r] :=
   denote_phaseGate_pair r (.radians a) (.radians b)
+
+/-- The residue modulo one turn of an angle built entirely from signed quarter turns. -/
+def PhaseAngle.quarterTurns? : PhaseAngle → Option (Fin 4)
+  | .radians _ | .euler _ _ => none
+  | .halfPi => some 1
+  | .negHalfPi => some 3
+  | .sum a b => return (← a.quarterTurns?) + (← b.quarterTurns?)
+
+private theorem s_pow_four : Qudit.Qubit.S ^ 4 = 1 := by
+  rw [show (4 : ℕ) = 2 * 2 from rfl, pow_mul, pow_two, pow_two, Qudit.Qubit.S_mul_self,
+    Qudit.Qubit.pauliZ_mul_self]
+
+/-- A recognized phase acts by the corresponding power of the quarter-turn gate. -/
+theorem PhaseAngle.phaseShift_of_quarterTurns {a : PhaseAngle} {k : Fin 4}
+    (h : a.quarterTurns? = some k) :
+    Qudit.Qubit.phaseShift a.value = Qudit.Qubit.S ^ k.val := by
+  cases a with
+  | radians | euler => contradiction
+  | halfPi =>
+    obtain rfl := Option.some.inj h
+    exact (pow_one _).symm
+  | negHalfPi =>
+    obtain rfl := Option.some.inj h
+    apply left_inv_eq_right_inv (a := Qudit.Qubit.S)
+    · rw [Qudit.Qubit.S, Qudit.Qubit.phaseShift_mul]
+      simp [PhaseAngle.value, neg_div]
+    · exact (pow_succ' Qudit.Qubit.S 3).symm.trans s_pow_four
+  | sum a b =>
+    obtain ⟨i, hi, rest⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨j, hj, hk⟩ := Option.bind_eq_some_iff.mp rest
+    obtain rfl := Option.some.inj hk
+    rw [PhaseAngle.value, ← Qudit.Qubit.phaseShift_mul, phaseShift_of_quarterTurns hi,
+      phaseShift_of_quarterTurns hj, ← pow_add]
+    exact pow_eq_pow_mod _ s_pow_four
+termination_by structural a
 
 end QuantumProgram.Parametric

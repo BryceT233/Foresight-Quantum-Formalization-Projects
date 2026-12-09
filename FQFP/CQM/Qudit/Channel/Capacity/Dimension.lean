@@ -73,23 +73,21 @@ theorem Approximates.finrank_mul_sq_le {E : QuantumChannel S H} {D : QuantumChan
     rw [map_id, map_comp] at hf
     have hs := pow_le_pow_left₀ (sub_nonneg.mpr hε) hf 2
     rw [Density.fidelity_pure_sq] at hs
-    rw [POVM.probability_pullback]
-    exact hs
+    rwa [POVM.probability_pullback]
   have hs := (Finset.sum_le_sum (fun i (_ : i ∈ Finset.univ) => hsuccess i)).trans
     (M.sum_probability_le_finrank fun i => E.map (ρ i))
   simpa using hs
 
-private lemma logb_two_natCast_nonneg (k : ℕ) : 0 ≤ Real.logb 2 k := by
-  cases k with
-  | zero => simp
-  | succ k => exact Real.logb_nonneg (by norm_num) (by exact_mod_cast Nat.succ_pos k)
+private lemma logb_two_natCast_nonneg (k : ℕ) : 0 ≤ Real.logb 2 k :=
+  div_nonneg (Real.log_natCast_nonneg k) (by positivity)
 
 /-- A rate in qubits per use is bounded by the input log-dimension. -/
 theorem AchievesRate.le_log_finrank_input {Φ : QuantumChannel H K} {R : ℝ}
     (h : Φ.AchievesRate R) : R ≤ Real.logb 2 (Module.finrank ℂ H.state) := by
   let k := Module.finrank ℂ H.state
   change R ≤ Real.logb 2 k
-  by_contra! hR
+  by_contra hR
+  push Not at hR
   -- Choose a tolerance whose squared-fidelity penalty costs only half of the alleged rate gap,
   -- even for a single use.
   let t := (R - Real.logb 2 k) / 4
@@ -145,20 +143,32 @@ theorem isLUB_insert_zero_achievesRate (Φ : QuantumChannel H K) :
     rw [Set.insert_eq_of_mem (s := {R | Φ.AchievesRate R}) h₀]
     exact isLUB_csSup ⟨R, hR⟩ Φ.bddAbove_achievesRate
 
+/-- Quantum capacity is nonnegative, including when the set of achievable rates is empty. -/
+theorem zero_le_quantumCapacity (Φ : QuantumChannel H K) : 0 ≤ Φ.quantumCapacity :=
+  Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)
+
+/-- Every achievable rate is a lower bound for quantum capacity. -/
+theorem AchievesRate.le_quantumCapacity {Φ : QuantumChannel H K} {R : ℝ}
+    (h : Φ.AchievesRate R) : R ≤ Φ.quantumCapacity :=
+  le_csSup Φ.bddAbove_achievesRate h
+
+/-- A capacity upper bound is nonnegative and bounds every achievable rate. -/
+theorem quantumCapacity_le_iff (Φ : QuantumChannel H K) {r : ℝ} :
+    Φ.quantumCapacity ≤ r ↔ 0 ≤ r ∧ ∀ R, Φ.AchievesRate R → R ≤ r :=
+  (isLUB_le_iff Φ.isLUB_insert_zero_achievesRate).trans Set.forall_mem_insert
+
 /-- Capacity is bounded by the smaller of the input and output log-dimensions. -/
 theorem quantumCapacity_le_min_log_finrank (Φ : QuantumChannel H K) :
     Φ.quantumCapacity ≤ min (Real.logb 2 (Module.finrank ℂ H.state))
-      (Real.logb 2 (Module.finrank ℂ K.state)) := by
-  apply Φ.isLUB_insert_zero_achievesRate.2
-  rintro R (rfl | h)
-  · exact le_min (logb_two_natCast_nonneg _) (logb_two_natCast_nonneg _)
-  · exact le_min (AchievesRate.le_log_finrank_input h) (AchievesRate.le_log_finrank_output h)
+      (Real.logb 2 (Module.finrank ℂ K.state)) :=
+  Φ.quantumCapacity_le_iff.mpr ⟨le_min (logb_two_natCast_nonneg _) (logb_two_natCast_nonneg _),
+    fun _ h ↦ le_min h.le_log_finrank_input h.le_log_finrank_output⟩
 
 /-- Exact simulation cannot increase the operational quantum capacity. -/
 theorem Emulates.quantumCapacity_le {L : Qudit} {Φ : QuantumChannel H K} {Ψ : QuantumChannel S L}
     (h : Φ.Emulates Ψ) : Ψ.quantumCapacity ≤ Φ.quantumCapacity :=
-  Ψ.isLUB_insert_zero_achievesRate.2 fun _ hr =>
-    Φ.isLUB_insert_zero_achievesRate.1 ((Set.insert_subset_insert (fun _ => h.achievesRate)) hr)
+  Ψ.quantumCapacity_le_iff.mpr ⟨Φ.zero_le_quantumCapacity,
+    fun _ hr ↦ (h.achievesRate hr).le_quantumCapacity⟩
 
 /-- A serial composition transmits at most the capacity of either channel. -/
 theorem quantumCapacity_comp_le (D : QuantumChannel K S) (E : QuantumChannel H K) :
@@ -169,16 +179,16 @@ theorem quantumCapacity_comp_le (D : QuantumChannel K S) (E : QuantumChannel H K
 
 /-- The noiseless channel transmits exactly the logarithm of its dimension in qubits per use. -/
 theorem quantumCapacity_id (H : Qudit) :
-    (id H).quantumCapacity = Real.logb 2 (Module.finrank ℂ H.state) := by
-  refine le_antisymm ((id H).quantumCapacity_le_min_log_finrank.trans (min_le_left ..)) ?_
-  exact le_csSup ((id H).bddAbove_achievesRate) (id_achievesRate_log_finrank H)
+    (id H).quantumCapacity = Real.logb 2 (Module.finrank ℂ H.state) :=
+  le_antisymm ((id H).quantumCapacity_le_min_log_finrank.trans (min_le_left ..))
+    (id_achievesRate_log_finrank H).le_quantumCapacity
 
 /-- Discarding the input and preparing a fixed state has zero quantum capacity. -/
 theorem quantumCapacity_replacement (H : Qudit) (σ : Density K) :
     (replacement H σ).quantumCapacity = 0 := by
   have h : (id (𝟙_ Qudit)).Emulates (replacement H σ) :=
     ⟨CausalQudit.discard ⟨H⟩, σ.toState, by rw [id_comp]; rfl⟩
-  refine le_antisymm ?_ ((replacement H σ).isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..))
+  refine le_antisymm ?_ (replacement H σ).zero_le_quantumCapacity
   simpa only [quantumCapacity_id, state_tensorUnit, Module.finrank_self, Nat.cast_one,
     Real.logb_one] using h.quantumCapacity_le
 

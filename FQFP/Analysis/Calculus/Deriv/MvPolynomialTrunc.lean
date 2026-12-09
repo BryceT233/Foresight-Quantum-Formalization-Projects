@@ -32,7 +32,7 @@ lemma hasDerivAt_aeval_compressed_with_residual
     let Y := (aeval (x t)).toLinearMap.comp (truncTotal σ 𝕜 n).range.subtype
     HasDerivAt (fun s ↦ aeval (x s) (p : MvPolynomial σ 𝕜))
       ((compressedDerivation D n).dualMap Y p +
-        aeval (x t) (D p - truncTotal σ 𝕜 n (D p))) t := by
+        aeval (x t) (derivationTruncationResidual D n p)) t := by
   apply (hasDerivAt_aeval_of_hasDerivAt_coordinates F x t hx p).congr_deriv
   exact LinearMap.congr_fun (sub_eq_iff_eq_add'.mp
     (dualMap_restriction_sub_compressed (mkDerivation 𝕜 F) n (aeval (x t)).toLinearMap)) p

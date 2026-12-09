@@ -43,18 +43,24 @@ theorem wp_compile_ofList (gs : List Gate) (B : Assertion Store (tensorMemory D)
   simp only [hgate]
   exact congrFun (foldr_channelPre (instruction localGate) gs B) σ
 
+/-- Compiled gate lists with the same channel have the same weakest preconditions. -/
+theorem wp_compile_eq_of_toChannel_eq {xs ys : List Gate}
+    (h : (program (instruction localGate) xs).toChannel =
+      (program (instruction localGate) ys).toChannel) :
+    wp ((DynamicCircuit.ofList xs).compile localGate readout) =
+      wp ((DynamicCircuit.ofList ys).compile localGate readout) := by
+  funext B σ
+  rw [wp_compile_ofList, wp_compile_ofList, h]
+
 /-- Equal unitary channels give an address-safe replacement of compiled gate lists. -/
 theorem safeReplacement_compile_of_toChannel_eq {xs ys : List Gate}
     (h : (program (instruction localGate) xs).toChannel =
       (program (instruction localGate) ys).toChannel) :
     ((DynamicCircuit.ofList xs).compile localGate readout).SafeReplacement
       ((DynamicCircuit.ofList ys).compile localGate readout) := by
-  constructor
-  · funext B σ
-    rw [wp_compile_ofList, wp_compile_ofList, h]
-  · intro s
-    rw [((DynamicCircuit.ofList xs).lossless_compile localGate readout).addressFaultMass_eq_zero s]
-    exact zero_le
+  refine ⟨wp_compile_eq_of_toChannel_eq localGate readout h, fun s => ?_⟩
+  have hlossless := (DynamicCircuit.ofList xs).lossless_compile localGate readout
+  exact (hlossless.addressFaultMass_eq_zero s).le.trans zero_le
 
 /-- Lists inducing the same channel yield identical terminal outputs in any classical store. -/
 theorem outputKernel_compile_eq_of_toChannel_eq [DecidableEq Store] {xs ys : List Gate}
@@ -62,7 +68,7 @@ theorem outputKernel_compile_eq_of_toChannel_eq [DecidableEq Store] {xs ys : Lis
       (program (instruction localGate) ys).toChannel) :
     ((DynamicCircuit.ofList xs).compile localGate readout).outputKernel =
       ((DynamicCircuit.ofList ys).compile localGate readout).outputKernel :=
-  wp_eq_iff_outputKernel_eq.mp (safeReplacement_compile_of_toChannel_eq localGate readout h).1
+  wp_eq_iff_outputKernel_eq.mp (wp_compile_eq_of_toChannel_eq localGate readout h)
 
 /-- Operator-equal lists yield identical terminal outputs in any classical store. -/
 theorem outputKernel_compile_eq_of_denote_eq [DecidableEq Store] {xs ys : List Gate}

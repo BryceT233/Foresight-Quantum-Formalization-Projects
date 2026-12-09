@@ -136,6 +136,15 @@ lemma coherentInfoRate_le_regularizedCoherentInfo (Φ : QuantumChannel H K) (n :
 lemma regularizedCoherentInfo_nonneg (Φ : QuantumChannel H K) : 0 ≤ Φ.regularizedCoherentInfo :=
   Φ.isLUB_insert_zero_coherentInfoRate.1 (Set.mem_insert ..)
 
+/-- An upper bound for regularized coherent information is nonnegative and bounds every block
+rate, including rates from entangled block inputs. -/
+theorem regularizedCoherentInfo_le_iff (Φ : QuantumChannel H K) {r : ℝ} :
+    Φ.regularizedCoherentInfo ≤ r ↔ 0 ≤ r ∧ ∀ n ρ, Φ.coherentInfoRate n ρ ≤ r := by
+  rw [isLUB_le_iff Φ.isLUB_insert_zero_coherentInfoRate, mem_upperBounds, Set.forall_mem_insert]
+  refine and_congr_right fun _ ↦ ⟨fun h n ρ ↦ h _ ⟨n, ρ, rfl⟩, ?_⟩
+  rintro h _ ⟨n, ρ, rfl⟩
+  exact h n ρ
+
 /-- A single-use coding bound on each block channel implies the regularized operational
 lower bound: flatten each block code and divide its rate by the number of physical uses. -/
 theorem regularizedCoherentInfo_le_quantumCapacity_of_block_bound (Φ : QuantumChannel H K)
@@ -143,23 +152,19 @@ theorem regularizedCoherentInfo_le_quantumCapacity_of_block_bound (Φ : QuantumC
       (Φ.tensorCopies (n + 1)).coherentInfo ρ / Real.log 2 ≤
         (Φ.tensorCopies (n + 1)).quantumCapacity) :
     Φ.regularizedCoherentInfo ≤ Φ.quantumCapacity := by
-  apply Φ.isLUB_insert_zero_coherentInfoRate.2
-  rintro _ (rfl | ⟨n, ρ, rfl⟩)
-  · exact Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)
-  · have hb := h n.natPred
-    rw [PNat.natPred_add_one] at hb
-    exact (div_le_iff₀ (by exact_mod_cast n.pos : (0 : ℝ) < (n : ℕ))).mpr
-      ((hb ρ).trans (Φ.quantumCapacity_tensorCopies_le n))
+  refine Φ.regularizedCoherentInfo_le_iff.mpr ⟨Φ.zero_le_quantumCapacity, fun n ρ ↦ ?_⟩
+  have hb := h n.natPred
+  rw [PNat.natPred_add_one] at hb
+  exact (div_le_iff₀ (by exact_mod_cast n.pos : (0 : ℝ) < (n : ℕ))).mpr
+    ((hb ρ).trans (Φ.quantumCapacity_tensorCopies_le n))
 
 /-- Regularized coherent information obeys the same dimension bounds as operational capacity. -/
 theorem regularizedCoherentInfo_le_min_log_finrank (Φ : QuantumChannel H K) :
     Φ.regularizedCoherentInfo ≤ min (Real.logb 2 (Module.finrank ℂ H.state))
-      (Real.logb 2 (Module.finrank ℂ K.state)) := by
-  apply Φ.isLUB_insert_zero_coherentInfoRate.2
-  rintro _ (rfl | ⟨n, ρ, rfl⟩)
-  · exact (Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)).trans
-      Φ.quantumCapacity_le_min_log_finrank
-  · exact Φ.coherentInfoRate_le_min_log_finrank n ρ
+      (Real.logb 2 (Module.finrank ℂ K.state)) :=
+  Φ.regularizedCoherentInfo_le_iff.mpr
+    ⟨Φ.zero_le_quantumCapacity.trans Φ.quantumCapacity_le_min_log_finrank,
+      Φ.coherentInfoRate_le_min_log_finrank⟩
 
 /-- Receiver postprocessing acts independently on each site of a block. -/
 lemma IsDegradableTo.tensorCopies {Φ : QuantumChannel H K} {Ψ : QuantumChannel H L}
@@ -171,13 +176,11 @@ lemma IsDegradableTo.tensorCopies {Φ : QuantumChannel H K} {Ψ : QuantumChannel
 /-- Receiver postprocessing cannot increase the regularized coherent information. -/
 theorem IsDegradableTo.regularizedCoherentInfo_le {Φ : QuantumChannel H K} {Ψ : QuantumChannel H L}
     (h : Φ.IsDegradableTo Ψ) : Ψ.regularizedCoherentInfo ≤ Φ.regularizedCoherentInfo := by
-  apply Ψ.isLUB_insert_zero_coherentInfoRate.2
-  rintro _ (rfl | ⟨n, ρ, rfl⟩)
-  · exact Φ.regularizedCoherentInfo_nonneg
-  · apply le_trans _ (Φ.coherentInfoRate_le_regularizedCoherentInfo n ρ)
-    exact div_le_div_of_nonneg_right
-      (div_le_div_of_nonneg_right ((h.tensorCopies n).coherentInfo_le ρ) (by positivity))
-      (by positivity)
+  refine Ψ.regularizedCoherentInfo_le_iff.mpr ⟨Φ.regularizedCoherentInfo_nonneg, fun n ρ ↦ ?_⟩
+  refine le_trans ?_ (Φ.coherentInfoRate_le_regularizedCoherentInfo n ρ)
+  exact div_le_div_of_nonneg_right
+    (div_le_div_of_nonneg_right ((h.tensorCopies n).coherentInfo_le ρ) (by positivity))
+    (by positivity)
 
 /-- A noiseless channel attains its regularized coherent information in one use. -/
 theorem regularizedCoherentInfo_id (H : Qudit) :
@@ -225,7 +228,7 @@ theorem IsAntidegradable.coherentInfo_div_log_two_le_quantumCapacity {Φ : Quant
   have hle := h.coherentInfo_le ρ
   rw [coherentInfo_complementary] at hle
   exact (div_nonpos_of_nonpos_of_nonneg (by linarith) (by positivity)).trans
-    (Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..))
+    Φ.zero_le_quantumCapacity
 
 /-- A replacement channel has zero regularized coherent information. -/
 theorem regularizedCoherentInfo_replacement (H : Qudit) (σ : Density K) :

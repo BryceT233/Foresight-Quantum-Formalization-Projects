@@ -36,6 +36,22 @@ theorem cnot_mul_self (r : Fin 2 ↪ Fin n) :
   map_mul_eq_one (orderedLift (fun _ => Qubit) r)
     (map_mul_eq_one (firstPairOp Qubit 0) Qubit.CNOT_mul_self)
 
+/-- Conjugating a target Z by its CNOT gives a Z on each of the two operands. -/
+theorem denote_cnot_target_z_cnot (r : Fin 2 ↪ Fin n) :
+    denote [⟨.cnot, r⟩, ⟨.z, Parametric.targetWire r⟩, ⟨.cnot, r⟩] =
+      denote [⟨.z, Parametric.controlWire r⟩, ⟨.z, Parametric.targetWire r⟩] := by
+  have hz (w : Fin 1 ↪ Fin n) :
+      (Parametric.Instruction.phaseGate (.radians Real.pi) w).program.toOperator =
+      (Instruction.mk .z w).program.toOperator := by
+    change StraightLine.singleSiteLift (fun _ => Qubit) w (Qubit.phaseShift Real.pi) = _
+    rw [Qubit.phaseShift_pi]
+    rfl
+  have hc : (Parametric.Instruction.cnot r).program.toOperator =
+      (Instruction.mk .cnot r).program.toOperator := rfl
+  simpa only [denote_cons, denote_nil, Parametric.denote, StraightLine.denote_cons,
+    StraightLine.denote_nil, one_mul, hz, hc] using
+      Parametric.denote_cnot_target_z_cnot r (.radians Real.pi) Qubit.phaseShift_pi
+
 /-- SWAP cancels on the same ordered pair of wires. -/
 theorem swap_mul_self (r : Fin 2 ↪ Fin n) :
     (Instruction.mk .swap r).program.toOperator * (Instruction.mk .swap r).program.toOperator = 1 :=

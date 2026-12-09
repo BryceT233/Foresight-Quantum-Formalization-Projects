@@ -66,6 +66,12 @@ private theorem phase_basis (r : Fin 1 ↪ Fin n) (a : ℝ) (x : Fin n → Fin 2
   simpa only [Function.update_eq_self] using
     site_step (r 0) x _ _ _ (Qubit.phaseShift_basis a (x (r 0)))
 
+/-- A placed symbolic phase multiplies a basis word according to its selected bit. -/
+theorem phaseGate_apply_registerBasis (r : Fin 1 ↪ Fin n) (a : PhaseAngle) (x : Fin n → Fin 2) :
+    (Instruction.phaseGate a r).program.toOperator (registerBasis (ZBasis 2) n x) =
+      (if x (r 0) = 0 then 1 else exp (a.value * I)) • registerBasis (ZBasis 2) n x :=
+  phase_basis r a.value x
+
 /-- On a computational basis input CNOT adds the control bit modulo two to the target. -/
 theorem cnot_apply_registerBasis (r : Fin 2 ↪ Fin n) (x : Fin n → Fin 2) :
     (Instruction.cnot r).program.toOperator (registerBasis (ZBasis 2) n x) =

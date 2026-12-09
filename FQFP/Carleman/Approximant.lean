@@ -125,36 +125,41 @@ lemma carlemanApproximant_hasDerivAt
   simpa only [carlemanApproximant, truncTotal_X (N + 1) (by lia), mkDerivation_X] using
     carlemanLiftedApproximant_hasDerivAt_rangeRestrict F x₀ N t (X i)
 
+/-- Exact evaluation at `x` minus the lifted approximation at time `t`. -/
+abbrev carlemanLiftedError (F : σ → MvPolynomial σ ℝ) (x₀ x : σ → ℝ) (N : ℕ) (t : ℝ) :
+    Module.Dual ℝ (truncTotal σ ℝ (N + 1)).range :=
+  (aeval x).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
+    carlemanLiftedApproximant F x₀ N t
+
+/-- The forcing at `x` from evaluating the discarded part of each observable's derivative. -/
+abbrev carlemanLiftedResidual (F : σ → MvPolynomial σ ℝ) (x : σ → ℝ) (N : ℕ) :
+    Module.Dual ℝ (truncTotal σ ℝ (N + 1)).range :=
+  (aeval x).toLinearMap.comp (derivationTruncationResidual (mkDerivation ℝ F) (N + 1))
+
 lemma hasDerivAt_aeval_sub_carlemanLiftedApproximant
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (x : ℝ → σ → ℝ) (t : ℝ)
     (hx : ∀ i, HasDerivAt (fun s => x s i) (aeval (x t) (F i)) t)
     (N : ℕ) (p : (truncTotal σ ℝ (N + 1)).range) :
-    let D := mkDerivation ℝ F
-    let E := (aeval (x t)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-      carlemanLiftedApproximant F x₀ N t
-    HasDerivAt
-      (fun s => aeval (x s) (p : MvPolynomial σ ℝ) - carlemanLiftedApproximant F x₀ N s p)
-      ((compressedDerivation D (N + 1)).dualMap E p +
-        aeval (x t) (D p - truncTotal σ ℝ (N + 1) (D p))) t := by
+    HasDerivAt (fun s => carlemanLiftedError F x₀ (x s) N s p)
+      ((compressedDerivation (mkDerivation ℝ F) (N + 1)).dualMap
+        (carlemanLiftedError F x₀ (x t) N t) p + carlemanLiftedResidual F (x t) N p) t := by
   refine ((hasDerivAt_aeval_compressed_with_residual F x t hx (N + 1) p).sub
     (carlemanLiftedApproximant_hasDerivAt F x₀ N t p)).congr_deriv ?_
-  simp only [map_sub, LinearMap.sub_apply, add_sub_right_comm]
+  simp only [carlemanLiftedError, carlemanLiftedResidual, map_sub, LinearMap.sub_apply,
+    LinearMap.comp_apply, AlgHom.toLinearMap_apply, add_sub_right_comm]
 
 lemma carlemanLiftedApproximant_error_initial
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (x : ℝ → σ → ℝ)
     (hx₀ : x 0 = x₀) (N : ℕ) :
-    (aeval (x 0)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-      carlemanLiftedApproximant F x₀ N 0 = 0 := by
-  rw [hx₀, carlemanLiftedApproximant_initial, sub_self]
+    carlemanLiftedError F x₀ (x 0) N 0 = 0 := by
+  rw [carlemanLiftedError, hx₀, carlemanLiftedApproximant_initial, sub_self]
 
 lemma carlemanApproximant_error_eq
     (F : σ → MvPolynomial σ ℝ) (x₀ x : σ → ℝ) (N : ℕ) (hN : 1 ≤ N)
     (t : ℝ) (i : σ) :
     x i - carlemanApproximant F x₀ N t i =
-      ((aeval x).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-        carlemanLiftedApproximant F x₀ N t)
-        ((truncTotal σ ℝ (N + 1)).rangeRestrict (X i)) := by
-  simp [carlemanApproximant, truncTotal_X (N + 1) (by lia)]
+      carlemanLiftedError F x₀ x N t ((truncTotal σ ℝ (N + 1)).rangeRestrict (X i)) := by
+  simp [carlemanApproximant, carlemanLiftedError, truncTotal_X (N + 1) (by lia)]
 
 lemma carlemanLiftedApproximant_eq_aeval_of_invariant_range
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (x : ℝ → σ → ℝ)
@@ -170,7 +175,8 @@ lemma carlemanLiftedApproximant_eq_aeval_of_invariant_range
   · rw [hx₀]
   · intro t p
     refine (hasDerivAt_aeval_compressed_with_residual F x t (hx t) (N + 1) p).congr_deriv ?_
-    rw [truncTotal_eq_self_of_mem_range _ (hinv p p.property), sub_self, map_zero, add_zero]
+    rw [derivationTruncationResidual_apply, truncTotal_eq_self_of_mem_range _ (hinv p p.property),
+      sub_self, map_zero, add_zero]
 
 /-- Every positive-order approximant is exact for an affine vector field. -/
 lemma carlemanApproximant_eq_of_totalDegree_le_one

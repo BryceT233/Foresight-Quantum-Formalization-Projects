@@ -268,8 +268,7 @@ theorem regularizedCoherentInfo_le_quantumCapacity_of_entanglement_codes (Φ : Q
   intro r hr
   by_cases h : 0 < r
   · obtain ⟨R, hrR, hR⟩ := exists_between hr
-    exact le_csSup (bddAbove_achievesRate _) ((hc n ρ R (h.trans hrR) hR).achievesRate hrR)
-  · exact (le_of_not_gt h).trans
-      ((Φ.tensorCopies (n + 1)).isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..))
+    exact ((hc n ρ R (h.trans hrR) hR).achievesRate hrR).le_quantumCapacity
+  · exact (le_of_not_gt h).trans (Φ.tensorCopies (n + 1)).zero_le_quantumCapacity
 
 end Qudit.QuantumChannel

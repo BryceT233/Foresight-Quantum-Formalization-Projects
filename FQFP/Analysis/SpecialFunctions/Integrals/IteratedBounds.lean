@@ -34,6 +34,19 @@ namespace TrotterError
 open NormedSpace
 open scoped Topology BigOperators Interval
 
+/-- Integrate a product of two finite linear combinations by integrating each pair of factors. -/
+lemma _root_.intervalIntegral.integral_sum_smul_mul_sum_smul
+    {𝕜 A ι κ : Type*} [NormedField 𝕜] [NormedRing A] [NormedAlgebra 𝕜 A]
+    [NormedSpace ℝ A] [SMulCommClass ℝ 𝕜 A] [Fintype ι] [Fintype κ] {a b : ℝ}
+    (c : ι → 𝕜) (d : κ → 𝕜) {f : ι → ℝ → A} {g : κ → ℝ → A}
+    (h : ∀ i j, Continuous fun t => f i t * g j t) :
+    (∫ t in a..b, (∑ i, c i • f i t) * (∑ j, d j • g j t)) =
+      ∑ p : ι × κ, (c p.1 * d p.2) • ∫ t in a..b, f p.1 t * g p.2 t := by
+  simp_rw [Fintype.sum_mul_sum, smul_mul_assoc, mul_smul_comm, smul_smul, ← Fintype.sum_prod_type']
+  rw [intervalIntegral.integral_finsetSum fun p _ =>
+    ((h p.1 p.2).const_smul (c p.1 * d p.2)).intervalIntegrable a b]
+  simp only [intervalIntegral.integral_smul]
+
 variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
 
 /-! ### The fundamental-theorem identity behind the norm bound -/

@@ -75,10 +75,9 @@ theorem quantumCapacity_tensorCopies_le (Φ : QuantumChannel H K) (n : ℕ) :
     change (id (𝟙_ Qudit)).quantumCapacity ≤ _
     simp [quantumCapacity_id, state_tensorUnit]
   | succ n =>
-    apply (Φ.tensorCopies (n + 1)).isLUB_insert_zero_achievesRate.2
-    rintro R (rfl | h)
-    · exact mul_nonneg (Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)) (by positivity)
-    · apply (div_le_iff₀ (by positivity : 0 < ((n + 1 : ℕ) : ℝ))).mp
-      exact le_csSup Φ.bddAbove_achievesRate (AchievesRate.of_tensorCopies (Nat.succ_pos _) h)
+    refine (Φ.tensorCopies (n + 1)).quantumCapacity_le_iff.mpr
+      ⟨mul_nonneg Φ.zero_le_quantumCapacity (by positivity), fun R h ↦ ?_⟩
+    exact (div_le_iff₀ (by positivity : 0 < ((n + 1 : ℕ) : ℝ))).mp
+      (h.of_tensorCopies (Nat.succ_pos n)).le_quantumCapacity
 
 end Qudit.QuantumChannel

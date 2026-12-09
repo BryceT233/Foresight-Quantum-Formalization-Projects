@@ -11,6 +11,7 @@ __pycache__/
 # Keep exploratory tests local and run the public interface checks in CI.
 /FQFPTest/*
 !/FQFPTest/Interfaces.lean
+!/FQFPTest/Optimization.lean
 
 # Keep only scripts used by CI, including the Lake style linter.
 /scripts/*

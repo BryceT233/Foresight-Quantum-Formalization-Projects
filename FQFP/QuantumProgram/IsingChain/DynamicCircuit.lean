@@ -56,10 +56,8 @@ theorem wp_compileWithCnotCount (gs : List (Gate e))
     wp (compileWithCnotCount gs) B (σ, cost) =
       wp ((dynamicCircuit gs).compile Gate.localProgram (fun _ I => I))
         (fun τ => B (τ, cost + cnotCount gs)) σ := by
-  have h : StraightLine.weightedCost (fun g : Gate e => if g.isCNOT then 1 else 0) gs =
-      cnotCount gs := by
-    simpa [cnotCount] using StraightLine.weightedCost_indicator Gate.isCNOT (1 : ℕ) gs
-  rw [compileWithCnotCount, dynamicCircuit, DynamicCircuit.wp_compileWithCost_ofList, h]
+  rw [compileWithCnotCount, dynamicCircuit, DynamicCircuit.wp_compileWithCost_ofList_countP,
+    cnotCount]
 
 /-- The Lie–Trotter circuit executes two CNOTs per edge and time step. -/
 theorem gateCountBound_circuit (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (t : ℝ) (r : ℕ) :

@@ -115,8 +115,7 @@ def gateCountBound (select : Gate → Bool) (c : DynamicCircuit Store Measuremen
 theorem gateCountBound_ofList (gs : List Gate) (select : Gate → Bool) :
     (ofList (Store := Store) (Measurement := Measurement) (operands := operands) gs).gateCountBound
       select = gs.countP select := by
-  rw [gateCountBound, resourceBound_ofList]
-  simpa using StraightLine.weightedCost_indicator select (1 : ℕ) gs
+  rw [gateCountBound, resourceBound_ofList, StraightLine.weightedCost_eq_countP]
 
 /-- Replacing a block saves the same number of selected gates in every list context. -/
 theorem gateCountBound_replace_ofList (select : Gate → Bool) {xs ys : List Gate} {saved : ℕ}
@@ -240,12 +239,17 @@ theorem wp_compileWithCost_ofList (price : Gate → ℕ)
       wp ((ofList gs).compile localGate localMeasure)
         (fun τ => B (τ, cost + StraightLine.weightedCost price gs)) σ := by
   rw [compileWithCost, wp_compileWithAccounting_ofList]
-  have h (initial : ℕ) : gs.foldl (fun acc g => acc + price g) initial =
-      initial + StraightLine.weightedCost price gs := by
-    induction gs generalizing initial with
-    | nil => simp [StraightLine.weightedCost]
-    | cons g gs ih => simp only [List.foldl_cons, StraightLine.weightedCost_cons, ih, add_assoc]
-  simp only [Event.cost, h]
+  simp only [Event.cost, StraightLine.foldl_add_weightedCost]
+
+/-- Pricing selected gates at one increments the compiled counter by their total count. -/
+theorem wp_compileWithCost_ofList_countP (select : Gate → Bool)
+    (readout : ∀ {k m} (r : Fin k ↪ Fin n), Measurement r m → ℕ)
+    (gs : List Gate) (B : Assertion (Store × ℕ) (tensorMemory D)) (σ : Store) (cost : ℕ) :
+    wp ((ofList gs).compileWithCost localGate localMeasure
+      (fun g => if select g then 1 else 0) readout) B (σ, cost) =
+      wp ((ofList gs).compile localGate localMeasure)
+        (fun τ => B (τ, cost + gs.countP select)) σ := by
+  rw [wp_compileWithCost_ofList, StraightLine.weightedCost_eq_countP]
 
 /-- A circuit's static resource budget bounds the expected cost per unit of input trace when
 its instruction and readout prices cover the corresponding compiled primitives. -/

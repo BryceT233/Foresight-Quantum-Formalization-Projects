@@ -69,8 +69,11 @@ theorem PairReduction.refinesCost {result : Option (PairReduction act counted g 
     PairReduction act counted g h :=
   (ExactPairReduction.fuse k law).withCost (Nat.le_succ 1) (by
     change [k].countP counted ≤ [g, h].countP counted
-    simp only [List.countP_cons, List.countP_nil]
-    cases hk : counted k <;> cases hg : counted g <;> cases hh : counted h <;> simp_all)
+    rw [List.countP_singleton]
+    split
+    · rename_i hk
+      exact List.countP_pos_iff.mpr (by simpa using cost hk)
+    · exact Nat.zero_le _)
 
 /-- A constructor with an executable recognizer for its parameter and operand key. -/
 structure GateFamily (Gate Key Param : Type*) where

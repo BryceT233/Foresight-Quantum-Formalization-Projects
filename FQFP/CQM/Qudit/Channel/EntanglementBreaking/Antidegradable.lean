@@ -83,12 +83,8 @@ theorem IsEntanglementBreaking.complementary_isDegradableTo_iff (hΦ : Φ.IsEnta
     (d : Φ.Dilation E) :
     d.complementary.IsDegradableTo Φ ↔
       (0 < Module.finrank ℂ E.state → 0 < Module.finrank ℂ K.state) := by
-  refine ⟨fun ⟨D, _⟩ => D.finrank_pos_of_input, fun h => ?_⟩
-  by_cases hH : 0 < Module.finrank ℂ H.state
-  · exact (d.isAntidegradable_iff hH).mp hΦ.isAntidegradable
-  · have : Subsingleton H.state := Module.finrank_zero_iff.mp (Nat.eq_zero_of_not_pos hH)
-    obtain ⟨D⟩ := (nonempty_iff_finrank_pos E K).mpr h
-    exact ⟨D, QuantumChannel.ext (Subsingleton.elim _ _)⟩
+  rw [d.complementary_isDegradableTo_self_iff, nonempty_iff_finrank_pos]
+  exact ⟨And.right, fun h ↦ ⟨hΦ.isAntidegradable, h⟩⟩
 
 /-- For zero-dimensional input there are no joint input densities, so every channel is
 entanglement-breaking for every reference dimension. -/

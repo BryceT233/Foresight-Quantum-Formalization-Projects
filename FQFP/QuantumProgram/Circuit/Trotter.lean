@@ -66,11 +66,9 @@ theorem toOperator_trotterProgram (t : ℝ) (n : ℕ) :
     (trotterProgram h t n).toOperator =
       ((List.finRange m).reverse.map fun j => exp ((t / n) • schrodingerGenerator (h j))).prod
         ^ n := by
-  have hgate (j : Fin m) (s : ℝ) :
-      (hamiltonianGate (h j) s).toOperator = exp (s • schrodingerGenerator (h j)) := rfl
-  simp only [trotterProgram, UnitaryProgram.toOperator_sequence, List.reverse_replicate,
-    List.map_replicate, List.prod_replicate, trotterStep, ← List.map_reverse, List.map_map,
-    Function.comp_def, hgate]
+  rw [trotterProgram, UnitaryProgram.toOperator_sequence, List.reverse_replicate,
+    List.map_replicate, List.prod_replicate, trotterStep, UnitaryProgram.toOperator_sequence_map]
+  rfl
 
 /-- The first-order error numerator for this ordered decomposition and time. -/
 def trotterErrorConstant (t : ℝ) : ℝ :=

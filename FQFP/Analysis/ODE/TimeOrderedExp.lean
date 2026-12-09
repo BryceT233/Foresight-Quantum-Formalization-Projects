@@ -244,19 +244,8 @@ lemma timeOrderedExp_eq_integral (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t�
       simpa [hfeq] using hcont.intervalIntegrable t₁ t₂
     · filter_upwards with τ hτ
       simpa [timeOrderedExp] using (summable_dysonTerm_abs H hH t₁ τ).hasSum.mul_left (H τ)
-  have hsplit : (∑' n : ℕ, dysonTerm H t₁ n t₂) =
-      dysonTerm H t₁ 0 t₂ + ∑' n : ℕ, dysonTerm H t₁ (n + 1) t₂ :=
-    (summable_dysonTerm_abs H hH t₁ t₂).tsum_eq_zero_add
-  rw [timeOrderedExp, hsplit]
-  have hd0 : dysonTerm H t₁ 0 t₂ = 1 := by simp [dysonTerm]
-  rw [hd0]; congr 1
-  have hsum1 : (∑' n : ℕ, dysonTerm H t₁ (n + 1) t₂) =
-      ∑' n : ℕ, ∫ τ in t₁..t₂, H τ * dysonTerm H t₁ n τ := by
-    apply tsum_congr
-    intro n
-    rw [dysonTerm]
-  rw [hsum1]
-  exact hDCT.tsum_eq
+  rw [timeOrderedExp, (summable_dysonTerm_abs H hH t₁ t₂).tsum_eq_zero_add]
+  simpa only [dysonTerm] using congrArg (fun x : 𝔸 => 1 + x) hDCT.tsum_eq
 
 /-! ### Derivative with respect to the upper limit -/
 
@@ -614,31 +603,12 @@ lemma fundamentalTheorem_timeOrderedExp_unique (U : ℝ → 𝔸) (hU0 : IsUnit 
     H₁ = H₂ := by
   funext t
   have hUt : IsUnit (U t) := hEq₁ t ▸ (isUnit_timeOrderedExp H₁ hH₁ 0 t).mul hU0
-  have hderiv₁ : deriv U t = (H₁ t * timeOrderedExp H₁ 0 t) * U 0 := by
-    have hUfun₁ : U = fun s => timeOrderedExp H₁ 0 s * U 0 := by
-      funext s; exact hEq₁ s
-    have h := (timeOrderedExp_hasDerivAt H₁ hH₁ 0 t).mul_const (U 0)
-    conv_lhs => rw [hUfun₁]
-    exact h.deriv
-  have hderiv₂ : deriv U t = (H₂ t * timeOrderedExp H₂ 0 t) * U 0 := by
-    have hUfun₂ : U = fun s => timeOrderedExp H₂ 0 s * U 0 := by
-      funext s; exact hEq₂ s
-    have h := (timeOrderedExp_hasDerivAt H₂ hH₂ 0 t).mul_const (U 0)
-    conv_lhs => rw [hUfun₂]
-    exact h.deriv
-  have hEqU : H₁ t * U t = H₂ t * U t := by
-    calc
-      H₁ t * U t = (H₁ t * timeOrderedExp H₁ 0 t) * U 0 := by
-          rw [hEq₁ t, ← mul_assoc]
-      _ = (H₂ t * timeOrderedExp H₂ 0 t) * U 0 := by rw [← hderiv₁, hderiv₂]
-      _ = H₂ t * U t := by rw [mul_assoc, ← hEq₂ t]
-  have hcancel := congrArg (fun x => x * Ring.inverse (U t)) hEqU
-  calc
-    H₁ t = H₁ t * U t * Ring.inverse (U t) := by
-        rw [mul_assoc, Ring.mul_inverse_cancel (U t) hUt, mul_one]
-    _ = H₂ t * U t * Ring.inverse (U t) := hcancel
-    _ = H₂ t := by
-        rw [mul_assoc, Ring.mul_inverse_cancel (U t) hUt, mul_one]
+  have hderiv (H : ℝ → 𝔸) (hH : Continuous H)
+      (hEq : ∀ s, U s = timeOrderedExp H 0 s * U 0) :
+      HasDerivAt U (H t * U t) t := by
+    have h := (timeOrderedExp_hasDerivAt H hH 0 t).mul_const (U 0)
+    rwa [mul_assoc, ← hEq t, ← funext hEq] at h
+  exact hUt.mul_right_cancel ((hderiv H₁ hH₁ hEq₁).unique (hderiv H₂ hH₂ hEq₂))
 
 /-! ### Unitary evolution for skew generators -/
 
@@ -666,10 +636,7 @@ lemma timeOrderedExp_mem_unitary_of_skewAdjoint
     have hmul : HasDerivAt (fun s => star (U s) * U s)
         (star (H t * U t) * U t + star (U t) * (H t * U t)) t :=
       (hstarUderiv t).mul (hUderiv t)
-    have hkey : star (H t * U t) * U t + star (U t) * (H t * U t) = 0 := by
-      rw [star_mul, hskew t, mul_assoc, ← mul_add, ← add_mul]
-      simp
-    simpa [W] using (hkey ▸ hmul)
+    simpa only [W, star_mul, hskew t, mul_neg, neg_mul, mul_assoc, neg_add_cancel] using hmul
   have hWdiff : Differentiable ℝ W := fun t => (hWderiv t).differentiableAt
   have hWderiv_eq : ∀ t, deriv W t = 0 := fun t => (hWderiv t).deriv
   have hWconst : W t₂ = W t₁ := is_const_of_deriv_eq_zero hWdiff hWderiv_eq t₂ t₁

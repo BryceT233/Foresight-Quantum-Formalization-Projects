@@ -100,6 +100,12 @@ theorem toOperator_sequence (ps : List (UnitaryProgram H)) :
   rw [denoteEnd_sequence, map_list_prod, List.map_map]
   rfl
 
+/-- An interpreted list acts by the product of its operators in reverse execution order. -/
+theorem toOperator_sequence_map {ι : Type*} (act : ι → UnitaryProgram H) (xs : List ι) :
+    (sequence (xs.map act)).toOperator = (xs.reverse.map fun i => (act i).toOperator).prod := by
+  rw [toOperator_sequence, ← List.map_reverse, List.map_map]
+  rfl
+
 /-- Execute the gates with indices from zero up to the given bound, in increasing order. -/
 noncomputable def gatePrefix (gate : ℕ → UnitaryProgram H) (m : ℕ) : UnitaryProgram H :=
   sequence ((List.range m).map gate)
@@ -167,10 +173,8 @@ theorem toChannel_program_nil (act : ι → UnitaryProgram H) :
 /-- The tail's channel acts after the first instruction's channel. -/
 theorem toChannel_program_cons (act : ι → UnitaryProgram H) (g : ι) (xs : List ι) :
     (program act (g :: xs)).toChannel = (program act xs).toChannel.comp (act g).toChannel := by
-  have he : (program act (g :: xs)).denoteHom =
-      (act g).denoteHom ≫ (program act xs).denoteHom := by
-    simp only [program, List.map_cons, UnitaryProgram.denoteHom_sequence, List.foldr_cons]
-  simpa only [UnitaryProgram.toChannel, he] using
+  simpa only [UnitaryProgram.toChannel, program, List.map_cons, UnitaryProgram.denoteHom_sequence,
+    List.foldr_cons] using
     QuantumChannel.ofIsometry_comp (act g).denoteHom (program act xs).denoteHom
 
 theorem denote_nil (act : ι → UnitaryProgram H) : denote act [] = 1 := rfl
@@ -207,19 +211,37 @@ theorem denote_flatMap (act : ι → UnitaryProgram H) (act' : κ → UnitaryPro
   | nil => rfl
   | cons i xs ih => rw [List.flatMap_cons, denote_append, denote_cons, he, ih]
 
+/-- Emitting a left inverse for each gate in reverse execution order undoes the gate list. -/
+theorem denote_reverse_flatMap_mul_eq_one (act : ι → UnitaryProgram H)
+    (act' : κ → UnitaryProgram H) (emit : ι → List κ) (xs : List ι)
+    (hinv : ∀ g ∈ xs, denote act' (emit g) * (act g).toOperator = 1) :
+    denote act' (xs.reverse.flatMap emit) * denote act xs = 1 := by
+  induction xs with
+  | nil => simp only [List.reverse_nil, List.flatMap_nil, denote_nil, mul_one]
+  | cons g xs ih =>
+    have ht := ih (fun i hi => hinv i (List.mem_cons_of_mem _ hi))
+    rw [List.reverse_cons, List.flatMap_append, List.flatMap_singleton, denote_append,
+      denote_cons, mul_assoc, ← mul_assoc (denote act' (xs.reverse.flatMap emit)), ht, one_mul]
+    exact hinv g List.mem_cons_self
+
 /-- Substitute an operator-equal segment between arbitrary surrounding instructions. -/
 theorem denote_replace (act : ι → UnitaryProgram H) {xs ys : List ι}
     (h : denote act xs = denote act ys) (pre post : List ι) :
     denote act (pre ++ xs ++ post) = denote act (pre ++ ys ++ post) := by
   simp only [denote_append, h]
 
+/-- A scalar relating two segments also relates their operators in any surrounding list. -/
+theorem denote_replace_smul (act : ι → UnitaryProgram H) {xs ys : List ι} {c : ℂ}
+    (h : denote act xs = c • denote act ys) (pre post : List ι) :
+    denote act (pre ++ xs ++ post) = c • denote act (pre ++ ys ++ post) := by
+  simp only [denote_append, h, mul_smul_comm, smul_mul_assoc]
+
 /-- A gate translation respecting an operator embedding respects the whole list. -/
 theorem denote_map (act : ι → UnitaryProgram H) (act' : κ → UnitaryProgram K)
     (f : ι → κ) (F : Operator H →* Operator K)
     (hf : ∀ g, (act' (f g)).toOperator = F (act g).toOperator) (xs : List ι) :
     denote act' (xs.map f) = F (denote act xs) := by
-  induction xs with
-  | nil => exact (map_one F).symm
-  | cons g xs ih => rw [List.map_cons, denote_cons, denote_cons, map_mul, ih, hf]
+  simp only [denote, program, UnitaryProgram.toOperator_sequence_map, map_list_prod, List.map_map,
+    Function.comp_def, hf]
 
 end QuantumProgram.StraightLine

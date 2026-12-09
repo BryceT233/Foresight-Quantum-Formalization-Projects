@@ -20,14 +20,26 @@ Lie-Trotter product formula, Strang splitting, and the fourth-order Suzuki formu
 
 We then began formalizing the main results of *Trotter Error
 Bounds in Lean 4 with a Cancellation-Aware Analysis of the Fourth-Order Suzuki
-Formula*. We are now incorporating results from
-[Physlib’s `QuantumInfo` directory][quantuminfo] with help from GPT-Astra.
+Formula*. [TrotterZoo][trotterzoo] tracks which product-formula results we
+have formalized in FQFP. Its [catalog][trotter-catalog] lists the assumptions
+and status of each result alongside the source paper and the corresponding
+Lean declarations, where available.
+
+We adapted the basic quantum information interfaces in [`FQFP/CQM/Qudit`](FQFP/CQM/Qudit)
+from [Physlib’s `QuantumInfo` library][quantuminfo]. The core interfaces in
+[`FQFP/QuantumProgram`](FQFP/QuantumProgram) come from
+[`qedia/quantum-formal-verification`][qfv] and
+[Google DeepMind’s `formal-quantum-computation`][fqc].
 
 [cqm]: https://www.cs.ox.ac.uk/files/7051/notes.pdf
 [childs]: https://arxiv.org/abs/1912.08854
 [bch]: https://github.com/Jue-Xu/Lean-BCH
 [trotter]: https://github.com/Jue-Xu/Lean-Trotter
+[trotterzoo]: https://github.com/BryceT233/TrotterZoo
+[trotter-catalog]: https://brycet233.github.io/TrotterZoo/
 [quantuminfo]: https://github.com/leanprover-community/physlib/tree/master/QuantumInfo
+[qfv]: https://github.com/qedia/quantum-formal-verification
+[fqc]: https://github.com/google-deepmind/formal-quantum-computation/tree/main
 
 ## Library structure
 
@@ -63,9 +75,34 @@ Place new shared results under the mathematical subject they extend. Keep the
 algebraic foundations independent of this project's analysis and application
 modules.
 
-## Build and checks
+## Build and use
 
-Build the full library with `lake build FQFP`.
+Install [Elan](https://github.com/leanprover/elan), then clone and build FQFP.
+Elan selects the Lean version recorded in [`lean-toolchain`](lean-toolchain).
+
+```sh
+git clone https://github.com/BryceT233/Foresight-Quantum-Formalization-Projects.git FQFP
+cd FQFP
+lake exe cache get
+lake build FQFP
+```
+
+The cache command downloads precompiled Mathlib files for the revision pinned in
+[`lake-manifest.json`](lake-manifest.json). The last command builds the FQFP library.
+
+FQFP’s theorems use only Lean’s standard axioms `propext`, `Classical.choice`,
+and `Quot.sound`. To inspect a result, save the following as `Example.lean` in
+the repository root and run `lake env lean Example.lean`. The first command
+after the import prints the theorem’s statement and the second lists its axioms.
+
+```lean
+import FQFP.CQM.Qudit.Channel.QDrift
+
+#check Qudit.qDriftStep_eq_ofUnitary_of_single
+#print axioms Qudit.qDriftStep_eq_ofUnitary_of_single
+```
+
+## Checks
 
 To run the same checks as CI, use `python scripts/check.py`. It builds the
 library, runs both linters, and checks the public interface regressions in

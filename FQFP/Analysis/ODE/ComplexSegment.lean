@@ -85,25 +85,14 @@ private theorem dyson_segment_separated (p : ι → ℂ → ℂ) (B : ι → ℂ
       rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ ↦ hd x)
         (((hV j).continuous.comp hc).const_smul z |>.intervalIntegrable _ _)]
       simp [u, h₀]
-    let c (i : ι) (j : κ) := p i z * a j z
-    have hc' i j : Continuous (fun v ↦ c i j • (z • V (i, j) (u v))) :=
-      (((hV _).continuous.comp hc).const_smul _).const_smul _
-    rw [dysonTerm]
-    simp_rw [he, segmentGenerator, smul_sum, sum_mul, mul_sum, smul_mul_assoc, mul_smul_comm]
-    rw [Fintype.sum_prod_type]
-    have hsc (i : ι) (j : κ) (v : ℝ) :
-        z • p i z • a j z • V (i, j) (u v) = c i j • z • V (i, j) (u v) := by
-      rw [smul_comm z, smul_comm z, smul_smul (p i z)]
-    change (∫ v in (0 : ℝ)..t, ∑ i, ∑ j, z • p i z • a j z • V (i,j) (u v)) = _
-    simp_rw [hsc]
-    rw [intervalIntegral.integral_finsetSum (fun i _ ↦
-      (continuous_finsetSum _ (fun j _ ↦ hc' i j)).intervalIntegrable _ _)]
-    apply Finset.sum_congr rfl
-    intro i _
-    rw [intervalIntegral.integral_finsetSum (fun j _ ↦ (hc' i j).intervalIntegrable _ _)]
+    have hprod (i : ι) (j : κ) : Continuous (fun v ↦ (z • B i (u v)) * b j (u v)) := by
+      simp only [smul_mul_assoc]
+      exact ((hV (i, j)).continuous.comp hc).const_smul z
+    simp_rw [dysonTerm, he, segmentGenerator, smul_sum, smul_comm z]
+    rw [intervalIntegral.integral_sum_smul_mul_sum_smul _ _ hprod]
     apply Finset.sum_congr rfl
     intro j _
-    rw [intervalIntegral.integral_smul, hprim]
+    simpa only [smul_mul_assoc, V] using congrArg ((p j.1 z * a j.2 z) • ·) (hprim j)
 
 /-- Holomorphic dependence on the step of a time-ordered exponential along a moving
 complex segment, with entire separated scalar and clock factors. -/

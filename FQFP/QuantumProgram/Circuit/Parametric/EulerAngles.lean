@@ -5,7 +5,6 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.QuantumProgram.Circuit.Parametric.Relations
 public import Mathlib.Analysis.SpecialFunctions.Complex.Arg
 public import Mathlib.Algebra.Order.ToIntervalMod
 

@@ -173,9 +173,9 @@ theorem achievesRate_of_lt_coherentInfo (Φ : QuantumChannel A B) (ρ : Density 
 
 /-- Forward coherent information in qubits lower-bounds operational capacity. -/
 theorem coherentInfo_div_log_two_le_quantumCapacity (Φ : QuantumChannel A B) (ρ : Density A) :
-    Φ.coherentInfo ρ / Real.log 2 ≤ Φ.quantumCapacity := by
-  apply le_of_forall_lt_imp_le_of_dense
-  exact fun _ h => le_csSup Φ.bddAbove_achievesRate (Φ.achievesRate_of_lt_coherentInfo ρ h)
+    Φ.coherentInfo ρ / Real.log 2 ≤ Φ.quantumCapacity :=
+  le_of_forall_lt_imp_le_of_dense fun _ h ↦
+    (Φ.achievesRate_of_lt_coherentInfo ρ h).le_quantumCapacity
 
 /-- The regularized forward coherent information is an achievable capacity lower bound in
 qubits per channel use. Block inputs may be entangled across sites. -/

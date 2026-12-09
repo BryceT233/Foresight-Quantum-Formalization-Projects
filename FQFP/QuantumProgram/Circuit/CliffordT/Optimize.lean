@@ -5,19 +5,22 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.QuantumProgram.Circuit.CliffordT.Relations
+public import FQFP.QuantumProgram.Circuit.CliffordT.Basis
+public import FQFP.QuantumProgram.Circuit.CnotSynthesis
 public import FQFP.QuantumProgram.Circuit.StraightLine.Fusion
 public import FQFP.QuantumProgram.Circuit.StraightLine.GateAlgebra
+public import FQFP.QuantumProgram.Circuit.StraightLine.Pass
 
 /-!
 # Exact Clifford+T gate cancellation and fusion
 
-The first pass contracts Hadamard conjugations of X and Z and three-CNOT swaps.
-The next pass fuses identical instructions across commuting gates, including compatible CNOTs,
-X on their target, phases on their control, and same-wire diagonal gates. Fusion repeats after
-a strict decrease in length so that products such as S from two T gates can fuse in turn.
+Each round contracts Hadamard conjugations of X and Z, three-CNOT swaps and CNOT conjugations
+of a target Z or a control X. It then fuses identical instructions across commuting gates, including
+compatible
+CNOTs, X on their target, phases on their control, and same-wire diagonal gates.
+After a strict decrease in length, the next round can contract newly exposed triples and squares.
 The pass preserves the whole-memory operator. The instruction and T counts are at most
-their original values.
+their original values. A final binary matrix pass resynthesizes consecutive CNOTs.
 -/
 
 @[expose] public section
@@ -164,35 +167,92 @@ private theorem contractNative_spec (g : Instruction n) (xs ys : List (Instructi
     rw [StraightLine.denote_singleton, toOperator_swap, ← Parametric.denote_three_cnot_eq_wireSwap]
     rfl
 
-/-- Fuse commuting squares until a pass no longer shortens the circuit. Each successful
-pass consumes at least one of the original instructions. -/
+/-- Propagate a Pauli on the selected operand of a CNOT onto both wires. -/
+def contractPauli? (p : Gate 1) (wire : (Fin 2 ↪ Fin n) → Fin 1 ↪ Fin n) :
+    StraightLine.RewriteRule (Instruction n)
+  | g, (@Instruction.mk _ 1 q w) :: ⟨.cnot, r⟩ :: tail =>
+    if g = ⟨.cnot, r⟩ ∧ q = p ∧ w 0 = wire r 0 then
+      some (⟨p, Parametric.controlWire r⟩ :: ⟨p, Parametric.targetWire r⟩ :: tail)
+    else none
+  | _, _ => none
+
+/-- Contract a target Z between two CNOTs on the same ordered pair. -/
+def contractTargetZ? : StraightLine.RewriteRule (Instruction n) :=
+  contractPauli? .z Parametric.targetWire
+
+private theorem contractPauli?_rel (p : Gate 1) (wire : (Fin 2 ↪ Fin n) → Fin 1 ↪ Fin n)
+    {R : List (Instruction n) → List (Instruction n) → Prop}
+    (contract : ∀ (r : Fin 2 ↪ Fin n) tail,
+      R (⟨p, Parametric.controlWire r⟩ :: ⟨p, Parametric.targetWire r⟩ :: tail)
+        (⟨.cnot, r⟩ :: ⟨p, wire r⟩ :: ⟨.cnot, r⟩ :: tail))
+    (g : Instruction n) (xs ys : List (Instruction n))
+    (hit : contractPauli? p wire g xs = some ys) :
+    R ys (g :: xs) := by
+  unfold contractPauli? at hit
+  split at hit
+  · split at hit
+    · rename_i _ w r _ _
+      obtain ⟨rfl, rfl, hw⟩ := ‹_ ∧ _›
+      have he : w = wire r := by ext1 i; fin_cases i; exact hw
+      subst w
+      cases hit
+      apply contract
+    · contradiction
+  · contradiction
+
+/-- Try the native three-gate contractions at the head of the circuit. -/
+def contractWindow? : StraightLine.RewriteRule (Instruction n) := fun g xs =>
+  contractTriple? nativeConjugate? g xs <|>
+    (contractTargetZ? g xs <|> contractPauli? .x Parametric.controlWire g xs)
+
+/-- Run at most the given number of passes, repeating only after a strict length decrease. -/
+def repeatShortening (pass : List (Instruction n) → List (Instruction n)) :
+    ℕ → List (Instruction n) → List (Instruction n)
+  | 0, gs => gs
+  | k + 1, gs =>
+    let ys := pass gs
+    if ys.length < gs.length then repeatShortening pass k ys else ys
+
+/-- Fuse commuting squares until a pass no longer shortens the circuit. -/
 def fuseSquares (xs : List (Instruction n)) : List (Instruction n) :=
   go xs.length xs
 where
-  /-- Repeat only after a strict decrease, bounded by the original instruction count. -/
-  go : ℕ → List (Instruction n) → List (Instruction n)
-    | 0, gs => gs
-    | k + 1, gs =>
-      let ys := StraightLine.RewriteRule.optimize fuseSquare? gs
-      if ys.length < gs.length then go k ys else ys
+  /-- Repeat square fusion with the given bound on the number of passes. -/
+  go := repeatShortening (StraightLine.RewriteRule.optimize (fuseSquare? (n := n)))
 
-private theorem fuseSquares_rel {R : List (Instruction n) → List (Instruction n) → Prop}
+private theorem repeatShortening_rel {R : List (Instruction n) → List (Instruction n) → Prop}
+    {pass : List (Instruction n) → List (Instruction n)}
     (refl : ∀ xs, R xs xs) (trans : ∀ {xs ys zs}, R xs ys → R ys zs → R xs zs)
-    (step : ∀ xs, R (StraightLine.RewriteRule.optimize fuseSquare? xs) xs)
-    (xs : List (Instruction n)) : R (fuseSquares xs) xs := by
-  unfold fuseSquares
-  generalize xs.length = k
+    (step : ∀ xs, R (pass xs) xs) (k : ℕ) (xs : List (Instruction n)) :
+    R (repeatShortening pass k xs) xs := by
   induction k generalizing xs with
   | zero => exact refl xs
   | succ k ih =>
-    simp only [fuseSquares.go]
+    simp only [repeatShortening]
     split
     · exact trans (ih _) (step xs)
     · exact step xs
 
-/-- Contract Hadamard conjugations and three-CNOT swaps, then exhaust commuting squares. -/
+/-- Perform one window contraction scan followed by one commuting-square fusion scan. -/
+def optimizeRound (gs : List (Instruction n)) : List (Instruction n) :=
+  StraightLine.RewriteRule.optimize fuseSquare?
+    (StraightLine.RewriteRule.optimize contractWindow? gs)
+
+/-- Recover the ordered pair of a native CNOT. -/
+def Instruction.cnotWires? : Instruction n → Option (Fin 2 ↪ Fin n)
+  | ⟨.cnot, r⟩ => some r
+  | _ => none
+
+private theorem emit_cnotWires (g : Instruction n) (r : Fin 2 ↪ Fin n)
+    (h : g.cnotWires? = some r) : Instruction.mk .cnot r = g := by
+  obtain ⟨gate, w⟩ := g
+  cases gate <;> cases h
+  rfl
+
+/-- Alternate local contractions to stability, then resynthesize maximal CNOT runs. -/
 def optimize (gs : List (Instruction n)) : List (Instruction n) :=
-  fuseSquares (StraightLine.RewriteRule.optimize (contractTriple? nativeConjugate?) gs)
+  CnotSynthesis.mapBlocks Instruction.cnotWires? (Instruction.mk .cnot)
+    (repeatShortening optimizeRound gs.length gs)
 
 /-- Each local hit is exact, including the gates skipped on disjoint wires. -/
 theorem denote_fuse_square {g : Instruction n} {replacement : List (Instruction n)}
@@ -204,13 +264,34 @@ theorem denote_fuse_square {g : Instruction n} {replacement : List (Instruction 
 /-- Both passes preserve the operator and bound total length and T count together. -/
 theorem optimize_spec (gs : List (Instruction n)) :
     StraightLine.RefinesCost Instruction.program (Instruction.isGate .t) (optimize gs) gs := by
-  refine (fuseSquares_rel StraightLine.RefinesCost.refl (fun h₁ h₂ => h₁.trans h₂)
-    (StraightLine.RewriteRule.refinesCost_optimize fuseSquare? ?_) _).trans
-    (StraightLine.RewriteRule.refinesCost_optimize _ contractNative_spec gs)
-  intro g xs ys hit
-  obtain ⟨repl, hs, hf⟩ := Option.bind_eq_some_iff.mp hit
-  exact StraightLine.RefinesCost.of_fuseFirst?_eq (square?_spec hs)
-    (fun _ => Instruction.commute_of_canPass) hf
+  have hc (r : Fin 2 ↪ Fin n) : (Instruction.mk .cnot r).program.toOperator =
+      (Parametric.Instruction.cnot r).program.toOperator := rfl
+  refine (CnotSynthesis.mapBlocks_spec Instruction.cnotWires? (Instruction.mk .cnot)
+    emit_cnotWires Instruction.program hc (Instruction.isGate .t) false (fun _ => rfl)
+    (repeatShortening optimizeRound gs.length gs)).trans ?_
+  apply repeatShortening_rel StraightLine.RefinesCost.refl (fun h₁ h₂ => h₁.trans h₂)
+  intro input
+  refine (StraightLine.RewriteRule.refinesCost_optimize fuseSquare? ?_ _).trans
+    (StraightLine.RewriteRule.refinesCost_optimize contractWindow? ?_ input)
+  · intro g xs ys hit
+    obtain ⟨repl, hs, hf⟩ := Option.bind_eq_some_iff.mp hit
+    exact StraightLine.RefinesCost.of_fuseFirst?_eq (square?_spec hs)
+      (fun _ => Instruction.commute_of_canPass) hf
+  · refine StraightLine.RewriteRule.orElse_rel (right := fun g xs =>
+      contractTargetZ? g xs <|> contractPauli? .x Parametric.controlWire g xs)
+      contractNative_spec ?_
+    refine StraightLine.RewriteRule.orElse_rel (left := contractTargetZ?)
+      (right := contractPauli? .x Parametric.controlWire) ?_ ?_
+    · refine contractPauli?_rel .z Parametric.targetWire
+        (R := StraightLine.RefinesCost Instruction.program (Instruction.isGate .t)) ?_
+      intro r tail
+      exact StraightLine.RefinesCost.append
+        ⟨(denote_cnot_target_z_cnot r).symm, by simp, Nat.zero_le _⟩ (.refl tail)
+    · refine contractPauli?_rel .x Parametric.controlWire
+        (R := StraightLine.RefinesCost Instruction.program (Instruction.isGate .t)) ?_
+      intro r tail
+      exact StraightLine.RefinesCost.append
+        ⟨(denote_cnot_control_x_cnot r).symm, by simp, Nat.zero_le _⟩ (.refl tail)
 
 /-- Optimization preserves the whole-memory operator exactly. -/
 theorem denote_optimize (gs : List (Instruction n)) : denote (optimize gs) = denote gs :=
@@ -220,8 +301,8 @@ theorem denote_optimize (gs : List (Instruction n)) : denote (optimize gs) = den
 theorem length_optimize_le (gs : List (Instruction n)) : (optimize gs).length ≤ gs.length :=
   (optimize_spec gs).length_le
 
-/-- Location-dependent gate prices decrease weakly over the whole pass whenever every native
-square, Hadamard conjugate or SWAP costs at most the subcircuit it replaces. -/
+/-- Location-dependent costs decrease weakly when local contractions and resynthesized CNOT
+blocks pay for their replacements. -/
 theorem weightedCost_optimize_le (price : Instruction n → ℕ)
     (hsq : ∀ g repl, Instruction.square? g = some repl →
       StraightLine.weightedCost price repl ≤ price g + price g)
@@ -229,35 +310,67 @@ theorem weightedCost_optimize_le (price : Instruction n → ℕ)
       price k ≤ price h + price m + price h)
     (hswap : ∀ r : Fin 2 ↪ Fin n, price ⟨.swap, r⟩ ≤
       price ⟨.cnot, r⟩ + price ⟨.cnot, Parametric.reverseWires r⟩ + price ⟨.cnot, r⟩)
+    (htarget : ∀ r : Fin 2 ↪ Fin n, price ⟨.z, Parametric.controlWire r⟩ ≤ 2 * price ⟨.cnot, r⟩)
+    (hcontrol : ∀ r : Fin 2 ↪ Fin n, price ⟨.x, Parametric.targetWire r⟩ ≤ 2 * price ⟨.cnot, r⟩)
+    (hblocks : ∀ rs, StraightLine.weightedCost price
+      ((CnotSynthesis.resynthesize rs).map (Instruction.mk .cnot)) ≤
+        StraightLine.weightedCost price (rs.map (Instruction.mk .cnot)))
     (gs : List (Instruction n)) :
     StraightLine.weightedCost price (optimize gs) ≤ StraightLine.weightedCost price gs := by
-  apply Nat.le_trans (fuseSquares_rel (R := fun ys xs =>
+  refine (CnotSynthesis.weightedCost_mapBlocks_le _ _ emit_cnotWires price hblocks _).trans ?_
+  apply repeatShortening_rel (R := fun ys xs =>
     StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price xs) (fun _ => le_rfl)
     Nat.le_trans
-    (StraightLine.RewriteRule.weightedCost_optimize_le fuseSquare? price ?_) _)
-  · apply StraightLine.RewriteRule.weightedCost_optimize_le
-    intro g xs ys hit
-    obtain ⟨m, k, tail, rfl, rfl, hm⟩ := contractTriple?_split hit
-    refine StraightLine.weightedCost_append_le price (xs := [g, m, g]) (ys := [k]) ?_ tail
-    rw [StraightLine.weightedCost_singleton, StraightLine.weightedCost_cons,
-      StraightLine.weightedCost_cons, StraightLine.weightedCost_singleton, ← add_assoc]
-    rcases nativeConjugate?_cases hm with hh | ⟨r, rfl, rfl, rfl⟩
-    · exact hconj m g k hh
-    · exact hswap r
-  intro g xs ys hit
-  obtain ⟨repl, hs, hf⟩ := Option.bind_eq_some_iff.mp hit
-  obtain ⟨mid, tail, rfl, rfl, _⟩ := StraightLine.fuseFirst?_eq_split hf
-  apply StraightLine.cost_fuse_pair_le (StraightLine.weightedCost_append price)
-  simpa only [StraightLine.weightedCost_pair] using hsq g repl hs
+  intro input
+  refine (StraightLine.RewriteRule.weightedCost_optimize_le fuseSquare? price ?_ _).trans
+    (StraightLine.RewriteRule.weightedCost_optimize_le contractWindow? price ?_ input)
+  · intro g xs ys hit
+    obtain ⟨repl, hs, hf⟩ := Option.bind_eq_some_iff.mp hit
+    obtain ⟨mid, tail, rfl, rfl, _⟩ := StraightLine.fuseFirst?_eq_split hf
+    apply StraightLine.cost_fuse_pair_le (StraightLine.weightedCost_append price)
+    simpa only [StraightLine.weightedCost_pair] using hsq g repl hs
+  · refine StraightLine.RewriteRule.orElse_rel (r := fun ys zs =>
+      StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price zs)
+      (left := contractTriple? nativeConjugate?)
+      (right := fun g xs => contractTargetZ? g xs <|> contractPauli? .x Parametric.controlWire g xs)
+      ?_ ?_
+    · intro g xs ys hit
+      obtain ⟨m, k, tail, rfl, rfl, hm⟩ := contractTriple?_split hit
+      refine StraightLine.weightedCost_append_le price (xs := [g, m, g]) (ys := [k]) ?_ tail
+      rw [StraightLine.weightedCost_singleton, StraightLine.weightedCost_cons,
+        StraightLine.weightedCost_cons, StraightLine.weightedCost_singleton, ← add_assoc]
+      rcases nativeConjugate?_cases hm with hh | ⟨r, rfl, rfl, rfl⟩
+      · exact hconj m g k hh
+      · exact hswap r
+    · refine StraightLine.RewriteRule.orElse_rel (left := contractTargetZ?)
+        (right := contractPauli? .x Parametric.controlWire) (r := fun ys zs =>
+          StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price zs) ?_ ?_
+      · apply contractPauli?_rel .z Parametric.targetWire (R := fun ys zs =>
+          StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price zs)
+        intro r tail
+        simp only [StraightLine.weightedCost_cons]
+        specialize htarget r
+        lia
+      · apply contractPauli?_rel .x Parametric.controlWire (R := fun ys zs =>
+          StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price zs)
+        intro r tail
+        simp only [StraightLine.weightedCost_cons]
+        specialize hcontrol r
+        lia
 
 /-- The scan implements each table entry on an adjacent pair. -/
 theorem optimize_pair {g : Instruction n} {ys : List (Instruction n)} (hs : g.square? = some ys) :
     optimize [g, g] = ys := by
-  have pair : StraightLine.RewriteRule.optimize fuseSquare? [g, g] = ys := by
+  have pair : optimizeRound [g, g] = ys := by
+    have window : StraightLine.RewriteRule.optimize contractWindow? [g, g] = [g, g] := by
+      obtain ⟨gate, r⟩ := g
+      cases gate <;> rfl
+    rw [optimizeRound, window]
     simp [StraightLine.RewriteRule.optimize, StraightLine.RewriteRule.step, fuseSquare?, hs,
       fuseAcross?, StraightLine.fuseFirst?_singleton, StraightLine.fuseFirst?]
-  change fuseSquares.go 2 [g, g] = ys
-  rw [fuseSquares.go, pair]
+  change CnotSynthesis.mapBlocks Instruction.cnotWires? (Instruction.mk .cnot)
+    (repeatShortening optimizeRound 2 [g, g]) = ys
+  rw [repeatShortening, pair]
   obtain ⟨gate, r⟩ := g
   cases gate <;> cases hs <;> rfl
 
@@ -304,24 +417,38 @@ example :
     let c := cx 2 1 (by decide)
     let d := cx 1 2 (by decide)
     optimize [a, b, a] = [b] ∧ optimize [a, c, a] = [c] ∧
-      optimize [a, d, a] = [a, d, a] := ⟨rfl, rfl, rfl⟩
+      optimize [a, d, a] = [d, b] := ⟨rfl, rfl, rfl⟩
+
+-- Separated runs are resynthesized in place without moving a gate across the barrier.
+example :
+    let cx (c t : Fin 4) (h : c ≠ t) : Instruction 4 := ⟨.cnot, Parametric.cnotWires c t h⟩
+    let a := cx 0 1 (by decide)
+    let b := cx 1 2 (by decide)
+    let remote := cx 0 2 (by decide)
+    let h := Instruction.onWire .h (2 : Fin 4)
+    optimize [a, b, a, b] = [remote] ∧
+      optimize [a, b, a, b, h, a, b, a, b] = [remote, h, remote] := ⟨rfl, rfl⟩
 
 /-- The optimizer recognizes the native SWAP decomposition at every register placement. -/
 theorem optimize_three_cnot (r : Fin 2 ↪ Fin n) :
     optimize [⟨.cnot, r⟩, ⟨.cnot, Parametric.reverseWires r⟩, ⟨.cnot, r⟩] = [⟨.swap, r⟩] := by
-  have block : StraightLine.RewriteRule.optimize (contractTriple? nativeConjugate?)
+  have block : StraightLine.RewriteRule.optimize contractWindow?
       [⟨.cnot, r⟩, ⟨.cnot, Parametric.reverseWires r⟩, ⟨.cnot, r⟩] = [⟨.swap, r⟩] := by
     simp [StraightLine.RewriteRule.optimize, StraightLine.RewriteRule.step, contractTriple?,
-      nativeConjugate?, Parametric.reverseWires_reverseWires]
-  rw [optimize, block]
+      contractWindow?, contractTargetZ?, contractPauli?, nativeConjugate?,
+      Parametric.reverseWires_reverseWires]
+  change CnotSynthesis.mapBlocks Instruction.cnotWires? (Instruction.mk .cnot)
+    (repeatShortening optimizeRound 3 _) = _
+  rw [repeatShortening, optimizeRound, block]
   rfl
 
 example :
-    let a : Instruction 2 := ⟨.cnot, Function.Embedding.refl _⟩
-    let t := Instruction.onWire .x (1 : Fin 2)
-    let c := Instruction.onWire .x (0 : Fin 2)
+    let r := Function.Embedding.refl (Fin 2)
+    let a : Instruction 2 := ⟨.cnot, r⟩
+    let t : Instruction 2 := ⟨.x, Parametric.targetWire r⟩
+    let c : Instruction 2 := ⟨.x, Parametric.controlWire r⟩
     optimize [a, t, a] = [t] ∧ optimize [t, a, t] = [a] ∧
-      optimize [a, c, a] = [a, c, a] := ⟨rfl, rfl, rfl⟩
+      optimize [a, c, a] = [c, t] := ⟨rfl, rfl, rfl⟩
 
 /-- The scan removes two Hadamards around a Hadamard on a different wire. -/
 theorem optimize_hadamard_disjoint (a b : Fin n) (hab : a ≠ b) :
@@ -336,11 +463,16 @@ theorem optimize_hadamard_disjoint (a b : Fin n) (hab : a ≠ b) :
   have pass : (Instruction.onWire .h a).canPass (.onWire .h b) = true := by
     simp [Instruction.canPass, Instruction.cnotCanPass, hd]
   have hs (i : Fin n) : (Instruction.onWire .h i).square? = some [] := rfl
-  change fuseSquares [.onWire .h a, .onWire .h b, .onWire .h a] = _
-  simp [fuseSquares, fuseSquares.go, StraightLine.RewriteRule.optimize,
-    StraightLine.RewriteRule.step, fuseSquare?,
-    fuseAcross?, StraightLine.fuseFirst?_singleton, StraightLine.fuseFirst?_cons_of_skip,
-    StraightLine.fuseFirst?, hs, hne, Ne.symm hne, pass]
+  have round : optimizeRound [.onWire .h a, .onWire .h b, .onWire .h a] = [.onWire .h b] := by
+    change StraightLine.RewriteRule.optimize fuseSquare?
+      [.onWire .h a, .onWire .h b, .onWire .h a] = _
+    simp [StraightLine.RewriteRule.optimize, StraightLine.RewriteRule.step, fuseSquare?,
+      fuseAcross?, StraightLine.fuseFirst?_singleton, StraightLine.fuseFirst?_cons_of_skip,
+      StraightLine.fuseFirst?, hs, hne, Ne.symm hne, pass]
+  change CnotSynthesis.mapBlocks Instruction.cnotWires? (Instruction.mk .cnot)
+    (repeatShortening optimizeRound 3 _) = _
+  rw [repeatShortening, round]
+  rfl
 
 /-- Replacing this Hadamard triple in any context preserves its operator and saves two gates. -/
 theorem cancel_hadamard_disjoint (a b : Fin n) (hab : a ≠ b) (pre post : List (Instruction n)) :
@@ -354,5 +486,10 @@ theorem cancel_hadamard_disjoint (a b : Fin n) (hab : a ≠ b) (pre post : List 
     exact (denote_optimize _).symm
   · simp only [List.length_append, List.length_cons, List.length_nil]
     lia
+
+/-- The native optimizer as a certified pass on instruction lists. -/
+def optimizePass : Pass (List (Instruction n))
+    (StraightLine.RefinesCost Instruction.program (Instruction.isGate .t)) :=
+  ⟨optimize, optimize_spec⟩
 
 end QuantumProgram.CliffordT

@@ -133,14 +133,14 @@ theorem Dilation.neg_logb_dim_mul_purity_le_quantumCapacity {Φ : QuantumChannel
     -Real.logb 2 (Module.finrank ℂ E.state * (Φ.map ρ).purity) ≤ Φ.quantumCapacity := by
   let p : ℝ := Module.finrank ℂ E.state * (Φ.map ρ).purity
   have hp : 0 ≤ p := mul_nonneg (Nat.cast_nonneg _) (Φ.map ρ).purity_nonneg
-  have hQ : 0 ≤ Φ.quantumCapacity := Φ.isLUB_insert_zero_achievesRate.1 (Set.mem_insert ..)
+  have hQ := Φ.zero_le_quantumCapacity
   change -Real.logb 2 p ≤ _
   rcases hp.eq_or_lt with hz | hpos
   · simpa only [← hz, Real.logb_zero, neg_zero] using hQ
   apply le_of_forall_lt_imp_le_of_dense
   intro r hr
   by_cases hr' : 0 ≤ r
-  · apply le_csSup Φ.bddAbove_achievesRate
+  · apply AchievesRate.le_quantumCapacity
     apply d.achievesRate_of_dim_mul_purity_lt_one ρ hr'
     rw [mul_assoc]
     change Real.exp (r * Real.log 2) * p < 1

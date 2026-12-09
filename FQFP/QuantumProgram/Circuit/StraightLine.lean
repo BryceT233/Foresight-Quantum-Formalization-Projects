@@ -25,8 +25,8 @@ namespace QuantumProgram.StraightLine
 theorem denote_expand {Gate Target : Type*} {H : Qudit} (act : Target → UnitaryProgram H)
     (emit : Gate → List Target) (c : StructuredCircuit Gate) :
     denote act (c.expand emit) = c.denote (fun g => denote act (emit g)) := by
-  simp only [denote, program, UnitaryProgram.toOperator_sequence, ← List.map_reverse,
-    List.map_map, StructuredCircuit.denote_expand]
+  simp only [denote, program, UnitaryProgram.toOperator_sequence_map,
+    StructuredCircuit.denote_expand]
 
 variable {n k : ℕ} {Gate : Type*} {D : Fin n → Qudit}
 

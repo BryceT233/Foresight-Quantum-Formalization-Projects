@@ -254,14 +254,6 @@ private lemma coefficient_lieIterate_polynomial_energy_two (α γ β : ℝ)
     coeff_mul_second_energy α γ β _ _ hQdegree, hQcoeff]
   ring
 
-private lemma polynomial_energy_iterate_totalDegree_le (α γ β : ℝ)
-    (P : Polynomial ℝ) (n : ℕ) :
-    (((mkDerivation ℝ (vectorField α γ β))^[n + 1])
-      (Polynomial.aeval energy P)).totalDegree ≤ 2 * P.natDegree + n := by
-  rw [Function.iterate_succ_apply]
-  exact (lieIterate_totalDegree_le α γ β n _).trans
-    (Nat.add_le_add_right (lieDerivation_polynomial_energy_totalDegree_le α γ β P) n)
-
 /-- The highest `a²b^j` coefficient in every later iterate of `P(E)`. -/
 theorem coefficient_lieIterate_polynomial_energy (α γ β : ℝ)
     (P : Polynomial ℝ) (hr : 0 < P.natDegree) (n : ℕ) :
@@ -273,15 +265,9 @@ theorem coefficient_lieIterate_polynomial_energy (α γ β : ℝ)
           (1 / 2 : ℝ) ^ (P.natDegree - 1)) := by
   have hdeg := lieDerivation_polynomial_energy_totalDegree_le α γ β P
   have hindex : 2 * P.natDegree - 1 + n = 2 * P.natDegree + n - 1 := by lia
-  calc
-    _ = (2 * β) ^ n * (((mkDerivation ℝ (vectorField α γ β))^[2]) (Polynomial.aeval energy P)).coeff
-          (Finsupp.single 0 2 + Finsupp.single 1 (2 * P.natDegree - 1)) := by
-      rw [Function.iterate_succ_apply _ (n + 1), Function.iterate_succ_apply _ 1,
-        Function.iterate_one]
-      simpa only [hindex] using coefficient_two_lieIterate_of_totalDegree_le α γ β n
-        (2 * P.natDegree - 1) ((mkDerivation ℝ (vectorField α γ β)) (Polynomial.aeval energy P))
-        (by lia)
-    _ = _ := by rw [coefficient_lieIterate_polynomial_energy_two α γ β P hr]
+  rw [← hindex, coefficient_two_lieIterate_add_of_totalDegree_le α γ β 1 n _ _ (by
+    simp only [Function.iterate_one]
+    lia), coefficient_lieIterate_polynomial_energy_two α γ β P hr]
 
 /-- For nonzero coupling and unequal damping, the later iterates of a
 nonconstant polynomial in energy have strictly increasing degrees. -/
@@ -291,30 +277,19 @@ theorem lieIterate_polynomial_energy_totalDegree (α γ β : ℝ)
     (((mkDerivation ℝ (vectorField α γ β))^[n + 2])
       (Polynomial.aeval energy P)).totalDegree =
         2 * P.natDegree + n + 1 := by
-  have hP : P ≠ 0 := by
-    intro h
-    simp [h] at hr
-  have hlead : P.coeff P.natDegree ≠ 0 := by
-    rw [Polynomial.coeff_natDegree]
-    exact Polynomial.leadingCoeff_ne_zero.mpr hP
-  have hcoeff :
-      (((mkDerivation ℝ (vectorField α γ β))^[n + 2])
+  have hP := Polynomial.ne_zero_of_natDegree_gt hr
+  have hseed :
+      (((mkDerivation ℝ (vectorField α γ β))^[2])
         (Polynomial.aeval energy P)).coeff
-          (Finsupp.single 0 2 + Finsupp.single 1
-            (2 * P.natDegree + n - 1)) ≠ 0 := by
-    rw [coefficient_lieIterate_polynomial_energy α γ β P hr n]
-    refine mul_ne_zero (pow_ne_zero _ (mul_ne_zero (by norm_num) hβ)) ?_
-    apply mul_ne_zero
-    · apply mul_ne_zero
-      · apply mul_ne_zero
-        · exact mul_ne_zero (mul_ne_zero (by norm_num) hβ)
-            (sub_ne_zero.mpr (Ne.symm hαγ))
-        · exact_mod_cast (Nat.ne_of_gt hr)
-      · exact hlead
-    · exact pow_ne_zero _ (by norm_num)
-  have hlow := add_le_totalDegree_of_coeff_ne_zero hcoeff
-  have hhigh := polynomial_energy_iterate_totalDegree_le α γ β P (n + 1)
-  lia
+          (Finsupp.single 0 2 + Finsupp.single 1 (2 * P.natDegree - 1)) ≠ 0 := by
+    rw [coefficient_lieIterate_polynomial_energy_two α γ β P hr]
+    have hdeg : (P.natDegree : ℝ) ≠ 0 := by exact_mod_cast hr.ne'
+    simp [hβ, sub_ne_zero.mpr hαγ.symm, hdeg, hP]
+  have hdeg := lieDerivation_polynomial_energy_totalDegree_le α γ β P
+  exact (lieIterate_add_totalDegree_eq_of_coefficient_two_ne_zero α γ β hβ 1 n
+    (2 * P.natDegree - 1) (Polynomial.aeval energy P) (by
+      simp only [Function.iterate_one]
+      lia) hseed).trans (by lia)
 
 /-- Nonconstant `P(E)` has no finite invariant polynomial closure when the
 damping rates differ and the coupling is nonzero. -/

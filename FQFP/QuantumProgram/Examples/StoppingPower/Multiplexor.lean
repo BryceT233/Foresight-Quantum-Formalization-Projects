@@ -156,15 +156,9 @@ theorem inverseBlock_append {n : ℕ} (a b : List (Instruction n)) :
 
 /-- Source inverse emission cancels the original operator, with no phase ambiguity. -/
 theorem inverseBlock_mul {n : ℕ} (gs : List (Instruction n)) :
-    denote (inverseBlock gs) * denote gs = 1 := by
-  induction gs with
-  | nil => simp [inverseBlock, denote_nil]
-  | cons g gs ih =>
-      have hinv : inverseBlock (g :: gs) = inverseBlock gs ++ inverseGate g := by
-        simp only [inverseBlock, List.reverse_cons, List.flatMap_append,
-          List.flatMap_cons, List.flatMap_nil, List.append_nil]
-      rw [hinv, denote_append, denote_cons,
-        mul_assoc, ← mul_assoc (denote (inverseBlock gs)), ih, one_mul, inverseGate_mul]
+    denote (inverseBlock gs) * denote gs = 1 :=
+  StraightLine.denote_reverse_flatMap_mul_eq_one Instruction.program Instruction.program
+    inverseGate gs (fun g _ => inverseGate_mul g)
 
 /-- The native inverse is the adjoint, not merely a classical inverse on basis labels. -/
 theorem denote_inverseBlock {n : ℕ} (gs : List (Instruction n)) :

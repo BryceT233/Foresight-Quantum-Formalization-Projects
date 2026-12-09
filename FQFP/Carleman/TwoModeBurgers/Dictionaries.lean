@@ -32,24 +32,10 @@ namespace TwoModeBurgers
 
 open MvPolynomial
 
-/-- A two-mode monomial exponent is reconstructed from its two coordinates. -/
-lemma index_decompose (d : Fin 2 →₀ ℕ) :
-    d = Finsupp.single 0 (d 0) + Finsupp.single 1 (d 1) := by
-  ext k
-  fin_cases k <;> simp
-
 private lemma monomial_decompose (d : Fin 2 →₀ ℕ) :
     (monomial d (1 : ℝ) : MvPolynomial (Fin 2) ℝ) =
       X 0 ^ (d 0) * X 1 ^ (d 1) := by
   rw [pow_mul_pow_eq_monomial, ← index_decompose d]
-
-/-- The total degree of a two-mode monomial is the sum of its two exponents. -/
-lemma index_degree (d : Fin 2 →₀ ℕ) : d.degree = d 0 + d 1 := by
-  rw [Finsupp.degree_eq_sum, Fin.sum_univ_two]
-
-private lemma pair_degree (i j : ℕ) :
-    (Finsupp.single (0 : Fin 2) i + Finsupp.single 1 j).degree = i + j := by
-  simp [index_degree]
 
 private lemma pow_mul_pow_mem_supported_iff (S : Set (Fin 2 →₀ ℕ)) (i j : ℕ) :
     (X 0 : MvPolynomial (Fin 2) ℝ) ^ i * X 1 ^ j ∈
@@ -64,6 +50,16 @@ def firstDictionary (N : ℕ) : Set (Fin 2 →₀ ℕ) :=
 /-- Exponents of degree at most `N` whose first coordinate is positive and even. -/
 def positiveEvenIndices (N : ℕ) : Set (Fin 2 →₀ ℕ) :=
   {d | 0 < d 0 ∧ d 0 % 2 = 0 ∧ d.degree ≤ N}
+
+/-- Membership in the odd dictionary, expressed in the two exponents. -/
+lemma mem_firstDictionary_iff {N : ℕ} {d : Fin 2 →₀ ℕ} :
+    d ∈ firstDictionary N ↔ d 0 % 2 = 1 ∧ d 0 + d 1 ≤ N := by
+  simp only [firstDictionary, Set.mem_ofPred_eq, index_degree]
+
+/-- Membership in the positive even tail, expressed in the two exponents. -/
+lemma mem_positiveEvenIndices_iff {N : ℕ} {d : Fin 2 →₀ ℕ} :
+    d ∈ positiveEvenIndices N ↔ 0 < d 0 ∧ d 0 % 2 = 0 ∧ d 0 + d 1 ≤ N := by
+  simp only [positiveEvenIndices, Set.mem_ofPred_eq, index_degree]
 
 /-- The even-exponent dictionary with the additional monomial `b ^ k`. -/
 def evenDictionary (N k : ℕ) : Set (Fin 2 →₀ ℕ) :=
@@ -92,7 +88,7 @@ private lemma truncTotal_pow_mul_pow (N i j : ℕ) :
     truncTotal (Fin 2) ℝ (N + 1)
         ((X 0 : MvPolynomial (Fin 2) ℝ) ^ i * X 1 ^ j) =
       if i + j ≤ N then X 0 ^ i * X 1 ^ j else 0 := by
-  simp only [pow_mul_pow_eq_monomial, truncTotal_monomial, pair_degree, Nat.lt_add_one_iff]
+  simp only [pow_mul_pow_eq_monomial, truncTotal_monomial, degree_exponent_pair, Nat.lt_add_one_iff]
 
 /-- The truncated operator sends a monomial to its three retained transitions. -/
 theorem truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j : ℕ) :
@@ -117,7 +113,7 @@ private lemma coeff_truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j k l : ℕ)
         (if i = k ∧ j = l then -(α * i + γ * j) else 0) +
         (if i = k ∧ j + 1 = l then β * i else 0) -
         (if i + 2 = k ∧ j - 1 = l then β * j else 0) := by
-  rw [truncatedLie, LinearMap.comp_apply, coeff_truncTotal, pair_degree,
+  rw [truncatedLie, LinearMap.comp_apply, coeff_truncTotal, degree_exponent_pair,
     ite_eq_left (Nat.lt_succ_of_le hdegree), Derivation.coeFn_coe, lieDerivation_pow_mul_pow]
   simp only [mul_assoc, ← map_neg, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply,
     AddMonoidAlgebra.coeff_add, Finsupp.add_apply, coeff_C_mul_pow_mul_pow]
@@ -240,15 +236,9 @@ theorem firstDictionary_invariant (α γ β : ℝ) (N : ℕ) :
         AddMonoidAlgebra.supported ℝ ℝ (firstDictionary N) := by
   apply supported_truncatedLie_invariant
   · intro i j hs _ hdegree
-    constructor
-    · simpa [firstDictionary] using hs.1
-    · simp only [pair_degree]
-      exact hdegree
+    simpa [mem_firstDictionary_iff, ← Nat.add_assoc, hdegree] using hs.1
   · intro i j hs _ hdegree
-    constructor
-    · have hodd : i % 2 = 1 := by simpa using hs.1
-      simpa [firstDictionary, Nat.add_mod] using hodd
-    · simpa only [pair_degree] using hdegree
+    simpa [mem_firstDictionary_iff, Nat.add_mod, hdegree] using hs.1
 
 /-- Adding any pure second-coordinate power to the positive even exponents gives an
 invariant dictionary for the truncated operator. -/
@@ -258,12 +248,12 @@ theorem evenDictionary_invariant (α γ β : ℝ) (N k : ℕ) :
   apply supported_truncatedLie_invariant
   · intro i j hs hi hdegree
     right
-    refine ⟨by simpa using hi, ?_, by simpa only [pair_degree, Nat.add_assoc] using hdegree⟩
-    simpa using mod_two_eq_zero_of_mem_evenDictionary hs
+    simpa [mem_positiveEvenIndices_iff, hi, ← Nat.add_assoc, hdegree] using
+      mod_two_eq_zero_of_mem_evenDictionary hs
   · intro i j hs _ hdegree
     right
-    refine ⟨by simp, ?_, by simpa only [pair_degree] using hdegree⟩
-    simpa [Nat.add_mod] using mod_two_eq_zero_of_mem_evenDictionary hs
+    simpa [mem_positiveEvenIndices_iff, Nat.add_mod, hdegree] using
+      mod_two_eq_zero_of_mem_evenDictionary hs
 
 /-- The second-coordinate dictionary is invariant under truncation. -/
 theorem secondDictionary_invariant (α γ β : ℝ) (N : ℕ) :
@@ -322,7 +312,7 @@ private lemma IsClosedUnderTransitions.contains_positive_tail {N : ℕ} {S : Set
     (k : ℕ) (hk : 0 < k)
     (hseed : Finsupp.single 0 k + Finsupp.single 1 0 ∈ S)
     {d : Fin 2 →₀ ℕ} (hstart : k ≤ d 0) (hparity : d 0 % 2 = k % 2)
-    (hdegree : d.degree ≤ N) : d ∈ S := by
+    (hdegree : d 0 + d 1 ≤ N) : d ∈ S := by
   have hpure : ∀ r, k + 2 * r ≤ N →
       Finsupp.single 0 (k + 2 * r) + Finsupp.single 1 0 ∈ S := by
     intro r
@@ -339,7 +329,6 @@ private lemma IsClosedUnderTransitions.contains_positive_tail {N : ℕ} {S : Set
   have hrow : k + 2 * r = d 0 := by
     dsimp [r]
     lia
-  rw [index_degree] at hdegree
   have hbase : Finsupp.single 0 (d 0) + Finsupp.single 1 0 ∈ S := hrow ▸ hpure r (by lia)
   rw [index_decompose d]
   exact hS.contains_b_powers (d 0) (by lia) hbase (d 1) hdegree
@@ -357,14 +346,15 @@ theorem firstDictionary_minimal (α γ β : ℝ) (hβ : β ≠ 0) (N : ℕ)
     (pow_mul_pow_mem_supported_iff S 1 0).1 (by simpa using hX)
   have hS := (supported_truncatedLie_invariant_iff α γ β N S).mp hInv hβ
   intro d hd
-  have hodd : d 0 % 2 = 1 := hd.1
-  exact hS.contains_positive_tail 1 (by lia) hseed (by lia) hodd hd.2
+  obtain ⟨hodd, hdegree⟩ := mem_firstDictionary_iff.mp hd
+  exact hS.contains_positive_tail 1 (by lia) hseed (by lia) hodd hdegree
 
 private lemma IsClosedUnderTransitions.positiveEvenIndices_subset {N : ℕ} {S : Set (Fin 2 →₀ ℕ)}
     (hS : IsClosedUnderTransitions N S)
     (hseed : Finsupp.single 0 2 + Finsupp.single 1 0 ∈ S) :
     positiveEvenIndices N ⊆ S := by
-  rintro d ⟨hpos, heven, hdegree⟩
+  intro d hd
+  obtain ⟨hpos, heven, hdegree⟩ := mem_positiveEvenIndices_iff.mp hd
   exact hS.contains_positive_tail 2 (by lia) hseed (by lia) heven hdegree
 
 /-- Every truncated invariant monomial dictionary containing the second
@@ -383,10 +373,7 @@ theorem secondDictionary_minimal (α γ β : ℝ) (hβ : β ≠ 0) (N : ℕ)
   rcases hd with hsingle | htail
   · simpa [hsingle] using hseed
   · have htwo : 2 ≤ N := by
-      have h := htail.2.2
-      rw [index_degree] at h
-      have hpos := htail.1
-      have heven := htail.2.1
+      obtain ⟨hpos, heven, hdegree⟩ := mem_positiveEvenIndices_iff.mp htail
       lia
     have hpure : Finsupp.single 0 2 + Finsupp.single 1 0 ∈ S := by
       simpa using hS.shift hseed (by lia) (by lia)

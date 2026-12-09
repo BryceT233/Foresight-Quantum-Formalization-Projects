@@ -87,6 +87,34 @@ theorem cnot_basis {n : ℕ} (r : Fin 2 ↪ Fin n) (x : Fin n → Fin 2) :
   · simp [site_x_basis]
   · simp [site_x_basis, add_comm]
 
+/-- Conjugating a control X by CNOT flips both operands, with no phase change. -/
+theorem denote_cnot_control_x_cnot {n : ℕ} (r : Fin 2 ↪ Fin n) :
+    denote [⟨.cnot, r⟩, ⟨.x, Parametric.controlWire r⟩, ⟨.cnot, r⟩] =
+      denote [⟨.x, Parametric.controlWire r⟩, ⟨.x, Parametric.targetWire r⟩] := by
+  have flip (w : Fin 1 ↪ Fin n) (x : Fin n → Fin 2) :
+      (Instruction.mk .x w).program.toOperator (registerBasis (ZBasis 2) n x) =
+        registerBasis (ZBasis 2) n (Function.update x (w 0) (x (w 0) + 1)) := by
+    change (StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX)
+      (registerBasis (ZBasis 2) n x) = _
+    rw [show StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX = _ from
+      orderedLift_site (fun _ => Qubit) w 0 Qubit.pauliX.asHom.hom, site_x_basis]
+  apply (registerBasis (ZBasis 2) n).toBasis.ext
+  intro x
+  simp only [OrthonormalBasis.coe_toBasis, denote_cons, denote_nil, one_mul, mul_apply_eq_comp,
+    cnot_basis, flip]
+  apply congrArg (registerBasis (ZBasis 2) n)
+  change Function.update (Function.update (Function.update x (r 1) _) (r 0) _) (r 1) _ =
+    Function.update (Function.update x (r 0) _) (r 1) _
+  have hn : r 0 ≠ r 1 := r.injective.ne (by decide)
+  have cancel : x (r 0) + (x (r 0) + x (r 1)) = x (r 1) := by
+    generalize x (r 0) = a
+    generalize x (r 1) = b
+    fin_cases a <;> fin_cases b <;> decide
+  funext i
+  by_cases ht : i = r 1 <;> by_cases hc : i = r 0 <;>
+    simp [Parametric.controlWire, Parametric.targetWire, ht, hc, hn, Ne.symm hn,
+      add_comm, add_left_comm, cancel]
+
 /-- Placing a complete gate list lifts its operator through the same ordered register. -/
 theorem denote_reindex {k n : ℕ} (r : Fin k ↪ Fin n) (gs : List (Instruction k)) :
     denote (gs.map (Instruction.reindex r)) = orderedLift (fun _ => Qubit) r (denote gs) :=

@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.QuantumProgram.Circuit.Parametric.EulerAngles
+public import FQFP.QuantumProgram.Circuit.Parametric.Relations
 
 /-!
 # The exact Euler circuit relation
@@ -157,5 +157,125 @@ theorem denote_rotationX_phase_rotationX {n : ℕ} (r : Fin 1 ↪ Fin n) (a b c 
   simp only [← mul_assoc]
   exact (input_matrix a b c).trans
     (output_matrix (b / 2) (eulerZ a b c) (eulerZ' a b c) (euler_norm_sq a b c)).symm
+
+private theorem normalMat_mul (p q : EulerCoordinates) :
+    normalMat (p.thenGate q).z (p.thenGate q).w = normalMat q.z q.w * normalMat p.z p.w := by
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [EulerCoordinates.thenGate, normalMat, Matrix.mul_apply, Fin.sum_univ_two] <;>
+    ring_nf <;> simp [I_sq] <;> ring
+
+private theorem norm_thenGate (p q : EulerCoordinates) :
+    ‖(p.thenGate q).z‖ ^ 2 + ‖(p.thenGate q).w‖ ^ 2 =
+      (‖p.z‖ ^ 2 + ‖p.w‖ ^ 2) * (‖q.z‖ ^ 2 + ‖q.w‖ ^ 2) := by
+  simp only [EulerCoordinates.thenGate, Complex.sq_norm, normSq_apply, sub_re, sub_im, add_re,
+    add_im, mul_re, mul_im, conj_re, conj_im]
+  ring
+
+private theorem hadamard_norm :
+    ‖EulerCoordinates.hadamard.z‖ ^ 2 + ‖EulerCoordinates.hadamard.w‖ ^ 2 = 1 := by
+  suffices (Real.sqrt 2)⁻¹ ^ 2 + (Real.sqrt 2)⁻¹ ^ 2 = 1 by
+    simpa [EulerCoordinates.hadamard, abs_of_nonneg (Real.sqrt_nonneg _)] using this
+  rw [inv_pow, Real.sq_sqrt (by norm_num)]
+  norm_num
+
+private theorem phase_norm (a : ℝ) :
+    ‖(EulerCoordinates.phase a).z‖ ^ 2 + ‖(EulerCoordinates.phase a).w‖ ^ 2 = 1 := by
+  change ‖exp (((a / 2 : ℝ) : ℂ) * I)‖ ^ 2 + ‖(0 : ℂ)‖ ^ 2 = 1
+  rw [norm_exp_ofReal_mul_I]
+  norm_num
+
+private theorem EulerWord.norm_coordinates (word : EulerWord) :
+    ‖word.coordinates.z‖ ^ 2 + ‖word.coordinates.w‖ ^ 2 = 1 := by
+  cases word with
+  | nil => simp [EulerWord.coordinates]
+  | hadamard w => rw [coordinates, norm_thenGate, w.norm_coordinates, hadamard_norm, mul_one]
+  | phase w a => rw [coordinates, norm_thenGate, w.norm_coordinates, phase_norm, mul_one]
+  | scalar w a => exact w.norm_coordinates
+termination_by structural word
+
+private def coordMat (p : EulerCoordinates) : Mat := cis p.angle • normalMat p.z p.w
+
+private theorem coordMat_thenGate (p q : EulerCoordinates) :
+    coordMat (p.thenGate q) = coordMat q * coordMat p := by
+  simp only [coordMat, normalMat_mul, Matrix.smul_mul, Matrix.mul_smul, smul_smul]
+  rw [show (p.thenGate q).angle = q.angle + p.angle from add_comm .., cis_add,
+    mul_comm (cis q.angle)]
+
+private theorem coordMat_hadamard : coordMat .hadamard = hadMat := by
+  have hh : hadMat = ((Real.sqrt 2 : ℂ)⁻¹) • !![1, 1; 1, -1] := endToMatrix_matrixToEnd _
+  rw [hh]
+  have hpi : cis (Real.pi / 2) = I := by simp [cis, ofReal_div, exp_pi_div_two_mul_I]
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp [coordMat, EulerCoordinates.hadamard, normalMat, hpi,
+    smul_eq_mul] <;> ring_nf <;> simp [I_sq]
+
+private theorem coordMat_phase (a : ℝ) : coordMat (.phase a) = phaseMat a := by
+  rw [phaseMat_centered]
+  apply congrArg (cis (a / 2) • ·)
+  change normalMat (cis (a / 2)) 0 = centered (a / 2)
+  simp [normalMat, centered, conj_cis]
+
+/-- Instructions of a single-wire word on the selected register, in execution order. -/
+def EulerWord.emit {n : ℕ} (r : Fin 1 ↪ Fin n) : EulerWord → List (Instruction n)
+  | .nil => []
+  | .hadamard w => w.emit r ++ [.h r]
+  | .phase w a => w.emit r ++ [.phaseGate a r]
+  | .scalar w a => w.emit r ++ [.scalarGate a]
+
+private theorem EulerWord.denote_emit {n : ℕ} (r : Fin 1 ↪ Fin n) (w : EulerWord) :
+    denote (w.emit r) = matAct r (coordMat w.coordinates) := by
+  have snoc (xs : List (Instruction n)) (g : Instruction n) :
+      denote (xs ++ [g]) = g.program.toOperator * denote xs :=
+    (StraightLine.denote_append Instruction.program xs [g]).trans
+      (congrArg (· * denote xs) (StraightLine.denote_singleton _ _))
+  cases w with
+  | nil =>
+    have h : normalMat 1 0 = 1 := by
+      ext i j; fin_cases i <;> fin_cases j <;> simp [normalMat]
+    change 1 = matAct r (cis 0 • normalMat 1 0)
+    rw [h, show cis 0 = 1 by simp [cis], one_smul, map_one]
+  | hadamard w =>
+    rw [emit, snoc, w.denote_emit,
+      EulerWord.coordinates, coordMat_thenGate, map_mul, coordMat_hadamard, h_matrix]
+  | phase w a =>
+    rw [emit, snoc, w.denote_emit,
+      EulerWord.coordinates, coordMat_thenGate, map_mul, coordMat_phase]
+    exact congrArg (· * _) (phase_matrix r a.value)
+  | scalar w a =>
+    rw [emit, snoc, w.denote_emit,
+      toOperator_scalarGate, smul_mul_assoc, one_mul, EulerWord.coordinates]
+    change cis a.value • matAct r (cis w.coordinates.angle • _) =
+      matAct r (cis (w.coordinates.angle + a.value) • _)
+    rw [cis_add, map_smul, map_smul, smul_smul, mul_comm (cis a.value)]
+termination_by structural w
+
+/-- Six native instructions implementing the word, including its single scalar instruction. -/
+def EulerWord.synthesize {n : ℕ} (r : Fin 1 ↪ Fin n) (w : EulerWord) : List (Instruction n) :=
+  [.scalarGate (.euler .scalar w), .phaseGate (.euler .first w) r, .h r,
+    .phaseGate (.euler .middle w) r, .h r, .phaseGate (.euler .last w) r]
+
+/-- Euler resynthesis preserves the full register operator for every input word. -/
+theorem EulerWord.denote_synthesize {n : ℕ} (r : Fin 1 ↪ Fin n) (w : EulerWord) :
+    denote (w.synthesize r) = denote (w.emit r) := by
+  let c := w.coordinates
+  let e := EulerAngles.ofCoordinates c.angle c.z c.w
+  rw [w.denote_emit]
+  have out := congrArg (matAct r) (output_matrix c.angle c.z c.w w.norm_coordinates)
+  change matAct r (cis e.global • (phaseMat e.last * rotMat e.middle * phaseMat e.first)) =
+    matAct r (coordMat c) at out
+  refine Eq.trans ?_ out
+  change denote [.globalPhase (e.global - e.middle / 2), .phase e.first r, .h r,
+    .phase e.middle r, .h r, .phase e.last r] = _
+  simp only [StraightLine.denote_cons, StraightLine.denote_nil, one_mul, toOperator_globalPhase,
+    h_matrix, phase_matrix, mul_smul_comm, mul_one, ← map_mul, ← map_smul]
+  apply congrArg (matAct r)
+  rw [phaseMat_centered e.middle, Matrix.mul_smul, Matrix.smul_mul, Matrix.smul_mul,
+    smul_smul]
+  have hs : cis (e.global - e.middle / 2) * cis (e.middle / 2) = cis e.global := by
+    rw [← cis_add, sub_add_cancel]
+  rw [← had_centered e.middle]
+  simp only [mul_assoc, cis] at hs ⊢
+  rw [hs]
 
 end QuantumProgram.Parametric

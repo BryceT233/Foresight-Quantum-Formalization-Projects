@@ -38,9 +38,8 @@ lemma norm_sub_carlemanApproximant_le_of_basis_contains_X [Fintype σ] [Fintype 
     (B : Module.Basis ι ℝ (truncTotal σ ℝ (N + 1)).range)
     (κ : σ → ι) (hB : ∀ i, (B (κ i) : MvPolynomial σ ℝ) = X i) (t : ℝ) :
     ‖x - carlemanApproximant F x₀ N t‖ ≤
-      ‖fun j => aeval x (B j : MvPolynomial σ ℝ) - carlemanLiftedApproximant F x₀ N t (B j)‖ := by
-  let E := (aeval x).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-    carlemanLiftedApproximant F x₀ N t
+      ‖fun j => carlemanLiftedError F x₀ x N t (B j)‖ := by
+  let E := carlemanLiftedError F x₀ x N t
   have hobs (i : σ) : B (κ i) = (truncTotal σ ℝ (N + 1)).rangeRestrict (X i) :=
     Subtype.ext ((hB i).trans (truncTotal_X (N + 1) (by lia) i).symm)
   have hrecover : x - carlemanApproximant F x₀ N t = (fun j ↦ E (B j)) ∘ κ := by
@@ -56,17 +55,13 @@ lemma hasDerivAt_aeval_sub_carlemanLiftedApproximant_coordinates
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (x : ℝ → σ → ℝ) (t : ℝ)
     (hx : ∀ i, HasDerivAt (fun s => x s i) (aeval (x t) (F i)) t)
     (N : ℕ) (B : Module.Basis ι ℝ (truncTotal σ ℝ (N + 1)).range) :
-    let D := mkDerivation ℝ F
-    let A := (LinearMap.toMatrix B B (compressedDerivation D (N + 1))).transpose
-    let E := fun s i => aeval (x s) (B i : MvPolynomial σ ℝ) -
-      carlemanLiftedApproximant F x₀ N s (B i)
-    let r := fun s i => aeval (x s)
-      (D (B i) - truncTotal σ ℝ (N + 1) (D (B i)))
+    let A := carlemanGeneratorMatrix F N B
+    let E := fun s i => carlemanLiftedError F x₀ (x s) N s (B i)
+    let r := fun s i => carlemanLiftedResidual F (x s) N (B i)
     HasDerivAt E (A.mulVec (E t) + r t) t := by
-  let E := fun s ↦ (aeval (x s)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-    carlemanLiftedApproximant F x₀ N s
   exact (LinearMap.hasDerivAt_dual_coordinates_iff B
-    (compressedDerivation (mkDerivation ℝ F) (N + 1)) E t _).2
+    (compressedDerivation (mkDerivation ℝ F) (N + 1))
+    (fun s => carlemanLiftedError F x₀ (x s) N s) t _).2
       fun i ↦ hasDerivAt_aeval_sub_carlemanLiftedApproximant F x₀ x t hx N (B i)
 
 /-- A quantitative lifted error bound in any finite observable basis.
@@ -76,22 +71,14 @@ lemma norm_aeval_sub_carlemanLiftedApproximant_le_gronwallBound
     (N : ℕ) (B : Module.Basis ι ℝ (truncTotal σ ℝ (N + 1)).range)
     (a b δ K ε : ℝ)
     (hx : ∀ s ∈ Set.Icc a b, ∀ i, HasDerivAt (fun t => x t i) (aeval (x s) (F i)) s)
-    (hinit : ‖fun i => aeval (x a) (B i : MvPolynomial σ ℝ) -
-      carlemanLiftedApproximant F x₀ N a (B i)‖ ≤ δ)
-    (hK : ‖LinearMap.toContinuousLinearMap
-      ((LinearMap.toMatrix B B
-        (compressedDerivation (mkDerivation ℝ F) (N + 1))).transpose).mulVecLin‖ ≤ K)
-    (hr : ∀ s ∈ Set.Ico a b, ‖fun i => aeval (x s)
-      (mkDerivation ℝ F (B i) - truncTotal σ ℝ (N + 1) (mkDerivation ℝ F (B i)))‖ ≤ ε)
+    (hinit : ‖fun i => carlemanLiftedError F x₀ (x a) N a (B i)‖ ≤ δ)
+    (hK : ‖LinearMap.toContinuousLinearMap (carlemanGeneratorMatrix F N B).mulVecLin‖ ≤ K)
+    (hr : ∀ s ∈ Set.Ico a b, ‖fun i => carlemanLiftedResidual F (x s) N (B i)‖ ≤ ε)
     (t : ℝ) (ht : t ∈ Set.Icc a b) :
-    ‖fun i => aeval (x t) (B i : MvPolynomial σ ℝ) -
-      carlemanLiftedApproximant F x₀ N t (B i)‖ ≤ gronwallBound δ K ε (t - a) := by
-  let E := fun s i => aeval (x s) (B i : MvPolynomial σ ℝ) -
-    carlemanLiftedApproximant F x₀ N s (B i)
-  let r := fun s i => aeval (x s)
-    (mkDerivation ℝ F (B i) - truncTotal σ ℝ (N + 1) (mkDerivation ℝ F (B i)))
-  let A := LinearMap.toContinuousLinearMap
-    ((LinearMap.toMatrix B B (compressedDerivation (mkDerivation ℝ F) (N + 1))).transpose).mulVecLin
+    ‖fun i => carlemanLiftedError F x₀ (x t) N t (B i)‖ ≤ gronwallBound δ K ε (t - a) := by
+  let E := fun s i => carlemanLiftedError F x₀ (x s) N s (B i)
+  let r := fun s i => carlemanLiftedResidual F (x s) N (B i)
+  let A := LinearMap.toContinuousLinearMap (carlemanGeneratorMatrix F N B).mulVecLin
   have hderiv (s : ℝ) (hs : s ∈ Set.Icc a b) : HasDerivAt E (A (E s) + r s) s :=
     hasDerivAt_aeval_sub_carlemanLiftedApproximant_coordinates F x₀ x s (hx s hs) N B
   apply A.norm_le_gronwallBound_of_forced E r a b δ K ε
@@ -104,19 +91,12 @@ lemma norm_aeval_sub_carlemanLiftedApproximant_le_mul_exp
     (N : ℕ) (B : Module.Basis ι ℝ (truncTotal σ ℝ (N + 1)).range)
     (T K ε : ℝ) (hx₀ : x 0 = x₀)
     (hx : ∀ s ∈ Set.Icc 0 T, ∀ i, HasDerivAt (fun t => x t i) (aeval (x s) (F i)) s)
-    (hK : ‖LinearMap.toContinuousLinearMap
-      ((LinearMap.toMatrix B B
-        (compressedDerivation (mkDerivation ℝ F) (N + 1))).transpose).mulVecLin‖ ≤ K)
+    (hK : ‖LinearMap.toContinuousLinearMap (carlemanGeneratorMatrix F N B).mulVecLin‖ ≤ K)
     (hε : 0 ≤ ε)
-    (hr : ∀ s ∈ Set.Ico 0 T, ‖fun i => aeval (x s)
-      (mkDerivation ℝ F (B i) - truncTotal σ ℝ (N + 1) (mkDerivation ℝ F (B i)))‖ ≤ ε)
+    (hr : ∀ s ∈ Set.Ico 0 T, ‖fun i => carlemanLiftedResidual F (x s) N (B i)‖ ≤ ε)
     (t : ℝ) (ht : t ∈ Set.Icc 0 T) :
-    ‖fun i => aeval (x t) (B i : MvPolynomial σ ℝ) -
-      carlemanLiftedApproximant F x₀ N t (B i)‖ ≤ ε * t * Real.exp (K * t) := by
-  have hinit : ‖fun i => aeval (x 0) (B i : MvPolynomial σ ℝ) -
-      carlemanLiftedApproximant F x₀ N 0 (B i)‖ ≤ 0 := by
-    change ‖fun i ↦ ((aeval (x 0)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-      carlemanLiftedApproximant F x₀ N 0) (B i)‖ ≤ 0
+    ‖fun i => carlemanLiftedError F x₀ (x t) N t (B i)‖ ≤ ε * t * Real.exp (K * t) := by
+  have hinit : ‖fun i => carlemanLiftedError F x₀ (x 0) N 0 (B i)‖ ≤ 0 := by
     rw [carlemanLiftedApproximant_error_initial F x₀ x hx₀ N]
     exact (norm_zero (E := ι → ℝ)).le
   have hbound := norm_aeval_sub_carlemanLiftedApproximant_le_gronwallBound
@@ -130,18 +110,14 @@ lemma abs_sub_carlemanApproximant_le_mul_exp
     (N : ℕ) (hN : 1 ≤ N) (B : Module.Basis ι ℝ (truncTotal σ ℝ (N + 1)).range)
     (T K ε : ℝ) (hx₀ : x 0 = x₀)
     (hx : ∀ s ∈ Set.Icc 0 T, ∀ i, HasDerivAt (fun t => x t i) (aeval (x s) (F i)) s)
-    (hK : ‖LinearMap.toContinuousLinearMap
-      ((LinearMap.toMatrix B B
-        (compressedDerivation (mkDerivation ℝ F) (N + 1))).transpose).mulVecLin‖ ≤ K)
+    (hK : ‖LinearMap.toContinuousLinearMap (carlemanGeneratorMatrix F N B).mulVecLin‖ ≤ K)
     (hε : 0 ≤ ε)
-    (hr : ∀ s ∈ Set.Ico 0 T, ‖fun i => aeval (x s)
-      (mkDerivation ℝ F (B i) - truncTotal σ ℝ (N + 1) (mkDerivation ℝ F (B i)))‖ ≤ ε)
+    (hr : ∀ s ∈ Set.Ico 0 T, ‖fun i => carlemanLiftedResidual F (x s) N (B i)‖ ≤ ε)
     (t : ℝ) (ht : t ∈ Set.Icc 0 T) (i : σ) :
     |x t i - carlemanApproximant F x₀ N t i| ≤
       (∑ j, |B.repr ((truncTotal σ ℝ (N + 1)).rangeRestrict (X i)) j|) *
         (ε * t * Real.exp (K * t)) := by
-  let ℓ := (aeval (x t)).toLinearMap.comp (truncTotal σ ℝ (N + 1)).range.subtype -
-    carlemanLiftedApproximant F x₀ N t
+  let ℓ := carlemanLiftedError F x₀ (x t) N t
   rw [carlemanApproximant_error_eq F x₀ (x t) N hN t i]
   calc
     _ ≤ (∑ j, |B.repr ((truncTotal σ ℝ (N + 1)).rangeRestrict (X i)) j|) *
@@ -158,12 +134,9 @@ lemma norm_sub_carlemanApproximant_le_mul_exp_of_basis_contains_X [Fintype σ]
     (κ : σ → ι) (hB : ∀ i, (B (κ i) : MvPolynomial σ ℝ) = X i)
     (T K ε : ℝ) (hx₀ : x 0 = x₀)
     (hx : ∀ s ∈ Set.Icc 0 T, ∀ i, HasDerivAt (fun t => x t i) (aeval (x s) (F i)) s)
-    (hK : ‖LinearMap.toContinuousLinearMap
-      ((LinearMap.toMatrix B B
-        (compressedDerivation (mkDerivation ℝ F) (N + 1))).transpose).mulVecLin‖ ≤ K)
+    (hK : ‖LinearMap.toContinuousLinearMap (carlemanGeneratorMatrix F N B).mulVecLin‖ ≤ K)
     (hε : 0 ≤ ε)
-    (hr : ∀ s ∈ Set.Ico 0 T, ‖fun i => aeval (x s)
-      (mkDerivation ℝ F (B i) - truncTotal σ ℝ (N + 1) (mkDerivation ℝ F (B i)))‖ ≤ ε)
+    (hr : ∀ s ∈ Set.Ico 0 T, ‖fun i => carlemanLiftedResidual F (x s) N (B i)‖ ≤ ε)
     (t : ℝ) (ht : t ∈ Set.Icc 0 T) :
     ‖x t - carlemanApproximant F x₀ N t‖ ≤ ε * t * Real.exp (K * t) :=
   (norm_sub_carlemanApproximant_le_of_basis_contains_X F x₀ (x t) N hN B κ hB t).trans

@@ -529,6 +529,7 @@ public import FQFP.QuantumProgram.Circuit.CliffordT.Readout
 public import FQFP.QuantumProgram.Circuit.CliffordT.Relations
 public import FQFP.QuantumProgram.Circuit.CliffordT.StraightLine
 public import FQFP.QuantumProgram.Circuit.CliffordT.Structured
+public import FQFP.QuantumProgram.Circuit.CnotSynthesis
 public import FQFP.QuantumProgram.Circuit.Compilation.CliffordT
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
 public import FQFP.QuantumProgram.Circuit.Compilation.StraightLine
@@ -549,13 +550,17 @@ public import FQFP.QuantumProgram.Circuit.Parametric
 public import FQFP.QuantumProgram.Circuit.Parametric.Relations
 public import FQFP.QuantumProgram.Circuit.Parametric.MultiControl
 public import FQFP.QuantumProgram.Circuit.Parametric.Euler
+public import FQFP.QuantumProgram.Circuit.Parametric.EulerSynthesis
+public import FQFP.QuantumProgram.Circuit.Parametric.PhasePolynomial
 public import FQFP.QuantumProgram.Circuit.Parametric.Optimize
 public import FQFP.QuantumProgram.Circuit.StraightLine
+public import FQFP.QuantumProgram.Circuit.StraightLine.Approximate
 public import FQFP.QuantumProgram.Circuit.StraightLine.Cost
 public import FQFP.QuantumProgram.Circuit.StraightLine.Depth
 public import FQFP.QuantumProgram.Circuit.StraightLine.Fusion
 public import FQFP.QuantumProgram.Circuit.StraightLine.GateAlgebra
 public import FQFP.QuantumProgram.Circuit.StraightLine.GateFamilyAttribute
+public import FQFP.QuantumProgram.Circuit.StraightLine.Pass
 public import FQFP.QuantumProgram.Circuit.StraightLine.Rewrite
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.LocalPolygonCost
@@ -566,6 +571,7 @@ public import FQFP.QuantumProgram.Circuit.QDrift
 public import FQFP.QuantumProgram.Circuit.Structured
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter
+public import FQFP.QuantumProgram.Circuit.Trotter.Approximation
 public import FQFP.QuantumProgram.Circuit.Unitary
 public import FQFP.QuantumProgram.Command.Basic
 public import FQFP.QuantumProgram.Command.CountedLoop
@@ -603,6 +609,7 @@ public import FQFP.QuantumProgram.Examples.StoppingPower.Resources
 public import FQFP.QuantumProgram.Examples.StoppingPower.SelectResources
 public import FQFP.QuantumProgram.Examples.StoppingPower.StreamSchedule
 public import FQFP.QuantumProgram.Examples.StoppingPower.TemporaryAnd
+public import FQFP.QuantumProgram.Examples.StoppingPower.UncomputeReplacement
 public import FQFP.QuantumProgram.Examples.Teleportation
 public import FQFP.QuantumProgram.Examples.TransverseFieldIsing
 public import FQFP.QuantumProgram.IsingChain.Circuit
@@ -693,6 +700,7 @@ public import FQFP.QuantumProgram.Semantics.Output.WhileFixedPoint
 public import FQFP.QuantumProgram.Semantics.Precondition.Liberal
 public import FQFP.QuantumProgram.Semantics.Precondition.Weakest
 public import FQFP.QuantumProgram.Semantics.Precondition.While
+public import FQFP.QuantumProgram.Semantics.ConditionalReplacement
 public import FQFP.QuantumProgram.Semantics.Refinement
 public import FQFP.QuantumProgram.Semantics.Termination.ExpectedIterations
 public import FQFP.QuantumProgram.Semantics.Termination.Lossless

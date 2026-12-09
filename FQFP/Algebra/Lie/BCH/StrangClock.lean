@@ -129,28 +129,20 @@ def strangClockLogTrunc (D : Module.End ℚ A) (b : ℚ) (l : List A) (q : ℕ) 
     if n < 2 * q ∧ Odd n then Algebra.lmul ℚ A (strangClockCorrection D b l n) else 0
 
 /-- Exponentiating the truncated generator matches the formal cell in all degrees up to
-and including `2*q`. The higher coefficients are independent of `q`. -/
+and including `2*q`. -/
 theorem coeff_formalExp_strangClockLogTrunc (D : Module.End ℚ A)
     (hD : ∀ u v, D (u * v) = D u * v + u * D v) (b : ℚ) (l : List A) (q n : ℕ)
     (hn : n ≤ 2 * q) :
     coeff n (formalExp (strangClockLogTrunc D b l q)) =
       expListTerm (strangClockFields D b l) n := by
-  conv_rhs =>
-    rw [← coeff_expListSeries, ← formalExp_formalLog (expListSeries (strangClockFields D b l))
-      (by simp [expListSeries])]
-  apply coeff_formalExp_congr
+  apply coeff_formalExp_eq_expListTerm_of_log_eq
   intro i hi hin
-  rw [strangClockLogTrunc, coeff_mk, coeff_formalLog_expListSeries]
+  rw [strangClockLogTrunc, coeff_mk]
   split_ifs with h ho
   · rw [h, expListLogCoeff_one, sum_strangClockFields]
   · exact (expListLogCoeff_strangClockFields D hD b l i (by lia)).symm
-  · apply (expListLogCoeff_eq_zero_of_reverse_eq _ (strangClockFields_reverse ..) i _).symm
-    rcases Nat.even_or_odd i with he | he
-    · exact he
-    · obtain ⟨k, hk⟩ := he
-      exfalso
-      apply ho
-      exact ⟨by lia, k, hk⟩
+  · have he : Even i := Nat.not_odd_iff_even.mp fun hodd ↦ ho ⟨by lia, hodd⟩
+    exact (expListLogCoeff_eq_zero_of_reverse_eq _ (strangClockFields_reverse ..) i he).symm
 
 /-- A differential Lie subalgebra containing the physical inputs also contains every
 positive-degree correction. This allows imposing reality or other linear symmetries

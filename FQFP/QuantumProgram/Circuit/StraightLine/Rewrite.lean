@@ -76,9 +76,10 @@ theorem cons (h : RefinesCost act counted ys xs) (g : Gate) :
 theorem foldr {step : Gate → List Gate → List Gate}
     (hstep : ∀ g xs, RefinesCost act counted (step g xs) (g :: xs)) (xs : List Gate) :
     RefinesCost act counted (xs.foldr step []) xs := by
-  induction xs with
-  | nil => exact refl []
-  | cons g xs ih => exact (hstep g (xs.foldr step [])).trans (ih.cons g)
+  simpa only [List.foldr_cons_nil] using
+    (List.foldr_rel (l := xs) (f := step) (g := List.cons)
+      (refl (act := act) (counted := counted) [])
+      fun gate _ ys _ h => (hstep gate ys).trans (h.cons gate))
 
 end RefinesCost
 
@@ -102,6 +103,16 @@ theorem step_rel {r : List Gate → List Gate → Prop} (g : Gate) (xs : List Ga
   | none => exact fallback
   | some ys => exact sound ys hit
 
+/-- A choice between two partial rewrites inherits any relation certified by both rules. -/
+theorem orElse_rel {r : List Gate → List Gate → Prop} {left right : RewriteRule Gate}
+    (hleft : ∀ g xs ys, left g xs = some ys → r ys (g :: xs))
+    (hright : ∀ g xs ys, right g xs = some ys → r ys (g :: xs))
+    (g : Gate) (xs ys : List Gate) (hit : (left g xs <|> right g xs) = some ys) :
+    r ys (g :: xs) := by
+  rcases (Option.orElse_eq_some _ _ _).mp hit with h | ⟨_, h⟩
+  · exact hleft g xs ys h
+  · exact hright g xs ys h
+
 /-- Try the rule at each gate, starting from the right. -/
 def optimize (xs : List Gate) : List Gate := xs.foldr (step rule) []
 
@@ -109,14 +120,12 @@ def optimize (xs : List Gate) : List Gate := xs.foldr (step rule) []
 theorem denote_optimize (act : Gate → UnitaryProgram H)
     (sound : ∀ g xs ys, rule g xs = some ys → denote act ys = denote act (g :: xs))
     (xs : List Gate) : denote act (optimize rule xs) = denote act xs := by
-  induction xs with
-  | nil => rfl
-  | cons g xs ih =>
-    calc
-      denote act (step rule g (optimize rule xs)) = denote act (g :: optimize rule xs) :=
-        step_rel rule (r := fun ys zs => denote act ys = denote act zs)
-          g (optimize rule xs) rfl (sound g (optimize rule xs))
-      _ = denote act (g :: xs) := by rw [denote_cons, denote_cons, ih]
+  simpa only [optimize, List.foldr_cons_nil] using
+    (List.foldr_rel (l := xs) (f := step rule) (g := List.cons)
+      (r := fun ys zs => denote act ys = denote act zs) (a := []) (b := []) rfl
+      fun gate _ ys _ h =>
+        (step_rel rule (r := fun us vs => denote act us = denote act vs)
+          gate ys rfl (sound gate ys)).trans (by simp only [denote_cons, h]))
 
 /-- Each successful rewrite suffices to certify the operator, length and selected gate count of
 the whole pass. -/

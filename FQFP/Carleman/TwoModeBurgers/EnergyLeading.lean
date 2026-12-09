@@ -72,10 +72,8 @@ theorem coefficient_lieIterate_energy (α γ β : ℝ) (n : ℕ) :
   calc
     _ = (2 * β) ^ n * (((mkDerivation ℝ (vectorField α γ β))^[2]) energy).coeff
           (Finsupp.single 0 2 + Finsupp.single 1 1) := by
-      rw [Function.iterate_succ_apply _ (n + 1), Function.iterate_succ_apply _ 1,
-        Function.iterate_one]
-      simpa only [Nat.add_comm 1 n] using coefficient_two_lieIterate_of_totalDegree_le
-        α γ β n 1 _ (lieDerivation_energy_totalDegree_le_two α γ β)
+      simpa only [Nat.add_comm 1 n] using coefficient_two_lieIterate_add_of_totalDegree_le
+        α γ β 1 n 1 energy (lieDerivation_energy_totalDegree_le_two α γ β)
     _ = _ := by
       rw [coefficient_lieIterate_energy_base, mul_pow]
       ring
@@ -84,14 +82,13 @@ theorem coefficient_lieIterate_energy (α γ β : ℝ) (n : ℕ) :
 theorem lieIterate_energy_totalDegree (α γ β : ℝ) (hβ : β ≠ 0)
     (hαγ : α ≠ γ) (n : ℕ) :
     (((mkDerivation ℝ (vectorField α γ β))^[n + 2]) (energy)).totalDegree = n + 3 := by
-  have hcoeff : (((mkDerivation ℝ (vectorField α γ β))^[n + 2]) energy).coeff
-      (Finsupp.single 0 2 + Finsupp.single 1 (n + 1)) ≠ 0 := by
-    rw [coefficient_lieIterate_energy]
-    exact mul_ne_zero (mul_ne_zero (pow_ne_zero _ (by norm_num))
-      (pow_ne_zero _ hβ)) (sub_ne_zero.mpr (Ne.symm hαγ))
-  have hlow := add_le_totalDegree_of_coeff_ne_zero hcoeff
-  have hhigh := lieIterate_energy_totalDegree_le α γ β (n + 1)
-  lia
+  have hseed : (((mkDerivation ℝ (vectorField α γ β))^[2]) energy).coeff
+      (Finsupp.single 0 2 + Finsupp.single 1 1) ≠ 0 := by
+    rw [coefficient_lieIterate_energy_base]
+    exact mul_ne_zero (mul_ne_zero (by norm_num) hβ) (sub_ne_zero.mpr hαγ.symm)
+  simpa only [Nat.add_comm 1 n] using
+    lieIterate_add_totalDegree_eq_of_coefficient_two_ne_zero α γ β hβ 1 n 1 energy
+      (lieDerivation_energy_totalDegree_le_two α γ β) hseed
 
 /-- Unequal damping precludes a finite invariant polynomial closure of energy. -/
 theorem no_finite_polynomial_closure_energy (α γ β : ℝ) (hβ : β ≠ 0)

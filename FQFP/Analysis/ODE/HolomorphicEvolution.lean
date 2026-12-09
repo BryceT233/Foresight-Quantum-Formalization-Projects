@@ -71,17 +71,9 @@ private theorem dyson_separated (p : ι → ℂ → ℂ) (B : ι → ℝ → A)
         (abs_integral_norm_le_total (hI j) ht)⟩,
       fun j ↦ intervalIntegral_tendsto_integral_Ioi 0 (hI j) tendsto_id, ?_⟩
     intro z t
-    rw [dysonTerm]
-    simp_rw [he, Finset.sum_mul, Finset.mul_sum, smul_mul_assoc, mul_smul_comm, smul_smul]
-    rw [Fintype.sum_prod_type]
-    have hcont (i : ι) (j : κ) : Continuous (fun t ↦ (p i z * a j z) • (B i t * b j t)) :=
-      (hV (i, j)).const_smul _
-    rw [intervalIntegral.integral_finsetSum (fun i _ ↦
-      (continuous_finsetSum _ (fun j _ ↦ hcont i j)).intervalIntegrable _ _)]
-    apply Finset.sum_congr rfl
-    intro i _
-    rw [intervalIntegral.integral_finsetSum (fun j _ ↦ (hcont i j).intervalIntegrable _ _)]
-    simp [V, intervalIntegral.integral_smul]
+    simp_rw [dysonTerm, he]
+    exact intervalIntegral.integral_sum_smul_mul_sum_smul (fun i ↦ p i z) (fun j ↦ a j z)
+      (fun i j ↦ hV (i, j))
 
 /-- At each complex parameter the finite-time evolutions converge. Their common
 limit is entire in the parameter for any finite family of integrable profiles. -/
@@ -103,8 +95,8 @@ theorem exists_differentiable_tendsto_timeOrderedExp (p : ι → ℂ → ℂ) (B
       (tendsto_finsetSum Finset.univ fun j _ ↦ (hl j).const_smul (a j z))
   choose f hf ht using hterm
   let total (z : ℂ) := ∑ i, ‖p i z‖ * ∫ s in Ioi (0 : ℝ), ‖B i s‖
-  have htotal : Continuous total := by
-    exact continuous_finsetSum _ fun i _ ↦ (hp i).continuous.norm.mul continuous_const
+  have htotal : Continuous total :=
+    continuous_finsetSum _ fun i _ ↦ (hp i).continuous.norm.mul continuous_const
   have hbound (z : ℂ) (t : ℝ) (ht : 0 ≤ t) (n : ℕ) :
       ‖dysonTerm (G z) 0 n t‖ ≤ ‖(1 : A)‖ * total z ^ n / n.factorial := by
     apply (norm_dysonTerm_le_abs _ (hG z) ..).trans

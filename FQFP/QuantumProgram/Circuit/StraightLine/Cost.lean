@@ -23,6 +23,13 @@ variable {Gate : Type*}
 def weightedCost {R : Type*} [AddMonoid R] (price : Gate → R) (xs : List Gate) : R :=
   (xs.map price).sum
 
+/-- Accumulating each instruction price adds the total cost to the initial balance. -/
+theorem foldl_add_weightedCost {R : Type*} [AddMonoid R] (price : Gate → R)
+    (xs : List Gate) (initial : R) :
+    xs.foldl (fun cost g => cost + price g) initial = initial + weightedCost price xs := by
+  rw [← List.foldl_map (f := price) (g := (· + ·)), weightedCost, List.sum_eq_foldr]
+  exact List.foldl_eq_apply_foldr
+
 /-- Compute the total price in execution order in one pass without allocating a list of prices. -/
 def weightedCostTR {R : Type*} [AddMonoid R] (price : Gate → R) (xs : List Gate) : R :=
   xs.foldl (fun cost g => cost + price g) 0
@@ -30,7 +37,7 @@ def weightedCostTR {R : Type*} [AddMonoid R] (price : Gate → R) (xs : List Gat
 /-- Compiled code computes weighted costs with a single left fold. -/
 @[csimp] theorem weightedCost_eq_weightedCostTR : @weightedCost = @weightedCostTR := by
   funext G R _ price xs
-  rw [weightedCost, weightedCostTR, List.sum_eq_foldl, List.foldl_map]
+  simpa only [weightedCostTR, zero_add] using (foldl_add_weightedCost price xs 0).symm
 
 /-- The first instruction contributes its price to the cost of the tail. -/
 theorem weightedCost_cons {R : Type*} [AddMonoid R] (price : Gate → R) (g : Gate)
@@ -50,11 +57,18 @@ theorem weightedCost_append {R : Type*} [AddMonoid R] (price : Gate → R) (xs y
     weightedCost price (xs ++ ys) = weightedCost price xs + weightedCost price ys := by
   simp [weightedCost]
 
+/-- Concatenating two replacements preserves their combined price bound. -/
+theorem weightedCost_append_le_append (price : Gate → ℕ) {xs ys us vs : List Gate}
+    (h₁ : weightedCost price ys ≤ weightedCost price xs)
+    (h₂ : weightedCost price vs ≤ weightedCost price us) :
+    weightedCost price (ys ++ vs) ≤ weightedCost price (xs ++ us) := by
+  simpa only [weightedCost_append] using Nat.add_le_add h₁ h₂
+
 /-- Appending an unchanged suffix preserves a cost bound for the preceding block. -/
 theorem weightedCost_append_le (price : Gate → ℕ) {xs ys : List Gate}
     (h : weightedCost price ys ≤ weightedCost price xs) (tail : List Gate) :
-    weightedCost price (ys ++ tail) ≤ weightedCost price (xs ++ tail) := by
-  simpa only [weightedCost_append] using Nat.add_le_add_right h (weightedCost price tail)
+    weightedCost price (ys ++ tail) ≤ weightedCost price (xs ++ tail) :=
+  weightedCost_append_le_append price h (Nat.le_refl _)
 
 /-- Reordering gates preserves their total price in a commutative additive monoid. -/
 theorem weightedCost_eq_of_perm {R : Type*} [AddCommMonoid R] (price : Gate → R)
@@ -69,6 +83,11 @@ theorem weightedCost_indicator {R : Type*} [AddMonoid R] (select : Gate → Bool
   | nil => simp [weightedCost]
   | cons g xs ih =>
     cases hs : select g <;> simp [weightedCost_cons, hs, ih, succ_nsmul']
+
+/-- Pricing each selected instruction at one counts the selected instructions. -/
+theorem weightedCost_eq_countP (select : Gate → Bool) (xs : List Gate) :
+    weightedCost (fun g => if select g then (1 : ℕ) else 0) xs = xs.countP select := by
+  simpa only [Nat.nsmul_eq_mul, Nat.mul_one] using weightedCost_indicator select (1 : ℕ) xs
 
 /-- Charging a base price to every gate and a surcharge to selected gates recovers the
 corresponding linear combination of length and gate count. -/

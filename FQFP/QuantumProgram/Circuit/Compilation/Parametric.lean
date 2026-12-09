@@ -43,9 +43,12 @@ theorem outputKernel_compile_remove_globalPhase {Store : Type*} [DecidableEq Sto
   refine StraightLine.outputKernel_compile_eq_of_denote_eq_smul (D := fun _ => Qubit)
     (operands := Instruction.operands) Instruction.localProgram (fun _ I => I)
     (Complex.norm_exp_ofReal_mul_I θ) ?_
-  change denote (pre ++ [.globalPhase θ] ++ post) = _ • denote (pre ++ post)
-  simp only [denote, StraightLine.denote_append, StraightLine.denote_cons,
-    StraightLine.denote_nil, one_mul, toOperator_globalPhase, smul_mul_assoc, mul_smul_comm]
+  have hphase : denote [.globalPhase θ] =
+      Complex.exp ((θ : ℂ) * Complex.I) • denote ([] : List (Instruction n)) := by
+    simpa only [denote, StraightLine.denote_singleton, StraightLine.denote_nil] using
+      (toOperator_globalPhase (n := n) θ)
+  simpa only [List.append_nil] using
+    StraightLine.denote_replace_smul Instruction.program hphase pre post
 
 /-- Compiling an optimized circuit preserves the output kernel for any classical store. -/
 theorem outputKernel_compile_optimize {Store : Type*} [DecidableEq Store]

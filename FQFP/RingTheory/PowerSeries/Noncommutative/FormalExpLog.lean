@@ -156,4 +156,18 @@ theorem coeff_formalExp_congr (p q : PowerSeries A) (n : ℕ)
   exact Finset.sum_congr rfl fun k _ ↦ congrArg ((Nat.factorial k : ℚ)⁻¹ • ·)
     (positivePowerCoeff_congr _ _ n h k)
 
+/-- Exponentiating a matching positive logarithm prefix recovers the original coefficient. -/
+theorem coeff_formalExp_eq_of_log_eq (p q : PowerSeries A) (n : ℕ) (hq : constantCoeff q = 1)
+    (h : ∀ i, 0 < i → i ≤ n → coeff i p = coeff i (formalLog q)) :
+    coeff n (formalExp p) = coeff n q := by
+  simpa only [formalExp_formalLog q hq] using coeff_formalExp_congr p (formalLog q) n h
+
+/-- Exponentiating a matching positive logarithm prefix recovers the ordered product coefficient. -/
+theorem coeff_formalExp_eq_expListTerm_of_log_eq (p : PowerSeries A) (l : List A) (n : ℕ)
+    (h : ∀ i, 0 < i → i ≤ n → coeff i p = expListLogCoeff l i) :
+    coeff n (formalExp p) = expListTerm l n := by
+  simpa only [coeff_expListSeries] using
+    coeff_formalExp_eq_of_log_eq p (expListSeries l) n (by simp [expListSeries]) fun i hi hin ↦ by
+      simpa only [coeff_formalLog_expListSeries] using h i hi hin
+
 end FQFP

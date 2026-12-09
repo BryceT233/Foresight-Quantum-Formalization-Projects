@@ -27,6 +27,21 @@ namespace TwoModeBurgers
 
 open MvPolynomial
 
+/-- A two-mode monomial exponent is reconstructed from its two coordinates. -/
+lemma index_decompose (d : Fin 2 →₀ ℕ) :
+    d = Finsupp.single 0 (d 0) + Finsupp.single 1 (d 1) := by
+  ext k
+  fin_cases k <;> simp
+
+/-- The total degree of a two-mode monomial is the sum of its two exponents. -/
+lemma index_degree (d : Fin 2 →₀ ℕ) : d.degree = d 0 + d 1 := by
+  rw [Finsupp.degree_eq_sum, Fin.sum_univ_two]
+
+/-- The monomial with exponents `i` and `j` has total degree `i + j`. -/
+lemma degree_exponent_pair (i j : ℕ) :
+    (Finsupp.single (0 : Fin 2) i + Finsupp.single 1 j).degree = i + j := by
+  simp [index_degree]
+
 variable {R : Type*} [CommSemiring R]
 
 /-- The product of the two coordinate powers is the monomial with their exponent pair. -/

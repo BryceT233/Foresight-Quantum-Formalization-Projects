@@ -80,16 +80,13 @@ lemma expListTerm_eq_of_palindromic_of_even (l r : List A) (hl : l.reverse = l)
     (hr : r.reverse = r) {n : ℕ} (hn : Even n)
     (h : ∀ i < n, expListTerm l i = expListTerm r i) :
     expListTerm l n = expListTerm r n := by
-  rw [← coeff_expListSeries, ← coeff_expListSeries,
-    ← formalExp_formalLog (expListSeries l) (by simp [expListSeries]),
-    ← formalExp_formalLog (expListSeries r) (by simp [expListSeries])]
-  apply coeff_formalExp_congr
+  rw [← coeff_expListSeries l, ← formalExp_formalLog (expListSeries l) (by simp [expListSeries])]
+  apply coeff_formalExp_eq_expListTerm_of_log_eq
   intro i _ hi
+  rw [coeff_formalLog_expListSeries]
   rcases hi.lt_or_eq with hi | rfl
-  · exact coeff_formalLog_congr _ _ _ fun j _ hj => by
-      simpa only [coeff_expListSeries] using h j (hj.trans_lt hi)
-  · rw [coeff_formalLog_expListSeries, coeff_formalLog_expListSeries,
-      expListLogCoeff_eq_zero_of_reverse_eq l hl _ hn,
+  · exact expListLogCoeff_congr l r i fun j _ hj ↦ h j (hj.trans_lt hi)
+  · rw [expListLogCoeff_eq_zero_of_reverse_eq l hl _ hn,
       expListLogCoeff_eq_zero_of_reverse_eq r hr _ hn]
 
 /-- Formal exponentials of commuting generators multiply to the exponential of their sum. -/

@@ -54,16 +54,13 @@ theorem coeff_formalExp_trunc_log_palindrome (l : List A) (hl : l.reverse = l)
     (q n : ℕ) (hn : n ≤ 2 * q) :
     coeff n (formalExp ((trunc (2 * q) (formalLog (expListSeries l)) : Polynomial A))) =
       expListTerm l n := by
-  conv_rhs =>
-    rw [← coeff_expListSeries, ← formalExp_formalLog (expListSeries l) (by simp [expListSeries])]
-  apply coeff_formalExp_congr
+  apply coeff_formalExp_eq_expListTerm_of_log_eq
   intro i _ hi
   rw [Polynomial.coeff_coe, coeff_trunc]
   split_ifs with h
-  · rfl
+  · exact coeff_formalLog_expListSeries l i
   · have he : i = 2 * q := by lia
-    rw [coeff_formalLog_expListSeries, he, expListLogCoeff_eq_zero_of_reverse_eq l hl _
-      (even_two_mul q)]
+    rw [he, expListLogCoeff_eq_zero_of_reverse_eq l hl _ (even_two_mul q)]
 
 private theorem exponentialCurve_sum_smul (D : A) (b : List ℚ) :
     expListSeries (b.map (· • D)) = exponentialCurve (b.sum • D) := by
@@ -157,8 +154,8 @@ theorem expListLogCoeff_clockField_three {R : Type*} [CommRing R] [Algebra R A]
     simp only [one_smul, smul_add, neg_smul]
     abel
   change symmetricBchCubicLieTerm X Y = _
-  rw [symmetricBchCubicLieTerm_factored, hsum, lie_clockField D hD, hx, hy, one_smul]
-  rw [← AlgHom.toLieHom_apply (Algebra.lmul ℚ A) (g • (x + (2 : ℚ) • y)),
+  rw [symmetricBchCubicLieTerm_factored, hsum, lie_clockField D hD, hx, hy, one_smul,
+    ← AlgHom.toLieHom_apply (Algebra.lmul ℚ A) (g • (x + (2 : ℚ) • y)),
     ← AlgHom.toLieHom_apply (Algebra.lmul ℚ A) (_ - _ + _), ← LieHom.map_lie]
   simp only [AlgHom.toLieHom_apply, ← map_smul (Algebra.lmul ℚ A),
     symmetricBchCubicLieTerm_factored]

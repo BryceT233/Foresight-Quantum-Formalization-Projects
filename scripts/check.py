@@ -13,6 +13,7 @@ def main():
         ["lake", "exe", "runLinter"],
         ["lake", "exe", "lint-style"],
         ["lake", "env", "lean", "FQFPTest/Interfaces.lean"],
+        ["lake", "env", "lean", "FQFPTest/Optimization.lean"],
     ]
     for command in commands:
         print("+ " + " ".join(command), flush=True)

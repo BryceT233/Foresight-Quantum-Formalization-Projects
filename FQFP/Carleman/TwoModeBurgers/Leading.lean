@@ -113,15 +113,16 @@ theorem coefficient_zero_lieIterate (α γ β : ℝ) (n j : ℕ) (p : MvPolynomi
 
 /-- Coefficients above the total degree vanish. -/
 lemma coefficient_eq_zero_of_totalDegree_lt (p : MvPolynomial (Fin 2) ℝ) (i j : ℕ)
-    (h : p.totalDegree < i + j) : p.coeff ((Finsupp.single 0 i + Finsupp.single 1 j)) = 0 := by
+    (h : p.totalDegree < i + j) : p.coeff (Finsupp.single 0 i + Finsupp.single 1 j) = 0 := by
   apply coeff_eq_zero_of_totalDegree_lt
-  simpa only [← Finsupp.degree_apply, map_add, Finsupp.degree_single] using h
+  simpa only [← Finsupp.degree_apply, degree_exponent_pair] using h
 
 /-- A nonzero `aⁱ bʲ` coefficient witnesses the lower bound `i + j` on total degree. -/
 lemma add_le_totalDegree_of_coeff_ne_zero {p : MvPolynomial (Fin 2) ℝ} {i j : ℕ}
     (h : p.coeff (Finsupp.single 0 i + Finsupp.single 1 j) ≠ 0) :
-    i + j ≤ p.totalDegree :=
-  le_of_not_gt fun hlt ↦ h (coefficient_eq_zero_of_totalDegree_lt p i j hlt)
+    i + j ≤ p.totalDegree := by
+  rw [← degree_exponent_pair]
+  exact le_totalDegree (mem_support_iff.mpr h)
 
 /-- For an observable of degree at most `j + 1`, the first Lie derivative
 determines the `a² b^(j+n)` coefficient of every subsequent iterate. -/
@@ -140,6 +141,38 @@ theorem coefficient_two_lieIterate_of_totalDegree_le (α γ β : ℝ) (n j : ℕ
       coefficient_zero_lieIterate α γ β (n + 1) (j + n + 1),
       coefficient_eq_zero_of_totalDegree_lt p 0 (j + n + 2) (by lia), ih]
     simp [pow_succ', mul_assoc]
+
+/-- If the iterate at step `m` has degree at most `j + 1`, the coefficient at step `m + 1`
+determines the `a² b^(j+n)` coefficient after another `n` steps. -/
+theorem coefficient_two_lieIterate_add_of_totalDegree_le (α γ β : ℝ) (m n j : ℕ)
+    (p : MvPolynomial (Fin 2) ℝ)
+    (hp : (((mkDerivation ℝ (vectorField α γ β))^[m]) p).totalDegree ≤ j + 1) :
+    (((mkDerivation ℝ (vectorField α γ β))^[n + 1 + m]) p).coeff
+        (Finsupp.single 0 2 + Finsupp.single 1 (j + n)) =
+      (2 * β) ^ n * (((mkDerivation ℝ (vectorField α γ β))^[m + 1]) p).coeff
+        (Finsupp.single 0 2 + Finsupp.single 1 j) := by
+  rw [Function.iterate_add_apply _ (n + 1) m, Function.iterate_succ_apply' _ m]
+  exact coefficient_two_lieIterate_of_totalDegree_le α γ β n j _ hp
+
+/-- With nonzero coupling, a nonzero `a² b^j` coefficient at step `m + 1` makes the
+degree bound from step `m` sharp at step `m + 1 + n`. -/
+theorem lieIterate_add_totalDegree_eq_of_coefficient_two_ne_zero (α γ β : ℝ) (hβ : β ≠ 0)
+    (m n j : ℕ) (p : MvPolynomial (Fin 2) ℝ)
+    (hp : (((mkDerivation ℝ (vectorField α γ β))^[m]) p).totalDegree ≤ j + 1)
+    (hseed : (((mkDerivation ℝ (vectorField α γ β))^[m + 1]) p).coeff
+      (Finsupp.single 0 2 + Finsupp.single 1 j) ≠ 0) :
+    (((mkDerivation ℝ (vectorField α γ β))^[n + 1 + m]) p).totalDegree = j + n + 2 := by
+  apply le_antisymm
+  · rw [Function.iterate_add_apply]
+    have h := lieIterate_totalDegree_le α γ β (n + 1)
+      (((mkDerivation ℝ (vectorField α γ β))^[m]) p)
+    lia
+  · have hcoeff : (((mkDerivation ℝ (vectorField α γ β))^[n + 1 + m]) p).coeff
+        (Finsupp.single 0 2 + Finsupp.single 1 (j + n)) ≠ 0 := by
+      rw [coefficient_two_lieIterate_add_of_totalDegree_le α γ β m n j p hp]
+      exact mul_ne_zero (pow_ne_zero _ (mul_ne_zero (by norm_num) hβ)) hseed
+    have h := add_le_totalDegree_of_coeff_ne_zero hcoeff
+    lia
 
 /-- The coefficient of `a bⁿ` in the `n`th Lie derivative of `a` is `βⁿ`. -/
 theorem coefficient_lieIterate_first (α γ β : ℝ) (n : ℕ) :
@@ -187,13 +220,10 @@ theorem coefficient_lieIterate_second (α γ β : ℝ) (n : ℕ) :
 /-- For nonzero coupling, the second coordinate iterates also have exact degree. -/
 theorem lieIterate_second_totalDegree (α γ β : ℝ) (hβ : β ≠ 0) (n : ℕ) :
     (((mkDerivation ℝ (vectorField α γ β))^[n + 1]) (X 1)).totalDegree = n + 2 := by
-  have hcoeff : (((mkDerivation ℝ (vectorField α γ β))^[n + 1]) (X 1)).coeff
-      (Finsupp.single 0 2 + Finsupp.single 1 n) ≠ 0 := by
-    rw [coefficient_lieIterate_second]
-    exact neg_ne_zero.mpr (mul_ne_zero (pow_ne_zero n (by norm_num))
-      (pow_ne_zero (n + 1) hβ))
-  have hlow := add_le_totalDegree_of_coeff_ne_zero hcoeff
-  have hhigh := (lieIterate_coordinate_totalDegree_le α γ β (n + 1)).2
-  lia
+  simpa only [zero_add] using
+    lieIterate_add_totalDegree_eq_of_coefficient_two_ne_zero α γ β hβ 0 n 0 (X 1)
+      (by simp) (by
+        simpa only [zero_add, Function.iterate_one, coefficient_lieDerivation_second_base,
+          neg_ne_zero] using hβ)
 
 end TwoModeBurgers

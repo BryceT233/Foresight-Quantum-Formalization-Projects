@@ -22,19 +22,14 @@ namespace TwoModeBurgers
 private def firstDictionaryEquiv (N : ℕ) :
     firstDictionary N ≃ Σ r : Fin ((N + 1) / 2), Fin (N - 2 * r.val) where
   toFun d := by
-    have hodd : d.val 0 % 2 = 1 := d.property.1
-    have hdegree : d.val 0 + d.val 1 ≤ N := by
-      simpa only [index_degree] using d.property.2
+    obtain ⟨hodd, hdegree⟩ := mem_firstDictionary_iff.mp d.property
     refine ⟨⟨d.val 0 / 2, by lia⟩, ⟨d.val 1, by lia⟩⟩
   invFun p := by
-    refine ⟨Finsupp.single 0 (2 * p.1.val + 1) + Finsupp.single 1 p.2.val, ?_⟩
-    constructor
-    · simp
-    · simp only [index_degree]
-      have hr := p.1.isLt
-      have hj := p.2.isLt
-      simp at *
-      lia
+    refine ⟨Finsupp.single 0 (2 * p.1.val + 1) + Finsupp.single 1 p.2.val,
+      mem_firstDictionary_iff.mpr ⟨by simp, ?_⟩⟩
+    have hj := p.2.isLt
+    simp
+    lia
   left_inv d := by
     apply Subtype.ext
     have hodd : d.val 0 % 2 = 1 := d.property.1
@@ -78,31 +73,20 @@ theorem firstDictionary_ncard (N : ℕ) :
 private lemma positiveEvenIndices_finite (N : ℕ) : (positiveEvenIndices N).Finite :=
   (Finsupp.finite_of_degree_le N).subset fun _ hd ↦ hd.2.2
 
+private lemma add_single_mem_positiveEvenIndices_iff (N : ℕ) (d : Fin 2 →₀ ℕ) :
+    d + Finsupp.single 0 1 ∈ positiveEvenIndices N ↔ d ∈ firstDictionary (N - 1) := by
+  simp only [mem_positiveEvenIndices_iff, mem_firstDictionary_iff, Finsupp.add_apply,
+    Finsupp.single_eq_same, Finsupp.single_eq_of_ne Fin.zero_ne_one.symm, add_zero]
+  lia
+
 private def evenTailEquiv (N : ℕ) : positiveEvenIndices N ≃ firstDictionary (N - 1) where
   toFun d := by
-    refine ⟨d.val.update 0 (d.val 0 - 1), ?_⟩
-    have hpos : 0 < d.val 0 := d.property.1
-    have heven : d.val 0 % 2 = 0 := d.property.2.1
-    have hdegree : d.val 0 + d.val 1 ≤ N := by
-      simpa only [index_degree] using d.property.2.2
-    simp only [firstDictionary, Set.mem_ofPred_eq, index_degree, Finsupp.update_apply,
-      ite_eq_right (by decide : (1 : Fin 2) ≠ 0)]
-    exact ⟨by lia, by lia⟩
-  invFun d := by
-    refine ⟨d.val.update 0 (d.val 0 + 1), ?_⟩
-    have hodd : d.val 0 % 2 = 1 := d.property.1
-    have hdegree : d.val 0 + d.val 1 ≤ N - 1 := by
-      simpa only [index_degree] using d.property.2
-    simp only [positiveEvenIndices, Set.mem_ofPred_eq, index_degree, Finsupp.update_apply,
-      ite_eq_right (by decide : (1 : Fin 2) ≠ 0)]
-    exact ⟨by lia, by lia, by lia⟩
-  left_inv d := by
-    apply Subtype.ext
-    have hpos : 0 < d.val 0 := d.property.1
-    simp [Finsupp.update_apply, Nat.sub_add_cancel hpos]
-  right_inv d := by
-    apply Subtype.ext
-    simp [Finsupp.update_apply]
+    refine ⟨d.val - Finsupp.single 0 1, (add_single_mem_positiveEvenIndices_iff N _).mp ?_⟩
+    simpa only [Finsupp.sub_add_single_one_cancel (Nat.ne_of_gt d.property.1)] using d.property
+  invFun d :=
+    ⟨d.val + Finsupp.single 0 1, (add_single_mem_positiveEvenIndices_iff N _).mpr d.property⟩
+  left_inv d := Subtype.ext (Finsupp.sub_add_single_one_cancel (Nat.ne_of_gt d.property.1))
+  right_inv d := Subtype.ext (add_tsub_cancel_right _ _)
 
 private lemma positiveEvenIndices_ncard (N : ℕ) : (positiveEvenIndices N).ncard = N ^ 2 / 4 := by
   rw [Set.ncard_congr' (evenTailEquiv N), firstDictionary_ncard]

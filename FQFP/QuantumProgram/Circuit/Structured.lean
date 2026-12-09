@@ -94,13 +94,8 @@ theorem denote_expand [Monoid M] (act : Target → M) (emit : Gate → List Targ
   | seq p q hp hq => simp only [expand, List.reverse_append, List.map_append,
       List.prod_append, hp, hq, denote]
   | «repeat» n p hp =>
-    induction n with
-    | zero => simp [expand, denote]
-    | succ n ih =>
-      simp only [expand, List.replicate_succ, List.flatten_cons, List.reverse_append,
-        List.map_append, List.prod_append] at ih ⊢
-      rw [ih, hp]
-      exact (pow_succ _ n).symm
+    simp only [expand, List.reverse_flatten, List.map_replicate, List.reverse_replicate,
+      List.map_flatten, List.prod_flatten, List.prod_replicate, hp, denote]
 
 /-- Expanding a circuit preserves every additive resource interpretation. -/
 theorem weightedCost_expand [AddMonoid R] (price : Target → R) (emit : Gate → List Target)
@@ -112,19 +107,14 @@ theorem weightedCost_expand [AddMonoid R] (price : Target → R) (emit : Gate �
   | gate g => rfl
   | seq p q hp hq => rw [expand, StraightLine.weightedCost_append, hp, hq, weightedCost]
   | «repeat» n p hp =>
-    induction n with
-    | zero => simp [expand, weightedCost, StraightLine.weightedCost]
-    | succ n ih =>
-      simp only [expand, List.replicate_succ, List.flatten_cons,
-        StraightLine.weightedCost_append] at ih ⊢
-      rw [hp, ih]
-      exact (succ_nsmul' _ _).symm
+    simpa only [expand, StraightLine.weightedCost, List.map_flatten, List.map_replicate,
+      List.sum_flatten, List.sum_replicate, weightedCost] using congrArg (n • ·) hp
 
 /-- Counting selected instructions after expansion is the sum of their counts in the blocks. -/
 theorem countP_expand (select : Target → Bool) (emit : Gate → List Target)
     (c : StructuredCircuit Gate) :
     (c.expand emit).countP select = c.weightedCost (fun g => (emit g).countP select) := by
-  simpa only [StraightLine.weightedCost_indicator, Nat.nsmul_eq_mul, Nat.mul_one] using
+  simpa only [StraightLine.weightedCost_eq_countP] using
     c.weightedCost_expand (fun g => if select g then (1 : ℕ) else 0) emit
 
 /-- The length of an expanded circuit is the additive cost of the block lengths. -/

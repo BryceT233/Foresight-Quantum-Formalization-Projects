@@ -35,11 +35,9 @@ theorem compatible_iff_exists_joint_channel (Φ : QuantumChannel H K) (Γ : Quan
 complement can simulate any channel on the same input. -/
 lemma complementary_isDegradableTo_of_finrank_eq_zero (Φ : QuantumChannel H K)
     (Γ : QuantumChannel H L) (hH : Module.finrank ℂ H.state = 0) :
-    Φ.complementary.IsDegradableTo Γ := by
-  have : Subsingleton H.state := Module.finrank_zero_iff.mp hH
-  obtain ⟨D⟩ := (nonempty_iff_finrank_pos
-    (std (Module.finrank ℂ K.state * Module.finrank ℂ H.state)) L).mpr (by simp [hH])
-  exact ⟨D, QuantumChannel.ext (Subsingleton.elim _ _)⟩
+    Φ.complementary.IsDegradableTo Γ :=
+  (isDegradableTo_iff_nonempty_of_finrank_eq_zero Φ.complementary Γ hH).mpr
+    ((nonempty_iff_finrank_pos _ L).mpr (by simp [hH]))
 
 /-- Every channel with zero-dimensional input is antidegradable. -/
 lemma isAntidegradable_of_finrank_eq_zero (Φ : QuantumChannel H K)
@@ -82,12 +80,8 @@ theorem compatible_iff_complementary_isDegradableTo (Φ : QuantumChannel H K)
   · intro h
     obtain ⟨Ψ, rfl, hl⟩ := (compatible_iff_exists_joint_channel Φ Γ).mp h
     let d := Ψ.dilation.marginal
-    by_cases hH : 0 < Module.finrank ℂ H.state
-    · have h := (d.mutuallyDegradable_complementary
-        ((partialTraceRight K L).comp Ψ).dilation hH).2
-      exact h.trans ⟨partialTraceRight L _,
-        Ψ.dilation.partialTraceRight_comp_complementary_marginal.trans hl⟩
-    · exact complementary_isDegradableTo_of_finrank_eq_zero _ Γ (by lia)
+    exact d.chosen_complementary_isDegradableTo.trans ⟨partialTraceRight L _,
+      Ψ.dilation.partialTraceRight_comp_complementary_marginal.trans hl⟩
   · intro h
     have hj : CQM.Compatible Φ.asHom Φ.complementary.asHom :=
       ⟨_, Φ.dilation.hasMarginals⟩

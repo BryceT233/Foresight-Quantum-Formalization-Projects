@@ -72,14 +72,11 @@ theorem wp_compile_ofList (oracle : UnitaryProgram (Qudit.tensorCopies S k))
     wp (a.compile oracle) B (σ, r) =
       wp (a.circuit.compile (D := fun _ => S) (a.interpretGate oracle) a.readout)
         (fun τ => B (τ, r + gs.countP Sum.isRight)) σ := by
-  have count : StraightLine.weightedCost (fun g => if Sum.isRight g then 1 else 0) gs =
-      gs.countP Sum.isRight := by
-    simp [StraightLine.weightedCost_indicator]
   change wp (a.circuit.compileWithCost (D := fun _ => S) (a.interpretGate oracle)
     a.readout (fun g => if g.isRight then 1 else 0) (fun _ _ => 0)) B (σ, r) = _
-  rw [h, ← count]
-  exact DynamicCircuit.wp_compileWithCost_ofList (D := fun _ => S) (a.interpretGate oracle)
-      a.readout (fun g => if g.isRight then 1 else 0) (fun _ _ => 0) gs B σ r
+  rw [h]
+  exact DynamicCircuit.wp_compileWithCost_ofList_countP (D := fun _ => S) (a.interpretGate oracle)
+    a.readout Sum.isRight (fun _ _ => 0) gs B σ r
 
 end OracleAlgorithm
 

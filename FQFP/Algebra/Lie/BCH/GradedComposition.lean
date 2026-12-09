@@ -107,9 +107,7 @@ theorem coeff_formalLog_mul_formalExp (s : SuzukiGradedCoeff) (q : ℝ)
         (formalLog (formalExp (PowerSeries.mk ((s.append q).coeff G C D)))) := by
       apply coeff_formalLog_congr
       intro i _ hi
-      exact coeff_mul_formalExp s q G C D ⟨i, by
-        have := n.isLt
-        lia⟩
+      exact coeff_mul_formalExp s q G C D ⟨i, hi.trans_lt n.isLt⟩
     _ = _ := by
       rw [formalLog_formalExp _ (by simp [coeff, constantCoeff_mk]), coeff_mk]
 
@@ -130,24 +128,20 @@ theorem coeff_formalLog_mul_of_log_eq (s : SuzukiGradedCoeff) (q : ℝ)
       (i : ℕ) (hi : i < 6) :
       PowerSeries.coeff i R =
         PowerSeries.coeff i (formalExp (PowerSeries.mk (r.coeff G C D))) := by
-    calc
-      _ = PowerSeries.coeff i (formalExp (formalLog R)) := by rw [formalExp_formalLog R hR]
-      _ = _ := by
-        apply coeff_formalExp_congr
-        intro j _ hj
-        simpa only [coeff_mk] using hr ⟨j, by lia⟩
+    symm
+    apply coeff_formalExp_eq_of_log_eq _ R i hR
+    intro j _ hj
+    simpa only [coeff_mk] using (hr ⟨j, hj.trans_lt hi⟩).symm
   calc
     _ = PowerSeries.coeff n (formalLog
         (formalExp (PowerSeries.mk (s.coeff G C D)) *
           formalExp (PowerSeries.mk ((stage q).coeff G C D)))) := by
       apply coeff_formalLog_congr
       intro i _ hi
-      simp only [coeff_mul]
-      apply sum_congr rfl
-      intro ij hij
-      have hij' := mem_antidiagonal.mp hij
-      have hn := n.isLt
-      rw [hexp P s hP hlogP ij.1 (by lia), hexp Q (stage q) hQ hlogQ ij.2 (by lia)]
+      have hi6 := hi.trans_lt n.isLt
+      exact coeff_mul_congr_of_le
+        (fun j hj ↦ hexp P s hP hlogP j (hj.trans_lt hi6))
+        (fun j hj ↦ hexp Q (stage q) hQ hlogQ j (hj.trans_lt hi6))
     _ = _ := coeff_formalLog_mul_formalExp s q G C D n
 
 end FQFP.BCH.SuzukiGradedCoeff
