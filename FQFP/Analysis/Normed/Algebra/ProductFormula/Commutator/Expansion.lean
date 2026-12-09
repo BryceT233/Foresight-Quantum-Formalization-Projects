@@ -48,23 +48,38 @@ lemma norm_integral_smul_conj_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra
   intro u hu
   exact (hpoint u hu).trans_eq (by ring)
 
+private lemma norm_integral_smul_le_of_norm_le {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : ℝ → E) (q m : ℕ) {D τ C : ℝ} (hq : 1 ≤ q) (hD : 0 < D) (hC : 0 ≤ C)
+    (hf : ∀ u ∈ Set.uIoc (0 : ℝ) τ, ‖f u‖ ≤ C) :
+    ‖∫ u in 0..τ, ((τ - u) ^ (q - 1) * τ ^ m / D) • f u‖ ≤
+      C * |τ| ^ (q + m) / ((q : ℝ) * D) := by
+  calc
+    _ ≤ (C * (|τ| ^ m / D)) * (|τ| ^ q / (q : ℝ)) := by
+      apply norm_intervalIntegral_le_of_le_abs_sub_pow _ (by positivity) hq
+      intro u hu
+      rw [norm_smul, Real.norm_eq_abs, abs_div, abs_mul, abs_pow, abs_pow, abs_of_pos hD]
+      exact (mul_le_mul_of_nonneg_left (hf u hu) (by positivity)).trans_eq (by ring)
+    _ = _ := by
+      rw [pow_add]
+      ring
+
 /-- The norm of the `expSMulConj` integral is bounded by `C · |τ|^(q+m) / (q · D)` whenever the
-conjugation is pointwise bounded by `C`. Shared by the general and skew-adjoint branches. -/
+conjugation is pointwise bounded by `C`. -/
 lemma norm_conj_smul_integral_le_of_norm_conj_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
     (A X : 𝔸) (q m : ℕ) (D : ℝ) (hq : 1 ≤ q) (hD : 0 < D) (τ : ℝ) (C : ℝ) (hC : 0 ≤ C)
     (hconj : ∀ u ∈ Set.uIoc (0 : ℝ) τ, ‖expSMulConj A X u‖ ≤ C) :
     ‖∫ u in 0..τ, (((τ - u) ^ (q - 1) * τ ^ m / D) : ℝ) • (expSMulConj A X u)‖ ≤
-      C * |τ| ^ (q + m) / ((q : ℝ) * D) := by
-  calc
-    _ ≤ C * (|τ| ^ m / D) * (|τ| ^ q / (q : ℝ)) := by
-      apply norm_integral_smul_conj_le A X q m D hq hD τ C hC
-      intro u hu
-      rw [norm_smul, Real.norm_eq_abs, abs_div, abs_mul, abs_pow, abs_pow,
-        abs_of_pos hD, mul_comm C]
-      exact mul_le_mul_of_nonneg_left (hconj u hu) (by positivity)
-    _ = _ := by
-      rw [pow_add]
-      ring
+      C * |τ| ^ (q + m) / ((q : ℝ) * D) :=
+  norm_integral_smul_le_of_norm_le (expSMulConj A X) q m hq hD hC hconj
+
+private lemma norm_expSMulConj_le_of_mem_uIoc {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+    [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] (A X : 𝔸) {u τ : ℝ} (hu : u ∈ Set.uIoc (0 : ℝ) τ) :
+    ‖expSMulConj A X u‖ ≤ ‖X‖ * Real.exp (2 * |τ| * ‖A‖) := by
+  have habs : |u| ≤ |τ| := by
+    simpa using Set.abs_sub_left_of_mem_uIcc (Set.uIoc_subset_uIcc hu)
+  refine (norm_expSMulConj_le A X u).trans ?_
+  gcongr
 
 /-- The norm of the integral in one remainder summand is bounded by `‖X‖ · |τ|^(q+m) / (q · D) ·
 e^{2|τ|‖A‖}`. Here the integrand is `((τ-u)^(q-1) · τ^m / D) • (e^{uA} X e^{-uA})`. -/
@@ -74,24 +89,9 @@ lemma norm_conj_smul_integral_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra
     ‖∫ u in 0..τ, (((τ - u) ^ (q - 1) * τ ^ m / D) : ℝ) •
         (expSMulConj A X u)‖ ≤
       ‖X‖ * |τ| ^ (q + m) / ((q : ℝ) * D) * Real.exp (2 * |τ| * ‖A‖) := by
-  let C : ℝ := ‖X‖ * Real.exp (2 * |τ| * ‖A‖)
-  have hC : 0 ≤ C := mul_nonneg (norm_nonneg X) (Real.exp_nonneg _)
-  have hconj : ∀ u ∈ Set.uIoc (0 : ℝ) τ, ‖expSMulConj A X u‖ ≤ C := by
-    intro u hu
-    refine (norm_expSMulConj_le A X u).trans ?_
-    have harg : 2 * |u| * ‖A‖ ≤ 2 * |τ| * ‖A‖ := by
-      have habs_u : |u| ≤ |τ| := by
-        simpa using Set.abs_sub_left_of_mem_uIcc (Set.uIoc_subset_uIcc hu)
-      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left habs_u (by norm_num))
-        (norm_nonneg A)
-    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr harg) (norm_nonneg X)
-  calc
-    ‖∫ u in 0..τ, (((τ - u) ^ (q - 1) * τ ^ m / D) : ℝ) • (expSMulConj A X u)‖
-        ≤ C * |τ| ^ (q + m) / ((q : ℝ) * D) :=
-            norm_conj_smul_integral_le_of_norm_conj_le A X q m D hq hD τ C hC hconj
-    _ = ‖X‖ * |τ| ^ (q + m) / ((q : ℝ) * D) * Real.exp (2 * |τ| * ‖A‖) := by
-            dsimp [C]
-            ring_nf
+  simpa only [div_eq_mul_inv, mul_comm, mul_assoc, mul_left_comm] using
+    norm_conj_smul_integral_le_of_norm_conj_le A X q m D hq hD τ _ (by positivity)
+      (fun _ hu => norm_expSMulConj_le_of_mem_uIoc A X hu)
 
 /-- For `0 ≤ τ` and `u ∈ [0, -τ]`, the absorbed conjugation `e^{τA} e^{uA} X e^{-uA}` has norm
 at most `‖X‖ · e^{τ‖A‖}`: the two inner exponentials `e^{(τ+u)A}` and `e^{-uA}` telescope to a
@@ -100,42 +100,17 @@ lemma norm_exp_mul_expSMulConj_le {𝔸 : Type*} [NormedRing 𝔸]
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸] (A X : 𝔸) (τ u : ℝ) (hτ : 0 ≤ τ)
     (hu : u ∈ Set.uIcc (0 : ℝ) (-τ)) :
     ‖exp (τ • A) * expSMulConj A X u‖ ≤ ‖X‖ * Real.exp (τ * ‖A‖) := by
-  have hu' : u ∈ Set.uIcc (-τ) (0 : ℝ) := by simpa [Set.uIcc_comm] using hu
-  have hu'' : u ∈ Set.Icc (-τ) (0 : ℝ) := by
-    rwa [Set.uIcc_of_le (neg_nonpos.mpr hτ)] at hu'
-  have hge : -τ ≤ u := hu''.1
-  have hle0 : u ≤ 0 := hu''.2
-  have hτu : 0 ≤ τ + u := by linarith
-  have hcomm : Commute (τ • A) (u • A) := (Commute.refl A).smul_left τ |>.smul_right u
-  have h_exp : exp (τ • A) * exp (u • A) = exp ((τ + u) • A) := by
-    rw [add_smul τ u A]
-    exact (exp_add_of_commute hcomm).symm
-  have h_prod : exp (τ • A) * expSMulConj A X u = exp ((τ + u) • A) * X * exp (-u • A) := by
-    rw [expSMulConj, ← mul_assoc, ← mul_assoc, h_exp]
-  have h1 : ‖exp ((τ + u) • A)‖ ≤ Real.exp ((τ + u) * ‖A‖) := by
-    have hnorm : ‖(τ + u) • A‖ = (τ + u) * ‖A‖ := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hτu]
-    simpa [hnorm] using FQFP.norm_exp_le ((τ + u) • A)
-  have h2 : ‖exp (-u • A)‖ ≤ Real.exp ((-u) * ‖A‖) := by
-    have hnorm : ‖u • A‖ = (-u) * ‖A‖ := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_nonpos hle0]
-    simpa [hnorm] using FQFP.norm_exp_le (-u • A)
+  have hu' : u ∈ Set.Icc (-τ) 0 := by
+    simpa only [Set.uIcc_comm (0 : ℝ), Set.uIcc_of_le (neg_nonpos.mpr hτ)] using hu
+  have hτu : 0 ≤ τ + u := by linarith [hu'.1]
+  have h_exp (v : ℝ) (hv : 0 ≤ v) : ‖exp (v • A)‖ ≤ Real.exp (v * ‖A‖) := by
+    simpa only [norm_smul, Real.norm_of_nonneg hv] using FQFP.norm_exp_le (v • A)
+  rw [expSMulConj, ← mul_assoc, ← mul_assoc, exp_smul_mul_exp_smul]
   calc
-    ‖exp (τ • A) * expSMulConj A X u‖
-        = ‖exp ((τ + u) • A) * X * exp (-u • A)‖ := by rw [h_prod]
-    _ ≤ ‖exp ((τ + u) • A)‖ * ‖X‖ * ‖exp (-u • A)‖ := by
-            exact (norm_mul_le (exp ((τ + u) • A) * X) (exp (-u • A))).trans
-              (mul_le_mul_of_nonneg_right (norm_mul_le (exp ((τ + u) • A)) X) (norm_nonneg _))
-    _ ≤ Real.exp ((τ + u) * ‖A‖) * ‖X‖ * Real.exp ((-u) * ‖A‖) := by
-            exact mul_le_mul (mul_le_mul h1 (le_refl ‖X‖) (norm_nonneg _) (by positivity)) h2
-              (norm_nonneg _) (by positivity)
+    _ ≤ Real.exp ((τ + u) * ‖A‖) * ‖X‖ * Real.exp ((-u) * ‖A‖) :=
+      norm_mul_le_of_le (norm_mul_le_of_le (h_exp _ hτu) le_rfl) (h_exp _ (neg_nonneg.mpr hu'.2))
     _ = ‖X‖ * Real.exp (τ * ‖A‖) := by
-            have harg : (τ + u) * ‖A‖ + (-u) * ‖A‖ = τ * ‖A‖ := by ring
-            calc
-              Real.exp ((τ + u) * ‖A‖) * ‖X‖ * Real.exp ((-u) * ‖A‖)
-                  = ‖X‖ * (Real.exp ((τ + u) * ‖A‖) * Real.exp ((-u) * ‖A‖)) := by ring
-              _ = ‖X‖ * Real.exp ((τ + u) * ‖A‖ + (-u) * ‖A‖) := by rw [Real.exp_add]
-              _ = ‖X‖ * Real.exp (τ * ‖A‖) := by rw [harg]
+      rw [mul_comm _ ‖X‖, mul_assoc, ← Real.exp_add, ← add_mul, add_neg_cancel_right]
 
 /-- The norm of the weighted conjugation integral is at most
 `‖X‖ |τ|^(q+m)/(q·D) e^{τ‖A‖}`. The integrand is `e^{τA} e^{uA} X e^{-uA}` times
@@ -148,21 +123,10 @@ lemma norm_absorbed_conj_smul_integral_le {𝔸 : Type*} [NormedRing 𝔸]
     ‖∫ u in 0..(-τ), (((-τ - u) ^ (q - 1) * (-τ) ^ m / D) : ℝ) •
         (exp (τ • A) * expSMulConj A X u)‖ ≤
       ‖X‖ * |τ| ^ (q + m) / ((q : ℝ) * D) * Real.exp (τ * ‖A‖) := by
-  let C := ‖X‖ * Real.exp (τ * ‖A‖)
-  calc
-    _ ≤ (C * (|-τ| ^ m / D)) * (|-τ| ^ q / (q : ℝ)) := by
-      apply norm_intervalIntegral_le_of_le_abs_sub_pow _ (by dsimp [C]; positivity) hq
-      intro u hu
-      rw [norm_smul, Real.norm_eq_abs, abs_div, abs_mul, abs_pow, abs_pow, abs_of_pos hD]
-      calc
-        _ ≤ (|-τ - u| ^ (q - 1) * |-τ| ^ m / D) * C :=
-          mul_le_mul_of_nonneg_left (norm_exp_mul_expSMulConj_le A X τ u hτ
-            (Set.uIoc_subset_uIcc hu)) (by positivity)
-        _ = _ := by ring
-    _ = _ := by
-      dsimp [C]
-      rw [abs_neg, pow_add]
-      ring
+  simpa only [abs_neg, div_eq_mul_inv, mul_comm, mul_assoc, mul_left_comm] using
+    norm_integral_smul_le_of_norm_le (fun u => exp (τ • A) * expSMulConj A X u) q m
+      hq hD (by positivity : 0 ≤ ‖X‖ * Real.exp (τ * ‖A‖))
+      (fun u hu => norm_exp_mul_expSMulConj_le A X τ u hτ (Set.uIoc_subset_uIcc hu))
 
 /-- Peeling the last entry off the prefix `(ofFn f).take (j+1)`: its product is the product of
 `(ofFn f).take j` times `f j`. -/
@@ -366,6 +330,15 @@ private lemma remainderTerm_coeff_eq_multinomial {j p : ℕ} {q : Fin (j + 1) �
   rw [add_comm (q (Fin.last j)), ← Fin.sum_univ_castSucc, hsum, ← mul_assoc]
   exact coeff_eq_multinomial_div_factorial q t hsum (by lia)
 
+private lemma norm_integral_commutatorRemainderWeight_smul_le {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] {j p : ℕ} {q : Fin (j + 1) → ℕ} {t C : ℝ} (f : ℝ → E)
+    (hq : q ∈ finAntidiagonal (j + 1) p) (hlast : q (Fin.last j) ≠ 0) (hC : 0 ≤ C)
+    (hf : ∀ u ∈ Set.uIoc (0 : ℝ) t, ‖f u‖ ≤ C) :
+    ‖∫ u in 0..t, commutatorRemainderWeight q t u • f u‖ ≤
+      C * ((Nat.multinomial univ q : ℝ) * |t| ^ p / (Nat.factorial p : ℝ)) := by
+  rw [← remainderTerm_coeff_eq_multinomial t hq hlast, ← mul_div_assoc]
+  exact norm_integral_smul_le_of_norm_le f _ _ (by lia) (by positivity) hC hf
+
 /-- The telescoped remainder summand (with left context `L`): the norm of
 `L · (∏_k e^{τA_k}) · commutatorRemainderTerm A B (-τ) j q` telescopes to a single exponential
 `exp(|τ| (C + Σ_k ‖A_k‖))`, with `‖L‖ ≤ exp(|τ| C)`. -/
@@ -379,132 +352,68 @@ lemma norm_mul_commutatorRemainderTerm_le {s : ℕ} {𝔸 : Type*} [NormedRing �
       ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) *
         |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (|τ| * (C + ∑ k : Fin s, ‖A k‖)) := by
-  let X : 𝔸 := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
-  let D : ℝ := (Nat.factorial (q (Fin.last j) - 1) : ℝ) *
-    ∏ i : Fin j, (Nat.factorial (q i.castSucc) : ℝ)
-  let E : List 𝔸 := List.ofFn (fun k : Fin s => exp (τ • A k))
-  let En : List 𝔸 := List.ofFn (fun k : Fin s => exp (-τ • A k))
-  let N : List ℝ := List.ofFn (fun k : Fin s => ‖A k‖)
-  let m : ℕ := q (Fin.last j)
-  let r : ℕ := ∑ i : Fin j, q i.castSucc
-  have hlast' : 1 ≤ q (Fin.last j) := Nat.succ_le_of_lt (Nat.pos_of_ne_zero hlast)
-  have hD : 0 < D := by positivity
-  have hcont : Continuous (fun u : ℝ => (((-τ - u) ^ (m - 1) *
-      (-τ) ^ r / D) : ℝ) • expSMulConj (A j) X u) := by
+  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
+  let E := List.ofFn (fun k : Fin s => exp (τ • A k))
+  let En := List.ofFn (fun k : Fin s => exp (-τ • A k))
+  let N := List.ofFn (fun k : Fin s => ‖A k‖)
+  let f (u : ℝ) := commutatorRemainderWeight q (-τ) u • expSMulConj (A j) X u
+  let I := ∫ u in 0..(-τ),
+    commutatorRemainderWeight q (-τ) u • (exp (τ • A j) * expSMulConj (A j) X u)
+  let c := (Nat.multinomial univ q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ)
+  have hf : Continuous f := by
+    unfold f commutatorRemainderWeight
     fun_prop
-  have h_unfold : commutatorRemainderTerm A B (-τ) j q =
-      ((En.drop ((j : ℕ) + 1)).reverse.prod *
-        (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-            D) : ℝ) • expSMulConj (A j) X u) *
-        (E.drop ((j : ℕ) + 1)).prod) := by
-    unfold commutatorRemainderTerm
-    simp [X, D, E, En, m, r]
   have h_eq : L * E.prod * commutatorRemainderTerm A B (-τ) j q =
-      L * (E.take (j : ℕ)).prod *
-        (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-            D) : ℝ) • (exp (τ • A j) * expSMulConj (A j) X u)) *
-        (E.drop ((j : ℕ) + 1)).prod := by
-    rw [h_unfold]
+      L * (E.take (j : ℕ)).prod * I * (E.drop (j + 1)).prod := by
+    have hterm : commutatorRemainderTerm A B (-τ) j q =
+        (En.drop (j + 1)).reverse.prod * (∫ u in 0..(-τ), f u) * (E.drop (j + 1)).prod := by
+      simp only [commutatorRemainderTerm, neg_neg, E, En, f, X]
+    have hprod : E.prod * (En.drop (j + 1)).reverse.prod =
+        (E.take (j : ℕ)).prod * exp (τ • A j) :=
+      (prod_exp_mul_drop_reverse_telescope A j τ).trans (ofFn_take_succ_prod _ j)
+    rw [hterm]
     calc
-      L * E.prod * ((En.drop ((j : ℕ) + 1)).reverse.prod *
-          (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-              D) : ℝ) • expSMulConj (A j) X u) *
-          (E.drop ((j : ℕ) + 1)).prod)
-          = L * (E.prod * (En.drop ((j : ℕ) + 1)).reverse.prod) *
-            (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-                D) : ℝ) • expSMulConj (A j) X u) *
-            (E.drop ((j : ℕ) + 1)).prod := by ac_rfl
-      _ = L * (E.take ((j : ℕ) + 1)).prod *
-            (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-                D) : ℝ) • expSMulConj (A j) X u) *
-            (E.drop ((j : ℕ) + 1)).prod := by
-              rw [prod_exp_mul_drop_reverse_telescope A j τ]
-      _ = L * (E.take (j : ℕ)).prod * exp (τ • A j) *
-            (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-                D) : ℝ) • expSMulConj (A j) X u) *
-            (E.drop ((j : ℕ) + 1)).prod := by
-              rw [ofFn_take_succ_prod (fun k : Fin s => exp (τ • A k)) j]
-              ac_rfl
-      _ = L * (E.take (j : ℕ)).prod *
-            (exp (τ • A j) * (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^
-              (∑ i : Fin j, q i.castSucc) / D) : ℝ) • expSMulConj (A j) X u)) *
-            (E.drop ((j : ℕ) + 1)).prod := by
-              ac_rfl
-      _ = L * (E.take (j : ℕ)).prod *
-            (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-                D) : ℝ) • (exp (τ • A j) * expSMulConj (A j) X u)) *
-            (E.drop ((j : ℕ) + 1)).prod := by
-              congr 3
-              rw [← integral_mul_left (exp (τ • A j))
-                (fun u => (((-τ - u) ^ (m - 1) * (-τ) ^ r / D) : ℝ) •
-                  expSMulConj (A j) X u) hcont 0 (-τ)]
-              apply intervalIntegral.integral_congr_uIoo
-              intro u _
-              change exp (τ • A j) * (((-τ - u) ^ (m - 1) * (-τ) ^
-                  (∑ i : Fin j, q i.castSucc) / D) : ℝ) • expSMulConj (A j) X u =
-                (((-τ - u) ^ (m - 1) * (-τ) ^ r / D) : ℝ) •
-                  (exp (τ • A j) * expSMulConj (A j) X u)
-              rw [mul_smul_comm]
+      _ = L * (E.prod * (En.drop (j + 1)).reverse.prod) * (∫ u in 0..(-τ), f u) *
+          (E.drop (j + 1)).prod := by simp only [mul_assoc]
+      _ = L * (E.take (j : ℕ)).prod * (exp (τ • A j) * (∫ u in 0..(-τ), f u)) *
+          (E.drop (j + 1)).prod := by
+        rw [hprod]
+        simp only [mul_assoc]
+      _ = _ := by
+        rw [← integral_mul_left (exp (τ • A j)) f hf 0 (-τ)]
+        simp only [I, f, mul_smul_comm]
   have htake : ‖(E.take (j : ℕ)).prod‖ ≤ Real.exp (|τ| * (N.take (j : ℕ)).sum) := by
     simpa [E, N, List.map_take, List.map_ofFn, Function.comp_def] using
       norm_prod_exp_smul_list_le A ((List.ofFn (fun k : Fin s => k)).take (j : ℕ)) τ
-  have hdrop : ‖(E.drop ((j : ℕ) + 1)).prod‖ ≤ Real.exp (|τ| * (N.drop ((j : ℕ) + 1)).sum) := by
+  have hdrop : ‖(E.drop (j + 1)).prod‖ ≤ Real.exp (|τ| * (N.drop (j + 1)).sum) := by
     simpa [E, N, List.map_drop, List.map_ofFn, Function.comp_def] using
-      norm_prod_exp_smul_list_le A ((List.ofFn (fun k : Fin s => k)).drop ((j : ℕ) + 1)) τ
-  have hint : ‖∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-        D) : ℝ) • (exp (τ • A j) * expSMulConj (A j) X u)‖ ≤
-      ‖X‖ * |τ| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) / ((q (Fin.last j) : ℝ) * D) *
-        Real.exp (τ * ‖A j‖) :=
-    norm_absorbed_conj_smul_integral_le (A j) X (q (Fin.last j)) (∑ i : Fin j, q i.castSucc) D
-      hlast' hD τ hτ
-  have hcomb : Real.exp (|τ| * C) * Real.exp (|τ| * (N.take (j : ℕ)).sum) *
-        Real.exp (τ * ‖A j‖) * Real.exp (|τ| * (N.drop ((j : ℕ) + 1)).sum) =
-      Real.exp (|τ| * (C + (N.take (j : ℕ)).sum + ‖A j‖ + (N.drop ((j : ℕ) + 1)).sum)) := by
-    rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add, abs_of_nonneg hτ]
-    ring_nf
-  have hexp_arg : C + (N.take (j : ℕ)).sum + ‖A j‖ + (N.drop ((j : ℕ) + 1)).sum =
-      C + ∑ k : Fin s, ‖A k‖ := by
-    calc
-      C + (N.take (j : ℕ)).sum + ‖A j‖ + (N.drop ((j : ℕ) + 1)).sum
-          = C + ((N.take (j : ℕ)).sum + ‖A j‖ + (N.drop ((j : ℕ) + 1)).sum) := by ring
-      _ = C + ∑ k : Fin s, ‖A k‖ := by simpa [N] using sum_norm_take_add_point_add_drop A j
+      norm_prod_exp_smul_list_le A ((List.ofFn (fun k : Fin s => k)).drop (j + 1)) τ
+  have hint : ‖I‖ ≤ ‖X‖ * c * Real.exp (τ * ‖A j‖) := by
+    simpa only [I, c, abs_neg, mul_assoc, mul_comm, mul_left_comm] using
+      norm_integral_commutatorRemainderWeight_smul_le
+        (fun u => exp (τ • A j) * expSMulConj (A j) X u) hq hlast
+        (by positivity : 0 ≤ ‖X‖ * Real.exp (τ * ‖A j‖))
+        (fun u hu => norm_exp_mul_expSMulConj_le (A j) X τ u hτ (Set.uIoc_subset_uIcc hu))
+  have hgrowth : Real.exp (|τ| * C) * Real.exp (|τ| * (N.take (j : ℕ)).sum) *
+      Real.exp (τ * ‖A j‖) * Real.exp (|τ| * (N.drop (j + 1)).sum) =
+        Real.exp (|τ| * (C + ∑ k, ‖A k‖)) := by
+    have hsum : (N.take (j : ℕ)).sum + ‖A j‖ + (N.drop (j + 1)).sum = ∑ k, ‖A k‖ :=
+      sum_norm_take_add_point_add_drop A j
+    rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add, ← hsum, abs_of_nonneg hτ]
+    congr 1
+    ring
+  change ‖L * E.prod * commutatorRemainderTerm A B (-τ) j q‖ ≤ _
+  rw [h_eq]
   calc
-    ‖L * E.prod * commutatorRemainderTerm A B (-τ) j q‖
-        = ‖L * (E.take (j : ℕ)).prod *
-            (∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-                D) : ℝ) • (exp (τ • A j) * expSMulConj (A j) X u)) *
-            (E.drop ((j : ℕ) + 1)).prod‖ := by rw [h_eq]
-    _ ≤ ‖L‖ * ‖(E.take (j : ℕ)).prod‖ *
-            ‖∫ u in 0..(-τ), (((-τ - u) ^ (m - 1) * (-τ) ^ r /
-                D) : ℝ) • (exp (τ • A j) * expSMulConj (A j) X u)‖ *
-            ‖(E.drop ((j : ℕ) + 1)).prod‖ := by
-            exact (norm_mul_le _ _).trans
-              (mul_le_mul_of_nonneg_right ((norm_mul_le _ _).trans
-                (mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _))) (norm_nonneg _))
+    _ ≤ ‖L‖ * ‖(E.take (j : ℕ)).prod‖ * ‖I‖ * ‖(E.drop (j + 1)).prod‖ :=
+      norm_mul_le_of_le norm_mul₃_le le_rfl
     _ ≤ Real.exp (|τ| * C) * Real.exp (|τ| * (N.take (j : ℕ)).sum) *
-            (‖X‖ * |τ| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) /
-                ((q (Fin.last j) : ℝ) * D) * Real.exp (τ * ‖A j‖)) *
-            Real.exp (|τ| * (N.drop ((j : ℕ) + 1)).sum) := by
-            refine mul_le_mul
-              (mul_le_mul (mul_le_mul hL htake (by positivity) (by positivity)) hint
-                (by positivity) (by positivity))
-              hdrop (by positivity) (by positivity)
-    _ = ‖X‖ * (|τ| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) / ((q (Fin.last j) : ℝ) * D)) *
-            (Real.exp (|τ| * C) * Real.exp (|τ| * (N.take (j : ℕ)).sum) *
-              Real.exp (τ * ‖A j‖) * Real.exp (|τ| * (N.drop ((j : ℕ) + 1)).sum)) := by
-            ring_nf
-    _ = ‖X‖ * (|τ| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) / ((q (Fin.last j) : ℝ) * D)) *
-            Real.exp (|τ| * (C + (N.take (j : ℕ)).sum + ‖A j‖ + (N.drop ((j : ℕ) + 1)).sum)) := by
-            rw [hcomb]
-    _ = ‖X‖ * ((Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
-            (Nat.factorial p : ℝ)) *
-            Real.exp (|τ| * (C + ∑ k : Fin s, ‖A k‖)) := by
-            rw [remainderTerm_coeff_eq_multinomial τ hq hlast, hexp_arg]
-    _ = ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
-            (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
-              (Nat.factorial p : ℝ) * Real.exp (|τ| * (C + ∑ k : Fin s, ‖A k‖)) := by
-            dsimp [X]
-            ring
+        (‖X‖ * c * Real.exp (τ * ‖A j‖)) * Real.exp (|τ| * (N.drop (j + 1)).sum) := by gcongr
+    _ = ‖X‖ * c * (Real.exp (|τ| * C) * Real.exp (|τ| * (N.take (j : ℕ)).sum) *
+        Real.exp (τ * ‖A j‖) * Real.exp (|τ| * (N.drop (j + 1)).sum)) := by ac_rfl
+    _ = _ := by
+      rw [hgrowth]
+      simp only [c, X, mul_div_assoc, mul_assoc]
 
 /-- Combining the exponential factors of one remainder summand into the global exponential. -/
 lemma exp_bound_combine {s} {𝔸 : Type*} [NormedRing 𝔸] (A : Fin s → 𝔸) (j : Fin s) (τ : ℝ) :
@@ -538,49 +447,28 @@ lemma norm_commutatorRemainderTerm_le {s} {𝔸 : Type*} [NormedRing 𝔸] [Norm
       ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
           (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖) := by
-  let X : 𝔸 := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
-  let D : ℝ := (Nat.factorial (q (Fin.last j) - 1) : ℝ) *
-    ∏ i : Fin j, (Nat.factorial (q i.castSucc) : ℝ)
-  have hD : 0 < D := by positivity
-  have houterL : ‖((List.ofFn (fun i : Fin s => exp (τ • A i))).drop (j + 1)).reverse.prod‖ ≤
-      Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum) :=
-    norm_ofFn_drop_reverse_prod_exp_le A (j + 1) τ
-  have houterR : ‖((List.ofFn (fun i : Fin s => exp (-τ • A i))).drop (j + 1)).prod‖ ≤
-      Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum) :=
-    norm_ofFn_drop_prod_exp_le A (j + 1) τ
-  have hint : ‖∫ u in 0..τ, (((τ - u) ^ (q (Fin.last j) - 1) * τ ^ (∑ i : Fin j, q i.castSucc) /
-        D) : ℝ) • (expSMulConj (A j) X u)‖ ≤
-      ‖X‖ * |τ| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) / ((q (Fin.last j) : ℝ) * D) *
-        Real.exp (2 * |τ| * ‖A j‖) := by
-        simpa [D] using norm_conj_smul_integral_le (A j) X (q (Fin.last j))
-          (∑ i : Fin j, q i.castSucc) D (by lia) hD τ
+  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
+  let I := ∫ u in 0..τ, commutatorRemainderWeight q τ u • expSMulConj (A j) X u
+  let c := (Nat.multinomial univ q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ)
+  let E := Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum)
+  have hint : ‖I‖ ≤ ‖X‖ * c * Real.exp (2 * |τ| * ‖A j‖) := by
+    simpa only [I, c, mul_assoc, mul_comm, mul_left_comm] using
+      norm_integral_commutatorRemainderWeight_smul_le (expSMulConj (A j) X) hq hlast
+        (by positivity : 0 ≤ ‖X‖ * Real.exp (2 * |τ| * ‖A j‖))
+        (fun _ hu => norm_expSMulConj_le_of_mem_uIoc (A j) X hu)
+  unfold commutatorRemainderTerm
+  change ‖_ * I * _‖ ≤ _
   calc
-    ‖commutatorRemainderTerm A B τ j q‖
-        ≤ ‖((List.ofFn (fun i : Fin s => exp (τ • A i))).drop (j + 1)).reverse.prod‖ *
-            ‖∫ u in 0..τ, (((τ - u) ^ (q (Fin.last j) - 1) * τ ^ (∑ i : Fin j, q i.castSucc) /
-                D) : ℝ) • (expSMulConj (A j) X u)‖ *
-            ‖((List.ofFn (fun i : Fin s => exp (-τ • A i))).drop (j + 1)).prod‖ := by
-              unfold commutatorRemainderTerm
-              exact (norm_mul_le _ _).trans
-                (mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _))
-    _ ≤ Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum) *
-            (‖X‖ * |τ| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) /
-              ((q (Fin.last j) : ℝ) * D) *
-              Real.exp (2 * |τ| * ‖A j‖)) *
-            Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum) := by gcongr
-    _ = ‖X‖ * (|τ| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) / ((q (Fin.last j) : ℝ) * D)) *
-          (Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum) *
-            Real.exp (2 * |τ| * ‖A j‖) *
-            Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum)) := by ring
-    _ ≤ ‖X‖ * ((Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
-          (Nat.factorial p : ℝ)) * Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖) := by
-              rw [remainderTerm_coeff_eq_multinomial τ hq hlast]
-              gcongr
-              exact exp_bound_combine A j τ
-    _ = ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
-          (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
-            (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖) := by
-              dsimp [X]; ring
+    _ ≤ _ * ‖I‖ * _ := norm_mul₃_le
+    _ ≤ E * (‖X‖ * c * Real.exp (2 * |τ| * ‖A j‖)) * E :=
+      mul_le_mul_of_nonneg
+        (mul_le_mul_of_nonneg (norm_ofFn_drop_reverse_prod_exp_le A (j + 1) τ) hint
+          (norm_nonneg _) (by positivity))
+        (norm_ofFn_drop_prod_exp_le A (j + 1) τ) (by positivity) (by positivity)
+    _ = ‖X‖ * c * (E * Real.exp (2 * |τ| * ‖A j‖) * E) := by ac_rfl
+    _ ≤ ‖X‖ * c * Real.exp (2 * |τ| * ∑ i, ‖A i‖) :=
+      mul_le_mul_of_nonneg_left (exp_bound_combine A j τ) (by positivity)
+    _ = _ := by simp only [c, X, mul_div_assoc, mul_assoc]
 
 /-- Shared summation skeleton of the left-multiplied commutator-remainder norm bound: given a
 pointwise bound `‖M · commutatorRemainderTerm A B τ j q‖ ≤ ‖adSequence … q B‖ · multinomial(q) ·
@@ -635,35 +523,15 @@ theorem norm_commutatorRemainderTerm_le_of_le_one {s : ℕ}
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |t| ^ p /
           (Nat.factorial p : ℝ) := by
   let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
-  let D : ℝ := (Nat.factorial (q (Fin.last j) - 1) : ℝ) *
-    ∏ i : Fin j, (Nat.factorial (q i.castSucc) : ℝ)
-  have hlast_le : 1 ≤ q (Fin.last j) := Nat.succ_le_iff.mpr (Nat.pos_of_ne_zero hlast)
-  have hD : 0 < D := by positivity
-  have hint : ‖∫ u in 0..t, (((t - u) ^ (q (Fin.last j) - 1) *
-        t ^ (∑ i : Fin j, q i.castSucc) / D) : ℝ) • expSMulConj (A j) X u‖ ≤
-      ‖X‖ * |t| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) /
-        ((q (Fin.last j) : ℝ) * D) := by
-    apply norm_conj_smul_integral_le_of_norm_conj_le (A j) X (q (Fin.last j))
-      (∑ i : Fin j, q i.castSucc) D hlast_le hD t ‖X‖ (norm_nonneg X)
-    intro u _
-    exact (norm_expSMulConj_eq_of_le_one (A j) X (hA j) u).le
-  have hnorm : ‖commutatorRemainderTerm A B t j q‖ =
-      ‖∫ u in 0..t, (((t - u) ^ (q (Fin.last j) - 1) *
-        t ^ (∑ i : Fin j, q i.castSucc) / D) : ℝ) • expSMulConj (A j) X u‖ := by
+  let I := ∫ u in 0..t, commutatorRemainderWeight q t u • expSMulConj (A j) X u
+  have hnorm : ‖commutatorRemainderTerm A B t j q‖ = ‖I‖ := by
     unfold commutatorRemainderTerm
-    simpa only [List.map_drop, List.map_ofFn, Function.comp_def, X, D] using
-      norm_list_exp_conj_eq_of_le_one A hA
-        ((List.ofFn (fun i : Fin s ↦ i)).drop (j + 1)) _ t
+    simpa only [List.map_drop, List.map_ofFn, Function.comp_def, I, X] using
+      norm_list_exp_conj_eq_of_le_one A hA ((List.ofFn (fun i : Fin s ↦ i)).drop (j + 1)) I t
   rw [hnorm]
-  calc
-    _ ≤ ‖X‖ * |t| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) /
-        ((q (Fin.last j) : ℝ) * D) := hint
-    _ = ‖X‖ * (|t| ^ (q (Fin.last j) + (∑ i : Fin j, q i.castSucc)) /
-        ((q (Fin.last j) : ℝ) * D)) := by ring
-    _ = _ := by
-      rw [remainderTerm_coeff_eq_multinomial t hq hlast]
-      dsimp only [X]
-      ring
+  simpa only [I, X, mul_div_assoc, mul_assoc] using
+    norm_integral_commutatorRemainderWeight_smul_le (expSMulConj (A j) X) hq hlast (norm_nonneg X)
+      (fun u _ => (norm_expSMulConj_eq_of_le_one (A j) X (hA j) u).le)
 
 /-- **Finite conjugation remainder bound.** The full multinomial commutator
 constant is retained, with no exponential growth factor or step restriction. -/

@@ -76,8 +76,7 @@ lemma norm_nestedCommOfList_binary_pair {A : Type*} [NormedRing A]
   fin_cases a <;> fin_cases b
   · simp [lie_self, nestedCommOfList_zero]
   · change ‖nestedCommOfList ⁅H 0, H 1⁆ l‖ = _
-    rw [show ⁅H 0, H 1⁆ = -⁅H 1, H 0⁆ from (lie_skew _ _).symm]
-    rw [nestedCommOfList_neg, norm_neg]
+    rw [show ⁅H 0, H 1⁆ = -⁅H 1, H 0⁆ from (lie_skew _ _).symm, nestedCommOfList_neg, norm_neg]
     simp
   · simp
   · simp [lie_self, nestedCommOfList_zero]
@@ -99,18 +98,15 @@ lemma norm_nestedComm_binary {A : Type*} [NormedRing A] {p : ℕ}
 /-- The expanded binary tuple of an antidiagonal multiplicity vector, including its seed. -/
 def binaryMultiplicityTuple {s p : ℕ} (labels : Fin s → Fin 2) (seed : Fin 2)
     (q : ↥(finAntidiagonal s (p + 1))) : Fin (p + 2) → Fin 2 :=
-  expandTuple labels q.1 seed ∘
-    Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm)
+  multiplicityTuple labels seed q
 
 /-- Multiplicities expand to the tuple with the prescribed binary labels. -/
 lemma adSequence_binary_eq_nestedComm {A : Type*} [Ring A] [Algebra ℝ A]
     {s p : ℕ} (H : Fin 2 → A) (labels : Fin s → Fin 2) (seed : Fin 2)
     (q : ↥(finAntidiagonal s (p + 1))) :
     adSequence (H ∘ labels) q.1 (H seed) =
-      nestedComm (H ∘ binaryMultiplicityTuple labels seed q) := by
-  rw [adSequence_eq_nestedComm_expandTuple, expandTuple_nat]
-  exact (nestedComm_cast (mem_finAntidiagonal.mp q.2).symm
-    (H ∘ expandTuple labels q.1 seed)).symm
+      nestedComm (H ∘ binaryMultiplicityTuple labels seed q) :=
+  adSequence_eq_nestedComm_multiplicityTuple H labels seed q
 
 /-- A nonnegative remainder weight: scalar absolute values are summed over all
 multiplicity vectors producing the chosen outside-to-inside word. -/

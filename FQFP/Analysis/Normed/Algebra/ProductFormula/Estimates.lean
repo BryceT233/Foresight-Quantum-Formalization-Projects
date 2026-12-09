@@ -113,21 +113,15 @@ lemma norm_factor_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOneCla
     ‖(P.generator H i) ^ q *
         exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
       ≤ ‖H (P.perm i.1 i.2)‖ ^ q * Real.exp (t * ‖H (P.perm i.1 i.2)‖) := by
-  have hA := norm_smul_le_of_abs_le_one (P.coeff i) (H (P.perm i.1 i.2))
-    (hCoeff i)
-  have harg := norm_smul_exp_arg_le (P.coeff i) (H (P.perm i.1 i.2))
-    (hCoeff i) u t ht hu1
-  calc
-    ‖(P.generator H i) ^ q *
-        exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
-        ≤ ‖P.generator H i‖ ^ q *
-            Real.exp ((u * t) * ‖P.generator H i‖) := by
-            rw [mul_smul]
-            exact norm_pow_mul_exp_le (P.generator H i) q (u * t)
-              (mul_nonneg hu0 ht)
-    _ ≤ ‖H (P.perm i.1 i.2)‖ ^ q * Real.exp (t * ‖H (P.perm i.1 i.2)‖) :=
-        mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hA q) (Real.exp_le_exp.mpr harg)
-          (Real.exp_nonneg _) (pow_nonneg (norm_nonneg _) q)
+  rw [mul_smul, ← generator]
+  refine (norm_mul_le _ _).trans ?_
+  have hpow := (norm_pow_le (P.generator H i) q).trans
+    (pow_le_pow_left₀ (norm_nonneg _) (P.norm_generator_le hCoeff H i) q)
+  have hexp := P.norm_evalFactor_le hCoeff H i (u * t)
+  rw [abs_of_nonneg (mul_nonneg hu0 ht)] at hexp
+  refine mul_le_mul hpow (hexp.trans ?_) (norm_nonneg _) (by positivity)
+  gcongr
+  exact mul_le_of_le_one_left ht hu1
 
 /-- The ordered product in `𝔸` of the `(υ, γ)`-factors `A^{q} * exp (r • A)` in `eval`'s order. -/
 noncomputable def derivProd {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)

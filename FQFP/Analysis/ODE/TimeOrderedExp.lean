@@ -9,6 +9,7 @@ public import FQFP.Analysis.Normed.Algebra.RealScalar
 public import FQFP.Analysis.SpecialFunctions.Integrals.IteratedBounds
 public import FQFP.Analysis.ODE.Algebra
 public import Mathlib.Analysis.Normed.Ring.Basic
+import Mathlib.Analysis.Calculus.Deriv.Star
 
 /-!
 # Time-ordered exponential
@@ -106,27 +107,19 @@ lemma norm_dysonTerm_le_abs [NormedAlgebra ℝ 𝔸] (H : ℝ → 𝔸) (hH : Co
   | zero => simp [dysonTerm]
   | succ n ih =>
       rw [dysonTerm]
-      let B : ℝ → ℝ := fun τ =>
-        ‖H τ‖ * (‖(1 : 𝔸)‖ * |∫ u in t₁..τ, ‖H u‖| ^ n / Nat.factorial n)
+      let f := fun τ => ‖H τ‖ * |∫ u in t₁..τ, ‖H u‖| ^ n / n.factorial
       calc
-        ‖∫ τ in t₁..t, H τ * dysonTerm H t₁ n τ‖
-            ≤ |∫ τ in t₁..t, B τ| := by
-                refine intervalIntegral.norm_integral_le_abs_of_norm_le
-                  (f := fun τ => H τ * dysonTerm H t₁ n τ) (g := B) ?_ ?_
-                · filter_upwards with τ
-                  calc
-                    ‖H τ * dysonTerm H t₁ n τ‖ ≤ ‖H τ‖ * ‖dysonTerm H t₁ n τ‖ := norm_mul_le _ _
-                    _ ≤ B τ := mul_le_mul_of_nonneg_left (ih τ) (norm_nonneg (H τ))
-                · exact (by fun_prop : Continuous B).intervalIntegrable t₁ t
-        _ = ‖(1 : 𝔸)‖ * |∫ τ in t₁..t, ‖H τ‖ * |∫ u in t₁..τ, ‖H u‖| ^ n / Nat.factorial n| := by
-                rw [show (fun τ => B τ) =
-                    fun τ => ‖(1 : 𝔸)‖ * (‖H τ‖ * |∫ u in t₁..τ, ‖H u‖| ^ n / Nat.factorial n) by
-                  funext τ; dsimp [B]; ring, intervalIntegral.integral_const_mul, abs_mul,
-                  abs_of_nonneg (norm_nonneg (1 : 𝔸))]
-        _ = ‖(1 : 𝔸)‖ * |∫ u in t₁..t, ‖H u‖| ^ (n + 1) / Nat.factorial (n + 1) := by
-                rw [abs_integral_mul_abs_integral_pow_div_factorial (fun u => ‖H u‖) hH.norm
-                  (fun _ => norm_nonneg _) t₁ t n]
-                ring
+        _ ≤ |∫ τ in t₁..t, ‖(1 : 𝔸)‖ * f τ| := by
+          apply intervalIntegral.norm_integral_le_abs_of_norm_le _
+            ((by fun_prop : Continuous fun τ => ‖(1 : 𝔸)‖ * f τ).intervalIntegrable t₁ t)
+          filter_upwards with τ
+          simpa only [f, ← mul_div_assoc, mul_left_comm] using
+            norm_mul_le_of_le (le_rfl : ‖H τ‖ ≤ ‖H τ‖) (ih τ)
+        _ = _ := by
+          rw [intervalIntegral.integral_const_mul, abs_mul, abs_of_nonneg (norm_nonneg _)]
+          dsimp only [f]
+          rw [abs_integral_mul_abs_integral_pow_div_factorial _ hH.norm
+            (fun _ => norm_nonneg _) t₁ t n, mul_div_assoc]
 
 /-- The Dyson series is summable for all `t₁ t₂` (both orientations), without `NormOneClass`. -/
 lemma summable_dysonTerm_abs (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
@@ -169,33 +162,32 @@ lemma timeOrderedExp_initial [NormedAlgebra ℝ 𝔸] (H : ℝ → 𝔸) (t₁ :
 
 /-! ### Continuity of the solution -/
 
+/-- On a compact set of final times, a single summable sequence bounds the Dyson terms. -/
+private lemma exists_summable_bound_dysonTerm (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ)
+    {K : Set ℝ} (hK : IsCompact K) :
+    ∃ u : ℕ → ℝ, Summable u ∧ ∀ n t, t ∈ K → ‖dysonTerm H t₁ n t‖ ≤ u n := by
+  obtain ⟨M, hM⟩ := hK.exists_bound_of_continuousOn
+    (f := fun t => ∫ τ in t₁..t, ‖H τ‖)
+    (intervalIntegral.differentiable_integral_of_continuous hH.norm).continuous.continuousOn
+  refine ⟨fun n => ‖(1 : 𝔸)‖ * (M ^ n / n.factorial),
+    (Real.summable_pow_div_factorial M).mul_left _, ?_⟩
+  intro n t ht
+  apply (norm_dysonTerm_le_abs H hH t₁ n t).trans
+  dsimp only
+  rw [mul_div_assoc]
+  gcongr
+  exact hM t ht
+
 /-- For continuous `H`, the solution `t ↦ exp_T H t₁ t` is continuous. The Dyson series
 converges locally uniformly (its sup norm on any compact interval is summable), so its sum
 is continuous. -/
 lemma continuous_timeOrderedExp (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ) :
     Continuous (fun t => timeOrderedExp H t₁ t) := by
-  rw [continuous_iff_continuousAt]
-  intro t₀
-  let a : ℝ := t₀ - 1
-  let b : ℝ := t₀ + 1
-  let M : ℝ := |(∫ u in t₁..a, ‖H u‖)| + |(∫ u in t₁..b, ‖H u‖)|
-  let u : ℕ → ℝ := fun n => ‖(1 : 𝔸)‖ * M ^ n / Nat.factorial n
-  have hM_le : ∀ t, t ∈ Set.Icc a b → |(∫ u in t₁..t, ‖H u‖)| ≤ M := by
-    intro t ht
-    exact abs_integral_le_abs_integral_of_mem_Icc hH.norm (fun _ => norm_nonneg _) t₁ a b t ht
-  have hOn_sum : ContinuousOn (fun t => ∑' n : ℕ, dysonTerm H t₁ n t) (Set.Icc a b) := by
-    refine continuousOn_tsum (u := u) (f := fun n => dysonTerm H t₁ n) (s := Set.Icc a b) ?_ ?_ ?_
-    · intro n
-      exact (continuous_dysonTerm H hH t₁ n).continuousOn
-    · simpa [u, mul_div_assoc'] using (Real.summable_pow_div_factorial M).mul_left ‖(1 : 𝔸)‖
-    · intro n t ht
-      refine (norm_dysonTerm_le_abs H hH t₁ n t).trans ?_
-      have hle : |(∫ u in t₁..t, ‖H u‖)| ^ n / Nat.factorial n ≤ M ^ n / Nat.factorial n :=
-        div_le_div_of_nonneg_right (pow_le_pow_left₀ (abs_nonneg _) (hM_le t ht) n) (by positivity)
-      simpa [mul_div_assoc'] using mul_le_mul_of_nonneg_left hle (norm_nonneg (1 : 𝔸))
-  have hOn : ContinuousOn (fun t => timeOrderedExp H t₁ t) (Set.Icc a b) := by
-    simpa [timeOrderedExp] using hOn_sum
-  exact hOn.continuousAt (Icc_mem_nhds (by linarith) (by linarith))
+  refine continuous_iff_continuousAt.mpr fun t => ?_
+  obtain ⟨u, hu, hbound⟩ := exists_summable_bound_dysonTerm H hH t₁
+    (isCompact_Icc (a := t - 1) (b := t + 1))
+  have hc := continuousOn_tsum (fun n => (continuous_dysonTerm H hH t₁ n).continuousOn) hu hbound
+  exact hc.continuousAt (Icc_mem_nhds (by linarith) (by linarith))
 
 /-! ### The integral equation -/
 
@@ -205,45 +197,19 @@ The proof commutes the `tsum` with the interval integral via the dominated conve
 theorem for series, using the two-sided termwise bound `norm_dysonTerm_le_abs`. -/
 lemma timeOrderedExp_eq_integral (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
     timeOrderedExp H t₁ t₂ = 1 + ∫ τ in t₁..t₂, H τ * timeOrderedExp H t₁ τ := by
-  let bound : ℕ → ℝ → ℝ := fun n τ =>
-    (‖H τ‖ * ‖(1 : 𝔸)‖) * (|∫ u in t₁..τ, ‖H u‖| ^ n / Nat.factorial n)
+  obtain ⟨u, hu, hbound⟩ := exists_summable_bound_dysonTerm H hH t₁
+    (isCompact_uIcc (a := t₁) (b := t₂))
   have hDCT : HasSum (fun n : ℕ => ∫ τ in t₁..t₂, H τ * dysonTerm H t₁ n τ)
       (∫ τ in t₁..t₂, H τ * timeOrderedExp H t₁ τ) := by
-    refine intervalIntegral.hasSum_integral_of_dominated_convergence
-      (a := t₁) (b := t₂) (bound := bound)
-      (f := fun τ => H τ * timeOrderedExp H t₁ τ) ?_ ?_ ?_ ?_ ?_
-    · intro n
-      exact (hH.mul (continuous_dysonTerm H hH t₁ n)).aestronglyMeasurable.mono_measure
-        MeasureTheory.Measure.restrict_le_self
-    · intro n
-      filter_upwards with τ hτ
-      calc
-        ‖H τ * dysonTerm H t₁ n τ‖ ≤ ‖H τ‖ * ‖dysonTerm H t₁ n τ‖ := norm_mul_le _ _
-        _ ≤ ‖H τ‖ * (‖(1 : 𝔸)‖ * |∫ u in t₁..τ, ‖H u‖| ^ n / Nat.factorial n) :=
-            mul_le_mul_of_nonneg_left (norm_dysonTerm_le_abs H hH t₁ n τ) (norm_nonneg (H τ))
-        _ = bound n τ := by ring
-    · filter_upwards with τ hτ
-      simpa [bound] using
-        (Real.summable_pow_div_factorial |(∫ u in t₁..τ, ‖H u‖)|).mul_left (‖H τ‖ * ‖(1 : 𝔸)‖)
-    · -- `∑' n, bound n τ = ‖H τ‖ * ‖1‖ * Real.exp |∫ ‖H‖|`, which is continuous in τ.
-      have hbound_tsum : ∀ τ, (∑' n, bound n τ) =
-          ‖H τ‖ * ‖(1 : 𝔸)‖ * Real.exp |∫ u in t₁..τ, ‖H u‖| := by
-        intro τ
-        have hhasSum : HasSum (fun n =>
-            (‖H τ‖ * ‖(1 : 𝔸)‖) * (|∫ u in t₁..τ, ‖H u‖| ^ n / Nat.factorial n))
-            ((‖H τ‖ * ‖(1 : 𝔸)‖) * Real.exp |∫ u in t₁..τ, ‖H u‖|) := by
-          simpa only [Real.exp_eq_exp_ℝ] using
-            (expSeries_div_hasSum_exp |∫ u in t₁..τ, ‖H u‖|).mul_left (‖H τ‖ * ‖(1 : 𝔸)‖)
-        simpa [bound] using hhasSum.tsum_eq
-      have hcont : Continuous (fun τ => ‖H τ‖ * ‖(1 : 𝔸)‖ * Real.exp |∫ u in t₁..τ, ‖H u‖|) := by
-        fun_prop
-      have hfeq : (fun τ => ∑' n, bound n τ) =
-          fun τ => ‖H τ‖ * ‖(1 : 𝔸)‖ * Real.exp |∫ u in t₁..τ, ‖H u‖| := by
-        funext τ
-        exact hbound_tsum τ
-      simpa [hfeq] using hcont.intervalIntegrable t₁ t₂
-    · filter_upwards with τ hτ
-      simpa [timeOrderedExp] using (summable_dysonTerm_abs H hH t₁ τ).hasSum.mul_left (H τ)
+    apply intervalIntegral.hasSum_integral_of_dominated_convergence (fun n τ => ‖H τ‖ * u n)
+    · exact fun n => (hH.mul (continuous_dysonTerm H hH t₁ n)).aestronglyMeasurable
+    · exact fun n => Filter.Eventually.of_forall fun τ hτ =>
+        norm_mul_le_of_le le_rfl (hbound n τ (Set.uIoc_subset_uIcc hτ))
+    · exact Filter.Eventually.of_forall fun τ _ => hu.mul_left ‖H τ‖
+    · simp_rw [hu.tsum_mul_left]
+      exact (hH.norm.mul continuous_const).intervalIntegrable t₁ t₂
+    · exact Filter.Eventually.of_forall fun τ _ =>
+        (summable_dysonTerm_abs H hH t₁ τ).hasSum.mul_left _
   rw [timeOrderedExp, (summable_dysonTerm_abs H hH t₁ t₂).tsum_eq_zero_add]
   simpa only [dysonTerm] using congrArg (fun x : 𝔸 => 1 + x) hDCT.tsum_eq
 
@@ -321,25 +287,11 @@ lemma dysonTerm_const (H : 𝔸) (t₁ : ℝ) (n : ℕ) (t : ℝ) :
   induction n generalizing t with
   | zero => simp [dysonTerm]
   | succ n ih =>
-      simp_rw [dysonTerm, ih, mul_smul_comm]
-      rw [intervalIntegral.integral_smul]
-      have hkey : (∫ τ in t₁..t, H * ((τ - t₁) • H) ^ n) =
-          ((n + 1 : ℕ) : ℝ)⁻¹ • ((t - t₁) • H) ^ (n + 1) := by
-        calc
-          (∫ τ in t₁..t, H * ((τ - t₁) • H) ^ n)
-              = ∫ τ in t₁..t, (τ - t₁) ^ n • H ^ (n + 1) := by
-                  apply intervalIntegral.integral_congr_uIoo
-                  intro τ hτ
-                  dsimp
-                  rw [smul_pow, mul_smul_comm, ← pow_succ']
-          _ = (∫ τ in t₁..t, (τ - t₁) ^ n) • H ^ (n + 1) :=
-                  intervalIntegral.integral_smul_const (f := fun τ => (τ - t₁) ^ n)
-                    (c := H ^ (n + 1))
-          _ = (((t - t₁) ^ (n + 1)) / ((n + 1 : ℕ) : ℝ)) • H ^ (n + 1) := by
-                  rw [integral_sub_pow t₁ t n]
-          _ = ((n + 1 : ℕ) : ℝ)⁻¹ • ((t - t₁) • H) ^ (n + 1) := by
-                  rw [div_eq_mul_inv, mul_comm, ← smul_smul, ← smul_pow]
-      rw [hkey, smul_smul, Nat.factorial_succ, Nat.cast_mul, mul_inv_rev]
+      simp_rw [dysonTerm, ih, smul_pow, mul_smul_comm, ← pow_succ' H n]
+      rw [intervalIntegral.integral_smul, intervalIntegral.integral_smul_const, integral_sub_pow,
+        smul_smul, smul_smul, Nat.factorial_succ, Nat.cast_mul, mul_inv_rev]
+      congr 1
+      ring
 
 /-- `prelim.tex:41` (the paper states the `0 → t` case `e^{tH}`; this is its arbitrary-interval
 form): for the constant generator, the time-ordered exponential is the ordinary matrix
@@ -623,28 +575,13 @@ lemma timeOrderedExp_mem_unitary_of_skewAdjoint
   let W : ℝ → 𝔸 := fun t => star (U t) * U t
   have hUderiv : ∀ t, HasDerivAt U (H t * U t) t := fun t =>
     timeOrderedExp_hasDerivAt H hH t₁ t
-  have hstarUderiv : ∀ t, HasDerivAt (fun s => star (U s)) (star (H t * U t)) t := by
-    intro t
-    have hcomp : HasDerivAt (((starL' ℝ : 𝔸 ≃L[ℝ] 𝔸) : 𝔸 →L[ℝ] 𝔸) ∘ U)
-        (((starL' ℝ : 𝔸 ≃L[ℝ] 𝔸) : 𝔸 →L[ℝ] 𝔸) (H t * U t)) t :=
-      (((starL' ℝ : 𝔸 ≃L[ℝ] 𝔸) : 𝔸 →L[ℝ] 𝔸).hasFDerivAt.comp_hasDerivAt t (hUderiv t))
-    have hfun : (⇑(starL' ℝ : 𝔸 ≃L[ℝ] 𝔸)) ∘ U = fun s => star (U s) := by
-      funext s; simp
-    simpa [hfun] using hcomp
-  have hWderiv : ∀ t, HasDerivAt W 0 t := by
-    intro t
-    have hmul : HasDerivAt (fun s => star (U s) * U s)
-        (star (H t * U t) * U t + star (U t) * (H t * U t)) t :=
-      (hstarUderiv t).mul (hUderiv t)
-    simpa only [W, star_mul, hskew t, mul_neg, neg_mul, mul_assoc, neg_add_cancel] using hmul
-  have hWdiff : Differentiable ℝ W := fun t => (hWderiv t).differentiableAt
-  have hWderiv_eq : ∀ t, deriv W t = 0 := fun t => (hWderiv t).deriv
-  have hWconst : W t₂ = W t₁ := is_const_of_deriv_eq_zero hWdiff hWderiv_eq t₂ t₁
-  have hWt₁ : W t₁ = 1 := by
-    simp [W, U, timeOrderedExp_initial H t₁]
-  have hstar_mul_self : star (timeOrderedExp H t₁ t₂) * timeOrderedExp H t₁ t₂ = 1 := by
-    simpa [W, U] using hWconst.trans hWt₁
-  exact IsUnit.mem_unitary_of_star_mul_self (isUnit_timeOrderedExp H hH t₁ t₂) hstar_mul_self
+  have hWderiv (t : ℝ) : HasDerivAt W 0 t := by
+    simpa only [W, Pi.mul_def, star_mul, hskew t, mul_neg, neg_mul, mul_assoc, neg_add_cancel] using
+      (hUderiv t).star.mul (hUderiv t)
+  apply IsUnit.mem_unitary_of_star_mul_self (isUnit_timeOrderedExp H hH t₁ t₂)
+  have hconst := is_const_of_deriv_eq_zero (fun t => (hWderiv t).differentiableAt)
+    (fun t => (hWderiv t).deriv) t₂ t₁
+  simpa only [W, U, timeOrderedExp_initial, star_one, mul_one] using hconst
 
 /-- `lem:time_ordered_norm_bound` (item 2): the evolution of a skew-adjoint generator has norm one
 in a nontrivial C*-algebra. -/
@@ -659,37 +596,20 @@ lemma timeOrderedExp_norm_eq_one_of_skewAdjoint
 /-- `cor:time_ordered_distance_bound` (difference representation): the difference of two
 time-ordered exponentials equals the Duhamel integral
 `∫ τ in t₁..t₂, exp_T(G,τ,t₂) · (H τ − G τ) · exp_T(H,t₁,τ)`.
-The difference and the integral solve the same inhomogeneous ODE
-`Y' = G·Y + (H−G)·exp_T H t₁` with the same initial value `0`, so
-`ode_inhomogeneous_solution_unique` identifies them. -/
+Integrating the derivative of `τ ↦ exp_T G τ t₂ · exp_T H t₁ τ` gives the difference. -/
 lemma timeOrderedExp_sub (H G : ℝ → 𝔸) (hH : Continuous H) (hG : Continuous G) (t₁ t₂ : ℝ) :
     timeOrderedExp H t₁ t₂ - timeOrderedExp G t₁ t₂ =
       ∫ τ in t₁..t₂, timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ := by
-  let R : ℝ → 𝔸 := fun τ => (H τ - G τ) * timeOrderedExp H t₁ τ
-  let D : ℝ → 𝔸 := fun t => timeOrderedExp H t₁ t - timeOrderedExp G t₁ t
-  let X : ℝ → 𝔸 := fun t => ∫ τ in t₁..t, timeOrderedExp G τ t * R τ
-  have hR : Continuous R := (hH.sub hG).mul (continuous_timeOrderedExp H hH t₁)
-  have hD : ∀ t, HasDerivAt D (G t * D t + R t) t := by
-    intro t
-    have hsub := (timeOrderedExp_hasDerivAt H hH t₁ t).sub (timeOrderedExp_hasDerivAt G hG t₁ t)
-    have hderiv_eq : (H t * timeOrderedExp H t₁ t) - (G t * timeOrderedExp G t₁ t)
-        = G t * D t + R t := by
-      dsimp [D, R]; noncomm_ring
-    simpa [D] using (hderiv_eq ▸ hsub)
-  have hX : ∀ t, HasDerivAt X (G t * X t + R t) t := by
-    intro t
-    simpa [X, add_comm] using duhamelParticular_hasDerivAt G R hG hR t₁ t
-  have hD0 : D t₁ = 0 := by simp [D, timeOrderedExp_initial]
-  have hX0 : X t₁ = 0 := by simp [X]
-  have hDt : D t₂ = X t₂ := congr_fun
-    (ode_inhomogeneous_solution_unique G R hG hD hX t₁ (hD0.trans hX0.symm)) t₂
-  calc
-    timeOrderedExp H t₁ t₂ - timeOrderedExp G t₁ t₂
-        = ∫ τ in t₁..t₂, timeOrderedExp G τ t₂ * R τ := hDt
-    _ = ∫ τ in t₁..t₂, timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ := by
-            apply intervalIntegral.integral_congr
-            intro τ _
-            dsimp [R]; rw [← mul_assoc]
+  let U := fun τ => timeOrderedExp G τ t₂
+  let V := fun τ => timeOrderedExp H t₁ τ
+  have hd (τ : ℝ) : HasDerivAt (fun s => U s * V s) (U τ * (H τ - G τ) * V τ) τ := by
+    have h := (timeOrderedExp_hasDerivAt_lower G hG τ t₂).mul (timeOrderedExp_hasDerivAt H hH t₁ τ)
+    simpa only [U, V, Pi.mul_def, mul_sub, sub_mul, neg_mul, mul_assoc, neg_add_eq_sub] using h
+  have hc := ((continuous_timeOrderedExp_lower G hG t₂).mul (hH.sub hG)).mul
+    (continuous_timeOrderedExp H hH t₁)
+  simpa only [U, V, timeOrderedExp_initial, one_mul, mul_one] using
+    (intervalIntegral.integral_eq_sub_of_hasDerivAt (fun τ _ => hd τ)
+      (hc.intervalIntegrable t₁ t₂)).symm
 
 /-! ### Distance bounds -/
 
@@ -703,52 +623,15 @@ lemma norm_timeOrderedExp_sub_integrand_le [NormedAlgebra ℝ 𝔸] [NormOneClas
     ‖timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ‖ ≤
       Real.exp |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖| * ‖H τ - G τ‖ := by
   calc
-    ‖timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ‖
-        ≤ ‖timeOrderedExp G τ t₂ * (H τ - G τ)‖ * ‖timeOrderedExp H t₁ τ‖ := norm_mul_le _ _
-    _ ≤ ‖timeOrderedExp G τ t₂‖ * ‖H τ - G τ‖ * ‖timeOrderedExp H t₁ τ‖ :=
-        mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-    _ ≤ Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ * Real.exp |∫ u in t₁..τ, ‖H u‖| := by
-        have hG_le := timeOrderedExp_norm_le G hG τ t₂
-        have hH_le := timeOrderedExp_norm_le H hH t₁ τ
-        have h1 : ‖timeOrderedExp G τ t₂‖ * ‖H τ - G τ‖ * ‖timeOrderedExp H t₁ τ‖
-            ≤ Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ * ‖timeOrderedExp H t₁ τ‖ := by
-          have hleft : ‖timeOrderedExp G τ t₂‖ * ‖H τ - G τ‖
-              ≤ Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ :=
-            mul_le_mul_of_nonneg_right hG_le (norm_nonneg _)
-          exact mul_le_mul_of_nonneg_right hleft (norm_nonneg _)
-        have h2 : Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ * ‖timeOrderedExp H t₁ τ‖
-            ≤ Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ * Real.exp |∫ u in t₁..τ, ‖H u‖| := by
-          have hnonneg : 0 ≤ Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ :=
-            mul_nonneg (Real.exp_nonneg _) (norm_nonneg _)
-          exact mul_le_mul_of_nonneg_left hH_le hnonneg
-        exact h1.trans h2
-    _ ≤ Real.exp |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖| * ‖H τ - G τ‖ := by
-        have hsum : |∫ u in τ..t₂, ‖G u‖| + |∫ u in t₁..τ, ‖H u‖|
-            ≤ |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖| := by
-          have hle : |∫ u in τ..t₂, ‖G u‖| + |∫ u in t₁..τ, ‖H u‖|
-              ≤ |∫ u in t₁..t₂, ‖G u‖ + ‖H u‖| :=
-            abs_integral_add_le_abs_integral_of_mem_uIcc (f := fun u => ‖G u‖)
-              (g := fun u => ‖H u‖) (hf := hG.norm) (hg := hH.norm)
-              (hfnn := fun _ => norm_nonneg _) (hgnn := fun _ => norm_nonneg _)
-              (a := t₁) (b := t₂) (x := τ) hτ
-          have hcomm : (∫ u in t₁..t₂, ‖G u‖ + ‖H u‖) = ∫ u in t₁..t₂, ‖H u‖ + ‖G u‖ := by
-            apply intervalIntegral.integral_congr
-            intro u _; simp [add_comm]
-          simpa [hcomm] using hle
-        have hcoef : Real.exp |∫ u in τ..t₂, ‖G u‖| * Real.exp |∫ u in t₁..τ, ‖H u‖|
-            ≤ Real.exp |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖| := by
-          calc
-            Real.exp |∫ u in τ..t₂, ‖G u‖| * Real.exp |∫ u in t₁..τ, ‖H u‖|
-                = Real.exp (|∫ u in τ..t₂, ‖G u‖| + |∫ u in t₁..τ, ‖H u‖|) :=
-                    (Real.exp_add _ _).symm
-            _ ≤ Real.exp |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖| := Real.exp_le_exp_of_le hsum
-        calc
-          Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ * Real.exp |∫ u in t₁..τ, ‖H u‖|
-              = (Real.exp |∫ u in τ..t₂, ‖G u‖| * Real.exp |∫ u in t₁..τ, ‖H u‖|) *
-                  ‖H τ - G τ‖ := by
-                  ring
-          _ ≤ Real.exp |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖| * ‖H τ - G τ‖ :=
-                  mul_le_mul_of_nonneg_right hcoef (norm_nonneg _)
+    _ ≤ Real.exp |∫ u in τ..t₂, ‖G u‖| * ‖H τ - G τ‖ * Real.exp |∫ u in t₁..τ, ‖H u‖| :=
+      norm_mul_le_of_le (norm_mul_le_of_le (timeOrderedExp_norm_le G hG τ t₂) le_rfl)
+        (timeOrderedExp_norm_le H hH t₁ τ)
+    _ = Real.exp (|∫ u in τ..t₂, ‖G u‖| + |∫ u in t₁..τ, ‖H u‖|) * ‖H τ - G τ‖ := by
+      rw [Real.exp_add, mul_right_comm]
+    _ ≤ _ := by
+      gcongr
+      simpa only [add_comm (‖G _‖) (‖H _‖)] using abs_integral_add_le_abs_integral_of_mem_uIcc
+        hG.norm hH.norm (fun _ => norm_nonneg _) (fun _ => norm_nonneg _) t₁ t₂ τ hτ
 
 /-- `cor:time_ordered_distance_bound` (item 1, general):
 `‖exp_T(∫ H) − exp_T(∫ G)‖ ≤ |∫ ‖H−G‖| · Real.exp |∫ (‖H‖+‖G‖)|`. -/
@@ -756,52 +639,29 @@ lemma timeOrderedExp_dist_le [NormOneClass 𝔸] (H G : ℝ → 𝔸) (hH : Cont
     (t₁ t₂ : ℝ) :
     ‖timeOrderedExp H t₁ t₂ - timeOrderedExp G t₁ t₂‖ ≤
       |∫ τ in t₁..t₂, ‖H τ - G τ‖| * Real.exp (|∫ τ in t₁..t₂, ‖H τ‖ + ‖G τ‖|) := by
-  let K : ℝ := Real.exp |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖|
+  let K := Real.exp |∫ u in t₁..t₂, ‖H u‖ + ‖G u‖|
+  rw [timeOrderedExp_sub H G hH hG]
   calc
-    ‖timeOrderedExp H t₁ t₂ - timeOrderedExp G t₁ t₂‖
-        = ‖∫ τ in t₁..t₂, timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ‖ := by
-            rw [timeOrderedExp_sub H G hH hG t₁ t₂]
     _ ≤ |∫ τ in t₁..t₂, K * ‖H τ - G τ‖| := by
-            refine intervalIntegral.norm_integral_le_abs_of_norm_le
-              (f := fun τ => timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ)
-              (g := fun τ => K * ‖H τ - G τ‖) ?_ ?_
-            · rw [MeasureTheory.ae_restrict_iff' measurableSet_uIoc]
-              filter_upwards with τ hτ
-              simpa [K] using
-                (norm_timeOrderedExp_sub_integrand_le H G hH hG t₁ t₂ τ
-                  (Set.uIoc_subset_uIcc hτ))
-            · have hcont : Continuous fun τ => K * ‖H τ - G τ‖ := by fun_prop
-              exact hcont.intervalIntegrable t₁ t₂
-    _ = |∫ τ in t₁..t₂, ‖H τ - G τ‖| * Real.exp (|∫ τ in t₁..t₂, ‖H τ‖ + ‖G τ‖|) := by
-            rw [intervalIntegral.integral_const_mul, abs_mul, abs_of_nonneg (Real.exp_nonneg _),
-              mul_comm]
+      apply intervalIntegral.norm_integral_le_abs_of_norm_le _
+        ((continuous_const.mul (hH.sub hG).norm).intervalIntegrable t₁ t₂)
+      filter_upwards [MeasureTheory.ae_restrict_mem measurableSet_uIoc] with τ hτ
+      exact norm_timeOrderedExp_sub_integrand_le H G hH hG t₁ t₂ τ (Set.uIoc_subset_uIcc hτ)
+    _ = _ := by rw [intervalIntegral.integral_const_mul, abs_mul, abs_of_nonneg (Real.exp_nonneg _),
+        mul_comm]
 
 /-- `cor:time_ordered_distance_bound` (item 2, skew): when `H` and `G` are pointwise
 anti-Hermitian, `‖exp_T(∫ H) − exp_T(∫ G)‖ ≤ |∫ ‖H−G‖|`. -/
 lemma timeOrderedExp_dist_le_of_skewAdjoint
-    [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    [StarRing 𝔸] [CStarRing 𝔸] [StarModule ℝ 𝔸]
     (H G : ℝ → 𝔸) (hH : Continuous H) (hG : Continuous G)
     (hHskew : ∀ τ, star (H τ) = -H τ) (hGskew : ∀ τ, star (G τ) = -G τ) (t₁ t₂ : ℝ) :
     ‖timeOrderedExp H t₁ t₂ - timeOrderedExp G t₁ t₂‖ ≤ |∫ τ in t₁..t₂, ‖H τ - G τ‖| := by
-  calc
-    ‖timeOrderedExp H t₁ t₂ - timeOrderedExp G t₁ t₂‖
-        = ‖∫ τ in t₁..t₂, timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ‖ := by
-            rw [timeOrderedExp_sub H G hH hG t₁ t₂]
-    _ ≤ |∫ τ in t₁..t₂, ‖H τ - G τ‖| := by
-            refine intervalIntegral.norm_integral_le_abs_of_norm_le
-              (f := fun τ => timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ)
-              (g := fun τ => ‖H τ - G τ‖) ?_ ?_
-            · filter_upwards with τ
-              calc
-                ‖timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ‖
-                    ≤ ‖timeOrderedExp G τ t₂ * (H τ - G τ)‖ * ‖timeOrderedExp H t₁ τ‖ :=
-                        norm_mul_le _ _
-                _ ≤ ‖timeOrderedExp G τ t₂‖ * ‖H τ - G τ‖ * ‖timeOrderedExp H t₁ τ‖ :=
-                        mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-                _ = ‖H τ - G τ‖ := by
-                        rw [timeOrderedExp_norm_eq_one_of_skewAdjoint G hG hGskew τ t₂,
-                          timeOrderedExp_norm_eq_one_of_skewAdjoint H hH hHskew t₁ τ]
-                        simp
-            · exact (by fun_prop : Continuous fun τ => ‖H τ - G τ‖).intervalIntegrable t₁ t₂
+  rw [timeOrderedExp_sub H G hH hG]
+  simpa only [CStarRing.norm_mul_mem_unitary _
+      (timeOrderedExp_mem_unitary_of_skewAdjoint H hH hHskew t₁ _),
+    CStarRing.norm_mem_unitary_mul _ (timeOrderedExp_mem_unitary_of_skewAdjoint G hG hGskew _ t₂)]
+    using intervalIntegral.norm_integral_le_abs_integral_norm (a := t₁) (b := t₂)
+      (f := fun τ => timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ)
 
 end TrotterError

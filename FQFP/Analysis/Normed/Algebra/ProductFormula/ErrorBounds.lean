@@ -42,10 +42,8 @@ The explicit multi-step bounds and sufficient step counts are proved below.
 
 namespace TrotterError
 
-open NormedSpace Asymptotics Finset
-open TrotterError.List
-open ProductFormulaData
-open scoped Topology BigOperators algebraMap RealScalar
+open NormedSpace Finset TrotterError.List ProductFormulaData
+open scoped RealScalar
 
 variable {Υ Γ : ℕ}
 variable {𝔸 : Type*} [NormedRing 𝔸]
@@ -182,44 +180,12 @@ lemma norm_eval_mul_commutatorRemainderTerm_le
           (P.generator H i)‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
         Real.exp (|τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-  let Cprefix : ℝ := (((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
-    (fun j => ‖H (P.perm j.1 j.2)‖)).sum + ‖H (P.perm i.1 i.2)‖
-  have hL : ‖prefixFactorProd P H i τ * P.evalFactor H i τ‖ ≤ Real.exp (|τ| * Cprefix) :=
-    norm_prefixFactorProd_mul_evalFactor_le P hCoeff H i τ
-  have hdecomp : P.eval H τ = (prefixFactorProd P H i τ * P.evalFactor H i τ) *
-      (List.ofFn (fun k : Fin ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length =>
-        exp (τ • suffixGenerators P H i k))).prod := by
-    rw [← strictSuffixFactorProd_eq_prod_suffixGenerators]
-    exact eval_eq_prefix_mul_evalFactor_mul_strictSuffix P H i τ
-  have hCsum :
-      Cprefix + (∑ k : Fin ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length,
-      ‖suffixGenerators P H i k‖) ≤ (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ :=
-    prefix_point_suffix_norm_sum_le P hCoeff H i
-  have hterm := norm_mul_commutatorRemainderTerm_le (A := suffixGenerators P H i)
-    (B := P.generator H i) (L := prefixFactorProd P H i τ * P.evalFactor H i τ) (C := Cprefix)
-    (p := p) (j := j) (q := q) (τ := τ) hτ hq hlast hL
-  calc
-    ‖P.eval H τ * commutatorRemainderTerm (suffixGenerators P H i) (P.generator H i) (-τ) j q‖
-        = ‖(prefixFactorProd P H i τ * P.evalFactor H i τ) *
-            (List.ofFn
-              (fun k : Fin ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length =>
-              exp (τ • suffixGenerators P H i k))).prod *
-            commutatorRemainderTerm (suffixGenerators P H i) (P.generator H i) (-τ) j q‖ := by
-              rw [hdecomp]
-    _ ≤ ‖adSequence (suffixGenerators P H i ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q
-            (P.generator H i)‖ *
-          (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
-          Real.exp (|τ| * (Cprefix + (∑ k : Fin
-            ((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).length,
-            ‖suffixGenerators P H i k‖))) := hterm
-    _ ≤ ‖adSequence (suffixGenerators P H i ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q
-            (P.generator H i)‖ *
-          (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
-          Real.exp (|τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-              refine mul_le_mul_of_nonneg_left ?_ ?_
-              · exact Real.exp_le_exp.mpr
-                  (by nlinarith [mul_le_mul_of_nonneg_left hCsum (abs_nonneg τ)])
-              · positivity
+  rw [eval_eq_prefix_mul_evalFactor_mul_strictSuffix P H i τ,
+    strictSuffixFactorProd_eq_prod_suffixGenerators, mul_assoc |τ|]
+  refine (norm_mul_commutatorRemainderTerm_le (suffixGenerators P H i) (P.generator H i)
+    _ _ p j q τ hτ hq hlast (norm_prefixFactorProd_mul_evalFactor_le P hCoeff H i τ)).trans ?_
+  gcongr
+  exact prefix_point_suffix_norm_sum_le P hCoeff H i
 
 /-- The single ordered-remainder summand, scaled by `P.eval H τ`, telescopes to a single exponential
 `exp (|τ| · Υ · Σ ‖H γ‖)`. -/
@@ -233,37 +199,13 @@ lemma norm_eval_mul_commutatorRemainderTerm_ordered_le
           (∑ γ : Fin Γ, H γ)‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
         Real.exp (|τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-  have hL : ‖(1 : 𝔸)‖ ≤ Real.exp (|τ| * 0) := by simp
-  have hdecomp : P.eval H τ = (1 : 𝔸) * (List.ofFn (fun k : Fin (evalIndexList Υ Γ).length =>
-      exp (τ • orderedGenerators P H k))).prod := by
-    rw [one_mul]
-    exact eval_eq_prod_orderedGenerators P H τ
-  have hsum : (0 : ℝ) + (∑ k : Fin (evalIndexList Υ Γ).length, ‖orderedGenerators P H k‖) ≤
-      (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖ := by
-    simpa using sum_norm_orderedGenerators_le P hCoeff H
-  have hterm := norm_mul_commutatorRemainderTerm_le (A := orderedGenerators P H)
-    (B := ∑ γ : Fin Γ, H γ) (L := (1 : 𝔸)) (C := 0) (p := p) (j := j) (q := q) (τ := τ)
-    hτ hq hlast hL
-  calc
-    ‖P.eval H τ * commutatorRemainderTerm (orderedGenerators P H) (∑ γ : Fin Γ, H γ) (-τ) j q‖
-        = ‖(1 : 𝔸) * (List.ofFn (fun k : Fin (evalIndexList Υ Γ).length =>
-            exp (τ • orderedGenerators P H k))).prod *
-            commutatorRemainderTerm (orderedGenerators P H) (∑ γ : Fin Γ, H γ) (-τ) j q‖ := by
-              rw [hdecomp]
-    _ ≤ ‖adSequence (orderedGenerators P H ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q
-            (∑ γ : Fin Γ, H γ)‖ *
-          (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
-          Real.exp (|τ| * (0 + (∑ k : Fin (evalIndexList Υ Γ).length,
-            ‖orderedGenerators P H k‖))) :=
-          hterm
-    _ ≤ ‖adSequence (orderedGenerators P H ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q
-            (∑ γ : Fin Γ, H γ)‖ *
-          (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
-          Real.exp (|τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-              refine mul_le_mul_of_nonneg_left ?_ ?_
-              · exact Real.exp_le_exp.mpr
-                  (by nlinarith [mul_le_mul_of_nonneg_left hsum (abs_nonneg τ)])
-              · positivity
+  have hterm := norm_mul_commutatorRemainderTerm_le (orderedGenerators P H) (∑ γ, H γ)
+    1 0 p j q τ hτ hq hlast (by simp)
+  rw [eval_eq_prod_orderedGenerators, mul_assoc |τ|]
+  simp only [one_mul, zero_add] at hterm
+  refine hterm.trans ?_
+  gcongr
+  exact sum_norm_orderedGenerators_le P hCoeff H
 
 /-- Bounds for the commutator remainders after multiplication by `P.eval H τ`
 give a bound for the additive residual. -/
@@ -334,13 +276,8 @@ lemma eval_sub_exp_eq_integral_residual
     (H : Fin Γ → 𝔸) (t : ℝ) :
     P.eval H t - exp (t • ∑ γ : Fin Γ, H γ) =
       ∫ τ in 0..t, exp ((t - τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ := by
-  have h := errorType_additive P H t
-  rw [h, add_sub_cancel_left]
-  refine intervalIntegral.integral_congr_uIoo ?_
-  intro τ _
-  change exp ((t - τ) • (∑ γ : Fin Γ, H γ)) * P.eval H τ * additiveKernel P H τ =
-    exp ((t - τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ
-  rw [mul_assoc, additiveResidual_eq_eval_mul_kernel P H τ]
+  rw [errorType_additive P H t, add_sub_cancel_left]
+  simp only [additiveResidual_eq_eval_mul_kernel, mul_assoc]
 
 private lemma norm_intervalIntegral_le_commScaling [NormedAlgebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (f : ℝ → 𝔸) (p : ℕ) (M t : ℝ) (hM : 0 ≤ M) (ht : 0 ≤ t)
@@ -414,7 +351,7 @@ private theorem isBigO_norm_of_comm_scaling_bound (H : Fin Γ → 𝔸) (p : ℕ
     (hbound : ∀ t, 0 ≤ t →
       ‖f t‖ ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) * g t) :
     (fun t ↦ ‖f t‖) =O[Filter.atTop] (fun t ↦ αComm p H * t ^ (p + 1) * g t) := by
-  refine IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
+  refine Asymptotics.IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
   filter_upwards [Filter.eventually_ge_atTop 0] with t ht
   have hnonneg := mul_nonneg (mul_nonneg (αComm_nonneg p H) (pow_nonneg ht (p + 1))) (hg t ht)
   rw [norm_norm, Real.norm_of_nonneg hnonneg]
@@ -483,34 +420,9 @@ lemma multiplicativeError_eq_integral_residual
     (H : Fin Γ → 𝔸) (t : ℝ) :
     multiplicativeError P H t =
       ∫ τ in 0..t, exp ((-τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ := by
-  have hM : P.eval H t - exp (t • (∑ γ : Fin Γ, H γ)) =
-      exp (t • (∑ γ : Fin Γ, H γ)) * multiplicativeError P H t := by
-    rw [errorType_multiplicative P H t]
-    noncomm_ring
-  have hR : P.eval H t - exp (t • (∑ γ : Fin Γ, H γ)) =
-      exp (t • (∑ γ : Fin Γ, H γ)) *
-        ∫ τ in 0..t, exp ((-τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ := by
-    rw [eval_sub_exp_eq_exp_mul_integral P H t]
-    congr 1
-    refine intervalIntegral.integral_congr_uIoo ?_
-    intro τ _
-    change exp ((-τ) • (∑ γ : Fin Γ, H γ)) * P.eval H τ * additiveKernel P H τ =
-      exp ((-τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ
-    rw [mul_assoc, additiveResidual_eq_eval_mul_kernel P H τ]
-  have he : exp ((-t) • (∑ γ : Fin Γ, H γ)) * exp (t • (∑ γ : Fin Γ, H γ)) = 1 := by
-    simpa [neg_smul] using exp_neg_mul_self (t • (∑ γ : Fin Γ, H γ))
-  calc
-    multiplicativeError P H t
-        = exp ((-t) • (∑ γ : Fin Γ, H γ)) *
-            (exp (t • (∑ γ : Fin Γ, H γ)) * multiplicativeError P H t) := by
-            rw [← mul_assoc, he, one_mul]
-    _ = exp ((-t) • (∑ γ : Fin Γ, H γ)) * (P.eval H t - exp (t • (∑ γ : Fin Γ, H γ))) := by
-            rw [hM.symm]
-    _ = exp ((-t) • (∑ γ : Fin Γ, H γ)) * (exp (t • (∑ γ : Fin Γ, H γ)) *
-            ∫ τ in 0..t, exp ((-τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ) := by
-            rw [hR]
-    _ = ∫ τ in 0..t, exp ((-τ) • (∑ γ : Fin Γ, H γ)) * additiveResidual P H τ := by
-            rw [← mul_assoc, he, one_mul]
+  apply (isUnit_exp (t • ∑ γ, H γ)).mul_left_cancel
+  rw [← eval_sub_exp_eq_exp_mul_multiplicativeError, eval_sub_exp_eq_exp_mul_integral]
+  simp only [additiveResidual_eq_eval_mul_kernel, mul_assoc]
 
 /-- `thm:trotter_error_comm_scaling` (general branch, multiplicative): the explicit pointwise
 commuting-scaling bound for the multiplicative error with exponential prefactor
@@ -549,16 +461,9 @@ lemma norm_multiplicativeError_eq_norm_sub_of_skewAdjoint
     (H : Fin Γ → 𝔸) (h_skew : ∀ γ, star (H γ) = -(H γ)) (t : ℝ) :
     ‖multiplicativeError P H t‖ = ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖ := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  let S : 𝔸 := ∑ γ : Fin Γ, H γ
-  have hS_skew : star S = -S := sum_skewAdjoint H h_skew
-  have hrel : multiplicativeError P H t = exp (-(t • S)) * (P.eval H t - exp (t • S)) := by
-    rw [mul_sub]
-    have hkey : exp (-(t • S)) * P.eval H t = 1 + multiplicativeError P H t := by
-      rw [errorType_multiplicative P H t, ← mul_assoc, exp_neg_mul_self (t • S), one_mul]
-    rw [hkey, exp_neg_mul_self (t • S)]
-    abel
-  rw [hrel, ← neg_smul t S]
-  exact CStarRing.norm_mem_unitary_mul _ (exp_smul_mem_unitary_of_skewAdjoint hS_skew (-t))
+  rw [eval_sub_exp_eq_exp_mul_multiplicativeError,
+    CStarRing.norm_mem_unitary_mul _
+      (exp_smul_mem_unitary_of_skewAdjoint (sum_skewAdjoint H h_skew) t)]
 
 /-- `thm:trotter_error_comm_scaling` (anti-Hermitian branch, multiplicative): the multiplicative
 error pointwise commuting-scaling bound, valid for all `t ≥ 0` (no exponential prefactor). -/

@@ -33,6 +33,34 @@ open scoped algebraMap
 
 attribute [local instance] LieRing.ofAssociativeRing
 
+/-- The antidiagonal of multiplicity vectors with total degree `p`. -/
+abbrev Antidiag (s p : ℕ) : Type := {q : Fin s → ℕ // q ∈ finAntidiagonal s p}
+
+/-- The `j`-th non-innermost layer index of a multiplicity vector on the antidiagonal. -/
+noncomputable def layerAt {n : ℕ} (p : ℕ)
+    (q : Antidiag n p) (j : Fin p) : Fin n :=
+  (layerIndices q.1)[j.val]'(by
+    simp [layerIndices, layersOf_length, mem_finAntidiagonal.mp q.2])
+
+/-- Expand a multiplicity vector of total degree `p` to its seed and its `p` layer labels. -/
+def multiplicityTuple {ι : Type*} {s p : ℕ} (labels : Fin s → ι) (seed : ι)
+    (q : Antidiag s p) : Fin (p + 1) → ι :=
+  expandTuple labels q.1 seed ∘ Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm)
+
+/-- The first entry is the seed, followed by the labels in layer order. -/
+lemma multiplicityTuple_eq_cons {ι : Type*} {s p : ℕ} (labels : Fin s → ι) (seed : ι)
+    (q : Antidiag s p) :
+    multiplicityTuple labels seed q = Fin.cons seed (labels ∘ layerAt p q) := by
+  funext i
+  cases i using Fin.cases <;> simp [multiplicityTuple, expandTuple, layerAt, Fin.cast_succ_eq]
+
+/-- Evaluating the expanded label tuple gives the iterated adjoint with those multiplicities. -/
+lemma adSequence_eq_nestedComm_multiplicityTuple {ι A : Type*} [Ring A] [Algebra ℝ A]
+    {s p : ℕ} (H : ι → A) (labels : Fin s → ι) (seed : ι) (q : Antidiag s p) :
+    adSequence (H ∘ labels) q.1 (H seed) = nestedComm (H ∘ multiplicityTuple labels seed q) := by
+  rw [adSequence_eq_nestedComm_expandTuple, expandTuple_nat]
+  exact (nestedComm_cast (mem_finAntidiagonal.mp q.2).symm (H ∘ expandTuple labels q.1 seed)).symm
+
 /-- The paper's `α~_comm`: the sum of the norms of all nested commutators
 `[H_{γ_{p+1}}, ⋯ [H_{γ_2}, H_{γ_1}]]` over all tuples `γ : Fin (p + 1) → Fin Γ`
 (repeated indices allowed). -/

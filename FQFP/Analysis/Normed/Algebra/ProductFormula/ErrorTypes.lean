@@ -218,64 +218,19 @@ omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
 /-- The position-indexed derivative sum equals the factor-indexed derivative sum. -/
 lemma posDerivSum_eq_evalDeriv [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
     posDerivSum P H t = evalDeriv P H t := by
-  let l : List (Fin Υ × Fin Γ) := evalIndexList Υ Γ
-  have hnodup : l.Nodup := evalIndexList_nodup
-  have hmem : ∀ i : Fin Υ × Fin Γ, i ∈ l := evalIndexList_mem
-  have hpos : posDerivSum P H t = ∑ k : Fin l.length,
-      ((l.take (k : ℕ)).map (fun i => P.evalFactor H i t)).prod *
-        (P.generator H (l.get k)) *
-        ((l.drop (k : ℕ)).map (fun i => P.evalFactor H i t)).prod := by
-    simp only [posDerivSum]
-    apply Finset.sum_congr rfl
-    intro k hk
-    calc
-      (((evalIndexList Υ Γ).take (k : ℕ)).map (fun i => P.evalFactor H i t)).prod *
-          ((P.generator H ((evalIndexList Υ Γ).get k)) *
-            P.evalFactor H ((evalIndexList Υ Γ).get k) t) *
-          (((evalIndexList Υ Γ).drop ((k : ℕ) + 1)).map (fun i => P.evalFactor H i t)).prod
-          = (((evalIndexList Υ Γ).take (k : ℕ)).map (fun i => P.evalFactor H i t)).prod *
-              (P.generator H ((evalIndexList Υ Γ).get k)) *
-              (P.evalFactor H ((evalIndexList Υ Γ).get k) t *
-                (((evalIndexList Υ Γ).drop ((k : ℕ) + 1)).map
-                  (fun i => P.evalFactor H i t)).prod) := by
-            noncomm_ring
-      _ = (((evalIndexList Υ Γ).take (k : ℕ)).map (fun i => P.evalFactor H i t)).prod *
-              (P.generator H ((evalIndexList Υ Γ).get k)) *
-              (((evalIndexList Υ Γ).drop (k : ℕ)).map (fun i => P.evalFactor H i t)).prod := by
-            rw [← prod_drop_eq_get_mul (evalIndexList Υ Γ) (fun i => P.evalFactor H i t) k]
-  have hreindex := sum_get_eq_sum_idxOf (hnodup := hnodup) (hmem := hmem)
-    (G := fun i j => ((l.take j).map (fun i => P.evalFactor H i t)).prod *
-      (P.generator H i) * ((l.drop j).map (fun i => P.evalFactor H i t)).prod)
-  calc
-    posDerivSum P H t = ∑ k : Fin l.length,
-        ((l.take (k : ℕ)).map (fun i => P.evalFactor H i t)).prod *
-          (P.generator H (l.get k)) *
-          ((l.drop (k : ℕ)).map (fun i => P.evalFactor H i t)).prod := by simpa [l] using hpos
-    _ = ∑ i : Fin Υ × Fin Γ,
-        ((l.take (l.idxOf i)).map (fun i => P.evalFactor H i t)).prod *
-          (P.generator H i) *
-          ((l.drop (l.idxOf i)).map (fun i => P.evalFactor H i t)).prod := by simpa using hreindex
-    _ = evalDeriv P H t := by
-        simp only [l, evalDeriv, prefixFactorProd, suffixFactorProd, strictSuffixFactorProd,
-          factorProdOver]
-        apply Finset.sum_congr rfl
-        intro i _
-        have hidx : (evalIndexList Υ Γ).idxOf i < (evalIndexList Υ Γ).length :=
-          List.idxOf_lt_length_iff.mpr (evalIndexList_mem i)
-        rw [prod_drop_eq_get_mul (l := evalIndexList Υ Γ) (f := fun i => P.evalFactor H i t)
-          ⟨(evalIndexList Υ Γ).idxOf i, hidx⟩, List.idxOf_get hidx]
+  let l := evalIndexList Υ Γ
+  simpa only [posDerivSum, evalDeriv, prefixFactorProd, suffixFactorProd, strictSuffixFactorProd,
+    factorProdOver, l, mul_assoc] using
+    sum_get_eq_sum_idxOf evalIndexList_nodup evalIndexList_mem (fun i j =>
+      factorProdOver P H t (l.take j) * (P.generator H i * P.evalFactor H i t) *
+        factorProdOver P H t (l.drop (j + 1)))
 
 /-- The first derivative of the product formula (`d/dt 𝒮` in `type.tex:47-48`). -/
 theorem eval_hasDerivAt (H : Fin Γ → 𝔸) (t : ℝ) :
     HasDerivAt (fun s : ℝ => P.eval H s) (evalDeriv P H t) t := by
-  have hpos : HasDerivAt (fun s : ℝ => P.eval H s) (posDerivSum P H t) t := by
-    have h := hasDerivAt_list_prod_at (evalIndexList Υ Γ) (fun i => P.evalFactor H i)
-      (fun i => (P.generator H i) * P.evalFactor H i t) t
-      (fun i _ => evalFactor_hasDerivAt P H i t)
-    change HasDerivAt (fun s : ℝ => ((evalIndexList Υ Γ).map (fun i => P.evalFactor H i s)).prod)
-      (posDerivSum P H t) t
-    simpa only [posDerivSum] using h
-  simpa only [evalDeriv, posDerivSum_eq_evalDeriv P H t] using hpos
+  rw [← posDerivSum_eq_evalDeriv P H t]
+  exact hasDerivAt_list_prod_at (evalIndexList Υ Γ) (fun i => P.evalFactor H i)
+    (fun i => P.generator H i * P.evalFactor H i t) t (fun i _ => evalFactor_hasDerivAt P H i t)
 
 /-! ### The additive residual and the exponentiated generator -/
 
@@ -305,50 +260,38 @@ lemma evalFactor_neg_eq_exp_neg [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (
     P.evalFactor H j (-t) = exp (-((t * P.coeff j) • H (P.perm j.1 j.2))) := by
   rw [ProductFormulaData.evalFactor, ProductFormulaData.generator, mul_smul, neg_smul]
 
+/-- Reversing the list and negating time gives a right inverse for any product of factors. -/
+lemma factorProdOver_mul_reverse_neg (H : Fin Γ → 𝔸) (t : ℝ) (l : List (Fin Υ × Fin Γ)) :
+    factorProdOver P H t l * factorProdOver P H (-t) l.reverse = 1 := by
+  simpa only [factorProdOver, ProductFormulaData.evalFactor, neg_smul] using
+    List.prod_exp_mul_rev_neg l (fun i => t • P.generator H i)
+
 /-- `invPrefixFactorProd · prefixFactorProd = 1`. -/
 lemma invPrefix_mul_prefix (H : Fin Γ → 𝔸)
     (i : Fin Υ × Fin Γ) (t : ℝ) :
     invPrefixFactorProd P H i t * prefixFactorProd P H i t = 1 := by
-  unfold invPrefixFactorProd prefixFactorProd factorProdOver
-  have h := List.prod_map_neg_exp_mul_prod
-    (l := (evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i))
-    (A := fun j => (t * P.coeff j) • H (P.perm j.1 j.2))
-  simpa [ProductFormulaData.evalFactor, ProductFormulaData.generator, mul_smul,
-    evalFactor_neg_eq_exp_neg] using h
+  let l := (evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)
+  change factorProdOver P H (-t) l.reverse * factorProdOver P H t l = 1
+  simpa only [List.reverse_reverse, neg_neg] using factorProdOver_mul_reverse_neg P H (-t) l.reverse
 
 /-- `strictSuffixFactorProd · invStrictSuffixFactorProd = 1`. -/
 lemma strictSuffix_mul_invStrictSuffix (H : Fin Γ → 𝔸)
     (i : Fin Υ × Fin Γ) (τ : ℝ) :
-    strictSuffixFactorProd P H i τ * invStrictSuffixFactorProd P H i τ = 1 := by
-  unfold strictSuffixFactorProd invStrictSuffixFactorProd factorProdOver
-  have h := List.prod_exp_mul_rev_neg
-    (l := (evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1))
-    (A := fun j => (τ * P.coeff j) • H (P.perm j.1 j.2))
-  simpa [ProductFormulaData.evalFactor, ProductFormulaData.generator, mul_smul,
-    evalFactor_neg_eq_exp_neg] using h
+    strictSuffixFactorProd P H i τ * invStrictSuffixFactorProd P H i τ = 1 :=
+  factorProdOver_mul_reverse_neg P H τ _
 
 /-- `P.eval H τ · invStrictSuffixFactorProd = prefixFactorProd · evalFactor`. -/
 lemma eval_mul_invStrictSuffix (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (τ : ℝ) :
     P.eval H τ * invStrictSuffixFactorProd P H i τ =
       prefixFactorProd P H i τ * P.evalFactor H i τ := by
-  have hdec : P.eval H τ = prefixFactorProd P H i τ * P.evalFactor H i τ *
-      strictSuffixFactorProd P H i τ := by
-    rw [← factorProdOver_evalIndexList P H τ]
-    simpa only [prefixFactorProd, strictSuffixFactorProd, factorProdOver] using
-      (prod_map_eq_take_mul_get_mul_drop (l := evalIndexList Υ Γ) (f := fun j => P.evalFactor H j τ)
-        i (evalIndexList_mem i))
-  rw [hdec, mul_assoc, strictSuffix_mul_invStrictSuffix P H i τ, mul_one]
+  rw [eval_eq_prefix_mul_evalFactor_mul_strictSuffix P H i τ, mul_assoc,
+    strictSuffix_mul_invStrictSuffix, mul_one]
 
-/-- `P.eval H τ · invPrefixFactorProd = suffixFactorProd`. -/
+/-- Multiplying the full product on the left by the inverse prefix leaves the suffix. -/
 lemma invPrefix_mul_eval (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (t : ℝ) :
     invPrefixFactorProd P H i t * P.eval H t = suffixFactorProd P H i t := by
-  have hdec : P.eval H t = prefixFactorProd P H i t * P.evalFactor H i t *
-      strictSuffixFactorProd P H i t := by
-    rw [← factorProdOver_evalIndexList P H t]
-    simpa only [prefixFactorProd, strictSuffixFactorProd, factorProdOver] using
-      (prod_map_eq_take_mul_get_mul_drop (l := evalIndexList Υ Γ) (f := fun j => P.evalFactor H j t)
-        i (evalIndexList_mem i))
-  rw [hdec, ← mul_assoc, ← mul_assoc, invPrefix_mul_prefix P H i t, one_mul]
+  rw [eval_eq_prefix_mul_evalFactor_mul_strictSuffix P H i t, ← mul_assoc, ← mul_assoc,
+    invPrefix_mul_prefix, one_mul]
 
 /-- The exponentiated generator `ℱ(t)` satisfies `ℱ(t) · 𝒮(t) = d/dt 𝒮(t)` (type.tex:48-49):
 the derivative `evalDeriv` written with the inverse prefix instead of the suffix. -/
@@ -395,23 +338,8 @@ lemma norm_prefixFactorProd_mul_evalFactor_le {𝔸 : Type*} [NormedRing 𝔸] [
     ‖prefixFactorProd P H i τ * P.evalFactor H i τ‖ ≤
       Real.exp (|τ| * ((((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
         (fun j => ‖H (P.perm j.1 j.2)‖)).sum + ‖H (P.perm i.1 i.2)‖)) := by
-  have hpref : ‖prefixFactorProd P H i τ‖ ≤
-      Real.exp (|τ| * (((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
-        (fun j => ‖H (P.perm j.1 j.2)‖)).sum) := by
-    simpa [prefixFactorProd] using
-      norm_factorProdOver_le P hCoeff H τ ((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i))
-  have hfac := P.norm_evalFactor_le hCoeff H i τ
-  calc
-    ‖prefixFactorProd P H i τ * P.evalFactor H i τ‖
-        ≤ ‖prefixFactorProd P H i τ‖ * ‖P.evalFactor H i τ‖ := norm_mul_le _ _
-    _ ≤ Real.exp (|τ| * (((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
-            (fun j => ‖H (P.perm j.1 j.2)‖)).sum) * Real.exp (|τ| * ‖H (P.perm i.1 i.2)‖) :=
-            mul_le_mul hpref hfac (norm_nonneg _) (Real.exp_pos _).le
-    _ = Real.exp (|τ| * ((((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map
-            (fun j => ‖H (P.perm j.1 j.2)‖)).sum + ‖H (P.perm i.1 i.2)‖)) := by
-            rw [← Real.exp_add]
-            congr 1
-            ring
+  simpa [prefixFactorProd, factorProdOver] using norm_factorProdOver_le P hCoeff H τ
+    (((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)) ++ [i])
 
 /-- The coefficient-dropped norms of the prefix, the point `i`, and the suffix partition the total
 `Υ · Σ_γ ‖H γ‖`. -/
@@ -481,15 +409,8 @@ noncomputable def multiplicativeError {𝔸 : Type*} [NormedRing 𝔸] [NormedAl
 
 /-- `P.eval H τ · invFull = 1`, where `invFull = ∏^{→} e^{-τ a_j H_j}`. -/
 lemma eval_mul_invFull (H : Fin Γ → 𝔸) (τ : ℝ) :
-    P.eval H τ * factorProdOver P H (-τ) ((evalIndexList Υ Γ).reverse) = 1 := by
-  rw [← factorProdOver_evalIndexList P H τ]
-  unfold factorProdOver
-  have h := List.prod_exp_mul_rev_neg (l := evalIndexList Υ Γ)
-    (A := fun j => (τ * P.coeff j) • H (P.perm j.1 j.2))
-  rw [show (fun j => P.evalFactor H j (-τ)) = fun j =>
-      exp (-((τ * P.coeff j) • H (P.perm j.1 j.2))) by
-    funext j; exact evalFactor_neg_eq_exp_neg P H j τ]
-  simpa [ProductFormulaData.evalFactor, ProductFormulaData.generator, mul_smul] using h
+    P.eval H τ * factorProdOver P H (-τ) ((evalIndexList Υ Γ).reverse) = 1 :=
+  factorProdOver_mul_reverse_neg P H τ (evalIndexList Υ Γ)
 
 /-- The per-summand identity behind `additiveResidual = 𝒮 · additiveKernel`. -/
 lemma eval_mul_kernel_term (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (τ : ℝ) :
@@ -497,30 +418,9 @@ lemma eval_mul_kernel_term (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (τ : �
         strictSuffixFactorProd P H i τ)
       = prefixFactorProd P H i τ * (P.generator H i) *
           suffixFactorProd P H i τ := by
-  have hkey1 := eval_mul_invStrictSuffix P H i τ
-  have hcomm := evalFactor_commute_coeffOp P H i τ
-  calc
-    P.eval H τ * (invStrictSuffixFactorProd P H i τ * (P.generator H i) *
-        strictSuffixFactorProd P H i τ)
-        = (P.eval H τ * invStrictSuffixFactorProd P H i τ) *
-            ((P.generator H i) * strictSuffixFactorProd P H i τ) := by noncomm_ring
-    _ = (prefixFactorProd P H i τ * P.evalFactor H i τ) *
-            ((P.generator H i) * strictSuffixFactorProd P H i τ) := by rw [hkey1]
-    _ = prefixFactorProd P H i τ * (P.generator H i) *
-            P.evalFactor H i τ * strictSuffixFactorProd P H i τ := by
-            calc
-              (prefixFactorProd P H i τ * P.evalFactor H i τ) *
-                  ((P.generator H i) * strictSuffixFactorProd P H i τ)
-                  = prefixFactorProd P H i τ * (P.evalFactor H i τ *
-                      (P.generator H i)) * strictSuffixFactorProd P H i τ := by noncomm_ring
-              _ = prefixFactorProd P H i τ * ((P.generator H i) *
-                      P.evalFactor H i τ) * strictSuffixFactorProd P H i τ := by rw [hcomm]
-              _ = prefixFactorProd P H i τ * (P.generator H i) *
-                      P.evalFactor H i τ * strictSuffixFactorProd P H i τ := by noncomm_ring
-    _ = prefixFactorProd P H i τ * (P.generator H i) *
-            (P.evalFactor H i τ * strictSuffixFactorProd P H i τ) := by noncomm_ring
-    _ = prefixFactorProd P H i τ * (P.generator H i) *
-            suffixFactorProd P H i τ := by rfl
+  have hcomm : Commute (P.evalFactor H i τ) (P.generator H i) := evalFactor_commute_coeffOp P H i τ
+  simp only [← mul_assoc, eval_mul_invStrictSuffix, suffixFactorProd]
+  simp only [mul_assoc, hcomm.left_comm]
 
 /-- The additive residual equals `𝒮(τ) · 𝒯(τ)`. -/
 lemma additiveResidual_eq_eval_mul_kernel
@@ -615,5 +515,10 @@ theorem errorType_multiplicative (H : Fin Γ → 𝔸) (t : ℝ) :
   unfold multiplicativeError
   simp [show (1 : 𝔸) + (timeOrderedExp (interactionGenerator P H) 0 t - 1) =
       timeOrderedExp (interactionGenerator P H) 0 t by abel]
+
+/-- The additive error is the exact evolution times the multiplicative error. -/
+lemma eval_sub_exp_eq_exp_mul_multiplicativeError (H : Fin Γ → 𝔸) (t : ℝ) :
+    P.eval H t - exp (t • ∑ γ, H γ) = exp (t • ∑ γ, H γ) * multiplicativeError P H t := by
+  rw [errorType_multiplicative P H t, mul_add, mul_one, add_sub_cancel_left]
 
 end TrotterError

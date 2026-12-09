@@ -84,42 +84,17 @@ lemma iteratedIntegralMonomial_eq (Γ : ℕ) (p : Fin Γ → ℕ) (t : ℝ) :
   induction Γ generalizing t with
   | zero => simp [iteratedIntegralMonomial, monomialConstant]
   | succ n ih =>
-      change (∫ τ in 0..t, τ ^ p 0 * iteratedIntegralMonomial n (Fin.tail p) τ) =
-        monomialConstant n (Fin.tail p) / (((∑ i : Fin (n + 1), p i) + (n + 1)) : ℝ) *
-          t ^ ((∑ i : Fin (n + 1), p i) + (n + 1))
-      simp_rw [ih (Fin.tail p)]
-      have hsum : (∑ i : Fin (n + 1), p i) = p 0 + ∑ i : Fin n, Fin.tail p i := by
-        rw [Fin.sum_univ_succ]
-        rfl
-      calc
-        (∫ τ in 0..t, τ ^ p 0 * (monomialConstant n (Fin.tail p) *
-              τ ^ ((∑ i : Fin n, Fin.tail p i) + n)))
-            = ∫ τ in 0..t, monomialConstant n (Fin.tail p) *
-                τ ^ ((∑ i : Fin (n + 1), p i) + n) := by
-                apply intervalIntegral.integral_congr_uIoo
-                intro τ hτ
-                change τ ^ p 0 * (monomialConstant n (Fin.tail p) *
-                    τ ^ ((∑ i : Fin n, Fin.tail p i) + n)) =
-                  monomialConstant n (Fin.tail p) * τ ^ ((∑ i : Fin (n + 1), p i) + n)
-                rw [hsum]; ring
-        _ = monomialConstant n (Fin.tail p) *
-              ∫ τ in 0..t, τ ^ ((∑ i : Fin (n + 1), p i) + n) := by
-                rw [intervalIntegral.integral_const_mul]
-        _ = monomialConstant n (Fin.tail p) * (t ^ (((∑ i : Fin (n + 1), p i) + n) + 1) /
-              ((((∑ i : Fin (n + 1), p i) + n) + 1 : ℕ) : ℝ)) := by simp
-        _ = (monomialConstant n (Fin.tail p) / (((∑ i : Fin (n + 1), p i) + (n + 1)) : ℝ)) *
-              t ^ ((∑ i : Fin (n + 1), p i) + (n + 1)) := by
-                rw [Nat.add_assoc]; ring_nf; norm_num
+      have hsum : (∑ i, p i) = p 0 + ∑ i, Fin.tail p i := Fin.sum_univ_succ p
+      simp only [iteratedIntegralMonomial, monomialConstant, ih]
+      simp_rw [mul_left_comm (_ ^ p 0), ← pow_add, ← Nat.add_assoc, ← hsum]
+      rw [intervalIntegral.integral_const_mul, integral_pow]
+      simp [add_assoc, div_mul_eq_mul_div, mul_div_assoc]
 
 /-- `lem:monomial`: the canonical nested iterated integral of a monomial is `O(t^{Σp + Γ})`. -/
 theorem monomial_integral_order (Γ : ℕ) (p : Fin Γ → ℕ) :
     (fun t : ℝ => iteratedIntegralMonomial Γ p t) =O[𝓝 (0 : ℝ)]
       (fun t => t ^ ((∑ i : Fin Γ, p i) + Γ)) := by
-  have h : (fun t : ℝ => iteratedIntegralMonomial Γ p t) =
-      fun t => monomialConstant Γ p * t ^ ((∑ i : Fin Γ, p i) + Γ) := by
-    funext t
-    exact iteratedIntegralMonomial_eq Γ p t
-  exact h ▸ isBigO_const_mul_self (monomialConstant Γ p)
-    (fun t => t ^ ((∑ i : Fin Γ, p i) + Γ)) (𝓝 (0 : ℝ))
+  simpa only [iteratedIntegralMonomial_eq] using
+    isBigO_const_mul_self (monomialConstant Γ p) (fun t : ℝ => t ^ ((∑ i, p i) + Γ)) (𝓝 0)
 
 end TrotterError

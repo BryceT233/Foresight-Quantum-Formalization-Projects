@@ -115,37 +115,10 @@ lemma errorOrderCond_exponentiated_iff [NormedAlgebra ℚ 𝔸] [CompleteSpace �
     (p : ℕ) (H : Fin Γ → 𝔸) :
     P.IsOrderOf p H ↔
       (fun τ => ‖exponentiatedError P H τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ p) := by
-  let F : ℝ → 𝔸 := fun τ => (∑ γ, H γ) + exponentiatedError P H τ
-  let G : ℝ → 𝔸 := fun _ => ∑ γ, H γ
-  have hF : ContDiff ℝ ∞ F := contDiff_const.add (contDiff_exponentiatedError P H)
-  have hG : ContDiff ℝ ∞ G := contDiff_const
-  have hiff := orderCond_exp_iff F G p hF hG
-  have h1 : P.IsOrderOf p H ↔
-      (fun t => ‖timeOrderedExp F 0 t - timeOrderedExp G 0 t‖) =O[𝓝 (0 : ℝ)]
-        (fun t => t ^ (p + 1)) := by
-    have hfun : (fun t => ‖P.eval H t - exp (t • ∑ γ, H γ)‖) =
-        fun t => ‖timeOrderedExp F 0 t - timeOrderedExp G 0 t‖ := by
-      funext t
-      have heval : P.eval H t = timeOrderedExp F 0 t := by
-        simpa [F] using errorType_exponentiated P H t
-      have hexp : exp (t • ∑ γ, H γ) = timeOrderedExp G 0 t := by
-        simpa [G] using (timeOrderedExp_const (∑ γ, H γ) 0 t).symm
-      rw [heval, hexp]
-    simp [ProductFormulaData.IsOrderOf, hfun]
-  have h3 : (fun τ => ‖F τ - G τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ p) ↔
-      (fun τ => ‖exponentiatedError P H τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ p) := by
-    have hfun : (fun τ => ‖F τ - G τ‖) = fun τ => ‖exponentiatedError P H τ‖ := by
-      funext τ
-      exact congrArg (norm : 𝔸 → ℝ) (by
-        dsimp [F, G]
-        abel)
-    simp [hfun]
-  calc
-    P.IsOrderOf p H ↔
-        (fun t => ‖timeOrderedExp F 0 t - timeOrderedExp G 0 t‖) =O[𝓝 (0 : ℝ)]
-          (fun t => t ^ (p + 1)) := h1
-    _ ↔ (fun τ => ‖F τ - G τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ p) := hiff.symm
-    _ ↔ (fun τ => ‖exponentiatedError P H τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ p) := h3
+  simpa only [ProductFormulaData.IsOrderOf, errorType_exponentiated P H, timeOrderedExp_const,
+    sub_zero, add_sub_cancel_left] using
+    (orderCond_exp_iff (fun τ => (∑ γ, H γ) + exponentiatedError P H τ) (fun _ => ∑ γ, H γ) p
+      (contDiff_const.add (contDiff_exponentiatedError P H)) contDiff_const).symm
 
 /-- `thm:error_order_cond`, multiplicative part: the multiplicative-error order condition
 `ℳ = O(t^{p+1})` is equivalent to the `p`-th order condition. -/
@@ -153,11 +126,7 @@ lemma errorOrderCond_multiplicative_iff [NormedAlgebra ℚ 𝔸] [CompleteSpace 
     (p : ℕ) (H : Fin Γ → 𝔸) :
     P.IsOrderOf p H ↔
       (fun t => ‖multiplicativeError P H t‖) =O[𝓝 (0 : ℝ)] (fun t => t ^ (p + 1)) := by
-  have hmul : ∀ t, P.eval H t - exp (t • ∑ γ, H γ) =
-      exp (t • ∑ γ, H γ) * multiplicativeError P H t := by
-    intro t
-    rw [errorType_multiplicative P H t, mul_add, mul_one, add_sub_cancel_left]
-  simp_rw [ProductFormulaData.IsOrderOf, hmul]
+  simp_rw [ProductFormulaData.IsOrderOf, eval_sub_exp_eq_exp_mul_multiplicativeError]
   exact (isTheta_exp_mul (S := fun t => t • ∑ γ, H γ) (by fun_prop)
     (multiplicativeError P H)).norm_left.norm_right.isBigO_congr_left
 

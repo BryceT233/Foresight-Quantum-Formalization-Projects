@@ -39,25 +39,21 @@ lemma isBigO_norm_iff_iteratedDeriv_lt_eq_zero {E : Type*} [NormedAddCommGroup E
     [NormedSpace ℝ E] (F : ℝ → E) (p : ℕ) (hF : ContDiff ℝ ∞ F) :
     (fun τ => ‖F τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ p) ↔
       ∀ j : ℕ, j < p → iteratedDeriv j F 0 = 0 := by
-  by_cases hp : p = 0
-  · subst p
-    constructor
-    · intro _ j hj
-      exact (Nat.not_lt_zero j hj).elim
-    · intro _
-      exact (hF.continuous.norm.continuousAt).isBigO_one (F := ℝ)
-  · have hsub : (p - 1) + 1 = p := Nat.sub_add_cancel (Nat.succ_le_iff.mpr (Nat.pos_of_ne_zero hp))
-    constructor
-    · intro hbig
-      have hmain : ∀ j ≤ p - 1, iteratedDeriv j F 0 = 0 :=
-        (isBigO_norm_iff_iteratedDeriv_eq_zero F (p - 1) hF).mp (by
-          simpa [hsub] using hbig)
-      intro j hj
-      exact hmain j (Nat.lt_succ_iff.mp (by simpa [hsub] using hj))
-    · intro h
-      simpa [hsub] using
-        (isBigO_norm_iff_iteratedDeriv_eq_zero F (p - 1) hF).mpr (fun j hj =>
-          h j (by simpa [hsub] using (Nat.lt_succ_iff.mpr hj)))
+  cases p with
+  | zero =>
+    simpa using hF.continuous.norm.continuousAt.isBigO_one (F := ℝ)
+  | succ p =>
+    simpa only [Nat.lt_succ_iff] using isBigO_norm_iff_iteratedDeriv_eq_zero F p hF
+
+/-- Two smooth functions differ by `O(t^p)` at zero exactly when their derivatives of
+orders below `p` agree there. -/
+lemma isBigO_norm_sub_iff_iteratedDeriv_eq {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {F G : ℝ → E} (p : ℕ) (hF : ContDiff ℝ ∞ F) (hG : ContDiff ℝ ∞ G) :
+    (fun t => ‖F t - G t‖) =O[𝓝 (0 : ℝ)] (fun t => t ^ p) ↔
+      ∀ j < p, iteratedDeriv j F 0 = iteratedDeriv j G 0 := by
+  simpa only [Pi.sub_apply, iteratedDeriv_sub (hF.contDiffAt.of_le (mod_cast le_top))
+    (hG.contDiffAt.of_le (mod_cast le_top)), sub_eq_zero] using
+    isBigO_norm_iff_iteratedDeriv_lt_eq_zero (F - G) p (hF.sub hG)
 
 /-- Differentiation rule (order.tex:82): `F = O(τ^{p+1})` iff `F 0 = 0` and `F' = O(τ^p)`. -/
 theorem orderCond_deriv_iff [NormedAlgebra ℝ 𝔸]
@@ -108,25 +104,7 @@ theorem orderCond_integral_iff
     funext t
     exact intervalIntegral.deriv_integral_right (hF.continuous.intervalIntegrable 0 t)
       hF.continuous.aestronglyMeasurable.stronglyMeasurableAtFilter hF.continuous.continuousAt
-  have hiter : ∀ j, iteratedDeriv (j + 1) IF 0 = iteratedDeriv j F 0 := by
-    intro j
-    rw [iteratedDeriv_succ', hderiv]
-  constructor
-  · intro hFbig
-    have hvan : ∀ j < p, iteratedDeriv j F 0 = 0 :=
-      (isBigO_norm_iff_iteratedDeriv_lt_eq_zero F p hF).mp hFbig
-    exact (isBigO_norm_iff_iteratedDeriv_eq_zero IF p hIF).mpr (fun j hj => by
-      cases j with
-      | zero => simp [IF]
-      | succ k =>
-          have hk : k < p := Nat.lt_of_succ_le hj
-          rw [hiter k]
-          exact hvan k hk)
-  · intro hIFbig
-    have hvan : ∀ j ≤ p, iteratedDeriv j IF 0 = 0 :=
-      (isBigO_norm_iff_iteratedDeriv_eq_zero IF p hIF).mp hIFbig
-    exact (isBigO_norm_iff_iteratedDeriv_lt_eq_zero F p hF).mpr (fun j hj => by
-      have hle : j + 1 ≤ p := Nat.succ_le_iff.mpr hj
-      simpa [hiter j] using hvan (j + 1) hle)
+  simp only [orderCond_deriv_iff IF p hIF, hderiv, IF, intervalIntegral.integral_same,
+    true_and]
 
 end TrotterError

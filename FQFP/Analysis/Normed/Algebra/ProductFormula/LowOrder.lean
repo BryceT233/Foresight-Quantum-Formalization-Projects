@@ -9,6 +9,7 @@ public import FQFP.Analysis.Normed.Algebra.ExponentialListTaylor
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Basic
 public import FQFP.Analysis.Calculus.Taylor
 public import FQFP.RingTheory.PowerSeries.Noncommutative.Palindromic
+import FQFP.Analysis.Calculus.IteratedDeriv.Asymptotics
 
 /-!
 # Lie–Trotter and Strang order conditions
@@ -34,13 +35,11 @@ theorem isOrderOf_of_expListTerm [NormedAlgebra ℚ A] (H : Fin Γ → A) (l : L
     P.IsOrderOf p H := by
   unfold ProductFormulaData.IsOrderOf
   simp_rw [heval]
-  refine (isBigO_norm_iff_iteratedDeriv_eq_zero _ p ((contDiff_prod_exp_smul l).sub
-    (contDiff_exp_smul_const (∑ i, H i)))).mpr ?_
+  apply (isBigO_norm_sub_iff_iteratedDeriv_eq (p + 1) (contDiff_prod_exp_smul l)
+    (contDiff_exp_smul_const (∑ i, H i))).mpr
   intro k hk
-  rw [iteratedDeriv_fun_sub
-    ((contDiff_prod_exp_smul l).contDiffAt.of_le (by exact_mod_cast le_top))
-    ((contDiff_exp_smul_const (∑ i, H i)).contDiffAt.of_le (by exact_mod_cast le_top)),
-    iteratedDeriv_prod_exp_smul_zero, iteratedDeriv_exp_smul_const, hcoeff k hk]
+  rw [iteratedDeriv_prod_exp_smul_zero, iteratedDeriv_exp_smul_const,
+    hcoeff k (Nat.lt_succ_iff.mp hk)]
   simp [← Rat.cast_smul_eq_qsmul ℝ, smul_smul, Nat.factorial_ne_zero]
 
 /-- Lie–Trotter splitting has order one for any finite family of generators. -/

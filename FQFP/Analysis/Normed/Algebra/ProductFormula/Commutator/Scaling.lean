@@ -46,15 +46,6 @@ variable (P : ProductFormulaData Υ Γ)
 
 /-! ### The tuple of summand indices of the product formula -/
 
-/-- The antidiagonal of multiplicity vectors with total degree `p`. -/
-abbrev Antidiag (s p : ℕ) : Type := {q : Fin s → ℕ // q ∈ finAntidiagonal s p}
-
-/-- The `j`-th non-innermost layer index of a multiplicity vector on the antidiagonal. -/
-noncomputable def layerAt {n : ℕ} (p : ℕ)
-    (q : Antidiag n p) (j : Fin p) : Fin n :=
-  (layerIndices q.1)[j.val]'(by
-    simp [layerIndices, layersOf_length, mem_finAntidiagonal.mp q.2])
-
 /-- The stage of the `j`-th non-innermost layer. -/
 noncomputable def stageOf {Υ Γ : ℕ} (p : ℕ)
     (q : Antidiag (Υ * Γ) p) (j : Fin p) : Fin Υ :=
@@ -67,60 +58,29 @@ variable (perm : StageOrder Υ Γ)
 `π_υ(γ')` where `(υ, γ')` is the stage/summand of the `j`-th layer. -/
 noncomputable def StageOrder.orderedLayers {Υ Γ : ℕ} (perm : StageOrder Υ Γ) (γ : Fin Γ) (p : ℕ)
     (q : Antidiag (Υ * Γ) p) : Fin (p + 1) → Fin Γ :=
-  (expandTuple (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) ∘
-    Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm)
+  multiplicityTuple (fun i : Fin (Υ * Γ) => perm i.divNat i.modNat) γ q
 
 /-- The `(j + 1)`-st entry of `orderedLayers` is the permuted summand of the `j`-th layer. -/
 lemma StageOrder.orderedLayers_succ (γ : Fin Γ) (p : ℕ)
     (q : Antidiag (Υ * Γ) p) (j : Fin p) :
     orderedLayers perm γ p q j.succ =
       perm (stageOf p q j) ((layerAt p q j).modNat) := by
-  rw [orderedLayers]
-  simp only [Function.comp_apply]
-  have hq : (∑ i : Fin (Υ * Γ), q.1 i) = p := mem_finAntidiagonal.mp q.2
-  have ht : j.val < ∑ i : Fin (Υ * Γ), q.1 i := by
-    simp [hq]
-  rw [show Fin.cast (congrArg (· + 1) hq.symm) j.succ = ⟨j.val + 1, Nat.succ_lt_succ ht⟩ by
-    apply Fin.ext
-    simp [Fin.val_cast, Fin.val_succ]]
-  rw [expandTuple_succ (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ j.val ht]
-  simp [layerAt, stageOf, layerIndices]
+  rw [orderedLayers, multiplicityTuple_eq_cons, Fin.cons_succ]
+  rfl
 
 /-- The entry at position `0` of `orderedLayers` is the innermost summand `γ`. -/
 lemma StageOrder.orderedLayers_zero (γ : Fin Γ) (p : ℕ)
     (q : Antidiag (Υ * Γ) p) :
     orderedLayers perm γ p q 0 = γ := by
-  rw [orderedLayers]
-  simp only [Function.comp_apply]
-  rw [show Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm)
-      (0 : Fin (p + 1)) = (0 : Fin (∑ i : Fin (Υ * Γ), q.1 i + 1)) by
-    apply Fin.ext
-    simp]
-  rw [expandTuple_zero]
+  rw [orderedLayers, multiplicityTuple_eq_cons, Fin.cons_zero]
 
 /-- `adSequence (perm.summands H) q (H γ)` equals the nested commutator of `H` along the
 tuple `orderedLayers`. -/
 lemma StageOrder.adSequence_orderedSummands_eq_nestedComm
     [Algebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (γ : Fin Γ) (p : ℕ) (q : Antidiag (Υ * Γ) p) :
-    adSequence (perm.summands H) q.1 (H γ) = nestedComm (H ∘ orderedLayers perm γ p q) := by
-  calc
-    adSequence (perm.summands H) q.1 (H γ)
-        = nestedComm (expandTuple (perm.summands H) q.1 (H γ)) :=
-            adSequence_eq_nestedComm_expandTuple (perm.summands H) q.1 (H γ)
-    _ = nestedComm (expandTuple
-        (H ∘ fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 (H γ)) := rfl
-    _ = nestedComm (H ∘ expandTuple
-        (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) := by
-            rw [expandTuple_nat H (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ]
-    _ = nestedComm (H ∘ orderedLayers perm γ p q) := by
-            rw [orderedLayers]
-            change nestedComm
-              (H ∘ expandTuple (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) =
-              nestedComm ((H ∘ expandTuple
-                (fun i : Fin (Υ * Γ) => perm (i.divNat) (i.modNat)) q.1 γ) ∘
-                Fin.cast (congrArg (· + 1) (mem_finAntidiagonal.mp q.2).symm))
-            rw [← nestedComm_cast (mem_finAntidiagonal.mp q.2).symm]
+    adSequence (perm.summands H) q.1 (H γ) = nestedComm (H ∘ orderedLayers perm γ p q) :=
+  adSequence_eq_nestedComm_multiplicityTuple H (fun i : Fin (Υ * Γ) => perm i.divNat i.modNat) γ q
 
 /-- The layer index is determined by the tuple and the stage assignment. -/
 lemma StageOrder.layerAt_eq_of_orderedLayers_stageOf (γ : Fin Γ) (p : ℕ)
@@ -128,13 +88,8 @@ lemma StageOrder.layerAt_eq_of_orderedLayers_stageOf (γ : Fin Γ) (p : ℕ)
     layerAt p q j =
       finProdFinEquiv
         (stageOf p q j, (perm (stageOf p q j)).symm (orderedLayers perm γ p q j.succ)) := by
-  rw [orderedLayers_succ perm γ p q j]
-  have hs : (perm (stageOf p q j)).symm (perm (stageOf p q j) ((layerAt p q j).modNat)) =
-      (layerAt p q j).modNat :=
-    Equiv.symm_apply_apply (perm (stageOf p q j)) ((layerAt p q j).modNat)
-  rw [hs, stageOf, show finProdFinEquiv ((layerAt p q j).divNat, (layerAt p q j).modNat) =
-      layerAt p q j by
-    simpa [finProdFinEquiv_symm_apply] using (finProdFinEquiv.apply_symm_apply (layerAt p q j))]
+  rw [orderedLayers_succ, Equiv.symm_apply_apply]
+  exact (finProdFinEquiv.apply_symm_apply (layerAt p q j)).symm
 
 /-- The expanded sequence of layer indices determines all multiplicities. -/
 lemma layerAt_injective (s q : ℕ) :
@@ -168,22 +123,13 @@ lemma StageOrder.fiber_card_le (γ : Fin Γ) (p : ℕ)
     (γ' : Fin (p + 1) → Fin Γ) :
     (univ.filter (fun q : Antidiag (Υ * Γ) p => orderedLayers perm γ p q = γ')).card ≤
       (Υ : ℕ) ^ p := by
-  let s : Finset (Antidiag (Υ * Γ) p) :=
-    univ.filter (fun q => orderedLayers perm γ p q = γ')
-  have hinj : Set.InjOn (fun q : Antidiag (Υ * Γ) p => stageOf p q)
-      (↑s : Set (Antidiag (Υ * Γ) p)) := by
-    intro q₁ hq₁ q₂ hq₂ hstage
-    have hOL₁ : orderedLayers perm γ p q₁ = γ' := (mem_filter.mp hq₁).2
-    have hOL₂ : orderedLayers perm γ p q₂ = γ' := (mem_filter.mp hq₂).2
-    exact orderedLayers_stageOf_injective perm γ p (Prod.ext (hOL₁.trans hOL₂.symm) hstage)
-  have hcard : s.card ≤ (univ : Finset (Fin p → Fin Υ)).card := by
-    refine card_le_card_of_injOn (fun q => stageOf p q) ?_ hinj
-    intro q hq
-    simp
   calc
-    s.card ≤ (univ : Finset (Fin p → Fin Υ)).card := hcard
-    _ = (Υ : ℕ) ^ p := by
-        rw [card_univ, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin]
+    _ ≤ (univ : Finset (Fin p → Fin Υ)).card := by
+      apply card_le_card_of_injOn (stageOf p) (fun _ _ => mem_univ _)
+      intro a ha b hb hstage
+      apply orderedLayers_stageOf_injective perm γ p
+      exact Prod.ext ((mem_filter.mp ha).2.trans (mem_filter.mp hb).2.symm) hstage
+    _ = _ := by simp
 
 /-! ### The ordering-removal bound -/
 
@@ -219,12 +165,9 @@ lemma StageOrder.sum_adSequence_norm_le
             rw [← sum_attach]
             refine sum_congr rfl (fun q hq => ?_)
             rw [adSequence_orderedSummands_eq_nestedComm]
-    _ = ∑ γ' ∈ t, ∑ q ∈ A with g q = γ', ‖nestedComm (H ∘ g q)‖ := by
-            rw [sum_fiberwise_of_maps_to (fun q hq => by simp [g, t, orderedLayers_zero])]
-    _ = ∑ γ' ∈ t, ∑ q ∈ A with g q = γ', ‖nestedComm (H ∘ γ')‖ := by
-            refine sum_congr rfl (fun γ' hγ' => ?_)
-            refine sum_congr rfl (fun q hq => ?_)
-            rw [(mem_filter.mp hq).2]
+    _ = ∑ γ' ∈ t, ∑ _q ∈ A with g _q = γ', ‖nestedComm (H ∘ γ')‖ :=
+      (sum_fiberwise_of_maps_to' (fun q _ => by simp [g, t, orderedLayers_zero])
+        (fun γ' => ‖nestedComm (H ∘ γ')‖)).symm
     _ ≤ ∑ γ' ∈ t, (Υ : ℝ) ^ p * ‖nestedComm (H ∘ γ')‖ := by
             refine sum_le_sum (fun γ' hγ' => ?_)
             have hcard : (A.filter (fun q => g q = γ')).card ≤ (Υ : ℕ) ^ p := by
@@ -250,31 +193,12 @@ theorem StageOrder.αCommConj_sum_le_αComm
       (fun γ' : Fin (p + 1) → Fin Γ => γ' 0)
       (fun γ' : Fin (p + 1) → Fin Γ => ‖nestedComm (H ∘ γ')‖))
   calc
-    (∑ γ : Fin Γ, αCommConj (perm.summands H) (H γ) p)
-        ≤ ∑ γ : Fin Γ, (Nat.factorial p : ℝ) *
-            (∑ q ∈ finAntidiagonal (Υ * Γ) p,
-              ‖adSequence (perm.summands H) q (H γ)‖) := sum_le_sum
-              (fun γ hγ => αCommConj_le_mul_sum (perm.summands H) (H γ) p)
-    _ = (Nat.factorial p : ℝ) * ∑ γ : Fin Γ,
-            (∑ q ∈ finAntidiagonal (Υ * Γ) p,
-              ‖adSequence (perm.summands H) q (H γ)‖) := by rw [mul_sum]
-    _ ≤ (Nat.factorial p : ℝ) * ∑ γ : Fin Γ,
-            ((Υ : ℝ) ^ p *
-              (∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
-                ‖nestedComm (H ∘ γ')‖)) := mul_le_mul_of_nonneg_left
-              (sum_le_sum (fun γ hγ => sum_adSequence_norm_le perm H γ p))
-              (Nat.cast_nonneg _)
-    _ = (Nat.factorial p : ℝ) * ((Υ : ℝ) ^ p *
-          (∑ γ : Fin Γ,
-            (∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
-              ‖nestedComm (H ∘ γ')‖))) := by rw [← mul_sum]
-    _ = (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p *
-          (∑ γ : Fin Γ,
-            (∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
-              ‖nestedComm (H ∘ γ')‖)) := by ring
-    _ = (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p *
-          (∑ γ' : Fin (p + 1) → Fin Γ, ‖nestedComm (H ∘ γ')‖) := by rw [hfiber]
-    _ = (Nat.factorial p : ℝ) * (Υ : ℝ) ^ p * αComm p H := by rw [αComm]
+    _ ≤ ∑ γ : Fin Γ, (Nat.factorial p : ℝ) * ((Υ : ℝ) ^ p *
+        ∑ γ' ∈ univ.filter (fun γ' : Fin (p + 1) → Fin Γ => γ' 0 = γ),
+          ‖nestedComm (H ∘ γ')‖) :=
+      sum_le_sum fun γ _ => (αCommConj_le_mul_sum (perm.summands H) (H γ) p).trans
+        (mul_le_mul_of_nonneg_left (sum_adSequence_norm_le perm H γ p) (Nat.cast_nonneg _))
+    _ = _ := by simp only [← mul_assoc, ← mul_sum, hfiber, αComm]
 
 /-- The tuple `Fin (p + 1) → Fin Γ` realizing `adSequence (orderedSummands P H) q (H γ)` as
 `nestedComm (H ∘ ·)`: entry `0` is `γ` (the innermost `H_γ`), and entry `j + 1` is
@@ -437,37 +361,18 @@ lemma additiveKernel_eq_sum_multiConj
 lemma commutatorRemainder_isBigO {s} [NormedAlgebra ℚ 𝔸]
     [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] (A : Fin s → 𝔸) (B : 𝔸) (p : ℕ) :
     (fun τ : ℝ => ‖commutatorRemainder A B p τ‖) =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) := by
-  let g : ℝ → ℝ := fun τ => αCommConj A B p * |τ| ^ p / (Nat.factorial p : ℝ) *
-    Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖)
-  have hle : (fun τ : ℝ => ‖commutatorRemainder A B p τ‖) =O[𝓝 (0 : ℝ)] g := by
-    refine IsBigO.of_bound 1 ?_
-    filter_upwards with τ
-    have hg_nonneg : 0 ≤ g τ := mul_nonneg
-      (div_nonneg (mul_nonneg (αCommConj_nonneg A B p)
-        (pow_nonneg (abs_nonneg τ) p)) (Nat.cast_nonneg _)) (le_of_lt (Real.exp_pos _))
-    rw [Real.norm_of_nonneg (norm_nonneg _), Real.norm_of_nonneg hg_nonneg, one_mul]
-    simpa [g] using norm_commutatorRemainder_le A B p τ
-  have hpow : (fun τ : ℝ => |τ| ^ p) =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) := by
-    refine IsBigO.of_bound 1 ?_
-    filter_upwards with τ
-    rw [one_mul]
-    exact le_of_eq (by
-      rw [Real.norm_of_nonneg (pow_nonneg (abs_nonneg τ) p), Real.norm_eq_abs (τ ^ p),
-        abs_pow τ p])
-  have hexp : (fun τ : ℝ => Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖)) =O[𝓝 (0 : ℝ)]
-      (fun _ => (1 : ℝ)) := by
-    simpa [Real.norm_eq_abs] using
-      (isBigO_norm_one_of_continuous (F := fun τ : ℝ => Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖))
-        (by fun_prop))
-  have hg : g =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) := by
-    have hprod : (fun τ : ℝ => |τ| ^ p * Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖))
-        =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p * (1 : ℝ)) := hpow.mul hexp
-    have hprod' : (fun τ : ℝ => |τ| ^ p * Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖))
-        =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) :=
-      hprod.congr_right (fun τ => by simp)
-    exact (hprod'.const_mul_left (αCommConj A B p / (Nat.factorial p : ℝ))).congr_left
-      (fun τ => by ring)
-  exact hle.trans hg
+  let C (τ : ℝ) := αCommConj A B p / (p.factorial : ℝ) * Real.exp (2 * |τ| * ∑ i, ‖A i‖)
+  have hC : Continuous C := by
+    unfold C
+    fun_prop
+  have hbound : commutatorRemainder A B p =O[𝓝 (0 : ℝ)] (fun τ => C τ * ‖τ ^ p‖) := by
+    apply IsBigO.of_norm_le
+    intro τ
+    simpa only [C, Real.norm_eq_abs, abs_pow, div_eq_mul_inv, mul_comm, mul_assoc,
+      mul_left_comm] using norm_commutatorRemainder_le A B p τ
+  apply hbound.norm_left.trans
+  simpa only [one_mul] using ((hC.continuousAt (x := 0)).isBigO_one (F := ℝ)).mul
+    (isBigO_refl (fun τ : ℝ => τ ^ p) _).norm_left
 
 /-- Coefficient of `(-τ)^q` in the additive kernel, before taking operator norms. -/
 noncomputable def additiveKernelCoeff [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (q : ℕ) : 𝔸 :=
@@ -480,18 +385,26 @@ noncomputable def additiveKernelRemainder [NormedAlgebra ℝ 𝔸] (H : Fin Γ �
   (∑ i : Fin Υ × Fin Γ, commutatorRemainder (suffixGenerators P H i) (P.generator H i) m (-τ))
     - commutatorRemainder (orderedGenerators P H) (∑ γ, H γ) m (-τ)
 
+/-- The additive kernel remainder of degree `p` is `O(t^p)` at zero. -/
+theorem additiveKernelRemainder_isBigO [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸]
+    (H : Fin Γ → 𝔸) (p : ℕ) :
+    additiveKernelRemainder P H p =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) := by
+  have hrem {s : ℕ} (A : Fin s → 𝔸) (B : 𝔸) :
+      (fun τ => commutatorRemainder A B p (-τ)) =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) :=
+    isBigO_comp_neg_pow_iff.mpr (commutatorRemainder_isBigO A B p).of_norm_left
+  unfold additiveKernelRemainder
+  apply IsBigO.sub _ (hrem (orderedGenerators P H) (∑ γ, H γ))
+  exact IsBigO.fun_sum fun i _ => hrem (suffixGenerators P H i) (P.generator H i)
+
 /-- Finite expansion of the additive kernel at an arbitrary positive truncation degree. -/
 theorem additiveKernel_expansion [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]
     (H : Fin Γ → 𝔸) {m : ℕ} (hm : 1 ≤ m) (τ : ℝ) :
     additiveKernel P H τ = (∑ q ∈ range m, (-τ) ^ q • additiveKernelCoeff P H q) +
       additiveKernelRemainder P H m τ := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  have sm (r : ℝ) (x : 𝔸) : r • x = x * (r : 𝔸) :=
-    (Algebra.smul_def r x).trans (Algebra.commutes r x)
   rw [additiveKernel_eq_sum_multiConj]
   simp only [commutatorExpansion_conj _ _ m _ hm, sum_add_distrib, additiveKernelCoeff,
-    sm, map_pow, sub_mul, sum_mul, sum_sub_distrib,
-    additiveKernelRemainder]
+    additiveKernelRemainder, smul_eq_mul_right, map_pow, sub_mul, sum_mul, sum_sub_distrib]
   rw [sum_comm (s := univ) (t := range m)]
   abel
 
@@ -500,38 +413,11 @@ theorem additiveKernelCoeff_eq_zero_of_lt [NormedAlgebra ℝ 𝔸] [CompleteSpac
     (H : Fin Γ → 𝔸) {p : ℕ} (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) {q : ℕ} (hq : q < p) :
     additiveKernelCoeff P H q = 0 := by
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
-  let T := additiveKernelCoeff P H
-  let poly : ℝ → 𝔸 := fun σ => ∑ j ∈ range p, T j * (σ ^ j : 𝔸)
-  let remSum : ℝ → 𝔸 := fun σ =>
-    ∑ i : Fin Υ × Fin Γ, commutatorRemainder (suffixGenerators P H i) (P.generator H i) p σ
-  let remAll : ℝ → 𝔸 := fun σ =>
-    commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p σ
-  have h_expand (τ : ℝ) : additiveKernel P H τ = poly (-τ) + remSum (-τ) - remAll (-τ) := by
-    rw [additiveKernel_expansion P H hp, additiveKernelRemainder, add_sub_assoc]
-    congr 1
-    apply sum_congr rfl
-    intro j _
-    rw [Algebra.smul_def, Algebra.commutes, map_pow]
-  have hkernel : additiveKernel P H =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) :=
-    ((errorOrderCond_additive_iff P p H).mp h_order).of_norm_left
-  have hrem_i (i : Fin Υ × Fin Γ) :
-      (fun τ : ℝ => commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ))
-        =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) :=
-    isBigO_comp_neg_pow_iff.mpr
-      (commutatorRemainder_isBigO (suffixGenerators P H i) (P.generator H i) p).of_norm_left
-  have hremSum : (fun τ : ℝ => remSum (-τ)) =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) := by
-    simpa only [remSum, Finset.sum_fn] using
-      IsBigO.sum (s := (univ : Finset (Fin Υ × Fin Γ))) (fun i _ => hrem_i i)
-  have hremAll : (fun τ : ℝ => remAll (-τ))
-      =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) :=
-    isBigO_comp_neg_pow_iff.mpr
-      (commutatorRemainder_isBigO (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p).of_norm_left
-  have hpoly_neg : (fun τ : ℝ => poly (-τ)) =O[𝓝 (0 : ℝ)] (fun τ : ℝ => τ ^ p) := by
-    refine ((hkernel.sub hremSum).add hremAll).congr_left fun τ => ?_
-    rw [h_expand τ]
-    abel
-  exact (polynomial_isBigO_iff_coeffs_zero p T).mp
-    (isBigO_comp_neg_pow_iff.mp hpoly_neg).norm_left q hq
+  have hkernel := ((errorOrderCond_additive_iff P p H).mp h_order).of_norm_left
+  refine (isBigO_sum_pow_smul_iff p (additiveKernelCoeff P H)).mp ?_ q hq
+  apply isBigO_comp_neg_pow_iff.mp
+  refine (hkernel.sub (additiveKernelRemainder_isBigO P H p)).congr_left fun τ => ?_
+  rw [additiveKernel_expansion P H hp, add_sub_cancel_right]
 
 /-- `thm:trotter_error_order_cond` cancellation step (theory.tex:258-264): under the order condition
 `P.IsOrderOf p H`, the additive kernel is exactly the difference of the commutator remainders. -/

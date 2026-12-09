@@ -102,32 +102,17 @@ theorem norm_additiveKernelRemainder_le [CompleteSpace B] [StarRing B] [CStarRin
 
 open ProductFormulaData
 
-private def word {s q : ℕ} (l : Fin s → Fin Υ × Fin Γ) (j : Fin Γ)
-    (n : Antidiag s q) : Fin (q + 1) → Fin Γ :=
-  Fin.cons j fun i ↦ P.perm (l (layerAt q n i)).1 (l (layerAt q n i)).2
-
-private lemma adSequence_word {s q : ℕ} (A : Fin Γ → B) (l : Fin s → Fin Υ × Fin Γ) (j : Fin Γ)
-    (n : Antidiag s q) :
-    adSequence (fun i ↦ A (P.perm (l i).1 (l i).2)) n.val (A j) =
-      nestedComm (A ∘ word P l j n) := by
-  let z (i : Fin s) := P.perm (l i).1 (l i).2
-  change adSequence (A ∘ z) n.val (A j) = _
-  rw [adSequence_eq_nestedComm_expandTuple, expandTuple_nat]
-  have h := mem_finAntidiagonal.mp n.property
-  rw [← nestedComm_cast h.symm]
-  congr 1
-  funext i
-  refine Fin.cases ?_ (fun r ↦ ?_) i
-  · simp [word, expandTuple, Function.comp_def]
-  · simp [word, expandTuple, layerAt, z, Function.comp_def, Fin.cast_succ_eq]
+private def groupAt (i : Fin Υ × Fin Γ) := P.perm i.1 i.2
 
 private lemma observed_word_le {s q : ℕ} (hP : P.CoeffAbsLeOne) (f : B →ₗ[ℝ] V)
     (A : Fin Γ → B) (l : Fin s → Fin Υ × Fin Γ) (j : Fin Γ) {d : ℝ} (hd : |d| ≤ 1)
     (n : Antidiag s q) :
     ‖f (adSequence (fun i ↦ P.generator A (l i)) n.val (d • A j))‖ ≤
-      ‖f (nestedComm (A ∘ word P l j n))‖ := by
+      ‖f (nestedComm (A ∘ multiplicityTuple (groupAt P ∘ l) j n))‖ := by
+  have hword := adSequence_eq_nestedComm_multiplicityTuple A (groupAt P ∘ l) j n
   simp only [generator, adSequence_smul, adSequence_smul_fun, map_smul, norm_smul,
-    Real.norm_eq_abs, abs_prod, abs_pow, adSequence_word]
+    Real.norm_eq_abs, abs_prod, abs_pow]
+  rw [← hword]
   apply (mul_le_of_le_one_left (by positivity) hd).trans
   exact mul_le_of_le_one_left (norm_nonneg _) (prod_le_one₀ (fun _ _ ↦ by positivity)
     (fun i _ ↦ pow_le_one₀ (abs_nonneg _) (hP (l i))))
@@ -177,8 +162,6 @@ theorem defectWordMass_le_of_forall (hP : P.CoeffAbsLeOne) (hΥ : 1 ≤ Υ)
   have hpos : 0 ≤ (Υ * Γ : ℝ) ^ q / q.factorial * M := by positivity
   nlinarith [mul_le_mul_of_nonneg_right hc hpos]
 
-private def groupAt (i : Fin Υ × Fin Γ) := P.perm i.1 i.2
-
 private lemma sum_slot_words (n : ℕ) (W : (Fin n → Fin Γ) → ℝ) :
     ∑ a : Fin n → Fin Υ × Fin Γ, W (groupAt P ∘ a) = Υ ^ n * ∑ w, W w := by
   induction n with
@@ -221,11 +204,12 @@ theorem defectWordMass_le_sum_words (hP : P.CoeffAbsLeOne) (hΥ : 1 ≤ Υ)
       _ ≤ ∑ t : Fin q → Fin Υ × Fin Γ, W (Fin.cons j (groupAt P ∘ t)) := by
         apply sum_le_sum_of_injOn e hinj.injOn (subset_univ _)
         · intro n _
-          apply (mul_le_of_le_one_left (norm_nonneg _) _).trans
-            (observed_word_le P hP f A l.get j hd n)
-          apply inv_le_one_of_one_le₀
-          exact_mod_cast (show 1 ≤ ∏ i, (n.val i).factorial from
-            Nat.succ_le_of_lt (prod_pos (fun i _ ↦ Nat.factorial_pos _)))
+          refine (mul_le_of_le_one_left (norm_nonneg _) ?_).trans ?_
+          · apply inv_le_one_of_one_le₀
+            exact_mod_cast (show 1 ≤ ∏ i, (n.val i).factorial from
+              Nat.succ_le_of_lt (prod_pos (fun i _ ↦ Nat.factorial_pos _)))
+          · simpa only [multiplicityTuple_eq_cons, Function.comp_assoc, W, e] using
+              observed_word_le P hP f A l.get j hd n
         · exact fun _ _ _ ↦ norm_nonneg _
       _ = _ := sum_slot_words P q (fun w ↦ W (Fin.cons j w))
   have hsuf i : wordMass f (suffixGenerators P A i) (P.generator A i) q ≤

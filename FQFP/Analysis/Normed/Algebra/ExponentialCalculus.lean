@@ -113,18 +113,20 @@ lemma norm_exp_smul_le_one_of_skewAdjoint {𝔸 : Type*} [NormedRing 𝔸]
   · have := h
     exact (norm_exp_smul_of_skewAdjoint ha t).le
 
+/-- Bound a power times the exponential of a real scalar multiple, for either sign of `s`. -/
+theorem norm_pow_mul_exp_smul_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+    [NormedSpace ℝ 𝔸] [NormOneClass 𝔸] (H : 𝔸) (k : ℕ) (s : ℝ) :
+    ‖H ^ k * exp (s • H)‖ ≤ ‖H‖ ^ k * Real.exp (|s| * ‖H‖) := by
+  refine (norm_mul_le _ _).trans ?_
+  simpa only [norm_smul, Real.norm_eq_abs] using
+    mul_le_mul (norm_pow_le H k) (FQFP.norm_exp_le (s • H)) (norm_nonneg _) (by positivity)
+
 /-- For a single element, the norm of `H^k * exp (s • H)` is bounded by
 `‖H‖^k * Real.exp (s * ‖H‖)` whenever `s ≥ 0` (the paper's single-element bound,
 prelim.tex:186–187). -/
 theorem norm_pow_mul_exp_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
     [NormedSpace ℝ 𝔸] [NormOneClass 𝔸] (H : 𝔸) (k : ℕ) (s : ℝ) (hs : 0 ≤ s) :
     ‖H ^ k * exp (s • H)‖ ≤ ‖H‖ ^ k * Real.exp (s * ‖H‖) := by
-  calc
-    ‖H ^ k * exp (s • H)‖ ≤ ‖H ^ k‖ * ‖exp (s • H)‖ := norm_mul_le _ _
-    _ ≤ ‖H‖ ^ k * Real.exp ‖s • H‖ := mul_le_mul (norm_pow_le H k) (FQFP.norm_exp_le (s • H))
-          (norm_nonneg _) (pow_nonneg (norm_nonneg H) k)
-    _ = ‖H‖ ^ k * Real.exp (s * ‖H‖) := by
-        congr 1
-        rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hs]
+  simpa only [abs_of_nonneg hs] using norm_pow_mul_exp_smul_le H k s
 
 end TrotterError

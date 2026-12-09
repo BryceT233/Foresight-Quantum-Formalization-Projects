@@ -45,14 +45,17 @@ noncomputable def multiConj {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 
   (List.ofFn (fun i : Fin s => exp (τ • A i))).reverse.prod * B *
     (List.ofFn (fun i : Fin s => exp (-τ • A i))).prod
 
+/-- The scalar kernel in the remainder integral for multiplicities `q`. -/
+noncomputable def commutatorRemainderWeight {j : ℕ} (q : Fin (j + 1) → ℕ) (t u : ℝ) : ℝ :=
+  (t - u) ^ (q (Fin.last j) - 1) * t ^ (∑ i : Fin j, q i.castSucc) /
+    ((Nat.factorial (q (Fin.last j) - 1) : ℝ) * ∏ i : Fin j, (Nat.factorial (q i.castSucc) : ℝ))
+
 /-- The single `(j, q)` summand of `commutatorRemainder`. -/
 @[irreducible]
 noncomputable def commutatorRemainderTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
     {s : ℕ} (A : Fin s → 𝔸) (B : 𝔸) (τ : ℝ) (j : Fin s) (q : Fin (j + 1) → ℕ) : 𝔸 :=
   ((List.ofFn (fun i : Fin s => exp (τ • A i))).drop (j + 1)).reverse.prod *
-    (∫ u in 0..τ, (((τ - u) ^ (q (Fin.last j) - 1) * τ ^ (∑ i : Fin j, q i.castSucc) /
-        ((Nat.factorial (q (Fin.last j) - 1) : ℝ) *
-          ∏ i : Fin j, (Nat.factorial (q i.castSucc) : ℝ))) : ℝ) •
+    (∫ u in 0..τ, commutatorRemainderWeight q τ u •
       expSMulConj (A j) (adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B) u) *
     ((List.ofFn (fun i : Fin s => exp (-τ • A i))).drop (j + 1)).prod
 
@@ -193,19 +196,13 @@ lemma expSMulConj_commutatorRemainderTerm {s} {𝔸 : Type*} [NormedRing 𝔸] [
   unfold commutatorRemainderTerm expSMulConj
   let L_inner : 𝔸 :=
     ((List.ofFn (fun i : Fin s => exp (τ • A i.castSucc))).drop (j + 1)).reverse.prod
-  let I_inner : 𝔸 := ∫ u in 0..τ,
-    (((τ - u) ^ (q (Fin.last j) - 1) * τ ^ (∑ i : Fin j, q i.castSucc) /
-        ((Nat.factorial (q (Fin.last j) - 1) : ℝ) *
-          ∏ i : Fin j, (Nat.factorial (q i.castSucc) : ℝ))) : ℝ) •
+  let I_inner : 𝔸 := ∫ u in 0..τ, commutatorRemainderWeight q τ u •
     expSMulConj (A j.castSucc)
       (adSequence ((fun i : Fin s => A i.castSucc) ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B) u
   let R_inner : 𝔸 := ((List.ofFn (fun i : Fin s => exp (-τ • A i.castSucc))).drop (j + 1)).prod
   let L_outer : 𝔸 :=
     ((List.ofFn (fun i : Fin (s + 1) => exp (τ • A i))).drop (j.castSucc + 1)).reverse.prod
-  let I_outer : 𝔸 := ∫ u in 0..τ,
-    (((τ - u) ^ (q (Fin.last j) - 1) * τ ^ (∑ i : Fin j, q i.castSucc) /
-        ((Nat.factorial (q (Fin.last j) - 1) : ℝ) *
-          ∏ i : Fin j, (Nat.factorial (q i.castSucc) : ℝ))) : ℝ) •
+  let I_outer : 𝔸 := ∫ u in 0..τ, commutatorRemainderWeight q τ u •
     expSMulConj (A j.castSucc)
       (adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.castSucc.2)) q B) u
   let R_outer : 𝔸 :=
@@ -319,7 +316,7 @@ lemma commutatorRemainderTerm_last {s} {𝔸 : Type*} [NormedRing 𝔸] [NormedA
     rw [Fin.val_last]
     exact List.drop_eq_nil_of_le (by simp)
   rw [hL, hR]
-  simp [adSequence_snoc]
+  simp [commutatorRemainderWeight, adSequence_snoc]
 
 /-- The single `j`-th Taylor remainder of the outermost conjugation, expanded over the
 `finAntidiagonal s j` fibers and matched against the outermost-layer `commutatorRemainderTerm`s. -/

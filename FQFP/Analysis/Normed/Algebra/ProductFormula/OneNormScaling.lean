@@ -56,20 +56,10 @@ lemma norm_iteratedDeriv_exp_sum_le [NormedAlgebra ℚ 𝔸]
     (H : ι → 𝔸) (p : ℕ) (s : ℝ) :
     ‖iteratedDeriv (p + 1) (fun r : ℝ => exp (r • ∑ i : ι, H i)) s‖ ≤
       (∑ i : ι, ‖H i‖) ^ (p + 1) * Real.exp (|s| * ∑ i : ι, ‖H i‖) := by
-  rw [iteratedDeriv_exp_smul_const (A := ∑ i : ι, H i) (q := p + 1)]
-  calc
-    ‖(∑ i : ι, H i) ^ (p + 1) * exp (s • ∑ i : ι, H i)‖
-        ≤ ‖(∑ i : ι, H i) ^ (p + 1)‖ * ‖exp (s • ∑ i : ι, H i)‖ := norm_mul_le _ _
-    _ ≤ ‖∑ i : ι, H i‖ ^ (p + 1) * Real.exp ‖s • ∑ i : ι, H i‖ := mul_le_mul (norm_pow_le _ _)
-          (FQFP.norm_exp_le (s • ∑ i : ι, H i)) (norm_nonneg _) (pow_nonneg (norm_nonneg _) (p + 1))
-    _ = ‖∑ i : ι, H i‖ ^ (p + 1) * Real.exp (|s| * ‖∑ i : ι, H i‖) := by
-        rw [norm_smul, Real.norm_eq_abs]
-    _ ≤ (∑ i : ι, ‖H i‖) ^ (p + 1) * Real.exp (|s| * ∑ i : ι, ‖H i‖) := by
-        have hsum : ‖∑ i : ι, H i‖ ≤ ∑ i : ι, ‖H i‖ := norm_sum_le Finset.univ H
-        have hS : 0 ≤ ∑ i : ι, ‖H i‖ := Finset.sum_nonneg (fun i _ => norm_nonneg _)
-        exact mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hsum (p + 1))
-          (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hsum (abs_nonneg s)))
-          (Real.exp_nonneg _) (pow_nonneg hS (p + 1))
+  rw [iteratedDeriv_exp_smul_const]
+  refine (norm_pow_mul_exp_smul_le _ _ _).trans ?_
+  have hsum := norm_sum_le Finset.univ H
+  gcongr
 
 /-- Norm bound for the `(p+1)`-st derivative of `s ↦ exp (s • Σ_i H_i)` for `0 ≤ u ≤ 1`, `0 ≤ t`. -/
 lemma norm_iteratedDeriv_exp_sum_le_of_nonneg
@@ -78,15 +68,10 @@ lemma norm_iteratedDeriv_exp_sum_le_of_nonneg
     (H : ι → 𝔸) (p : ℕ) (u t : ℝ) (ht : 0 ≤ t) (hu0 : 0 ≤ u) (hu1 : u ≤ 1) :
     ‖iteratedDeriv (p + 1) (fun r : ℝ => exp (r • ∑ i : ι, H i)) (u * t)‖ ≤
       (∑ i : ι, ‖H i‖) ^ (p + 1) * Real.exp (t * ∑ i : ι, ‖H i‖) := by
-  have h := norm_iteratedDeriv_exp_sum_le H p (u * t)
-  refine h.trans ?_
-  have hS : 0 ≤ ∑ i : ι, ‖H i‖ := Finset.sum_nonneg (fun i _ => norm_nonneg _)
-  have harg : |u * t| * ∑ i : ι, ‖H i‖ ≤ t * ∑ i : ι, ‖H i‖ := by
-    have habs : |u * t| ≤ t := by
-      rw [abs_of_nonneg (mul_nonneg hu0 ht)]
-      simpa using mul_le_mul_of_nonneg_right hu1 ht
-    exact mul_le_mul_of_nonneg_right habs hS
-  exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr harg) (pow_nonneg hS (p + 1))
+  refine (norm_iteratedDeriv_exp_sum_le H p (u * t)).trans ?_
+  rw [abs_of_nonneg (mul_nonneg hu0 ht)]
+  gcongr
+  exact mul_le_of_le_one_left ht hu1
 
 private lemma norm_iteratedDeriv_eval_sub_exp_le [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
     (H : Fin Γ → 𝔸) (k : ℕ) (s : ℝ) {D E : ℝ}
@@ -111,8 +96,8 @@ lemma norm_iteratedDeriv_F_le
     (P.eval_iteratedDeriv_norm_le hCoeff H p u t ht hu0 hu1)
     (norm_iteratedDeriv_exp_sum_le_of_nonneg H p u t ht hu0 hu1)
 
-/-- If the first `p` iterated derivatives of `F` vanish at `0` and `F⁽ᵖ⁺¹⁾` is bounded by `D`
-on `u·t` for `u ∈ [0,1]`, then `‖F t‖ ≤ t^(p+1)/(p+1)! · D` for `t ≥ 0`
+/-- If the derivatives of orders zero through `p` vanish at `0` and `‖F⁽ᵖ⁺¹⁾(u·t)‖ ≤ D`
+for `u ∈ [0,1]`, then `‖F t‖ ≤ t^(p+1)/(p+1)! · D` for `t ≥ 0`
 (Taylor's theorem with integral remainder, prelim.tex:168–172). -/
 lemma norm_taylor_le_of_deriv_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [CompleteSpace E] (F : ℝ → E) (p : ℕ) (hF : ContDiff ℝ (p + 1) F)
@@ -120,52 +105,24 @@ lemma norm_taylor_le_of_deriv_bound {E : Type*} [NormedAddCommGroup E] [NormedSp
     (hD : ∀ u ∈ Set.Icc (0 : ℝ) 1, ‖iteratedDeriv (p + 1) F (u * t)‖ ≤ D) :
     ‖F t‖ ≤ t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) * D := by
   let C : ℝ := t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ)
-  have hC : 0 ≤ C := div_nonneg (pow_nonneg ht (p + 1)) (by positivity)
-  have hTaylor := taylor_integral_remainder_iteratedDeriv_zero_paper (p := p) (t := t) hF h0
-  rw [hTaylor]
-  have hderiv_cont : Continuous (fun s : ℝ => iteratedDeriv (p + 1) F s) :=
-    hF.continuous_iteratedDeriv'
-  have hf_cont : Continuous (fun u : ℝ => (1 - u) ^ p * C * ‖iteratedDeriv (p + 1) F (u * t)‖) := by
-    fun_prop
-  have hg_cont : Continuous (fun u : ℝ => (1 - u) ^ p * C * D) := by fun_prop
-  have hmono : ∀ u ∈ Set.Icc (0 : ℝ) 1,
-      (1 - u) ^ p * C * ‖iteratedDeriv (p + 1) F (u * t)‖ ≤ (1 - u) ^ p * C * D := by
-    intro u hu
-    have hscalar : 0 ≤ (1 - u) ^ p * C := mul_nonneg (pow_nonneg (by linarith [hu.2]) p) hC
-    exact mul_le_mul_of_nonneg_left (hD u hu) hscalar
-  calc
-    ‖(p + 1 : ℝ) • ∫ u in (0 : ℝ)..(1 : ℝ),
-        ((1 - u) ^ p * C) • iteratedDeriv (p + 1) F (u * t)‖
-        = (p + 1 : ℝ) * ‖∫ u in (0 : ℝ)..(1 : ℝ),
-            ((1 - u) ^ p * C) • iteratedDeriv (p + 1) F (u * t)‖ := by
-            rw [norm_smul, Real.norm_of_nonneg (by positivity : 0 ≤ (p + 1 : ℝ))]
-    _ ≤ (p + 1 : ℝ) * ∫ u in (0 : ℝ)..(1 : ℝ),
-            ‖((1 - u) ^ p * C) • iteratedDeriv (p + 1) F (u * t)‖ := mul_le_mul_of_nonneg_left
-              (intervalIntegral.norm_integral_le_integral_norm (show (0 : ℝ) ≤ 1 by norm_num))
-              (by positivity)
-    _ = (p + 1 : ℝ) * ∫ u in (0 : ℝ)..(1 : ℝ),
-            (1 - u) ^ p * C * ‖iteratedDeriv (p + 1) F (u * t)‖ := by
-            congr 1
-            apply intervalIntegral.integral_congr_uIoo
-            intro u hu
-            rw [Set.uIoo_of_lt (show (0 : ℝ) < 1 by norm_num)] at hu
-            have hscalar : 0 ≤ (1 - u) ^ p * C := mul_nonneg (pow_nonneg (by linarith [hu.2]) p) hC
-            simp only
-            rw [norm_smul, Real.norm_of_nonneg hscalar]
-    _ ≤ (p + 1 : ℝ) * ∫ u in (0 : ℝ)..(1 : ℝ), (1 - u) ^ p * C * D :=
-            mul_le_mul_of_nonneg_left
-              (intervalIntegral.integral_mono_on
-              (a := 0) (b := 1) (by norm_num) (hf_cont.intervalIntegrable 0 1)
-              (hg_cont.intervalIntegrable 0 1) hmono) (by positivity)
-    _ = t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) * D := by
-        have hconst : (∫ u in (0 : ℝ)..(1 : ℝ), (1 - u) ^ p * C * D) =
-            C * D * (∫ u in (0 : ℝ)..(1 : ℝ), (1 - u) ^ p) := by
-          rw [show (fun u => (1 - u) ^ p * C * D) = fun u => (C * D) * (1 - u) ^ p by
-            funext u; ring]
-          simp only [intervalIntegral.integral_const_mul]
-        rw [hconst, intervalIntegral_one_sub_pow]
-        dsimp [C]; field_simp
-        push_cast; ring
+  have hC : 0 ≤ C := div_nonneg (pow_nonneg ht _) (by positivity)
+  have hbound : ‖∫ u in (0 : ℝ)..1, ((1 - u) ^ p * C) • iteratedDeriv (p + 1) F (u * t)‖ ≤
+      ∫ u in (0 : ℝ)..1, (1 - u) ^ p * C * D := by
+    apply intervalIntegral.norm_integral_le_of_norm_le zero_le_one
+    · apply Filter.Eventually.of_forall
+      intro u hu
+      have hw : 0 ≤ (1 - u) ^ p * C := mul_nonneg (pow_nonneg (sub_nonneg.mpr hu.2) _) hC
+      rw [norm_smul, Real.norm_of_nonneg hw]
+      exact mul_le_mul_of_nonneg_left (hD u ⟨hu.1.le, hu.2⟩) hw
+    · exact (by fun_prop : Continuous (fun u : ℝ => (1 - u) ^ p * C * D)).intervalIntegrable _ _
+  rw [taylor_integral_remainder_iteratedDeriv_zero_paper hF h0, norm_smul,
+    Real.norm_of_nonneg (by positivity : 0 ≤ (p + 1 : ℝ))]
+  refine (mul_le_mul_of_nonneg_left hbound (by positivity)).trans_eq ?_
+  change _ = C * D
+  rw [intervalIntegral.integral_mul_const, intervalIntegral.integral_mul_const,
+    intervalIntegral_one_sub_pow]
+  push_cast
+  field_simp
 
 /-- For `t ≤ 0` near `0`, the target `(S·t)^{p+1} e^{t·a}` dominates `t^{p+1}`. -/
 lemma isBigO_pow_le_target_left {a S : ℝ} (p : ℕ) (hS : 0 < S) (ha : 0 ≤ a) :
@@ -201,42 +158,16 @@ lemma paper_bound_le_target (Υ : ℕ) (S : ℝ) (p : ℕ) (t : ℝ) (hS : 0 ≤
           (((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + Real.exp S) /
             (Nat.factorial (p + 1) : ℝ)) *
         Real.exp (t * (Υ : ℝ) * S) := by
-  have h_expΥ : Real.exp (t * (Υ : ℝ) * S) ≤ Real.exp ((Υ : ℝ) * S) := Real.exp_le_exp.mpr
-    (by calc
-      t * (Υ : ℝ) * S = t * ((Υ : ℝ) * S) := by ring
-      _ ≤ 1 * ((Υ : ℝ) * S) := by gcongr
-      _ = (Υ : ℝ) * S := by ring)
-  have h_expS : Real.exp (t * S) ≤ Real.exp S := Real.exp_le_exp.mpr
-    (by calc
-      t * S ≤ 1 * S := by gcongr
-      _ = S := by ring)
-  have h_exp_ge_one : 1 ≤ Real.exp (t * (Υ : ℝ) * S) := by
-    rw [← Real.exp_zero]
-    exact Real.exp_le_exp.mpr (by positivity)
-  have hpow : ((Υ : ℝ) * S) ^ (p + 1) = (Υ : ℝ) ^ (p + 1) * S ^ (p + 1) := by
-    rw [mul_pow]
   calc
-    t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
-        (((Υ : ℝ) * S) ^ (p + 1) * Real.exp (t * (Υ : ℝ) * S) + S ^ (p + 1) * Real.exp (t * S))
-        = (S * t) ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
-            ((Υ : ℝ) ^ (p + 1) * Real.exp (t * (Υ : ℝ) * S) + Real.exp (t * S)) := by
-            rw [hpow, mul_pow]
-            ring
-    _ ≤ (S * t) ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
-            ((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + Real.exp S) := by
-            gcongr
-    _ ≤ (S * t) ^ (p + 1) * (((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + Real.exp S) /
-      (Nat.factorial (p + 1) : ℝ))
-          * Real.exp (t * (Υ : ℝ) * S) := by
-            have hA : 0 ≤ (S * t) ^ (p + 1) *
-                (((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + Real.exp S) /
-                  (Nat.factorial (p + 1) : ℝ)) := by
-              positivity
-            rw [show (S * t) ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
-                ((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + Real.exp S)
-                = (S * t) ^ (p + 1) * (((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) +
-                    Real.exp S) / (Nat.factorial (p + 1) : ℝ)) by ring]
-            simpa using (mul_le_mul_of_nonneg_left h_exp_ge_one hA)
+    _ ≤ t ^ (p + 1) / (Nat.factorial (p + 1) : ℝ) *
+        (((Υ : ℝ) * S) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + S ^ (p + 1) * Real.exp S) := by
+          gcongr <;> exact mul_le_of_le_one_left (by positivity) ht1
+    _ = (S * t) ^ (p + 1) *
+        (((Υ : ℝ) ^ (p + 1) * Real.exp ((Υ : ℝ) * S) + Real.exp S) /
+          (Nat.factorial (p + 1) : ℝ)) := by
+          simp only [mul_pow]
+          ring
+    _ ≤ _ := le_mul_of_one_le_right (by positivity) (Real.one_le_exp (by positivity))
 
 private theorem norm_eval_sub_exp_le_of_deriv_bound [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
     (H : Fin Γ → 𝔸) (p : ℕ) (h_order : P.IsOrderOf p H) (t : ℝ) (ht : 0 ≤ t) {D : ℝ}
@@ -302,27 +233,10 @@ lemma norm_factor_le_skew
     ‖(P.generator H i) ^ q *
         exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
       ≤ ‖H (P.perm i.1 i.2)‖ ^ q := by
-  have hA_skew : star (P.generator H i) =
-      -(P.generator H i) :=
-    star_smul_of_skew (h_skew (P.perm i.1 i.2))
-  have hnorm_exp : ‖exp ((u * t) • (P.generator H i))‖ = 1 :=
-    norm_exp_smul_of_skewAdjoint hA_skew (u * t)
-  have hA_le := P.norm_generator_le hCoeff H i
-  have harg : (u * t * P.coeff i) • H (P.perm i.1 i.2) =
-      (u * t) • (P.generator H i) := by
-    rw [mul_smul, ProductFormulaData.generator]
-  rw [harg]
-  calc
-    ‖(P.generator H i) ^ q *
-        exp ((u * t) • (P.generator H i))‖
-        ≤ ‖(P.generator H i) ^ q‖ *
-            ‖exp ((u * t) • (P.generator H i))‖ := norm_mul_le
-              ((P.generator H i) ^ q)
-              (exp ((u * t) • (P.generator H i)))
-    _ ≤ ‖P.generator H i‖ ^ q := by
-            rw [hnorm_exp, mul_one]
-            exact norm_pow_le (P.generator H i) q
-    _ ≤ ‖H (P.perm i.1 i.2)‖ ^ q := pow_le_pow_left₀ (norm_nonneg _) hA_le q
+  rw [mul_smul, ← ProductFormulaData.generator, ← ProductFormulaData.evalFactor,
+    CStarRing.norm_mul_mem_unitary _ (P.evalFactor_mem_unitary_of_skewAdjoint H h_skew i (u * t))]
+  exact (norm_pow_le _ q).trans
+    (pow_le_pow_left₀ (norm_nonneg _) (P.norm_generator_le hCoeff H i) q)
 
 /-- The norm of the product in `𝔸` of the derivative factors is bounded by the product of the
 per-factor norms, in the anti-Hermitian case (no exponential factor). -/
@@ -364,16 +278,9 @@ lemma norm_iteratedDeriv_exp_sum_le_skew [NormedAlgebra ℚ 𝔸]
     (H : ι → 𝔸) (p : ℕ) (h_skew_sum : star (∑ i : ι, H i) = -(∑ i : ι, H i)) (s : ℝ) :
     ‖iteratedDeriv (p + 1) (fun r : ℝ => exp (r • ∑ i : ι, H i)) s‖ ≤
       (∑ i : ι, ‖H i‖) ^ (p + 1) := by
-  rw [iteratedDeriv_exp_smul_const (A := ∑ i : ι, H i) (q := p + 1)]
-  calc
-    ‖(∑ i : ι, H i) ^ (p + 1) * exp (s • ∑ i : ι, H i)‖
-        ≤ ‖(∑ i : ι, H i) ^ (p + 1)‖ * ‖exp (s • ∑ i : ι, H i)‖ := norm_mul_le _ _
-    _ ≤ ‖∑ i : ι, H i‖ ^ (p + 1) * 1 := mul_le_mul (norm_pow_le _ _)
-          (le_of_eq (norm_exp_smul_of_skewAdjoint h_skew_sum s))
-          (norm_nonneg _) (pow_nonneg (norm_nonneg _) (p + 1))
-    _ ≤ (∑ i : ι, ‖H i‖) ^ (p + 1) := by
-        have hsum : ‖∑ i : ι, H i‖ ≤ ∑ i : ι, ‖H i‖ := norm_sum_le Finset.univ H
-        simpa using (pow_le_pow_left₀ (norm_nonneg _) hsum (p + 1))
+  rw [iteratedDeriv_exp_smul_const,
+    CStarRing.norm_mul_mem_unitary _ (exp_smul_mem_unitary_of_skewAdjoint h_skew_sum s)]
+  exact (norm_pow_le _ _).trans (pow_le_pow_left₀ (norm_nonneg _) (norm_sum_le _ H) _)
 
 /-- The `(p+1)`-st derivative of the error is bounded by `(ΥS)^{p+1} + S^{p+1}` in the
 anti-Hermitian case, for all `u`, `t`. -/
@@ -481,10 +388,6 @@ lemma norm_eval_pow_sub_exp_le_of_step_bound
       rw [mul_left_comm (r : ℝ) C, natCast_mul_pow_div_pow_succ t r p (by positivity),
         ← mul_assoc, ← div_eq_mul_inv]
 
-section
-
-open scoped RealScalar
-
 /-- For fixed anti-Hermitian summands `H` and fixed `t ≥ 0`, the `r`-step Trotter error
 is `O(r^{-p})` as `r → ∞`. This is the fixed-parameter version of
 `cor:trotter_number_one_norm_scaling`; the implicit constant may depend on `H` and `t`.
@@ -496,32 +399,18 @@ theorem trotter_number_one_norm_scaling
     (h_order : P.IsOrderOf p H) (t : ℝ) (ht : 0 ≤ t) :
     (fun r : ℕ => ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[Filter.atTop]
       (fun r : ℕ => ((r : ℝ) ^ p)⁻¹) := by
-  let S : 𝔸 := ∑ γ : Fin Γ, H γ
-  let Snorm : ℝ := ∑ γ : Fin Γ, ‖H γ‖
-  have hSnorm : 0 ≤ Snorm := Finset.sum_nonneg (fun γ _ => norm_nonneg _)
-  have hO : (fun s : ℝ => ‖P.eval H s - exp (s • S)‖) =O[𝓝 (0 : ℝ)]
-      (fun s : ℝ => (Snorm * s) ^ (p + 1)) := by
-    simpa [S, Snorm] using
-      trotter_error_one_norm_scaling_of_skew_adjoint P hCoeff H p h_skew h_order
-  have htend : Filter.Tendsto (fun r : ℕ => t / (r : ℝ)) Filter.atTop (𝓝 (0 : ℝ)) :=
-    tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop
-  have hO' : (fun r : ℕ => ‖P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • S)‖) =O[Filter.atTop]
-      (fun r : ℕ => (Snorm * (t / (r : ℝ))) ^ (p + 1)) :=
-    hO.comp_tendsto htend
-  obtain ⟨C, hC⟩ := hO'.bound
-  refine IsBigO.of_bound (C * (Snorm * t) ^ (p + 1)) ?_
-  filter_upwards [hC, (Filter.eventually_ge_atTop 1)] with r hr_le hr1
-  have hr : 0 < r := hr1
-  have hstep : ‖P.eval H (t / r) - exp ((t / r) • S)‖ ≤
-      (C * Snorm ^ (p + 1)) * (t / r) ^ (p + 1) := by
-    have hscaled : 0 ≤ Snorm * (t / r) := mul_nonneg hSnorm (div_nonneg ht (Nat.cast_nonneg r))
-    rw [Real.norm_of_nonneg (norm_nonneg _), Real.norm_of_nonneg (pow_nonneg hscaled _)] at hr_le
-    simpa only [mul_pow, mul_assoc] using hr_le
+  let S := ∑ γ, ‖H γ‖
+  let C := (((Υ : ℝ) * S) ^ (p + 1) + S ^ (p + 1)) / (Nat.factorial (p + 1) : ℝ)
+  refine IsBigO.of_bound (C * t ^ (p + 1)) ?_
+  filter_upwards [Filter.eventually_ge_atTop 1] with r hr
+  have hstep := trotter_error_bound_one_norm_scaling_of_skew_adjoint P hCoeff H p h_skew h_order
+    (t / r) (div_nonneg ht (Nat.cast_nonneg r))
+  have hglobal := norm_eval_pow_sub_exp_le_of_step_bound P H h_skew t hr (C := C) (p := p)
+    (hstep.trans_eq (by
+      unfold C S
+      ring))
   simpa only [Real.norm_of_nonneg (norm_nonneg _),
-    Real.norm_of_nonneg (inv_nonneg.mpr (pow_nonneg (Nat.cast_nonneg r) p)),
-    mul_pow, mul_assoc, div_eq_mul_inv] using
-    norm_eval_pow_sub_exp_le_of_step_bound P H h_skew t hr hstep
-
-end
+    Real.norm_of_nonneg (inv_nonneg.mpr (pow_nonneg (Nat.cast_nonneg r) p)), div_eq_mul_inv]
+    using hglobal
 
 end TrotterError
