@@ -33,6 +33,7 @@ No nonzero-dimension assumption is required.
 * `Qudit.QuantumChannel.Dilation.complementary`: the environment output for a specified dilation.
 * `Qudit.QuantumChannel.complementary`: the complement from the chosen standard dilation.
 * `Qudit.QuantumChannel.Dilation.complementary_symm`: the double complement recovers the channel.
+* `Qudit.QuantumChannel.Dilation.liftDilation`: the dilation extended by a reference system.
 -/
 
 @[expose] public section
@@ -128,6 +129,18 @@ lemma partialTraceRight_lift (d : Φ.Dilation E) (R : Qudit) :
       Φ.toSuperoperator ∘ₗ (Operator.partialTraceRight : Superoperator (H ⊗ R) H) :=
   congrArg (fun Φ => Φ.toSuperoperator) (hasMarginals_iff.mp (d.hasMarginals_lift R)).1
 
+/-- Lift a dilation to a channel that first discards a reference on its input. -/
+def liftDilation (d : Φ.Dilation E) (R : Qudit) :
+    (Φ.comp (partialTraceRight H R)).Dilation (E ⊗ R) where
+  toHom := d.lift R
+  isIsometry := inferInstance
+  channel_eq := (d.partialTraceRight_lift R).symm
+
+/-- The complementary channel of the lifted dilation retains the reference unchanged. -/
+lemma complementary_liftDilation (d : Φ.Dilation E) (R : Qudit) :
+    (d.liftDilation R).complementary = d.complementary.tensor (id R) :=
+  (hasMarginals_iff.mp (d.hasMarginals_lift R)).2
+
 /-- The other marginal is the complementary channel with the reference left untouched. -/
 lemma partialTraceLeft_lift (d : Φ.Dilation E) (R : Qudit) :
     (Operator.partialTraceLeft : Superoperator (K ⊗ (E ⊗ R)) (E ⊗ R)) ∘ₗ
@@ -140,16 +153,16 @@ lemma partialTraceRight_pure_lift (d : Φ.Dilation E) {R : Qudit}
     (ψ : UnitState (H ⊗ R)) :
     (Density.pure (ψ.map (d.lift R))).partialTraceRight =
       Φ.map (Density.pure ψ).partialTraceRight := by
-  rw [← Density.map_pure]
-  exact Density.ext (LinearMap.congr_fun (d.partialTraceRight_lift R) (Density.pure ψ).op)
+  simpa only [map_comp, map_partialTraceRight, Density.map_pure] using!
+    ((d.liftDilation R).map_eq_partialTraceRight (Density.pure ψ)).symm
 
 /-- The environment-reference marginal is the complementary channel applied to the pure input. -/
 lemma partialTraceLeft_pure_lift (d : Φ.Dilation E) {R : Qudit}
     (ψ : UnitState (H ⊗ R)) :
     (Density.pure (ψ.map (d.lift R))).partialTraceLeft =
       (d.complementary.tensor (id R)).map (Density.pure ψ) := by
-  rw [← Density.map_pure]
-  exact Density.ext (LinearMap.congr_fun (d.partialTraceLeft_lift R) (Density.pure ψ).op)
+  simpa only [complementary_liftDilation, Density.map_pure] using!
+    ((d.liftDilation R).map_complementary (Density.pure ψ)).symm
 
 end Dilation
 

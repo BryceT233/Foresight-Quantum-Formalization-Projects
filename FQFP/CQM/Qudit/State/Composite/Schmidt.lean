@@ -74,14 +74,8 @@ lemma sum_tmul_contractLeft (ψ : UnitState (H ⊗ K)) {ι : Type*} [Fintype ι]
 lemma inner_contractLeft_contractLeft (ψ : UnitState (H ⊗ K)) (x y : H.state) :
     inner ℂ (ψ.contractLeft x) (ψ.contractLeft y) =
       inner ℂ y ((Density.pure ψ).partialTraceRight.op x) := by
-  let b := stdOrthonormalBasis ℂ K.state
-  rw [Density.op_partialTraceRight, Operator.inner_partialTraceRight b,
-    ← b.sum_inner_mul_inner]
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [inner_contractLeft, ← inner_conj_symm (ψ.contractLeft x) (b i),
-    inner_contractLeft, inner_conj_symm ψ.val (x ⊗ₜ[ℂ] b i)]
-  simp [inner_smul_right]
+  simp only [Density.op_partialTraceRight, Density.op_pure, Operator.inner_partialTraceRight_outer,
+    contractLeft]
 
 /-- Contractions against marginal eigenvectors are orthogonal, with squared norm the eigenvalue. -/
 lemma inner_contractLeft_eigenbasis (ψ : UnitState (H ⊗ K))

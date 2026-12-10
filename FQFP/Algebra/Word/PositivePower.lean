@@ -45,3 +45,24 @@ theorem eval_positivePowerTable {K A : Type*} [Semiring R] [CommSemiring K] [Sem
     rw [eval_mul, hu (i + 1) (by lia) (by lia), ih _ (fun j hj hjn => hu j hj (by lia))]
 
 end FQFP.CoeffWordTable
+
+namespace FQFP
+
+/-- Lists of `k` positive parts of total degree `n`, in lexicographic order. -/
+def positiveCompositions : ℕ → ℕ → List (List ℕ)
+  | 0, n => if n = 0 then [[]] else []
+  | k + 1, n => (List.ofFn fun i : Fin (n - k) ↦
+      (positiveCompositions k (n - (i + 1))).map ((i.val + 1) :: ·)).flatten
+
+/-- A positive-power coefficient is the sum of ordered products over the compositions
+of the total degree into the prescribed number of factors. -/
+theorem sum_positiveCompositions {A : Type*} [Semiring A] (u : ℕ → A) (k n : ℕ) :
+    ((positiveCompositions k n).map fun w ↦ (w.map u).prod).sum = positivePowerCoeff u k n := by
+  induction k generalizing n with
+  | zero => by_cases hn : n = 0 <;> simp [positiveCompositions, positivePowerCoeff, hn]
+  | succ k ih =>
+    rw [positiveCompositions, positivePowerCoeff, ← Fin.sum_univ_eq_sum_range]
+    simp [List.map_flatten, List.sum_flatten, List.map_ofFn, List.sum_ofFn, Function.comp_def,
+      List.sum_map_mul_left, ih]
+
+end FQFP

@@ -60,6 +60,11 @@ lemma traceNorm_op (ρ : Density H) : LinearMap.traceNorm ρ.op = 1 := by
 /-- Trace distance, with the standard factor of one half. -/
 def traceDistance (ρ σ : Density H) : ℝ := LinearMap.traceNorm (ρ.op - σ.op) / 2
 
+/-- Twice the trace distance is the trace norm of the difference of the density operators. -/
+lemma two_mul_traceDistance (ρ σ : Density H) :
+    2 * traceDistance ρ σ = LinearMap.traceNorm (ρ.op - σ.op) :=
+  mul_div_cancel₀ _ (by norm_num)
+
 /-- Trace distance is nonnegative. -/
 lemma traceDistance_nonneg (ρ σ : Density H) : 0 ≤ traceDistance ρ σ :=
   div_nonneg (LinearMap.traceNorm_nonneg _) (by norm_num)
@@ -135,8 +140,7 @@ lemma traceNorm_map_sub_le (ρ : Density H) (U V : H ⟶ H) [IsIsometry U] [IsIs
     (LIOfIsIsometry U).norm_toContinuousLinearMap_le
   have hV : ‖V.hom‖ ≤ 1 :=
     (LIOfIsIsometry V).norm_toContinuousLinearMap_le
-  simp only [op_map]
-  simpa only [ρ.traceNorm_op, mul_one, Module.End.mul_eq_comp, LinearMap.comp_assoc,
+  simpa only [op_map, ρ.traceNorm_op, mul_one, Module.End.mul_eq_comp, LinearMap.comp_assoc,
     Operator.norm_toContinuousLinearMap] using
     LinearMap.traceNorm_conjugate_sub_le ρ.op U.hom V.hom hU hV
 

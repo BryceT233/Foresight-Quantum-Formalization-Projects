@@ -32,16 +32,25 @@ namespace TwoModeBurgers
 
 open MvPolynomial
 
-private lemma monomial_decompose (d : Fin 2 →₀ ℕ) :
-    (monomial d (1 : ℝ) : MvPolynomial (Fin 2) ℝ) =
-      X 0 ^ (d 0) * X 1 ^ (d 1) := by
-  rw [pow_mul_pow_eq_monomial, ← index_decompose d]
-
 private lemma pow_mul_pow_mem_supported_iff (S : Set (Fin 2 →₀ ℕ)) (i j : ℕ) :
     (X 0 : MvPolynomial (Fin 2) ℝ) ^ i * X 1 ^ j ∈
       AddMonoidAlgebra.supported ℝ ℝ S ↔ Finsupp.single 0 i + Finsupp.single 1 j ∈ S := by
   rw [pow_mul_pow_eq_monomial]
   exact (monomial_mem_restrictSupport ℝ).trans (or_iff_left one_ne_zero)
+
+private lemma supported_invariant_iff_monomials (L : Module.End ℝ (MvPolynomial (Fin 2) ℝ))
+    (S : Set (Fin 2 →₀ ℕ)) :
+    (∀ p ∈ AddMonoidAlgebra.supported ℝ ℝ S, L p ∈ AddMonoidAlgebra.supported ℝ ℝ S) ↔
+      ∀ i j, Finsupp.single 0 i + Finsupp.single 1 j ∈ S →
+        L (X 0 ^ i * X 1 ^ j) ∈ AddMonoidAlgebra.supported ℝ ℝ S := by
+  constructor
+  · exact fun h i j hd ↦ h _ ((pow_mul_pow_mem_supported_iff S i j).2 hd)
+  · intro h
+    change Set.MapsTo L (restrictSupport ℝ S) (AddMonoidAlgebra.supported ℝ ℝ S)
+    rw [Set.mapsTo_iff_image_subset, restrictSupport_eq_span, Submodule.image_span_subset]
+    rintro _ ⟨d, hd, rfl⟩
+    simpa only [pow_mul_pow_eq_monomial, ← index_decompose d] using
+      h (d 0) (d 1) (index_decompose d ▸ hd)
 
 /-- The paper's odd-exponent dictionary for the first coordinate. -/
 def firstDictionary (N : ℕ) : Set (Fin 2 →₀ ℕ) :=
@@ -118,23 +127,6 @@ private lemma coeff_truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j k l : ℕ)
   simp only [mul_assoc, ← map_neg, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply,
     AddMonoidAlgebra.coeff_add, Finsupp.add_apply, coeff_C_mul_pow_mul_pow]
 
-private lemma truncatedLie_rise_coefficient (α γ β : ℝ) (N i j : ℕ)
-    (hdegree : i + j + 1 ≤ N) :
-    (truncatedLie α γ β N
-      ((X 0 : MvPolynomial (Fin 2) ℝ) ^ i * X 1 ^ j)).coeff
-        (Finsupp.single 0 i + Finsupp.single 1 (j + 1)) = β * (i : ℝ) := by
-  rw [coeff_truncatedLie_pow_mul_pow α γ β N i j i (j + 1) (by lia)]
-  simp
-
-private lemma truncatedLie_shift_coefficient (α γ β : ℝ) (N i j : ℕ)
-    (hdegree : i + 2 + (j - 1) ≤ N) :
-    (truncatedLie α γ β N
-      ((X 0 : MvPolynomial (Fin 2) ℝ) ^ i * X 1 ^ j)).coeff
-        (Finsupp.single 0 (i + 2) + Finsupp.single 1 (j - 1)) =
-      -(β * (j : ℝ)) := by
-  rw [coeff_truncatedLie_pow_mul_pow α γ β N i j (i + 2) (j - 1) hdegree]
-  simp
-
 /-- Closure of an exponent set under the nonlinear transitions retained at order `N`. -/
 structure IsClosedUnderTransitions (N : ℕ) (S : Set (Fin 2 →₀ ℕ)) : Prop where
   /-- The term with coefficient `β i` raises the second exponent by one. -/
@@ -159,10 +151,9 @@ theorem dictionary_contains_rise (α γ β : ℝ) (hβ : β ≠ 0) (N : ℕ)
     (i j : ℕ) (hi : 0 < i) (hdegree : i + j + 1 ≤ N)
     (hsource : Finsupp.single 0 i + Finsupp.single 1 j ∈ S) :
     Finsupp.single 0 i + Finsupp.single 1 (j + 1) ∈ S := by
-  apply index_mem_of_supported
-    (hInv _ ((pow_mul_pow_mem_supported_iff S i j).2 hsource))
-  rw [truncatedLie_rise_coefficient α γ β N i j hdegree]
-  exact mul_ne_zero hβ (by exact_mod_cast (Nat.ne_of_gt hi))
+  apply index_mem_of_supported ((supported_invariant_iff_monomials _ S).mp hInv i j hsource)
+  rw [coeff_truncatedLie_pow_mul_pow α γ β N i j i (j + 1) (by lia)]
+  simp [hβ, hi.ne']
 
 /-- In a truncated invariant monomial dictionary, the second nonlinear
 transition must be present whenever its coefficient is nonzero. -/
@@ -173,10 +164,9 @@ theorem dictionary_contains_shift (α γ β : ℝ) (hβ : β ≠ 0) (N : ℕ)
     (i j : ℕ) (hj : 0 < j) (hdegree : i + 2 + (j - 1) ≤ N)
     (hsource : Finsupp.single 0 i + Finsupp.single 1 j ∈ S) :
     Finsupp.single 0 (i + 2) + Finsupp.single 1 (j - 1) ∈ S := by
-  apply index_mem_of_supported
-    (hInv _ ((pow_mul_pow_mem_supported_iff S i j).2 hsource))
-  rw [truncatedLie_shift_coefficient α γ β N i j hdegree]
-  exact neg_ne_zero.mpr (mul_ne_zero hβ (by exact_mod_cast (Nat.ne_of_gt hj)))
+  apply index_mem_of_supported ((supported_invariant_iff_monomials _ S).mp hInv i j hsource)
+  rw [coeff_truncatedLie_pow_mul_pow α γ β N i j (i + 2) (j - 1) hdegree]
+  simp [hβ, hj.ne']
 
 /-- A monomial span is invariant exactly when nonzero coupling implies closure under the
 retained transitions. In particular every monomial span is invariant when `β = 0`. -/
@@ -197,22 +187,19 @@ theorem supported_truncatedLie_invariant_iff (α γ β : ℝ) (N : ℕ) (S : Set
       split_ifs with hdegree
       · exact (monomial_mem_restrictSupport ℝ).2 (or_iff_not_imp_right.2 (hmem · hdegree))
       · exact V.zero_mem
-    change Set.MapsTo (truncatedLie α γ β N) (restrictSupport ℝ S) V
-    rw [Set.mapsTo_iff_image_subset, restrictSupport_eq_span, Submodule.image_span_subset]
-    rintro _ ⟨d, hd, rfl⟩
-    change truncatedLie α γ β N (monomial d 1) ∈ V
-    rw [monomial_decompose d, truncatedLie_pow_mul_pow, ← map_neg]
-    have hd' : Finsupp.single 0 (d 0) + Finsupp.single 1 (d 1) ∈ S := index_decompose d ▸ hd
-    refine V.sub_mem (V.add_mem (hterm _ _ _ fun _ _ ↦ hd') ?_) ?_
+    apply (supported_invariant_iff_monomials _ S).2
+    intro i j hd
+    rw [truncatedLie_pow_mul_pow, ← map_neg]
+    refine V.sub_mem (V.add_mem (hterm _ _ _ fun _ _ ↦ hd) ?_) ?_
     · rw [Nat.add_assoc]
       apply hterm
       intro hc hdegree
-      exact (hS (left_ne_zero_of_mul hc)).rise hd'
+      exact (hS (left_ne_zero_of_mul hc)).rise hd
         (Nat.pos_of_ne_zero (by exact_mod_cast right_ne_zero_of_mul hc)) (by lia)
     · apply hterm
       intro hc hdegree
-      have hj : 0 < d 1 := Nat.pos_of_ne_zero (by exact_mod_cast right_ne_zero_of_mul hc)
-      exact (hS (left_ne_zero_of_mul hc)).shift hd' hj (by lia)
+      have hj : 0 < j := Nat.pos_of_ne_zero (by exact_mod_cast right_ne_zero_of_mul hc)
+      exact (hS (left_ne_zero_of_mul hc)).shift hd hj (by lia)
 
 /-- A monomial support closed under the two retained nonlinear transitions is
 invariant under the truncated Lie operator. -/
@@ -349,13 +336,15 @@ theorem firstDictionary_minimal (α γ β : ℝ) (hβ : β ≠ 0) (N : ℕ)
   obtain ⟨hodd, hdegree⟩ := mem_firstDictionary_iff.mp hd
   exact hS.contains_positive_tail 1 (by lia) hseed (by lia) hodd hdegree
 
-private lemma IsClosedUnderTransitions.positiveEvenIndices_subset {N : ℕ} {S : Set (Fin 2 →₀ ℕ)}
+private lemma IsClosedUnderTransitions.evenDictionary_subset {N k : ℕ} {S : Set (Fin 2 →₀ ℕ)}
     (hS : IsClosedUnderTransitions N S)
-    (hseed : Finsupp.single 0 2 + Finsupp.single 1 0 ∈ S) :
-    positiveEvenIndices N ⊆ S := by
+    (hseed : Finsupp.single 1 k ∈ S)
+    (hsquare : 2 ≤ N → Finsupp.single 0 2 + Finsupp.single 1 0 ∈ S) :
+    evenDictionary N k ⊆ S := by
+  apply Set.insert_subset hseed
   intro d hd
   obtain ⟨hpos, heven, hdegree⟩ := mem_positiveEvenIndices_iff.mp hd
-  exact hS.contains_positive_tail 2 (by lia) hseed (by lia) heven hdegree
+  exact hS.contains_positive_tail 2 (by lia) (hsquare (by lia)) (by lia) heven hdegree
 
 /-- Every truncated invariant monomial dictionary containing the second
 coordinate contains its even-exponent tail and the seed `b`. -/
@@ -369,15 +358,9 @@ theorem secondDictionary_minimal (α γ β : ℝ) (hβ : β ≠ 0) (N : ℕ)
   have hseed : Finsupp.single 0 0 + Finsupp.single 1 1 ∈ S :=
     (pow_mul_pow_mem_supported_iff S 0 1).1 (by simpa using hX)
   have hS := (supported_truncatedLie_invariant_iff α γ β N S).mp hInv hβ
-  intro d hd
-  rcases hd with hsingle | htail
-  · simpa [hsingle] using hseed
-  · have htwo : 2 ≤ N := by
-      obtain ⟨hpos, heven, hdegree⟩ := mem_positiveEvenIndices_iff.mp htail
-      lia
-    have hpure : Finsupp.single 0 2 + Finsupp.single 1 0 ∈ S := by
-      simpa using hS.shift hseed (by lia) (by lia)
-    exact hS.positiveEvenIndices_subset hpure htail
+  apply hS.evenDictionary_subset (by simpa using hseed)
+  intro hN
+  exact hS.shift hseed (by lia) (by lia)
 
 private lemma energy_coeff_sq (i : Fin 2) : energy.coeff (Finsupp.single i 2) = 1 / 2 := by
   fin_cases i <;> simp [energy, mul_add, X_pow_eq_monomial, coeff_monomial,
@@ -395,6 +378,6 @@ theorem energyDictionary_minimal (α γ β : ℝ) (hβ : β ≠ 0)
     apply index_mem_of_supported hE
     norm_num [energy_coeff_sq]
   have hS := (supported_truncatedLie_invariant_iff α γ β N S).mp hInv hβ
-  exact Set.insert_subset (hseed 1) (hS.positiveEvenIndices_subset (by simpa using hseed 0))
+  exact hS.evenDictionary_subset (hseed 1) (fun _ ↦ by simpa using hseed 0)
 
 end TwoModeBurgers

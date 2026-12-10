@@ -498,7 +498,7 @@ end TrotterError
 namespace TrotterError
 
 open NormedSpace ProductFormulaData
-open scoped BigOperators RealScalar
+open scoped RealScalar
 
 variable {Υ Γ : ℕ} {𝔸 : Type*} [NormedRing 𝔸]
 variable [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]

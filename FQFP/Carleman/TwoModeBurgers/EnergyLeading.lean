@@ -40,11 +40,9 @@ lemma lieDerivation_second_energy (α γ β : ℝ) :
 /-- The first energy derivative remains quadratic. -/
 lemma lieDerivation_energy_totalDegree_le_two (α γ β : ℝ) :
     ((mkDerivation ℝ (vectorField α γ β)) energy).totalDegree ≤ 2 := by
-  simp only [lieDerivation_energy, sub_eq_add_neg, ← neg_mul, ← map_neg]
-  have hquad (a : ℝ) (i : Fin 2) : (C a * X i ^ 2).totalDegree ≤ 2 := by
-    rw [C_eq_algebraMap, ← Algebra.smul_def]
-    exact (totalDegree_smul_le a (X i ^ 2)).trans_eq (totalDegree_X_pow i 2)
-  exact (totalDegree_add _ _).trans (max_le (hquad (-α) 0) (hquad (-γ) 1))
+  rw [lieDerivation_energy, neg_mul]
+  exact ((isHomogeneous_C_mul_X_pow α 0 2).neg.sub
+    (isHomogeneous_C_mul_X_pow γ 1 2)).totalDegree_le
 
 /-- After the first step, each energy iterate gains at most one degree. -/
 theorem lieIterate_energy_totalDegree_le (α γ β : ℝ) (n : ℕ) :

@@ -251,6 +251,24 @@ lemma partialTraceLeft_conjugate_tensor (f : H.state →ₗ[ℂ] K.state)
       Operator.tensorOneHom_apply, Operator.tensor_mul_tensor, one_mul, map_smul]
   exact LinearMap.congr_fun h A
 
+open DaggerCategory in
+/-- With an isometry on the right, the left marginal evolves by the left map alone. -/
+lemma partialTraceRight_conjugate_tensorHom (f : H ⟶ K) (g : L ⟶ M) [IsIsometry g]
+    (A : Operator (H ⊗ L)) :
+    Operator.partialTraceRight (conjugate (f ⊗ₘ g).hom A) =
+      conjugate f.hom (Operator.partialTraceRight A) := by
+  rw [hom_tensorHom, partialTraceRight_conjugate_tensor, hom_adjoint_comp_of_isIsometry,
+    show (LinearMap.id : Operator L) = 1 from rfl, map_one, one_mul]
+
+open DaggerCategory in
+/-- With an isometry on the left, the right marginal evolves by the right map alone. -/
+lemma partialTraceLeft_conjugate_tensorHom (f : H ⟶ K) (g : L ⟶ M) [IsIsometry f]
+    (A : Operator (H ⊗ L)) :
+    Operator.partialTraceLeft (conjugate (f ⊗ₘ g).hom A) =
+      conjugate g.hom (Operator.partialTraceLeft A) := by
+  rw [hom_tensorHom, partialTraceLeft_conjugate_tensor, hom_adjoint_comp_of_isIsometry,
+    show (LinearMap.id : Operator H) = 1 from rfl, map_one, one_mul]
+
 /-- Isometric change of coordinates on operator spaces. -/
 def relabel (e : H.state ≃ₗᵢ[ℂ] K.state) : Superoperator H K :=
   e.toLinearEquiv.conj.toLinearMap

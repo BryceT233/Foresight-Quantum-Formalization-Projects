@@ -39,365 +39,86 @@ open WordTable
 
 /-- Twice the eighth component of `y`, minus the eighth component of `y²`. -/
 def bchW8 {A : Type*} [Ring A] [Algebra ℚ A] (a b : A) : A :=
-  2 • bchT8 a b -
-    (bchZ a b * bchT7 a b + bchT2 a b * bchT6 a b + bchT3 a b * bchT5 a b +
-      bchT4 a b * bchT4 a b + bchT5 a b * bchT3 a b + bchT6 a b * bchT2 a b +
-      bchT7 a b * bchZ a b)
+  2 • bchT8 a b - bchPowerComponent a b 2 8
 
 /-- The eighth homogeneous component of `y^3`, with 21 ordered products. -/
 def bchY38 {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) : A :=
-  bchZ a b * bchZ a b * bchT6 a b +
-    bchZ a b * bchT2 a b * bchT5 a b +
-    bchZ a b * bchT3 a b * bchT4 a b +
-    bchZ a b * bchT4 a b * bchT3 a b +
-    bchZ a b * bchT5 a b * bchT2 a b +
-    bchZ a b * bchT6 a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchT5 a b +
-    bchT2 a b * bchT2 a b * bchT4 a b +
-    bchT2 a b * bchT3 a b * bchT3 a b +
-    bchT2 a b * bchT4 a b * bchT2 a b +
-    bchT2 a b * bchT5 a b * bchZ a b +
-    bchT3 a b * bchZ a b * bchT4 a b +
-    bchT3 a b * bchT2 a b * bchT3 a b +
-    bchT3 a b * bchT3 a b * bchT2 a b +
-    bchT3 a b * bchT4 a b * bchZ a b +
-    bchT4 a b * bchZ a b * bchT3 a b +
-    bchT4 a b * bchT2 a b * bchT2 a b +
-    bchT4 a b * bchT3 a b * bchZ a b +
-    bchT5 a b * bchZ a b * bchT2 a b +
-    bchT5 a b * bchT2 a b * bchZ a b +
-    bchT6 a b * bchZ a b * bchZ a b
+  bchPowerComponent a b 3 8
 
 /-- The eighth homogeneous component of `y^4`, with 35 ordered products. -/
 def bchY48 {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) : A :=
-  bchZ a b * bchZ a b * bchZ a b * bchT5 a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchT4 a b +
-    bchZ a b * bchZ a b * bchT3 a b * bchT3 a b +
-    bchZ a b * bchZ a b * bchT4 a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchT5 a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchT4 a b +
-    bchZ a b * bchT2 a b * bchT2 a b * bchT3 a b +
-    bchZ a b * bchT2 a b * bchT3 a b * bchT2 a b +
-    bchZ a b * bchT2 a b * bchT4 a b * bchZ a b +
-    bchZ a b * bchT3 a b * bchZ a b * bchT3 a b +
-    bchZ a b * bchT3 a b * bchT2 a b * bchT2 a b +
-    bchZ a b * bchT3 a b * bchT3 a b * bchZ a b +
-    bchZ a b * bchT4 a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchT4 a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchT5 a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchT4 a b +
-    bchT2 a b * bchZ a b * bchT2 a b * bchT3 a b +
-    bchT2 a b * bchZ a b * bchT3 a b * bchT2 a b +
-    bchT2 a b * bchZ a b * bchT4 a b * bchZ a b +
-    bchT2 a b * bchT2 a b * bchZ a b * bchT3 a b +
-    bchT2 a b * bchT2 a b * bchT2 a b * bchT2 a b +
-    bchT2 a b * bchT2 a b * bchT3 a b * bchZ a b +
-    bchT2 a b * bchT3 a b * bchZ a b * bchT2 a b +
-    bchT2 a b * bchT3 a b * bchT2 a b * bchZ a b +
-    bchT2 a b * bchT4 a b * bchZ a b * bchZ a b +
-    bchT3 a b * bchZ a b * bchZ a b * bchT3 a b +
-    bchT3 a b * bchZ a b * bchT2 a b * bchT2 a b +
-    bchT3 a b * bchZ a b * bchT3 a b * bchZ a b +
-    bchT3 a b * bchT2 a b * bchZ a b * bchT2 a b +
-    bchT3 a b * bchT2 a b * bchT2 a b * bchZ a b +
-    bchT3 a b * bchT3 a b * bchZ a b * bchZ a b +
-    bchT4 a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchT4 a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchT4 a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchT5 a b * bchZ a b * bchZ a b * bchZ a b
+  bchPowerComponent a b 4 8
 
 /-- The eighth homogeneous component of `y^5`, with 35 ordered products. -/
 def bchY58 {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) : A :=
-  bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT4 a b +
-    bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchT3 a b +
-    bchZ a b * bchZ a b * bchZ a b * bchT3 a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchZ a b * bchT4 a b * bchZ a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchT3 a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchT2 a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchT3 a b * bchZ a b +
-    bchZ a b * bchZ a b * bchT3 a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchT3 a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchZ a b * bchT4 a b * bchZ a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchT3 a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchT2 a b * bchT2 a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchT3 a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchT2 a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchT2 a b * bchT2 a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchT3 a b * bchZ a b * bchZ a b +
-    bchZ a b * bchT3 a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchT3 a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchT3 a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchZ a b * bchT4 a b * bchZ a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchT3 a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchT2 a b * bchT2 a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchT3 a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchT2 a b * bchZ a b * bchT2 a b +
-    bchT2 a b * bchZ a b * bchT2 a b * bchT2 a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchT3 a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchT2 a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchT2 a b * bchT2 a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchT2 a b * bchT2 a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchT3 a b * bchZ a b * bchZ a b * bchZ a b +
-    bchT3 a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchT3 a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchT3 a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchT3 a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b +
-    bchT4 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b
+  bchPowerComponent a b 5 8
 
 /-- The eighth homogeneous component of `y^6`, with 21 ordered products. -/
 def bchY68 {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) : A :=
-  bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT3 a b +
-    bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT3 a b * bchZ a b +
-    bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchZ a b * bchZ a b * bchT3 a b * bchZ a b * bchZ a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchZ a b * bchZ a b * bchT3 a b * bchZ a b * bchZ a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b +
-    bchZ a b * bchT3 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b +
-    bchT3 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b
+  bchPowerComponent a b 6 8
 
 /-- The eighth homogeneous component of `y^7`, with 7 ordered products. -/
 def bchY78 {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) : A :=
-  bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b +
-    bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b +
-    bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b +
-    bchZ a b * bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b +
-    bchZ a b * bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b +
-    bchZ a b * bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b +
-    bchT2 a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b * bchZ a b
+  bchPowerComponent a b 7 8
 
 /-! ### Integer tables and evaluation -/
 
 /-- Integer table of `bchW8`, at the shared coefficient scale. -/
 def w8Tab : WordTable.Table (Fin 2) :=
-  smul 2 (bchTTable 8) ++
-    (smul (-1) (mul (bchTTable 1) (bchTTable 7)) ++
-      smul (-1) (mul (bchTTable 2) (bchTTable 6)) ++
-      smul (-1) (mul (bchTTable 3) (bchTTable 5)) ++
-      smul (-1) (mul (bchTTable 4) (bchTTable 4)) ++
-      smul (-1) (mul (bchTTable 5) (bchTTable 3)) ++
-      smul (-1) (mul (bchTTable 6) (bchTTable 2)) ++
-      smul (-1) (mul (bchTTable 7) (bchTTable 1)))
+  bchWTable 8
 
 /-- Integer table of the eighth component of `y^3`. -/
 def y38Tab : WordTable.Table (Fin 2) :=
-    mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 6) ++
-    mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 5) ++
-    mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 4) ++
-    mul (mul (bchTTable 1) (bchTTable 4)) (bchTTable 3) ++
-    mul (mul (bchTTable 1) (bchTTable 5)) (bchTTable 2) ++
-    mul (mul (bchTTable 1) (bchTTable 6)) (bchTTable 1) ++
-    mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 5) ++
-    mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 4) ++
-    mul (mul (bchTTable 2) (bchTTable 3)) (bchTTable 3) ++
-    mul (mul (bchTTable 2) (bchTTable 4)) (bchTTable 2) ++
-    mul (mul (bchTTable 2) (bchTTable 5)) (bchTTable 1) ++
-    mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 4) ++
-    mul (mul (bchTTable 3) (bchTTable 2)) (bchTTable 3) ++
-    mul (mul (bchTTable 3) (bchTTable 3)) (bchTTable 2) ++
-    mul (mul (bchTTable 3) (bchTTable 4)) (bchTTable 1) ++
-    mul (mul (bchTTable 4) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (bchTTable 4) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (bchTTable 4) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (bchTTable 5) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (bchTTable 5) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (bchTTable 6) (bchTTable 1)) (bchTTable 1)
+  bchPowerTable 3 8
 
 /-- Integer table of the eighth component of `y^4`. -/
 def y48Tab : WordTable.Table (Fin 2) :=
-    mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 5) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 4) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 3)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 4)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 5)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 4) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 2)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 3)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 4)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 4)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 4)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 5)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 4) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 3)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 4)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 3)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 3)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 4)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 3) (bchTTable 2)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 3) (bchTTable 2)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 3) (bchTTable 3)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 4) (bchTTable 1)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 4) (bchTTable 1)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 4) (bchTTable 2)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 5) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)
+  bchPowerTable 4 8
 
 /-- Integer table of the eighth component of `y^5`. -/
 def y58Tab : WordTable.Table (Fin 2) :=
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable 4) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 2)) (bchTTable 3) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 3)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 4)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 3)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 3)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 4)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 2)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 2)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 3)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 1)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 1)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 2)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 4)) (bchTTable 1)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 3)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 1)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 1)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 2)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 2) (bchTTable 3)) (bchTTable 1)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 1)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 2)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 3) (bchTTable 2)) (bchTTable 1)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (bchTTable 4) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)
+  bchPowerTable 5 8
 
 /-- Integer table of the eighth component of `y^6`. -/
 def y68Tab : WordTable.Table (Fin 2) :=
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 3) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    2)) (bchTTable 2) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    3)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 2)) (bchTTable
-    1)) (bchTTable 2) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 2)) (bchTTable
-    2)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 3)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 2) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 1)) (bchTTable
-    2)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 2)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 3)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 2) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    2)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 2)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 2)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 2) ++
-    mul (mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    2)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 2)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 1)) (bchTTable 1)) (bchTTable
-    1)) (bchTTable 1)
+  bchPowerTable 6 8
 
 /-- Integer table of the eighth component of `y^7`. -/
 def y78Tab : WordTable.Table (Fin 2) :=
-    mul (mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 1))
-    (bchTTable 1)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 1))
-    (bchTTable 1)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 1))
-    (bchTTable 2)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 1)) (bchTTable 2))
-    (bchTTable 1)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 1)) (bchTTable 2)) (bchTTable 1))
-    (bchTTable 1)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 1))
-    (bchTTable 1)) (bchTTable 1)) (bchTTable 1) ++
-    mul (mul (mul (mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 1)) (bchTTable 1))
-    (bchTTable 1)) (bchTTable 1)) (bchTTable 1)
+  bchPowerTable 7 8
 
 /-- Integer table of the eighth power of the linear component. -/
 def z8Tab : WordTable.Table (Fin 2) := pow (bchTTable 1) 8
 
 /-- The `W8` table evaluates to its ring expression. -/
 lemma eval_w8Tab {A : Type*} [Ring A] [Algebra ℚ A] (a b : A) :
-    eval coefficientScale ![a, b] w8Tab = bchW8 a b := by
-  simp only [w8Tab, bchW8, bchZ, eval_append, eval_smul, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three,
-    eval_bchTTable_four, eval_bchTTable_five, eval_bchTTable_six,
-    eval_bchTTable_seven, eval_bchTTable_eight, bchZ]
-  norm_cast
-  norm_num
-  abel
+    eval coefficientScale ![a, b] w8Tab = bchW8 a b :=
+  eval_bchWTable a b 8
 
 /-- The table for the eighth component of `y^3` evaluates to its ordered product sum. -/
 lemma eval_y38Tab {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) :
-    eval coefficientScale ![a, b] y38Tab = bchY38 a b := by
-  simp only [y38Tab, bchY38, eval_append, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three, eval_bchTTable_four,
-    eval_bchTTable_five, eval_bchTTable_six]
+    eval coefficientScale ![a, b] y38Tab = bchY38 a b :=
+  eval_bchPowerTable a b 3 8
 
 /-- The table for the eighth component of `y^4` evaluates to its ordered product sum. -/
 lemma eval_y48Tab {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) :
-    eval coefficientScale ![a, b] y48Tab = bchY48 a b := by
-  simp only [y48Tab, bchY48, eval_append, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three, eval_bchTTable_four,
-    eval_bchTTable_five]
+    eval coefficientScale ![a, b] y48Tab = bchY48 a b :=
+  eval_bchPowerTable a b 4 8
 
 /-- The table for the eighth component of `y^5` evaluates to its ordered product sum. -/
 lemma eval_y58Tab {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) :
-    eval coefficientScale ![a, b] y58Tab = bchY58 a b := by
-  simp only [y58Tab, bchY58, eval_append, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three, eval_bchTTable_four]
+    eval coefficientScale ![a, b] y58Tab = bchY58 a b :=
+  eval_bchPowerTable a b 5 8
 
 /-- The table for the eighth component of `y^6` evaluates to its ordered product sum. -/
 lemma eval_y68Tab {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) :
-    eval coefficientScale ![a, b] y68Tab = bchY68 a b := by
-  simp only [y68Tab, bchY68, eval_append, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three]
+    eval coefficientScale ![a, b] y68Tab = bchY68 a b :=
+  eval_bchPowerTable a b 6 8
 
 /-- The table for the eighth component of `y^7` evaluates to its ordered product sum. -/
 lemma eval_y78Tab {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) :
-    eval coefficientScale ![a, b] y78Tab = bchY78 a b := by
-  simp only [y78Tab, bchY78, eval_append, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two]
+    eval coefficientScale ![a, b] y78Tab = bchY78 a b :=
+  eval_bchPowerTable a b 7 8
 
 /-- The table of `z⁸` evaluates to the eighth power of `z`. -/
 lemma eval_z8Tab {A : Type*} [Semiring A] [Algebra ℚ A] (a b : A) :

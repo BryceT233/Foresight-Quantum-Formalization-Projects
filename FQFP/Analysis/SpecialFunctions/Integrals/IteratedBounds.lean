@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.RealScalar
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+import FQFP.Analysis.SpecialFunctions.Integrals.Monomial
 
 /-!
 # Interval-integral identities and bounds
@@ -92,13 +93,6 @@ lemma integral_mul_left (c : 𝔸) (f : ℝ → 𝔸) (hf : Continuous f) (a b :
   simpa only [ContinuousLinearMap.mul_apply'] using
     (ContinuousLinearMap.mul ℝ 𝔸 c).intervalIntegral_comp_comm (hf.intervalIntegrable a b)
 
-/-- For a nonnegative integrand, the unordered interval gives the absolute value of the
-oriented integral. -/
-private lemma abs_integral_eq_integral_uIoc {f : ℝ → ℝ} (hf : ∀ t, 0 ≤ f t) (a b : ℝ) :
-    |∫ t in a..b, f t| = ∫ t in Set.uIoc a b, f t :=
-  (intervalIntegral.abs_integral_eq_abs_integral_uIoc f).trans
-    (abs_of_nonneg (MeasureTheory.integral_nonneg hf))
-
 /-- For nonnegative continuous `f, g` and `x` in the unordered interval between `a` and `b`, the
 sum of the two partial oriented-absolute integrals `|∫_x^b f| + |∫_a^x g|` is at most
 `|∫_a^b (f + g)|`. Each nonnegative integrand can be integrated over the whole interval. -/
@@ -155,10 +149,8 @@ lemma integral_abs_pow_sub_div_factorial_uIoc (p : ℕ) (τ : ℝ) (hp : 1 ≤ p
     (∫ s in Set.uIoc (0 : ℝ) τ, |s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) =
       |τ| ^ p / (Nat.factorial p : ℝ) := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by lia : p ≠ 0)
-  have hpow := integral_pow_abs_sub_uIoc (a := 0) (b := τ) n
-  simp only [sub_zero] at hpow
-  rw [Nat.add_one_sub_one, integral_div, hpow, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ,
-    div_div]
+  rw [Nat.add_one_sub_one, integral_div, integral_abs_pow_uIoc, Nat.factorial_succ,
+    Nat.cast_mul, Nat.cast_succ, div_div]
 
 /-- `|∫₀^τ |s|^(p-1)/(p-1)! ds| = |τ|^p/p!` for `1 ≤ p`. -/
 lemma abs_integral_abs_pow_div_factorial (p : ℕ) (τ : ℝ) (hp : 1 ≤ p) :
@@ -194,62 +186,31 @@ lemma integral_smul_eq_integral_mul_sub {𝔸 : Type*} [NormedRing 𝔸] [Normed
     (F : ℝ → 𝔸) (n : ℕ) (τ : ℝ) :
     (∫ s in 0..τ, ((τ - s) ^ n / (Nat.factorial n : ℝ)) • F s) =
       ∫ s in 0..τ, F (τ - s) * ((s ^ n / (Nat.factorial n : ℝ)) : 𝔸) := by
-  calc
-    (∫ s in 0..τ, ((τ - s) ^ n / (Nat.factorial n : ℝ)) • F s)
-        = ∫ s in 0..τ, F s * (((τ - s) ^ n / (Nat.factorial n : ℝ)) : 𝔸) := by
-            apply intervalIntegral.integral_congr_uIoo
-            intro s hs
-            dsimp only
-            rw [Algebra.smul_def, Algebra.commutes]
-    _ = ∫ s in 0..τ, F (τ - s) * ((s ^ n / (Nat.factorial n : ℝ)) : 𝔸) := by
-            simpa using (intervalIntegral.integral_comp_sub_left (a := 0) (b := τ) (d := τ)
-              (f := fun u => F (τ - u) * ((u ^ n / (Nat.factorial n : ℝ)) : 𝔸)))
+  simpa only [sub_sub_cancel, sub_self, sub_zero, Algebra.smul_def, Algebra.commutes] using
+    intervalIntegral.integral_comp_sub_left (a := 0) (b := τ) (d := τ)
+      (f := fun u => F (τ - u) * ((u ^ n / (Nat.factorial n : ℝ)) : 𝔸))
 
 /-- `∫₀¹ (1-u)^p du = 1/(p+1)`. -/
 lemma intervalIntegral_one_sub_pow (p : ℕ) :
     (∫ u in (0 : ℝ)..(1 : ℝ), (1 - u) ^ p) = (1 : ℝ) / ((p + 1 : ℕ) : ℝ) := by
-  calc
-    (∫ u in (0 : ℝ)..(1 : ℝ), (1 - u) ^ p)
-        = ∫ u in (0 : ℝ)..(1 : ℝ), u ^ p := by
-            simpa using (intervalIntegral.integral_comp_sub_left (f := fun x : ℝ => x ^ p)
-              (a := 0) (b := 1) (d := 1))
-    _ = (1 : ℝ) / ((p + 1 : ℕ) : ℝ) := by
-        have hp : (p + 1 : ℕ) ≠ 0 := Nat.succ_ne_zero p
-        rw [integral_pow, one_pow, zero_pow hp]
-        simp
+  simpa using intervalIntegral.integral_comp_sub_left (f := fun x : ℝ => x ^ p)
+    (a := 0) (b := 1) (d := 1)
 
 /-- `∫₀ᵗ C · |τ|^p / p! dτ = (C / p!) · t^{p+1}/(p+1)`, for `t ≥ 0`. -/
 lemma intervalIntegral_const_mul_abs_pow_div_factorial (C : ℝ) (p : ℕ) (t : ℝ) (ht : 0 ≤ t) :
     ∫ τ in 0..t, C * |τ| ^ p / (Nat.factorial p : ℝ) =
       (C / (Nat.factorial p : ℝ)) * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := by
-  calc
-    ∫ τ in 0..t, C * |τ| ^ p / (Nat.factorial p : ℝ)
-        = ∫ τ in 0..t, (C / (Nat.factorial p : ℝ)) * |τ| ^ p := by
-            apply intervalIntegral.integral_congr_uIoo
-            intro τ _
-            ring
-    _ = (C / (Nat.factorial p : ℝ)) * ∫ τ in 0..t, |τ| ^ p := by
-            rw [intervalIntegral.integral_const_mul]
-    _ = (C / (Nat.factorial p : ℝ)) * ∫ τ in 0..t, τ ^ p := by
-            congr 1
-            apply intervalIntegral.integral_congr_uIoo
-            intro τ hτ
-            have hτ_pos : 0 < τ := by simpa [Set.uIoo, min_eq_left ht] using hτ.1
-            simp [abs_of_nonneg hτ_pos.le]
-    _ = (C / (Nat.factorial p : ℝ)) * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := by simp
+  rw [intervalIntegral.integral_div, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_of_le ht, ← Set.uIoc_of_le ht, integral_abs_pow_uIoc,
+    abs_of_nonneg ht, Nat.cast_succ, mul_div_right_comm]
 
 /-- `∫₀ᵗ (C · |τ|^p / p!) · E dτ = (C / p!) · E · t^{p+1}/(p+1)`, for `t ≥ 0` and any constant
 `E`. -/
 lemma intervalIntegral_const_mul_abs_pow_div_factorial_mul (C E : ℝ) (p : ℕ) (t : ℝ) (ht : 0 ≤ t) :
     ∫ τ in 0..t, C * |τ| ^ p / (Nat.factorial p : ℝ) * E =
       (C / (Nat.factorial p : ℝ)) * E * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := by
-  calc
-    ∫ τ in 0..t, C * |τ| ^ p / (Nat.factorial p : ℝ) * E
-        = (∫ τ in 0..t, C * |τ| ^ p / (Nat.factorial p : ℝ)) * E := by
-            rw [intervalIntegral.integral_mul_const]
-    _ = (C / (Nat.factorial p : ℝ)) * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) * E := by
-            rw [intervalIntegral_const_mul_abs_pow_div_factorial C p t ht]
-    _ = (C / (Nat.factorial p : ℝ)) * E * (t ^ (p + 1) / ((p + 1 : ℕ) : ℝ)) := by ring
+  rw [intervalIntegral.integral_mul_const,
+    intervalIntegral_const_mul_abs_pow_div_factorial C p t ht, mul_right_comm]
 
 /-- Integrating a factorial-polynomial majorant with a constant multiplier gives a norm
 bound in any real normed space. The scalar majorant is continuous; no continuity or

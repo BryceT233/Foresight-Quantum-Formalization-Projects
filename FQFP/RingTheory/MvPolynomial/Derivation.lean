@@ -58,6 +58,16 @@ lemma mkDerivation_apply_eq_sum_vars (F : σ → MvPolynomial σ R) (p : MvPolyn
       simp [hi, pderiv_X, Pi.single_apply]
     _ = _ := by simp [smul_eq_mul]
 
+/-- Applying `X i * ∂ᵢ` multiplies each coefficient by its exponent at `i`. -/
+lemma coeff_X_mul_pderiv (p : MvPolynomial σ R) (i : σ) (d : σ →₀ ℕ) :
+    (X i * pderiv i p).coeff d = (d i : R) * p.coeff d := by
+  classical
+  induction p using MvPolynomial.induction_on' with
+  | monomial m r =>
+    rw [X_mul_pderiv_monomial, coeff_smul, nsmul_eq_mul]
+    by_cases h : m = d <;> simp [coeff_monomial, h]
+  | add p q hp hq => simp [mul_add, hp, hq]
+
 /-- Polynomial substitution intertwines two derivations if it does so on the variables. -/
 lemma semiconj_aeval_mkDerivation {A : Type*} [CommSemiring A] [Algebra R A]
     (f : σ → A) (F : σ → MvPolynomial σ R) (D : Derivation R A A)

@@ -135,10 +135,8 @@ theorem Dilation.exists_input_of_typical_projections {Φ : QuantumChannel A E}
   let Y := conjugate T ρ.op
   have htr : Operator.partialTraceLeft Y = Operator.partialTraceLeft (conjugate F η.op) := by
     change _ = Operator.partialTraceLeft ((conjugate F ∘ₗ conjugate d.toHom.hom) ρ.op)
-    rw [← conjugate_comp, ← hT, conjugate_comp, LinearMap.comp_apply, hom_tensorHom,
-      partialTraceLeft_conjugate_tensor,
-      show V.hom.adjoint ∘ₗ V.hom = 1 from hom_adjoint_comp_of_isIsometry V,
-      map_one, one_mul, hom_id, conjugate_id, LinearMap.id_apply]
+    rw [← conjugate_comp, ← hT, conjugate_comp, LinearMap.comp_apply,
+      partialTraceLeft_conjugate_tensorHom, hom_id, conjugate_id, LinearMap.id_apply]
   have hsmall : Operator.partialTraceLeft Y ≤ conjugate Q μ.op := by
     rw [htr]
     exact partialTraceLeft_projection_le P hp Q η.op η.positive
@@ -168,13 +166,9 @@ theorem Dilation.exists_decoupled_input_of_typical_projections {Φ : QuantumChan
         3 * (8 * ((1 - σ.expectation (σ.typicalProjection w)) +
           (1 - μ.expectation (μ.typicalProjection w))) + (σ.typicalIndices w).card *
             (∑ i ∈ μ.typicalIndices w, μ.eigenvalue i ^ 2)) := by
-  let D : (Φ.comp (partialTraceRight A R)).Dilation (E ⊗ R) :=
-    ⟨d.lift R, inferInstance, (d.partialTraceRight_lift R).symm⟩
-  have hc : D.complementary = d.complementary.tensor (id R) :=
-    (hasMarginals_iff.mp (d.hasMarginals_lift R)).2
-  simpa only [D.complementary_symm, hc, map_tensor, map_id, map_comp, map_partialTraceRight,
-    Density.partialTraceRight_tensor] using
-    D.symm.exists_input_of_typical_projections (ρ.tensor τ) w w
+  simpa only [Dilation.complementary_symm, Dilation.complementary_liftDilation, map_tensor,
+    map_id, map_comp, map_partialTraceRight, Density.partialTraceRight_tensor] using
+    (d.liftDilation R).symm.exists_input_of_typical_projections (ρ.tensor τ) w w
 
 end QuantumChannel
 

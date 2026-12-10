@@ -90,57 +90,37 @@ private lemma energy_pow_pure_coefficient (r : ℕ) :
       Nat.add_sub_cancel, ih]
     simp [pow_succ']
 
-private lemma energy_totalDegree_le_two : energy.totalDegree ≤ 2 := by
-  rw [energy, C_eq_algebraMap, ← Algebra.smul_def]
-  refine (totalDegree_smul_le _ _).trans ((totalDegree_add _ _).trans_eq ?_)
-  rw [totalDegree_X_pow, totalDegree_X_pow, max_self]
-
-private lemma energy_pow_totalDegree_le (k : ℕ) : (energy ^ k).totalDegree ≤ 2 * k := by
-  calc
-    (energy ^ k).totalDegree ≤ k * energy.totalDegree := totalDegree_pow energy k
-    _ ≤ 2 * k := by
-      simpa [mul_comm] using Nat.mul_le_mul_left k energy_totalDegree_le_two
-
 private lemma polynomial_energy_top_coefficient (P : Polynomial ℝ)
     (e : Fin 2 →₀ ℕ) (he : e.degree = 2 * P.natDegree) :
     (Polynomial.aeval energy P).coeff e =
       P.coeff P.natDegree * (energy ^ P.natDegree).coeff e := by
   rw [Polynomial.aeval_eq_sum_range, coeff_sum]
   simp only [coeff_smul]
-  rw [Finset.sum_eq_single P.natDegree]
-  · rfl
-  · intro k hk hne
-    have hklt : k < P.natDegree := by
-      have := Finset.mem_range.mp hk
-      lia
-    have hzero : (energy ^ k).coeff e = 0 :=
-      coeff_eq_zero_of_totalDegree_lt (by
-        have hd := energy_pow_totalDegree_le k
-        change (energy ^ k).totalDegree < e.degree
-        rw [he]
-        lia)
-    simp [hzero]
-  · intro hnot
-    exact (hnot (Finset.mem_range.mpr (by lia))).elim
+  apply Finset.sum_eq_single_of_mem P.natDegree (Finset.self_mem_range_succ _)
+  intro k _ hne
+  have hd : e.degree ≠ 2 * k := by lia
+  simp [(isHomogeneous_energy.pow k).coeff_eq_zero hd]
 
 private lemma polynomial_energy_pure_top_coefficient (P : Polynomial ℝ) :
     (Polynomial.aeval energy P).coeff
         (Finsupp.single 0 0 + Finsupp.single 1 (2 * P.natDegree)) =
-          P.coeff P.natDegree * (1 / 2 : ℝ) ^ P.natDegree := by
+          P.leadingCoeff * (1 / 2 : ℝ) ^ P.natDegree := by
   rw [polynomial_energy_top_coefficient P _ (by simp),
-    energy_pow_pure_coefficient]
+    energy_pow_pure_coefficient, Polynomial.coeff_natDegree]
 
 private lemma polynomial_energy_totalDegree_le (P : Polynomial ℝ) :
     (Polynomial.aeval energy P).totalDegree ≤ 2 * P.natDegree := by
   rw [Polynomial.aeval_eq_sum_range]
   apply totalDegree_finsetSum_le
   intro k hk
-  have hsmul := totalDegree_smul_le (P.coeff k) (energy ^ k)
-  have hpow := energy_pow_totalDegree_le k
-  have hk' : k ≤ P.natDegree := by
-    have := Finset.mem_range.mp hk
-    lia
-  lia
+  exact (totalDegree_smul_le _ _).trans ((isHomogeneous_energy.pow k).totalDegree_le.trans
+    (Nat.mul_le_mul_left 2 (Finset.mem_range_succ_iff.mp hk)))
+
+private lemma totalDegree_mul_lieDerivation_energy_le (α γ β : ℝ)
+    (q : MvPolynomial (Fin 2) ℝ) :
+    (q * (mkDerivation ℝ (vectorField α γ β)) energy).totalDegree ≤ q.totalDegree + 2 :=
+  (totalDegree_mul _ _).trans
+    (Nat.add_le_add_left (lieDerivation_energy_totalDegree_le_two α γ β) _)
 
 private lemma lieDerivation_polynomial_energy_totalDegree_le (α γ β : ℝ)
     (P : Polynomial ℝ) :
@@ -149,11 +129,9 @@ private lemma lieDerivation_polynomial_energy_totalDegree_le (α γ β : ℝ)
   by_cases hr : 0 < P.natDegree
   · rw [Derivation.comp_aeval_eq]
     simp only [Algebra.smul_def, Algebra.algebraMap_self_apply]
-    have hmul := totalDegree_mul (Polynomial.aeval energy P.derivative)
-      ((mkDerivation ℝ (vectorField α γ β)) energy)
+    apply (totalDegree_mul_lieDerivation_energy_le α γ β _).trans
     have hpoly := polynomial_energy_totalDegree_le P.derivative
     have hder := Polynomial.natDegree_derivative_le P
-    have henergy := lieDerivation_energy_totalDegree_le_two α γ β
     lia
   · have hzero : P.natDegree = 0 := by lia
     rw [Polynomial.eq_C_of_natDegree_eq_zero hzero]
@@ -182,19 +160,13 @@ private lemma coeff_mul_second_energy (α γ β : ℝ)
         (Finsupp.single 0 2 + Finsupp.single 1 (j + 1)) =
       2 * β * (γ - α) * q.coeff
         (Finsupp.single 0 0 + Finsupp.single 1 j) := by
-  have hquad (c : ℝ) (i : Fin 2) :
-      (q * (C c * X i ^ 2)).totalDegree ≤ j + 2 := by
-    have h₁ := totalDegree_mul q (C c * X i ^ 2)
-    have h₂ := totalDegree_mul (C c : MvPolynomial (Fin 2) ℝ) (X i ^ 2)
-    have h₃ := totalDegree_pow (X i : MvPolynomial (Fin 2) ℝ) 2
-    simp only [totalDegree_C, totalDegree_X] at h₂ h₃
-    lia
   have hzero (c : ℝ) (i : Fin 2) :
       (q * (C c * X i ^ 2)).coeff
-        (Finsupp.single 0 2 + Finsupp.single 1 (j + 1)) = 0 :=
-    coefficient_eq_zero_of_totalDegree_lt _ 2 (j + 1) (by
-      have h := hquad c i
-      lia)
+        (Finsupp.single 0 2 + Finsupp.single 1 (j + 1)) = 0 := by
+    apply coefficient_eq_zero_of_totalDegree_lt
+    apply (totalDegree_mul _ _).trans_lt
+    have hquad := (isHomogeneous_C_mul_X_pow c i 2).totalDegree_le
+    lia
   rw [lieDerivation_second_energy, mul_add, mul_add]
   simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, hzero,
     zero_add]
@@ -210,47 +182,27 @@ private lemma coefficient_lieIterate_polynomial_energy_two (α γ β : ℝ)
         (Finsupp.single 0 2 + Finsupp.single 1 (2 * P.natDegree - 1)) =
       2 * β * (γ - α) * (P.natDegree : ℝ) * P.coeff P.natDegree *
         (1 / 2 : ℝ) ^ (P.natDegree - 1) := by
-  have hderdeg : P.derivative.natDegree = P.natDegree - 1 :=
-    Polynomial.natDegree_derivative P
-  have hQdegree : (Polynomial.aeval energy P.derivative).totalDegree ≤
-      2 * (P.natDegree - 1) := by
-    rw [← hderdeg]
-    exact polynomial_energy_totalDegree_le P.derivative
-  have hfirstdegree :
-      ((mkDerivation ℝ (vectorField α γ β))
-          (Polynomial.aeval energy P.derivative) *
-        (mkDerivation ℝ (vectorField α γ β)) energy).totalDegree ≤
-          2 * P.natDegree := by
-    have hmul := totalDegree_mul
-      ((mkDerivation ℝ (vectorField α γ β))
-        (Polynomial.aeval energy P.derivative))
-      ((mkDerivation ℝ (vectorField α γ β)) energy)
-    have hq := lieDerivation_polynomial_energy_totalDegree_le α γ β P.derivative
-    have he := lieDerivation_energy_totalDegree_le_two α γ β
-    rw [hderdeg] at hq
-    lia
   have hfirstzero :
       ((mkDerivation ℝ (vectorField α γ β))
           (Polynomial.aeval energy P.derivative) *
         (mkDerivation ℝ (vectorField α γ β)) energy).coeff
-          (Finsupp.single 0 2 + Finsupp.single 1 (2 * P.natDegree - 1)) = 0 :=
-    coefficient_eq_zero_of_totalDegree_lt _ 2 (2 * P.natDegree - 1) (by
-      lia)
+          (Finsupp.single 0 2 + Finsupp.single 1 (2 * P.natDegree - 1)) = 0 := by
+    apply coefficient_eq_zero_of_totalDegree_lt
+    apply (totalDegree_mul_lieDerivation_energy_le α γ β _).trans_lt
+    have hq := lieDerivation_polynomial_energy_totalDegree_le α γ β P.derivative
+    rw [Polynomial.natDegree_derivative] at hq
+    lia
   have hQcoeff : (Polynomial.aeval energy P.derivative).coeff
       (Finsupp.single 0 0 + Finsupp.single 1 (2 * (P.natDegree - 1))) =
         (P.natDegree : ℝ) * P.coeff P.natDegree *
           (1 / 2 : ℝ) ^ (P.natDegree - 1) := by
-    have htop := polynomial_energy_pure_top_coefficient P.derivative
-    rw [hderdeg] at htop
-    rw [htop, Polynomial.coeff_derivative,
-      show P.natDegree - 1 + 1 = P.natDegree by lia]
-    have hcast : ((P.natDegree - 1 : ℕ) : ℝ) + 1 = (P.natDegree : ℝ) := by
-      exact_mod_cast (show P.natDegree - 1 + 1 = P.natDegree by lia)
-    conv_rhs => rw [← hcast]
-    ring
+    rw [Polynomial.coeff_natDegree, ← Polynomial.natDegree_derivative P,
+      polynomial_energy_pure_top_coefficient,
+      Polynomial.leadingCoeff_derivative, mul_comm P.leadingCoeff]
+  have hQdegree := polynomial_energy_totalDegree_le P.derivative
+  rw [Polynomial.natDegree_derivative] at hQdegree
   rw [lieIterate_two_polynomial_energy, AddMonoidAlgebra.coeff_add,
-    Finsupp.add_apply, hfirstzero]
-  rw [show 2 * P.natDegree - 1 = 2 * (P.natDegree - 1) + 1 by lia,
+    Finsupp.add_apply, hfirstzero, show 2 * P.natDegree - 1 = 2 * (P.natDegree - 1) + 1 by lia,
     coeff_mul_second_energy α γ β _ _ hQdegree, hQcoeff]
   ring
 

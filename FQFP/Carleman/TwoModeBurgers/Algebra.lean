@@ -39,6 +39,10 @@ def vectorField (α γ β : ℝ) : Fin 2 → MvPolynomial (Fin 2) ℝ :=
 /-- Half the sum of the squares of the state coordinates. -/
 def energy : MvPolynomial (Fin 2) ℝ := C (1 / 2 : ℝ) * (X 0 ^ 2 + X 1 ^ 2)
 
+/-- The energy is homogeneous of degree two in the state coordinates. -/
+lemma isHomogeneous_energy : energy.IsHomogeneous 2 :=
+  ((isHomogeneous_X_pow 0 2).add (isHomogeneous_X_pow 1 2)).C_mul _
+
 private lemma half_mul_two : (C (1 / 2 : ℝ) : MvPolynomial (Fin 2) ℝ) * 2 = 1 := by
   simpa only [map_mul, map_one, map_ofNat] using
     congrArg (fun x : ℝ ↦ (C x : MvPolynomial (Fin 2) ℝ)) (show (1 / 2 : ℝ) * 2 = 1 by norm_num)
@@ -68,27 +72,13 @@ theorem lieDerivation_energy_of_equal_damping (α β : ℝ) :
 /-- Both components of the vector field have total degree at most two. -/
 lemma vectorField_totalDegree_le_two (α γ β : ℝ) (i : Fin 2) :
     (vectorField α γ β i).totalDegree ≤ 2 := by
+  have hlin (c : ℝ) (j : Fin 2) : (C c * X j).totalDegree ≤ 2 :=
+    (isHomogeneous_C_mul_X c j).totalDegree_le.trans (by decide)
   fin_cases i
-  · calc
-      _ ≤ max (C (-α) * X (0 : Fin 2)).totalDegree
-          (C β * X (0 : Fin 2) * X (1 : Fin 2)).totalDegree :=
-        totalDegree_add _ _
-      _ ≤ 2 := by
-        have h₁ := totalDegree_mul (C (-α)) (X (0 : Fin 2))
-        have h₂ := totalDegree_mul (C β * X (0 : Fin 2)) (X (1 : Fin 2))
-        have h₃ := totalDegree_mul (C β) (X (0 : Fin 2))
-        simp only [totalDegree_X, totalDegree_C] at h₁ h₂ h₃
-        lia
-  · calc
-      _ ≤ max (C (-γ) * X (1 : Fin 2)).totalDegree
-          (C (-β) * X (0 : Fin 2) ^ 2).totalDegree :=
-        totalDegree_add _ _
-      _ ≤ 2 := by
-        have h₁ := totalDegree_mul (C (-γ)) (X (1 : Fin 2))
-        have h₂ := totalDegree_mul (C (-β)) ((X (0 : Fin 2)) ^ 2)
-        have h₃ := totalDegree_pow (X (0 : Fin 2) : MvPolynomial (Fin 2) ℝ) 2
-        simp only [totalDegree_X, totalDegree_C] at h₁ h₂ h₃
-        lia
+  · exact (totalDegree_add _ _).trans (max_le (hlin _ _)
+      ((isHomogeneous_C_mul_X β 0).mul (isHomogeneous_X ℝ 1)).totalDegree_le)
+  · exact (totalDegree_add _ _).trans (max_le (hlin _ _)
+      (isHomogeneous_C_mul_X_pow (-β) 0 2).totalDegree_le)
 
 /-- One Lie derivative raises total degree by at most one. -/
 theorem lieDerivation_totalDegree_le (α γ β : ℝ) (p : MvPolynomial (Fin 2) ℝ) :

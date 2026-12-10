@@ -197,6 +197,17 @@ lemma inner_partialTraceRight {ι : Type*} [Fintype ι]
   rw [partialTraceRight, LinearMap.partialTraceRight_eq b,
     LinearMap.inner_partialTraceRightWith]
 
+/-- A matrix coefficient of the partial trace of an outer product is an inner product
+of contractions against the two retained vectors. -/
+lemma inner_partialTraceRight_outer (v w : (H ⊗ K).state) (x y : H.state) :
+    inner ℂ x (partialTraceRight (outer v w) y) =
+      inner ℂ ((TensorProduct.mk ℂ H.state K.state y).adjoint w)
+        ((TensorProduct.mk ℂ H.state K.state x).adjoint v) := by
+  let b := stdOrthonormalBasis ℂ K.state
+  rw [inner_partialTraceRight b, ← b.sum_inner_mul_inner]
+  simp only [LinearMap.adjoint_inner_left, LinearMap.adjoint_inner_right,
+    TensorProduct.mk_apply, outer_apply, inner_smul_right]
+
 /-- Compute a left partial trace in any orthonormal basis of the discarded factor. -/
 lemma inner_partialTraceLeft {ι : Type*} [Fintype ι]
     (b : OrthonormalBasis ι ℂ H.state) (A : Operator (H ⊗ K)) (x y : K.state) :

@@ -17,6 +17,7 @@ module
 
 public import FQFP.CQM.Qudit.State.Composite.Schmidt
 public import FQFP.Analysis.InnerProductSpace.Orthonormal
+import FQFP.Analysis.InnerProductSpace.TensorProduct
 import FQFP.CQM.Qudit.State.Purification.Mixture
 
 /-!
@@ -133,14 +134,9 @@ variable {H K L : Qudit}
 /-- Contracting the unchanged leg commutes with an isometry on the auxiliary leg. -/
 lemma contractLeft_map_isometry (ψ : UnitState (H ⊗ K)) (V : K ⟶ L) [IsIsometry V]
     (x : H.state) : (ψ.map (𝟙 H ⊗ₘ V)).contractLeft x = V (ψ.contractLeft x) := by
-  apply ext_inner_left ℂ
-  intro y
-  rw [inner_contractLeft]
-  change inner ℂ (x ⊗ₜ[ℂ] y) ((𝟙 H ⊗ₘ V).hom ψ.val) =
-    inner ℂ y (V.hom (ψ.contractLeft x))
-  rw [hom_tensorHom, hom_id, ← LinearMap.adjoint_inner_left, TensorProduct.adjoint_map,
-    TensorProduct.map_tmul, LinearMap.adjoint_id, LinearMap.id_apply,
-    ← inner_contractLeft, LinearMap.adjoint_inner_left]
+  change (TensorProduct.mk ℂ H.state L.state x).adjoint ((𝟙 H ⊗ₘ V).hom ψ.val) = _
+  rw [hom_tensorHom, hom_id]
+  exact LinearMap.congr_fun (TensorProduct.adjoint_mk_comp_lTensor V.hom x) ψ.val
 
 /-- An auxiliary isometry leaves the retained marginal of a pure state unchanged. -/
 lemma partialTraceRight_pure_map_isometry (ψ : UnitState (H ⊗ K))

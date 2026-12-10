@@ -60,8 +60,7 @@ theorem Dilation.exists_input_of_compressed_dilation {Φ : QuantumChannel H E} (
     simpa only [U, LinearMap.comp_apply, norm_hom_of_isIsometry] using hT x
   have hcut (A : Operator H) : M U A = conjugate V.hom (C A) := by
     change Operator.partialTraceRight (conjugate ((V ⊗ₘ W).hom ∘ₗ T) A) = _
-    rw [conjugate_comp, LinearMap.comp_apply, hom_tensorHom, partialTraceRight_conjugate_tensor,
-      show W.hom.adjoint ∘ₗ W.hom = 1 from hom_adjoint_comp_of_isIsometry W, map_one, one_mul]
+    rw [conjugate_comp, LinearMap.comp_apply, partialTraceRight_conjugate_tensorHom]
     rfl
   have h₁ : (𝔼 z, LinearMap.traceNorm (M d.toHom.hom (t z) - M U (t z)) ^ 2) ≤ 4 * loss := by
     simpa only [M, t, loss, L, U, Density.op_pure, LinearMap.comp_apply, conjugate_outer, map_sub,
@@ -84,7 +83,7 @@ theorem Dilation.exists_input_of_compressed_dilation {Φ : QuantumChannel H E} (
   simp only [← Finset.mul_expect, Finset.expect_add_distrib, Fintype.expect_const] at hav
   obtain ⟨z, _, hz⟩ := Finset.exists_le_of_expect_le Finset.univ_nonempty hav
   refine ⟨ρ.spectralPhaseState z, ?_⟩
-  rw [Density.traceDistance, show ∀ x : ℝ, 2 * (x / 2) = x by intro x; ring]
+  rw [Density.two_mul_traceDistance]
   change LinearMap.traceNorm (Φ.toSuperoperator (t z) - Φ.toSuperoperator ρ.op) ^ 2 ≤ _
   rw [d.channel_eq]
   change LinearMap.traceNorm (M d.toHom.hom (t z) - M d.toHom.hom ρ.op) ^ 2 ≤ _

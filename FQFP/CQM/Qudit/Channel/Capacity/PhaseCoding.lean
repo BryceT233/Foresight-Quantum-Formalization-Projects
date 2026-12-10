@@ -235,18 +235,12 @@ theorem Dilation.exists_input_traceDistance_sq_le {Φ : QuantumChannel H B} (d :
       (2 * (((d.complementary.tensor (id R)).map (Density.pure v)).traceDistance
         ((d.complementary.map ρ).tensor τ))) ^ 2 ≤
         Module.finrank ℂ (E ⊗ R).state * (LinearMap.trace ℂ B.state ((Φ.map ρ).op ^ 2)).re := by
-  let D : (Φ.comp (partialTraceRight H R)).Dilation (E ⊗ R) :=
-    ⟨d.lift R, inferInstance, (d.partialTraceRight_lift R).symm⟩
-  have hc : D.complementary = d.complementary.tensor (id R) :=
-    (hasMarginals_iff.mp (d.hasMarginals_lift R)).2
-  have hav := D.symm.expect_spectralPhaseState_traceNorm_sq_le (ρ.tensor τ)
-  rw [D.complementary_symm, hc, map_comp, map_partialTraceRight, Density.partialTraceRight_tensor,
-    map_tensor, map_id] at hav
+  have hav := (d.liftDilation R).symm.expect_spectralPhaseState_traceNorm_sq_le (ρ.tensor τ)
+  rw [Dilation.complementary_symm, Dilation.complementary_liftDilation, map_comp,
+    map_partialTraceRight, Density.partialTraceRight_tensor, map_tensor, map_id] at hav
   obtain ⟨z, _, hz⟩ := Finset.exists_le_of_expect_le Finset.univ_nonempty hav
   refine ⟨(ρ.tensor τ).spectralPhaseState z, ?_⟩
-  rwa [Density.traceDistance, show ∀ x : ℝ, 2 * (x / 2) = x by
-    intro x
-    ring]
+  rwa [Density.two_mul_traceDistance]
 
 /-- A dimension-purity bound produces an actual finite-block code with entanglement root
 fidelity at least `1 - ε`. The target may be any pure state on the logical input and reference. -/

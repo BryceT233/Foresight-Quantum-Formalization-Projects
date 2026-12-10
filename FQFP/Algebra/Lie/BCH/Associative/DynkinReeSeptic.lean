@@ -105,127 +105,59 @@ def bchY67 {𝔸 : Type*} [Semiring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) : 𝔸
 
 /-- The degree-7 `W7` table, mirroring `bchW7`. -/
 def w7Tab : WordTable.Table (Fin 2) :=
-  smul 2 (bchTTable 7) ++
-    (smul (-1) (mul (bchTTable 1) (bchTTable 6)) ++
-      smul (-1) (mul (bchTTable 2) (bchTTable 5)) ++
-      smul (-1) (mul (bchTTable 3) (bchTTable 4)) ++
-      smul (-1) (mul (bchTTable 4) (bchTTable 3)) ++
-      smul (-1) (mul (bchTTable 5) (bchTTable 2)) ++
-      smul (-1) (mul (bchTTable 6) (bchTTable 1)))
+  bchWTable 7
 
 /-- The degree-7 `(y^3)_d7` table, mirroring `bchY37`. -/
 def y37Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 2) (bchTTable 5) ++
-    mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 4) ++
-    mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 3) ++
-    mul (mul (bchTTable 1) (bchTTable 4)) (bchTTable 2) ++
-    mul (mul (bchTTable 1) (bchTTable 5)) (bchTTable 1) ++
-    mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 4) ++
-    mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 3) ++
-    mul (mul (bchTTable 2) (bchTTable 3)) (bchTTable 2) ++
-    mul (mul (bchTTable 2) (bchTTable 4)) (bchTTable 1) ++
-    mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (bchTTable 3) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (bchTTable 3) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (bchTTable 4) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (bchTTable 4) (bchTTable 2)) (bchTTable 1) ++
-    mul (bchTTable 5) (pow (bchTTable 1) 2)
+  bchPowerTable 3 7
 
 /-- The degree-7 `(y^4)_d7` table, mirroring `bchY47`. -/
 def y47Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 3) (bchTTable 4) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 2)) (bchTTable 3) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 3)) (bchTTable 2) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 4)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (bchTTable 1) (bchTTable 4)) (pow (bchTTable 1) 2) ++
-    mul (mul (bchTTable 2) (pow (bchTTable 1) 2)) (bchTTable 3) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 2)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (bchTTable 2) (bchTTable 3)) (pow (bchTTable 1) 2) ++
-    mul (mul (bchTTable 3) (pow (bchTTable 1) 2)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (bchTTable 3) (bchTTable 2)) (pow (bchTTable 1) 2) ++
-    mul (bchTTable 4) (pow (bchTTable 1) 3)
+  bchPowerTable 4 7
 
 /-- The degree-7 `(y^5)_d7` table, mirroring `bchY57`. -/
 def y57Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 4) (bchTTable 3) ++
-    mul (mul (pow (bchTTable 1) 3) (bchTTable 2)) (bchTTable 2) ++
-    mul (mul (pow (bchTTable 1) 3) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (mul (pow (bchTTable 1) 2) (bchTTable 2)) (bchTTable 1))
-      (bchTTable 2) ++
-    mul (mul (mul (pow (bchTTable 1) 2) (bchTTable 2)) (bchTTable 2))
-      (bchTTable 1) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 3)) (pow (bchTTable 1) 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (pow (bchTTable 1) 2))
-      (bchTTable 2) ++
-    mul (mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 2))
-      (bchTTable 1) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 2))
-      (pow (bchTTable 1) 2) ++
-    mul (mul (bchTTable 1) (bchTTable 3)) (pow (bchTTable 1) 3) ++
-    mul (mul (bchTTable 2) (pow (bchTTable 1) 3)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 2) (pow (bchTTable 1) 2)) (bchTTable 2))
-      (bchTTable 1) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2))
-      (pow (bchTTable 1) 2) ++
-    mul (mul (bchTTable 2) (bchTTable 2)) (pow (bchTTable 1) 3) ++
-    mul (bchTTable 3) (pow (bchTTable 1) 4)
+  bchPowerTable 5 7
 
 /-- The degree-7 `(y^6)_d7` table, mirroring `bchY67`. -/
 def y67Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 5) (bchTTable 2) ++
-    mul (mul (pow (bchTTable 1) 4) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (pow (bchTTable 1) 3) (bchTTable 2)) (pow (bchTTable 1) 2) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 2)) (pow (bchTTable 1) 3) ++
-    mul (mul (bchTTable 1) (bchTTable 2)) (pow (bchTTable 1) 4) ++
-    mul (bchTTable 2) (pow (bchTTable 1) 5)
+  bchPowerTable 6 7
 
 /-- The degree-7 `z⁷` table, mirroring `(bchZ a b) ^ 7`. -/
 def z7Tab : WordTable.Table (Fin 2) := pow (bchTTable 1) 7
 
 /-- **`W7` as a table**: `eval coefficientScale ![a, b] w7Tab = bchW7 a b`. -/
 lemma eval_w7Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
-    eval coefficientScale ![a, b] w7Tab = bchW7 a b := by
-  simp only [w7Tab, bchW7, bchZ, eval_append, eval_smul, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three,
-    eval_bchTTable_four, eval_bchTTable_five, eval_bchTTable_six,
-    eval_bchTTable_seven, bchZ]
-  norm_cast; norm_num
-  abel
+    eval coefficientScale ![a, b] w7Tab = bchW7 a b :=
+  eval_bchWTable a b 7
 
 /-- **`(y³)_d7` as a table**: `eval coefficientScale ![a, b] y37Tab = bchY37 a b`. -/
 lemma eval_y37Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y37Tab = bchY37 a b := by
-  simp only [y37Tab, bchY37, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three,
-    eval_bchTTable_four, eval_bchTTable_five, bchZ]
+  rw [y37Tab, eval_bchPowerTable]
+  simp only [bchY37, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- **`(y⁴)_d7` as a table**: `eval coefficientScale ![a, b] y47Tab = bchY47 a b`. -/
 lemma eval_y47Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y47Tab = bchY47 a b := by
-  simp only [y47Tab, bchY47, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three,
-    eval_bchTTable_four, bchZ]
+  rw [y47Tab, eval_bchPowerTable]
+  simp only [bchY47, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- **`(y⁵)_d7` as a table**: `eval coefficientScale ![a, b] y57Tab = bchY57 a b`. -/
 lemma eval_y57Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y57Tab = bchY57 a b := by
-  simp only [y57Tab, bchY57, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three, bchZ]
+  rw [y57Tab, eval_bchPowerTable]
+  simp only [bchY57, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- **`(y⁶)_d7` as a table**: `eval coefficientScale ![a, b] y67Tab = bchY67 a b`. -/
 lemma eval_y67Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y67Tab = bchY67 a b := by
-  simp only [y67Tab, bchY67, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, bchZ]
+  rw [y67Tab, eval_bchPowerTable]
+  simp only [bchY67, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- **The `z⁷` table's evaluation**: `z = a + b` raised to the seventh. -/
 lemma eval_z7Tab {𝔸 : Type*} [Semiring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :

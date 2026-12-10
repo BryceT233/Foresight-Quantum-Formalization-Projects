@@ -85,6 +85,7 @@ public import FQFP.Analysis.Complex.SpectralInterpolation
 public import FQFP.Analysis.InnerProductSpace.Orthonormal
 public import FQFP.Analysis.InnerProductSpace.PartialTrace
 public import FQFP.Analysis.InnerProductSpace.PositiveTrace
+public import FQFP.Analysis.InnerProductSpace.TensorProduct
 public import FQFP.Analysis.InnerProductSpace.TraceNorm
 public import FQFP.Analysis.InnerProductSpace.TraceNormBounds
 public import FQFP.Analysis.InnerProductSpace.TraceNormIntegral

@@ -18,7 +18,7 @@ for the family of identities.
 
 where `z = a + b`, `T_k` is the degree-`k` part of `y = exp a * exp b - 1`, `W6 = 2·y_d6 - (y²)_d6`,
 and `(y^m)_d6` is the degree-six part of `y^m`. Its terms are indexed by the positive
-compositions of `6` into `m` parts in lexicographic order.
+compositions of `6` into `m` parts. The cubic and quartic powers group products by their factors.
 
 ## Main results
 
@@ -82,79 +82,54 @@ def bchY56 {𝔸 : Type*} [Semiring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) : 𝔸
 
 /-! ### The degree-6 tables
 
-Every piece is written in the same order and with the same shape as its ring-level counterpart
-above, so its bridge is a `simp only` that pushes `eval` through the table operations,
-discharges the `coefficientScale ^ 6` factors with `norm_num`, and reorders with `abel`. -/
+The cubic and quartic tables list their compositions in the order of the displayed polynomials.
+The other powers use the common generator. -/
 
 /-- The degree-6 `W6` table, mirroring `bchW6`. -/
 def w6Tab : WordTable.Table (Fin 2) :=
-  smul 2 (bchTTable 6) ++ smul (-1) (mul (bchTTable 1) (bchTTable 5)) ++
-    smul (-1) (mul (bchTTable 2) (bchTTable 4)) ++
-    smul (-1) (mul (bchTTable 3) (bchTTable 3)) ++
-    smul (-1) (mul (bchTTable 4) (bchTTable 2)) ++
-    smul (-1) (mul (bchTTable 5) (bchTTable 1))
+  bchWTable 6
 
 /-- **`W6` as a table**: `eval coefficientScale ![a, b] w6Tab = bchW6 a b`. -/
 lemma eval_w6Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
-    eval coefficientScale ![a, b] w6Tab = bchW6 a b := by
-  simp only [w6Tab, bchW6, bchZ, eval_append, eval_smul, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three,
-    eval_bchTTable_four, eval_bchTTable_five, eval_bchTTable_six, bchZ]
-  norm_cast; norm_num
-  abel
+    eval coefficientScale ![a, b] w6Tab = bchW6 a b :=
+  eval_bchWTable a b 6
 
 /-- The degree-6 `(y³)_d6` table, mirroring `bchY36`. -/
 def y36Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 2) (bchTTable 4) ++
-    mul (mul (bchTTable 1) (bchTTable 4)) (bchTTable 1) ++
-    mul (bchTTable 4) (pow (bchTTable 1) 2) ++
-    mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 3) ++
-    mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 2) ++
-    mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 3) ++
-    mul (mul (bchTTable 2) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (bchTTable 3) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (bchTTable 3) (bchTTable 2)) (bchTTable 1) ++
-    pow (bchTTable 2) 3
+  bchCompositionTable [
+    [1, 1, 4], [1, 4, 1], [4, 1, 1], [1, 2, 3], [1, 3, 2],
+    [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1], [2, 2, 2]]
 
 /-- **`(y³)_d6` as a table**: `eval coefficientScale ![a, b] y36Tab = bchY36 a b`. -/
 lemma eval_y36Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y36Tab = bchY36 a b := by
-  simp only [y36Tab, bchY36, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three,
-    eval_bchTTable_four, bchZ]
+  rw [y36Tab, eval_bchCompositionTable]
+  simp only [bchY36, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- The degree-6 `(y⁴)_d6` table, mirroring `bchY46`. -/
 def y46Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 3) (bchTTable 3) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 3)) (bchTTable 1) ++
-    mul (mul (bchTTable 1) (bchTTable 3)) (pow (bchTTable 1) 2) ++
-    mul (bchTTable 3) (pow (bchTTable 1) 3) ++
-    mul (pow (bchTTable 1) 2) (pow (bchTTable 2) 2) ++
-    mul (mul (mul (bchTTable 1) (bchTTable 2)) (bchTTable 1)) (bchTTable 2) ++
-    mul (mul (bchTTable 1) (pow (bchTTable 2) 2)) (bchTTable 1) ++
-    mul (mul (bchTTable 2) (pow (bchTTable 1) 2)) (bchTTable 2) ++
-    mul (mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2)) (bchTTable 1) ++
-    mul (pow (bchTTable 2) 2) (pow (bchTTable 1) 2)
+  bchCompositionTable [
+    [1, 1, 1, 3], [1, 1, 3, 1], [1, 3, 1, 1], [3, 1, 1, 1], [1, 1, 2, 2],
+    [1, 2, 1, 2], [1, 2, 2, 1], [2, 1, 1, 2], [2, 1, 2, 1], [2, 2, 1, 1]]
 
 /-- **`(y⁴)_d6` as a table**: `eval coefficientScale ![a, b] y46Tab = bchY46 a b`. -/
 lemma eval_y46Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y46Tab = bchY46 a b := by
-  simp only [y46Tab, bchY46, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three, bchZ]
+  rw [y46Tab, eval_bchCompositionTable]
+  simp only [bchY46, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- The degree-6 `(y⁵)_d6` table, mirroring `bchY56`. -/
 def y56Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 4) (bchTTable 2) ++
-    mul (mul (pow (bchTTable 1) 3) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 2)) (pow (bchTTable 1) 2) ++
-    mul (mul (bchTTable 1) (bchTTable 2)) (pow (bchTTable 1) 3) ++
-    mul (bchTTable 2) (pow (bchTTable 1) 4)
+  bchPowerTable 5 6
 
 /-- **`(y⁵)_d6` as a table**: `eval coefficientScale ![a, b] y56Tab = bchY56 a b`. -/
 lemma eval_y56Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y56Tab = bchY56 a b := by
-  simp only [y56Tab, bchY56, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, bchZ]
+  rw [y56Tab, eval_bchPowerTable]
+  simp only [bchY56, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- The degree-6 `z⁶` table, mirroring `(bchZ a b) ^ 6`. -/
 def z6Tab : WordTable.Table (Fin 2) := pow (bchTTable 1) 6
@@ -192,18 +167,9 @@ theorem eval_dynkin6Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : �
       = (60 : ℚ) • ((2 : ℚ)⁻¹ • bchW6 a b + (3 : ℚ)⁻¹ • bchY36 a b -
           (4 : ℚ)⁻¹ • bchY46 a b + (5 : ℚ)⁻¹ • bchY56 a b - (6 : ℚ)⁻¹ • bchZ a b ^ 6 -
           bchSexticTerm a b) := by
-  rw [dynkin6Tab]
-  simp only [eval_append, eval_smul]
-  rw [eval_w6Tab, eval_y36Tab, eval_y46Tab, eval_y56Tab, eval_z6Tab,
-    eval_sexticTab]
-  rw [show (60 : ℚ) • ((2 : ℚ)⁻¹ • bchW6 a b + (3 : ℚ)⁻¹ • bchY36 a b -
-        (4 : ℚ)⁻¹ • bchY46 a b + (5 : ℚ)⁻¹ • bchY56 a b - (6 : ℚ)⁻¹ • bchZ a b ^ 6 -
-        bchSexticTerm a b)
-      = (30 : ℚ) • bchW6 a b + (20 : ℚ) • bchY36 a b - (15 : ℚ) • bchY46 a b +
-        (12 : ℚ) • bchY56 a b - (10 : ℚ) • bchZ a b ^ 6 - (60 : ℚ) • bchSexticTerm a b from by
-    module]
-  norm_num
-  abel
+  simp only [dynkin6Tab, eval_append, eval_smul, eval_w6Tab, eval_y36Tab, eval_y46Tab,
+    eval_y56Tab, eval_z6Tab, eval_sexticTab]
+  module
 
 set_option maxRecDepth 10000 in
 /-- **The degree-6 coefficient comparison**: collapsing the left-hand side leaves no nonzero

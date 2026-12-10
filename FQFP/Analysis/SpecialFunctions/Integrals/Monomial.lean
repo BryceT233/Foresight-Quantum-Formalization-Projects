@@ -32,6 +32,18 @@ namespace TrotterError
 open Asymptotics Finset
 open scoped Topology BigOperators
 
+/-- The absolute value of an oriented integral of a nonnegative function is its integral
+over the unordered interval. -/
+lemma abs_integral_eq_integral_uIoc {f : ℝ → ℝ} (hf : ∀ t, 0 ≤ f t) (a b : ℝ) :
+    |∫ t in a..b, f t| = ∫ t in Set.uIoc a b, f t :=
+  (intervalIntegral.abs_integral_eq_abs_integral_uIoc f).trans
+    (abs_of_nonneg (MeasureTheory.integral_nonneg hf))
+
+/-- Integral of an absolute power over the unordered interval between zero and `t`. -/
+lemma integral_abs_pow_uIoc (n : ℕ) (t : ℝ) :
+    (∫ x in Set.uIoc 0 t, |x| ^ n) = |t| ^ (n + 1) / ((n : ℝ) + 1) := by
+  simpa only [sub_zero] using integral_pow_abs_sub_uIoc (a := 0) (b := t) n
+
 /-- Integrating a finite sum of monomials from zero raises each exponent by one. -/
 theorem integral_sum_mul_pow {ι : Type*} (s : Finset ι) (p : ι → ℕ) (c : ι → ℝ) (t : ℝ) :
     (∫ x in 0..t, ∑ i ∈ s, c i * x ^ p i) =
@@ -49,17 +61,14 @@ theorem abs_integral_sum_mul_abs_pow {ι : Type*} (s : Finset ι) (p : ι → �
     (hc : ∀ i ∈ s, 0 ≤ c i) (t : ℝ) :
     |∫ x in 0..t, ∑ i ∈ s, ((p i : ℝ) + 1) * |x| ^ p i * c i| =
       ∑ i ∈ s, |t| ^ (p i + 1) * c i := by
-  rw [intervalIntegral.abs_integral_eq_abs_integral_uIoc,
-    abs_of_nonneg (MeasureTheory.integral_nonneg fun x => Finset.sum_nonneg fun i hi =>
+  rw [abs_integral_eq_integral_uIoc (fun x => Finset.sum_nonneg fun i hi =>
       mul_nonneg (by positivity) (hc i hi)),
     MeasureTheory.integral_finsetSum s fun i _ => by
       have h : Continuous (fun x : ℝ => ((p i : ℝ) + 1) * |x| ^ p i * c i) := by fun_prop
       exact (h.intervalIntegrable 0 t).def']
   refine Finset.sum_congr rfl fun i _ => ?_
-  rw [MeasureTheory.integral_mul_const, MeasureTheory.integral_const_mul]
-  have h := integral_pow_abs_sub_uIoc (a := 0) (b := t) (p i)
-  simp only [sub_zero] at h
-  rw [h, ← mul_div_assoc, mul_comm ((p i : ℝ) + 1), mul_div_cancel_right₀ _ (by positivity)]
+  rw [MeasureTheory.integral_mul_const, MeasureTheory.integral_const_mul, integral_abs_pow_uIoc,
+    ← mul_div_assoc, mul_comm ((p i : ℝ) + 1), mul_div_cancel_right₀ _ (by positivity)]
 
 /-- The canonical nested iterated integral of a monomial: `Γ` nested integrals, the `(i+1)`-st
 integration variable carrying the power `p i`, each integral running from `0` to the immediately

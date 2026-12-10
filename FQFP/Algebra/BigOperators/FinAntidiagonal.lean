@@ -223,15 +223,17 @@ lemma sum_finAntidiagonal_filter_last_ne_zero {𝔸 : Type*} [AddCommMonoid 𝔸
     (∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0), G q) =
       ∑ k ∈ range p, ∑ q ∈ finAntidiagonal s (p - (k + 1)),
         G (Fin.snoc q (k + 1)) := by
-  rw [sum_filter, sum_finAntidiagonal_snoc]
-  simp only [Fin.snoc_last]
-  trans (∑ x ∈ (range (p + 1)).filter (fun x => x ≠ 0),
-      ∑ q ∈ finAntidiagonal s (p - x), G (Fin.snoc q x))
-  · rw [sum_filter]
-    apply sum_congr rfl
-    intro x _
-    by_cases h : x = 0 <;> simp [h]
-  · rw [sum_range_filter_ne_zero]
+  rw [sum_filter, sum_finAntidiagonal_snoc, sum_range_succ']
+  simp
+
+/-- Split a sum over the antidiagonal into the last-coordinate zero slice and its complement. -/
+lemma sum_finAntidiagonal_snoc_zero_add_filter {𝔸 : Type*} [AddCommMonoid 𝔸] (s p : ℕ)
+    (G : (Fin (s + 1) → ℕ) → 𝔸) :
+    (∑ q ∈ finAntidiagonal (s + 1) p, G q) =
+      (∑ q ∈ finAntidiagonal s p, G (Fin.snoc q 0)) +
+        ∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0), G q := by
+  rw [sum_finAntidiagonal_filter_last_ne_zero, sum_finAntidiagonal_snoc, sum_range_succ',
+    Nat.sub_zero, add_comm]
 
 /-- The inverse factorial coefficient of a snoc'd multiplicity factors as `j!⁻¹ · ∏qᵢ!⁻¹`. -/
 lemma factorial_inv_snoc {s : ℕ} (q : Fin s → ℕ) (j : ℕ) :

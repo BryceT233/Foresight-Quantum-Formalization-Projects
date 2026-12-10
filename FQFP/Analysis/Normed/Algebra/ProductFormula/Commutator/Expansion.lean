@@ -210,22 +210,13 @@ lemma sum_norm_take_add_point_add_drop {s : ℕ} {𝔸 : Type*} [NormedRing 𝔸
 /-- The sum of the norms of `A j` and the strictly-larger layers is at most the total norm sum. -/
 lemma norm_point_add_drop_sum_le {s} {𝔸 : Type*} [NormedRing 𝔸] (A : Fin s → 𝔸) (j : Fin s) :
     ‖A j‖ + ((List.ofFn (fun i : Fin s => ‖A i‖)).drop (j + 1)).sum ≤ ∑ i : Fin s, ‖A i‖ := by
-  let l : List ℝ := List.ofFn (fun i : Fin s => ‖A i‖)
-  have hlen : (j : ℕ) < l.length := by simp [l]
-  have hsplit : (l.drop (j : ℕ)).sum = ‖A j‖ + (l.drop ((j : ℕ) + 1)).sum := by
-    have hcons := List.cons_getElem_drop_succ (l := l) (n := (j : ℕ)) (h := hlen)
-    rw [← hcons, List.sum_cons]
-    simp [l]
-  calc
-    ‖A j‖ + (l.drop ((j : ℕ) + 1)).sum = (l.drop (j : ℕ)).sum := hsplit.symm
-    _ ≤ l.sum := by
-        have hnonneg : ∀ a ∈ l, (0 : ℝ) ≤ a := by
-          intro a ha
-          rcases (List.mem_ofFn' (fun i : Fin s => ‖A i‖) a).mp (by simpa [l] using ha) with ⟨i, hi⟩
-          rw [← hi]
-          exact norm_nonneg (A i)
-        exact (List.drop_sublist (j : ℕ) l).sum_le_sum hnonneg
-    _ = ∑ i : Fin s, ‖A i‖ := by simp [l, List.sum_ofFn]
+  rw [← sum_norm_take_add_point_add_drop A j, add_assoc]
+  apply le_add_of_nonneg_left
+  apply List.sum_nonneg
+  intro x hx
+  obtain ⟨i, rfl⟩ := (List.mem_ofFn' (fun i : Fin s => ‖A i‖) x).mp
+    ((List.take_sublist ..).subset hx)
+  exact norm_nonneg (A i)
 
 /-! ### Completion: layering the remainder sum into `αCommConj` -/
 
@@ -244,55 +235,36 @@ lemma αCommConj_snoc_split {𝔸 : Type*} [NormedRing 𝔸] [Algebra ℝ 𝔸] 
     αCommConj A B p = αCommConj (fun i : Fin s => A i.castSucc) B p +
       ∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0),
         (Nat.multinomial (univ : Finset (Fin (s + 1))) q : ℝ) * ‖adSequence A q B‖ := by
-  calc
-    αCommConj A B p
-        = ∑ q' ∈ finAntidiagonal (s + 1) p,
-            (Nat.multinomial (univ : Finset (Fin (s + 1))) q' : ℝ) *
-              ‖adSequence A q' B‖ := rfl
-    _ = ∑ k ∈ range (p + 1), ∑ q ∈ finAntidiagonal s (p - k),
-            (Nat.multinomial (univ : Finset (Fin (s + 1))) (Fin.snoc q k) : ℝ) *
-              ‖adSequence A (Fin.snoc q k) B‖ := by
-              rw [sum_finAntidiagonal_snoc]
-    _ = (∑ k ∈ range p, ∑ q ∈ finAntidiagonal s (p - (k + 1)),
-            (Nat.multinomial (univ : Finset (Fin (s + 1))) (Fin.snoc q (k + 1)) : ℝ) *
-              ‖adSequence A (Fin.snoc q (k + 1)) B‖) +
-          (∑ q ∈ finAntidiagonal s p,
-            (Nat.multinomial (univ : Finset (Fin (s + 1))) (Fin.snoc q 0) : ℝ) *
-              ‖adSequence A (Fin.snoc q 0) B‖) := by
-              rw [sum_range_succ', Nat.sub_zero]
-    _ = (∑ k ∈ range p, ∑ q ∈ finAntidiagonal s (p - (k + 1)),
-            (Nat.multinomial (univ : Finset (Fin (s + 1))) (Fin.snoc q (k + 1)) : ℝ) *
-              ‖adSequence A (Fin.snoc q (k + 1)) B‖) +
-          αCommConj (fun i : Fin s => A i.castSucc) B p := by
-              rw [show (∑ q ∈ finAntidiagonal s p,
-                (Nat.multinomial (univ : Finset (Fin (s + 1))) (Fin.snoc q 0) : ℝ) *
-                  ‖adSequence A (Fin.snoc q 0) B‖) =
-                αCommConj (fun i : Fin s => A i.castSucc) B p from by
-                simp [αCommConj, adSequence_snoc_zero, multinomial_snoc_zero]]
-    _ = αCommConj (fun i : Fin s => A i.castSucc) B p +
-          (∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0),
-            (Nat.multinomial (univ : Finset (Fin (s + 1))) q : ℝ) * ‖adSequence A q B‖) := by
-              rw [add_comm, sum_finAntidiagonal_filter_last_ne_zero]
+  unfold αCommConj
+  rw [sum_finAntidiagonal_snoc_zero_add_filter]
+  simp only [adSequence_snoc_zero, multinomial_snoc_zero]
 
-/-- The layer sum is bounded by `αCommConj`: collapsing each `(j, q)` into the antidiagonal of
-`Fin s` by padding with zeros (theory.tex:198-214, the `Σ_k Σ_q → Σ_{q₁+⋯+q_s=p}` step). -/
+private lemma layerSum_snoc {A : Type*} [NormedRing A] [Algebra ℝ A] {s : ℕ}
+    (Z : Fin (s + 1) → A) (B : A) (p : ℕ) :
+    layerSum Z B p = layerSum (fun i : Fin s => Z i.castSucc) B p +
+      ∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0),
+        (Nat.multinomial univ q : ℝ) * ‖adSequence Z q B‖ := by
+  rw [layerSum, Fin.sum_univ_castSucc]
+  rfl
+
+/-- Summing by the last nonzero layer counts every positive-degree multiplicity once.
+The all-zero multiplicity contributes the norm of the seed in degree zero. -/
+theorem αCommConj_eq_layerSum_add {A : Type*} [NormedRing A] [Algebra ℝ A] {s : ℕ}
+    (Z : Fin s → A) (B : A) (p : ℕ) :
+    αCommConj Z B p = layerSum Z B p + if p = 0 then ‖B‖ else 0 := by
+  induction s with
+  | zero =>
+    by_cases hp : p = 0 <;>
+      simp [hp, αCommConj, layerSum, finAntidiagonal_zero, adSequence, Nat.multinomial]
+  | succ s ih =>
+    rw [αCommConj_snoc_split, layerSum_snoc, ih, add_right_comm]
+
+/-- The layer sum is bounded by the multinomial-weighted conjugation norm sum. -/
 lemma layerSum_le_αCommConj {𝔸 : Type*} [NormedRing 𝔸] [Algebra ℝ 𝔸] {s : ℕ} (A : Fin s → 𝔸)
     (B : 𝔸) (p : ℕ) :
     layerSum A B p ≤ αCommConj A B p := by
-  induction s with
-  | zero =>
-      simp only [layerSum, αCommConj]
-      exact sum_nonneg (fun q _ => mul_nonneg (by positivity) (norm_nonneg _))
-  | succ s ih =>
-      rw [layerSum, Fin.sum_univ_castSucc]
-      have hsplit : (∑ j : Fin s,
-          (fun j : Fin (s + 1) =>
-            ∑ q ∈ (finAntidiagonal (j + 1) p).filter (fun q => q (Fin.last j) ≠ 0),
-              (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) *
-                ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖) j.castSucc)
-          = layerSum (fun i : Fin s => A i.castSucc) B p := rfl
-      rw [hsplit, αCommConj_snoc_split A B p]
-      exact add_le_add (ih (fun i : Fin s => A i.castSucc)) (le_refl _)
+  rw [αCommConj_eq_layerSum_add]
+  exact le_add_of_nonneg_right (by split <;> positivity)
 
 /-- The scalar coefficient in one remainder summand equals `multinomial(q) · |τ|^p / p!`. -/
 lemma coeff_eq_multinomial_div_factorial {j p : ℕ} (q : Fin (j + 1) → ℕ) (τ : ℝ)

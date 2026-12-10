@@ -18,7 +18,8 @@ for the family of identities.
 
 where `z = a + b`, `T_k` is the degree-`k` part of `y = exp a * exp b - 1`,
 `W5 = 2·y_d5 - (y²)_d5`, and `(y^m)_d5` is the degree-five part of `y^m`. Its terms are indexed
-by the positive compositions of `5` into `m` parts in lexicographic order.
+by the positive compositions of `5` into `m` parts. The cubic power groups the three placements of
+`T₃` before the three products containing two copies of `T₂`.
 
 ## Main results
 
@@ -75,48 +76,38 @@ to `bchQuinticTerm` in `Terms.lean`. -/
 
 /-- The degree-5 `W5` table, mirroring `bchW5`. -/
 def w5Tab : WordTable.Table (Fin 2) :=
-  smul 2 (bchTTable 5) ++ smul (-1) (mul (bchTTable 1) (bchTTable 4)) ++
-    smul (-1) (mul (bchTTable 2) (bchTTable 3)) ++
-    smul (-1) (mul (bchTTable 3) (bchTTable 2)) ++
-    smul (-1) (mul (bchTTable 4) (bchTTable 1))
+  bchWTable 5
 
 /-- **`W5` as a table**: `eval coefficientScale ![a, b] w5Tab = bchW5 a b`. -/
 lemma eval_w5Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] w5Tab = bchW5 a b := by
-  simp only [w5Tab, bchW5, bchZ, eval_append, eval_smul, eval_mul]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three,
-    eval_bchTTable_four, eval_bchTTable_five, bchZ, bchT5]
-  simp only [smul_add, smul_smul]
-  norm_num
-  abel
+  rw [w5Tab, eval_bchWTable]
+  change 2 • bchT5 a b - (bchZ a b * bchT4 a b + bchT2 a b * bchT3 a b +
+    bchT3 a b * bchT2 a b + bchT4 a b * bchZ a b) = _
+  unfold bchW5 bchT5
+  module
 
 /-- The degree-5 `(y³)_d5` table, mirroring `bchY35`. -/
 def y35Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 2) (bchTTable 3) ++
-    mul (mul (bchTTable 1) (bchTTable 3)) (bchTTable 1) ++
-    mul (bchTTable 3) (pow (bchTTable 1) 2) ++
-    mul (bchTTable 1) (pow (bchTTable 2) 2) ++
-    mul (mul (bchTTable 2) (bchTTable 1)) (bchTTable 2) ++
-    mul (pow (bchTTable 2) 2) (bchTTable 1)
+  bchCompositionTable [[1, 1, 3], [1, 3, 1], [3, 1, 1], [1, 2, 2], [2, 1, 2], [2, 2, 1]]
 
 /-- **`(y³)_d5` as a table**: `eval coefficientScale ![a, b] y35Tab = bchY35 a b`. -/
 lemma eval_y35Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y35Tab = bchY35 a b := by
-  simp only [y35Tab, bchY35, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, eval_bchTTable_three, bchZ]
+  rw [y35Tab, eval_bchCompositionTable]
+  simp only [bchY35, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- The degree-5 `(y⁴)_d5` table, mirroring `bchY45`. -/
 def y45Tab : WordTable.Table (Fin 2) :=
-  mul (pow (bchTTable 1) 3) (bchTTable 2) ++
-    mul (mul (pow (bchTTable 1) 2) (bchTTable 2)) (bchTTable 1) ++
-    mul (mul (bchTTable 1) (bchTTable 2)) (pow (bchTTable 1) 2) ++
-    mul (bchTTable 2) (pow (bchTTable 1) 3)
+  bchPowerTable 4 5
 
 /-- **`(y⁴)_d5` as a table**: `eval coefficientScale ![a, b] y45Tab = bchY45 a b`. -/
 lemma eval_y45Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     eval coefficientScale ![a, b] y45Tab = bchY45 a b := by
-  simp only [y45Tab, bchY45, bchZ, eval_append, eval_mul, eval_pow]
-  simp only [eval_bchTTable_one, eval_bchTTable_two, bchZ]
+  rw [y45Tab, eval_bchPowerTable]
+  simp only [bchY45, pow_succ, pow_zero, one_mul, ← mul_assoc]
+  rfl
 
 /-- The degree-5 `z⁵` table, mirroring `(bchZ a b) ^ 5`. -/
 def z5Tab : WordTable.Table (Fin 2) := pow (bchTTable 1) 5
@@ -138,17 +129,9 @@ theorem eval_dynkin5Tab {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : �
     eval coefficientScale ![a, b] dynkin5Tab
       = (60 : ℚ) • ((2 : ℚ)⁻¹ • bchW5 a b + (3 : ℚ)⁻¹ • bchY35 a b -
           (4 : ℚ)⁻¹ • bchY45 a b + (5 : ℚ)⁻¹ • bchZ a b ^ 5 - bchQuinticTerm a b) := by
-  rw [dynkin5Tab]
-  simp only [eval_append, eval_smul]
-  rw [eval_w5Tab, eval_y35Tab, eval_y45Tab, eval_z5Tab,
-    eval_bchQuinticTermTable]
-  rw [show (60 : ℚ) • ((2 : ℚ)⁻¹ • bchW5 a b + (3 : ℚ)⁻¹ • bchY35 a b -
-        (4 : ℚ)⁻¹ • bchY45 a b + (5 : ℚ)⁻¹ • bchZ a b ^ 5 - bchQuinticTerm a b)
-      = (30 : ℚ) • bchW5 a b + (20 : ℚ) • bchY35 a b - (15 : ℚ) • bchY45 a b +
-        (12 : ℚ) • bchZ a b ^ 5 - (60 : ℚ) • bchQuinticTerm a b from by
-    module]
-  norm_num
-  abel
+  simp only [dynkin5Tab, eval_append, eval_smul, eval_w5Tab, eval_y35Tab, eval_y45Tab,
+    eval_z5Tab, eval_bchQuinticTermTable]
+  module
 
 set_option maxRecDepth 10000 in
 /-- **The degree-5 coefficient comparison**: collapsing the left-hand side leaves no nonzero

@@ -32,30 +32,13 @@ private lemma coefficient_pderiv_second (p : MvPolynomial (Fin 2) ℝ) (i j : �
       (j + 1 : ℝ) * p.coeff (Finsupp.single 0 i + Finsupp.single 1 (j + 1)) := by
   simp [coeff_pderiv, Finsupp.single_add, add_comm, add_left_comm, mul_comm]
 
-private lemma coeff_X_mul_pderiv (p : MvPolynomial (Fin 2) ℝ) (i : Fin 2) (d : Fin 2 →₀ ℕ) :
-    (X i * pderiv i p).coeff d = (d i : ℝ) * p.coeff d := by
-  by_cases hi : i ∈ d.support
-  · have hsingle : Finsupp.single i 1 ≤ d :=
-      Finsupp.single_le_iff.mpr (Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hi))
-    have hrestore := tsub_add_cancel_of_le hsingle
-    have hval := congrArg (fun e : Fin 2 →₀ ℕ ↦ (e i : ℝ)) hrestore
-    rw [Finsupp.add_apply, Finsupp.single_eq_same, Nat.cast_add, Nat.cast_one] at hval
-    rw [coeff_X_mul', ite_eq_left hi, coeff_pderiv, hrestore, hval, mul_comm]
-  · simp [coeff_X_mul', hi, Finsupp.notMem_support_iff.mp hi]
-
 private lemma lieDerivation_eq_pderiv (α γ β : ℝ) (p : MvPolynomial (Fin 2) ℝ) :
     (mkDerivation ℝ (vectorField α γ β)) p =
       C (-α) * X 0 * pderiv 0 p + C β * X 1 * X 0 * pderiv 0 p +
         C (-γ) * X 1 * pderiv 1 p + C (-β) * X 0 ^ 2 * pderiv 1 p := by
-  calc
-    (mkDerivation ℝ (vectorField α γ β)) p =
-        vectorField α γ β 0 * pderiv 0 p +
-          vectorField α γ β 1 * pderiv 1 p := by
-      rw [mkDerivation_eq_sum_pderiv]
-      simp [Fin.sum_univ_two, smul_eq_mul]
-    _ = _ := by
-      simp only [vectorField, Matrix.cons_val_zero, Matrix.cons_val_one]
-      ring
+  rw [mkDerivation_eq_sum_pderiv, Fin.sum_univ_two]
+  simp [vectorField, smul_eq_mul]
+  ring
 
 /-- The Lie derivative at `aⁱ b^(j+1)` receives a diagonal term and up to two nonlinear terms. -/
 private theorem coefficient_lieDerivation_succ (α γ β : ℝ) (i j : ℕ)
@@ -167,12 +150,10 @@ theorem lieIterate_add_totalDegree_eq_of_coefficient_two_ne_zero (α γ β : ℝ
     have h := lieIterate_totalDegree_le α γ β (n + 1)
       (((mkDerivation ℝ (vectorField α γ β))^[m]) p)
     lia
-  · have hcoeff : (((mkDerivation ℝ (vectorField α γ β))^[n + 1 + m]) p).coeff
-        (Finsupp.single 0 2 + Finsupp.single 1 (j + n)) ≠ 0 := by
-      rw [coefficient_two_lieIterate_add_of_totalDegree_le α γ β m n j p hp]
-      exact mul_ne_zero (pow_ne_zero _ (mul_ne_zero (by norm_num) hβ)) hseed
-    have h := add_le_totalDegree_of_coeff_ne_zero hcoeff
-    lia
+  · rw [Nat.add_comm (j + n) 2]
+    apply add_le_totalDegree_of_coeff_ne_zero
+    rw [coefficient_two_lieIterate_add_of_totalDegree_le α γ β m n j p hp]
+    exact mul_ne_zero (pow_ne_zero _ (mul_ne_zero (by norm_num) hβ)) hseed
 
 /-- The coefficient of `a bⁿ` in the `n`th Lie derivative of `a` is `βⁿ`. -/
 theorem coefficient_lieIterate_first (α γ β : ℝ) (n : ℕ) :
@@ -183,22 +164,17 @@ theorem coefficient_lieIterate_first (α γ β : ℝ) (n : ℕ) :
   | succ n ih =>
     rw [Function.iterate_succ_apply', coefficient_one_lieDerivation]
     have hdeg := (lieIterate_coordinate_totalDegree_le α γ β n).1
-    have hzero : (((mkDerivation ℝ (vectorField α γ β))^[n]) (X 0)).coeff
-        (Finsupp.single 0 1 + Finsupp.single 1 (n + 1)) = 0 :=
-      coefficient_eq_zero_of_totalDegree_lt _ _ _ (by lia)
-    rw [hzero, ih]
+    rw [coefficient_eq_zero_of_totalDegree_lt _ 1 (n + 1) (by lia), ih]
     simp [pow_succ, mul_comm]
 
 /-- For nonzero coupling, the `n`th coordinate iterate has degree exactly `n + 1`. -/
 theorem lieIterate_first_totalDegree (α γ β : ℝ) (hβ : β ≠ 0) (n : ℕ) :
     (((mkDerivation ℝ (vectorField α γ β))^[n]) (X 0)).totalDegree = n + 1 := by
-  have hcoeff : (((mkDerivation ℝ (vectorField α γ β))^[n]) (X 0)).coeff
-      (Finsupp.single 0 1 + Finsupp.single 1 n) ≠ 0 := by
-    rw [coefficient_lieIterate_first]
-    exact pow_ne_zero n hβ
-  have hlow := add_le_totalDegree_of_coeff_ne_zero hcoeff
-  have hhigh := (lieIterate_coordinate_totalDegree_le α γ β n).1
-  lia
+  apply (lieIterate_coordinate_totalDegree_le α γ β n).1.antisymm
+  rw [Nat.add_comm n 1]
+  apply add_le_totalDegree_of_coeff_ne_zero
+  rw [coefficient_lieIterate_first]
+  exact pow_ne_zero n hβ
 
 private lemma coefficient_lieDerivation_second_base (α γ β : ℝ) :
     ((mkDerivation ℝ (vectorField α γ β))

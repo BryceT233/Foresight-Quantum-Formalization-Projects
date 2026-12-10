@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.InnerProductSpace.Gram
 public import FQFP.CQM.Qudit.Channel.Dilation.Complementary
+import FQFP.Analysis.InnerProductSpace.TensorProduct
 
 /-!
 # Uniqueness of finite-dimensional Stinespring dilations
@@ -33,13 +34,8 @@ private def slice (d : Φ.Dilation E) (p : H.state × K.state) : E.state :=
 private lemma inner_slice (d : Φ.Dilation E) (p q : H.state × K.state) :
     inner ℂ (d.slice p) (d.slice q) =
       inner ℂ q.2 (Φ.toSuperoperator (Operator.outer q.1 p.1) p.2) := by
-  let b := stdOrthonormalBasis ℂ E.state
-  rw [d.channel_eq, LinearMap.comp_apply, Superoperator.conjugate_outer,
-    Operator.inner_partialTraceRight b, ← b.sum_inner_mul_inner]
-  apply Finset.sum_congr rfl
-  intro i _
-  simp only [slice, LinearMap.adjoint_inner_left, LinearMap.adjoint_inner_right,
-    TensorProduct.mk_apply, Operator.outer_apply, inner_smul_right]
+  simp only [d.channel_eq, LinearMap.comp_apply, Superoperator.conjugate_outer,
+    Operator.inner_partialTraceRight_outer, slice]
 
 /-- An environment isometry intertwines any two dilations of the same channel when the
 first environment has dimension at most that of the second. -/
@@ -62,18 +58,12 @@ theorem exists_isometry (d : Φ.Dilation E) (d' : Φ.Dilation F)
   refine ⟨ofLinearIsometry V, inferInstance, hom_ext ?_⟩
   apply LinearMap.ext
   intro x
-  let b := stdOrthonormalBasis ℂ K.state
-  let c := stdOrthonormalBasis ℂ F.state
-  apply InnerProductSpace.ext_inner_left_basis (b.tensorProduct c).toBasis
-  rintro ⟨i, j⟩
-  rw [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply, hom_comp,
-    LinearMap.comp_apply, hom_tensorHom, hom_id, hom_ofLinearIsometry,
-    ← LinearMap.adjoint_inner_left, TensorProduct.adjoint_map, TensorProduct.map_tmul,
-    LinearMap.adjoint_id, LinearMap.id_apply]
-  have he : inner ℂ (c j) (V.toLinearMap (d.slice (x, b i))) =
-      inner ℂ (c j) (d'.slice (x, b i)) := congrArg (inner ℂ (c j)) (hs (x, b i))
-  rw [← LinearMap.adjoint_inner_left] at he
-  simpa only [slice, LinearMap.adjoint_inner_right, TensorProduct.mk_apply] using he
+  apply TensorProduct.ext_of_adjoint_mk
+  intro y
+  simpa only [hom_comp, hom_tensorHom, hom_id, hom_ofLinearIsometry, LinearMap.lTensor_def,
+    LinearMap.comp_apply, slice] using
+    (LinearMap.congr_fun (TensorProduct.adjoint_mk_comp_lTensor V.toLinearMap y)
+      (d.toHom.hom x)).trans (hs (x, y))
 
 /-- Intertwining the Stinespring isometries intertwines their complementary channels on
 all input operators. -/

@@ -87,9 +87,7 @@ theorem no_local_polynomial_affine_encoding (α γ β : ℝ) (hβ : β ≠ 0) {m
   have hG (i : Fin m) : (G i).totalDegree ≤ 1 := by
     dsimp [G]
     refine (totalDegree_add _ _).trans (max_le (totalDegree_finsetSum_le ?_) ?_)
-    · intro j _
-      rw [C_mul']
-      exact (totalDegree_smul_le (A i j) (X j)).trans_eq (totalDegree_X j)
+    · exact fun j _ ↦ (isHomogeneous_C_mul_X (A i j) j).totalDegree_le
     · simp
   have hΦ : ∀ x ∈ U, ∀ i,
       eval x ((mkDerivation ℝ (vectorField α γ β)) (Φ i)) =
