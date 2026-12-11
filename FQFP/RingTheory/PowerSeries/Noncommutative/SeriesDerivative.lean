@@ -53,6 +53,11 @@ theorem coeff_seriesDerivative (p : PowerSeries M) (n : ℕ) :
     coeff n (seriesDerivative p) = (n + 1 : ℚ) • coeff (n + 1) p := by
   simp [seriesDerivative]
 
+/-- Recover a positive-degree coefficient from the preceding coefficient of the derivative. -/
+theorem coeff_succ_eq_inv_smul_coeff_seriesDerivative (p : PowerSeries M) (n : ℕ) :
+    coeff (n + 1) p = (n + 1 : ℚ)⁻¹ • coeff n (seriesDerivative p) := by
+  rw [coeff_seriesDerivative, inv_smul_smul₀ (show (n + 1 : ℚ) ≠ 0 by positivity)]
+
 /-- Coefficientwise linear operations commute with differentiation in a different variable. -/
 theorem seriesDerivative_mapSeriesLinear (D : M →ₗ[ℚ] N) (p : PowerSeries M) :
     seriesDerivative (mapSeriesLinear D p) = mapSeriesLinear D (seriesDerivative p) := by
@@ -67,10 +72,8 @@ theorem ext_seriesDerivative {p q : PowerSeries M}
   cases n with
   | zero => simpa only [coeff_zero_eq_constantCoeff_apply] using hc
   | succ n =>
-    have h := congrArg (coeff n) hd
-    simp only [coeff_seriesDerivative] at h
-    have hi := congrArg (fun x : M ↦ (n + 1 : ℚ)⁻¹ • x) h
-    simpa only [inv_smul_smul₀ (show (n + 1 : ℚ) ≠ 0 by positivity)] using hi
+    rw [coeff_succ_eq_inv_smul_coeff_seriesDerivative p,
+      coeff_succ_eq_inv_smul_coeff_seriesDerivative q, hd]
 
 @[simp]
 theorem mapSeriesLinear_C (D : M →ₗ[ℚ] N) (a : M) :
@@ -84,6 +87,10 @@ theorem seriesDerivative_C (a : M) : seriesDerivative (C a) = 0 := by
   ext n
   simp
 
+private theorem inv_succ_mul_inv_factorial (n : ℕ) :
+    (n + 1 : ℚ)⁻¹ * (Nat.factorial n : ℚ)⁻¹ = (Nat.factorial (n + 1) : ℚ)⁻¹ := by
+  rw [Nat.factorial_succ, Nat.cast_mul, Nat.cast_add_one, mul_inv_rev, mul_comm]
+
 /-- Coefficients of a homogeneous linear differential equation in a formal parameter. -/
 theorem coeff_of_seriesDerivative_eq_linear (T : M →ₗ[ℚ] M) (F : PowerSeries M)
     (hF : seriesDerivative F = mapSeriesLinear T F) (n : ℕ) :
@@ -91,34 +98,20 @@ theorem coeff_of_seriesDerivative_eq_linear (T : M →ₗ[ℚ] M) (F : PowerSeri
   induction n with
   | zero => simp
   | succ n ih =>
-    have h := congrArg (coeff n) hF
-    simp only [coeff_seriesDerivative, coeff_mapSeriesLinear, ih, map_smul] at h
-    have hi := congrArg (fun x : M ↦ (n + 1 : ℚ)⁻¹ • x) h
-    simp only [inv_smul_smul₀ (show (n + 1 : ℚ) ≠ 0 by positivity), smul_smul] at hi
-    rw [hi, Nat.factorial_succ, Nat.cast_mul, Nat.cast_add_one, mul_inv_rev,
-      mul_comm ((n + 1 : ℚ)⁻¹), pow_succ', mul_apply_eq_comp]
+    rw [coeff_succ_eq_inv_smul_coeff_seriesDerivative, hF, coeff_mapSeriesLinear, ih,
+      map_smul, smul_smul, inv_succ_mul_inv_factorial, pow_succ', mul_apply_eq_comp]
 
 /-- Coefficients of a constant-forced linear equation with zero initial value. -/
 theorem coeff_succ_of_seriesDerivative_eq_const_add_linear (T : M →ₗ[ℚ] M)
     (F : PowerSeries M) (b : M) (hF : seriesDerivative F = C b + mapSeriesLinear T F)
     (hzero : constantCoeff F = 0) (n : ℕ) :
     coeff (n + 1) F = (Nat.factorial (n + 1) : ℚ)⁻¹ • (T ^ n) b := by
-  induction n with
-  | zero =>
-    have h := congrArg (coeff 0) hF
-    simpa [coeff_zero_eq_constantCoeff_apply, hzero] using h
-  | succ n ih =>
-    have h := congrArg (coeff (n + 1)) hF
-    simp only [coeff_seriesDerivative, map_add, coeff_succ_C, zero_add,
-      coeff_mapSeriesLinear, ih, map_smul] at h
-    have hi := congrArg (fun x : M ↦ ((n + 1 : ℕ) + 1 : ℚ)⁻¹ • x) h
-    simp only [Nat.cast_add, Nat.cast_one] at hi
-    simp only [inv_smul_smul₀ (show (n + 1 + 1 : ℚ) ≠ 0 by positivity), smul_smul] at hi
-    have hs : (n + 1 + 1 : ℚ)⁻¹ * (Nat.factorial (n + 1) : ℚ)⁻¹ =
-        (Nat.factorial (n + 1 + 1) : ℚ)⁻¹ := by
-      rw [Nat.factorial_succ (n + 1), Nat.cast_mul, Nat.cast_add_one, mul_inv_rev]
-      simp only [Nat.cast_add, Nat.cast_one, mul_comm]
-    rw [hi, hs, pow_succ', mul_apply_eq_comp]
+  have hd : seriesDerivative (seriesDerivative F) = mapSeriesLinear T (seriesDerivative F) := by
+    simpa only [map_add, seriesDerivative_C, zero_add, seriesDerivative_mapSeriesLinear] using
+      congrArg seriesDerivative hF
+  have hb : constantCoeff (seriesDerivative F) = b := by simp [hF, hzero]
+  rw [coeff_succ_eq_inv_smul_coeff_seriesDerivative,
+    coeff_of_seriesDerivative_eq_linear T _ hd, hb, smul_smul, inv_succ_mul_inv_factorial]
 
 variable {A : Type*} [Ring A] [Algebra ℚ A]
 

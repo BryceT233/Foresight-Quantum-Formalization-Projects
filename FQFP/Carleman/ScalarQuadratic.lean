@@ -46,18 +46,6 @@ private lemma derivation_X_pow (k : ℕ) :
     simp only [Algebra.smul_def, algebraMap_eq]
     rw [← pow_add]
 
-private lemma compressedDerivation_X_pow (N k : ℕ) :
-    compressedDerivation (mkDerivation ℝ vectorField) (N + 1)
-        ((truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ k)) =
-      (k : ℝ) • (truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ (k + 1)) := by
-  rw [compressedDerivation_rangeRestrict]
-  simp only [truncTotal_X_pow, Nat.lt_succ_iff]
-  by_cases hk : k ≤ N
-  · rw [ite_eq_left hk, derivation_X_pow, map_smul]
-  · have hz := truncTotal_rangeRestrict_eq_zero_of_isHomogeneous (N + 1)
-      (isHomogeneous_X_pow (R := ℝ) () (k + 1)) (by lia)
-    simp only [ite_eq_right hk, map_zero, hz, smul_zero]
-
 private lemma liftedCoordinate_initial (a : ℝ) (N k : ℕ) (hk : k ≤ N) :
     liftedCoordinate a N k 0 = a ^ k := by
   simp [liftedCoordinate, carlemanLiftedApproximant_initial_rangeRestrict, truncTotal_X_pow, hk]
@@ -67,13 +55,12 @@ private lemma liftedCoordinate_eq_zero (a : ℝ) (N k : ℕ) (hk : N < k) (t : �
   rw [liftedCoordinate, truncTotal_rangeRestrict_eq_zero_of_isHomogeneous (N + 1)
     (isHomogeneous_X_pow (R := ℝ) () k) (by lia), map_zero]
 
-private lemma liftedCoordinate_hasDerivAt (a : ℝ) (N k : ℕ) (t : ℝ) :
+private lemma liftedCoordinate_hasDerivAt (a : ℝ) (N k : ℕ) (hk : k ≤ N) (t : ℝ) :
     HasDerivAt (liftedCoordinate a N k) ((k : ℝ) * liftedCoordinate a N (k + 1) t) t := by
   unfold liftedCoordinate
-  simpa only [LinearMap.dualMap_apply, compressedDerivation_X_pow,
+  simpa only [truncTotal_X_pow, ite_eq_left (Nat.lt_succ_of_le hk), derivation_X_pow,
     map_smul, smul_eq_mul] using
-    carlemanLiftedApproximant_hasDerivAt vectorField (fun _ => a) N t
-      ((truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ k))
+    carlemanLiftedApproximant_hasDerivAt_rangeRestrict vectorField (fun _ => a) N t (X () ^ k)
 
 private def coordinatePolynomial (a : ℝ) (k r : ℕ) (t : ℝ) : ℝ :=
   ∑ j ∈ Finset.range (r + 1), (Nat.multichoose k j : ℝ) * a ^ (k + j) * t ^ j
@@ -104,11 +91,7 @@ private lemma coordinatePolynomial_hasDerivAt (a : ℝ) (k r : ℕ) (t : ℝ) :
     refine ((hasDerivAt_pow (j + 1) t).const_mul
       ((Nat.multichoose k (j + 1) : ℝ) * a ^ (k + (j + 1)))).congr_deriv ?_
     rw [show k + (j + 1) = k + 1 + j by lia, Nat.cast_add, Nat.cast_one, Nat.add_sub_cancel]
-    calc
-      _ = ((Nat.multichoose k (j + 1) : ℝ) * (j + 1)) * a ^ (k + 1 + j) * t ^ j := by ac_rfl
-      _ = _ := by
-        rw [multichoose_succ_mul]
-        ac_rfl
+    linear_combination a ^ (k + 1 + j) * t ^ j * multichoose_succ_mul k j
   have hsum :=
     (HasDerivAt.fun_sum (u := Finset.range (r + 1)) (fun j _ => hterm j)).add_const (a ^ k)
   convert hsum using 1
@@ -123,7 +106,7 @@ private lemma liftedCoordinate_eq_polynomial (a : ℝ) (N k r : ℕ) (hkr : k + 
       (hpoly : ∀ t, HasDerivAt (coordinatePolynomial a k r)
         ((k : ℝ) * liftedCoordinate a N (k + 1) t) t) :
       liftedCoordinate a N k = coordinatePolynomial a k r := by
-    have hlift := liftedCoordinate_hasDerivAt a N k
+    have hlift := liftedCoordinate_hasDerivAt a N k hk
     apply eq_of_fderiv_eq (fun t => (hlift t).differentiableAt)
       (fun t => (hpoly t).differentiableAt)
     · intro t
@@ -166,13 +149,11 @@ lemma carlemanApproximant_eq_sum (a : ℝ) (N : ℕ) (t : ℝ) :
 /-- The rational trajectory solves `x' = x²` wherever its denominator is nonzero. -/
 lemma solution_hasDerivAt (a t : ℝ) (ht : 1 - a * t ≠ 0) :
     HasDerivAt (solution a) ((solution a t) ^ 2) t := by
-  convert (hasDerivAt_const t a).div
-    ((hasDerivAt_const t 1).sub ((hasDerivAt_id t).const_mul a)) ht using 1
-  · funext s
-    rfl
-  · dsimp [solution]
-    field_simp
-    ring
+  apply ((hasDerivAt_const t a).div
+    ((hasDerivAt_const t 1).sub ((hasDerivAt_id t).const_mul a)) ht).congr_deriv
+  dsimp [solution]
+  field_simp
+  ring
 
 /-- Exact error, including the zero-order convention. -/
 lemma solution_sub_carlemanApproximant (a : ℝ) (N : ℕ) (t : ℝ)

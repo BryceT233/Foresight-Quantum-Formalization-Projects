@@ -76,10 +76,8 @@ theorem next_withGhost : (c.withGhost z).next = c.next.map (·.withGhost z) := b
 
 /-- The same ghost is present at every occurrence on the depth-`n` frontier. -/
 theorem frontier_withGhost (n : ℕ) :
-    (c.withGhost z).frontier n = (c.frontier n).map (·.withGhost z) := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [frontier, ih, List.flatMap_map, List.map_flatMap, next_withGhost]
+    (c.withGhost z).frontier n = (c.frontier n).map (·.withGhost z) :=
+  c.frontier_map (·.withGhost z) (fun _ d _ => d.next_withGhost z) n
 
 private theorem isNone_withGhost : (c.withGhost z).control.isNone = c.control.isNone := by
   obtain ⟨_ | p, s⟩ := c <;> rfl

@@ -16,6 +16,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Attainment
+public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.RelativeEntropy
 public import FQFP.CQM.Qudit.State.Topology
 
 /-!
@@ -55,6 +56,12 @@ theorem lipschitzWith_optimalTypeIIError_singleton (ρ : Density H) (ε : unitIn
 theorem continuous_optimalTypeIIError_singleton (ρ : Density H) (ε : unitInterval) :
     Continuous (fun σ => ρ.optimalTypeIIError ε {σ}) :=
   (ρ.lipschitzWith_optimalTypeIIError_singleton ε).continuous
+
+/-- Singleton testing divergence varies continuously, including at infinite divergence. -/
+@[fun_prop]
+theorem continuous_hypothesisTestingRelativeEntropy_singleton (ρ : Density H) (ε : unitInterval) :
+    Continuous (fun σ => ρ.hypothesisTestingRelativeEntropy ε {σ}) :=
+  unitInterval.continuous_negLog.comp (ρ.continuous_optimalTypeIIError_singleton ε)
 
 end Density
 

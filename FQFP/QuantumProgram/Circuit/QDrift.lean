@@ -46,7 +46,7 @@ lemma toSuperoperator_qDriftAverage_eq_sum_programs (hh : ∀ i, 0 ≤ h i) (t �
     (qDriftAverage K h hh t ε).toSuperoperator =
       ∑ ω : Fin (qDriftSteps (∑ i, h i) t ε) → ι, (qDriftPathWeight h ω : ℂ) •
         (UnitaryProgram.sequence (qDriftGates K h t ω)).toChannel.toSuperoperator := by
-  rw [toSuperoperator_qDriftAverage]
+  rw [qDriftAverage, toSuperoperator_randomUnitaryOfDistribution]
   apply Finset.sum_congr rfl
   intro ω _
   exact congrArg ((qDriftPathWeight h ω : ℂ) • ·)

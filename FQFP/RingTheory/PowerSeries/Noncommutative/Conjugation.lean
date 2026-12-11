@@ -7,7 +7,7 @@ module
 
 public import FQFP.RingTheory.PowerSeries.Noncommutative.AdjointSeries
 
-import Mathlib.Tactic.NoncommRing
+import Mathlib.Algebra.Ring.Action.ConjAct
 
 /-!
 # Formal functional calculus and conjugation
@@ -51,19 +51,8 @@ theorem formalExp_add_smul (p : PowerSeries A) (hp : constantCoeff p = 0) (r s :
 private theorem aeval_conjugate (u v p : PowerSeries A)
     (huv : u * v = 1) (hvu : v * u = 1) (q : Polynomial ℚ) :
     Polynomial.aeval (u * p * v) q = u * Polynomial.aeval p q * v := by
-  have hpow (j : ℕ) : (u * p * v) ^ j = u * p ^ j * v := by
-    induction j with
-    | zero => simp [huv]
-    | succ j ih =>
-      rw [pow_succ', ih, pow_succ']
-      calc
-        _ = u * (p * (v * u) * p ^ j) * v := by noncomm_ring
-        _ = _ := by rw [hvu, mul_one]
-  induction q using Polynomial.induction_on' with
-  | add q t hq ht => simp only [map_add, hq, ht, mul_add, add_mul]
-  | monomial j r =>
-    simp only [Polynomial.aeval_monomial, hpow, ← Algebra.smul_def,
-      mul_smul_comm, smul_mul_assoc]
+  let unit : (PowerSeries A)ˣ := ⟨u, v, huv, hvu⟩
+  exact q.aeval_smul (ConjAct.toConjAct unit) p
 
 /-- Scalar functional calculus commutes with conjugation by mutually inverse series. -/
 theorem scalarSeriesApply_conjugate (c : PowerSeries ℚ) (u v p : PowerSeries A)

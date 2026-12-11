@@ -13,6 +13,15 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Authors: FQFP authors
 -/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Postulates/API/SchmidtDecomposition.lean: a predicate for a specified Schmidt decomposition.
+AxQM/Postulates/API/SchmidtReducedSpectrum.lean: marginal formulas for a given decomposition.
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
 module
 
 public import FQFP.CQM.Qudit.State.Composite.Pure
@@ -207,6 +216,59 @@ lemma sum_sq_schmidtCoefficient (ψ : UnitState (H ⊗ K)) :
   · rfl
   · exact (le_antisymm (le_of_not_gt hi)
       ((Density.pure ψ).partialTraceRight.eigenvalue_nonneg i)).symm
+
+section Decomposition
+
+variable {ι : Type*} [Fintype ι]
+
+/-- A reduced Schmidt decomposition with specified coefficients and local vector families. -/
+structure IsSchmidtDecomposition (ψ : UnitState (H ⊗ K)) (s : ι → ℝ)
+    (u : ι → H.state) (v : ι → K.state) : Prop where
+  /-- All listed coefficients are strictly positive. -/
+  positive : ∀ i, 0 < s i
+  /-- The left vectors are orthonormal. -/
+  orthonormal_left : Orthonormal ℂ u
+  /-- The right vectors are orthonormal. -/
+  orthonormal_right : Orthonormal ℂ v
+  /-- The squared Schmidt coefficients sum to one. -/
+  sum_sq : ∑ i, s i ^ 2 = 1
+  /-- The weighted sum of product vectors gives the state vector. -/
+  expansion : ψ.val = ∑ i, (s i : ℂ) • (u i ⊗ₜ[ℂ] v i)
+
+variable {ψ : UnitState (H ⊗ K)} {s : ι → ℝ} {u : ι → H.state} {v : ι → K.state}
+
+/-- Swapping the two subsystems exchanges the families in a Schmidt decomposition. -/
+lemma IsSchmidtDecomposition.swap (h : ψ.IsSchmidtDecomposition s u v) :
+    ψ.swap.IsSchmidtDecomposition s v u := by
+  refine ⟨h.positive, h.orthonormal_right, h.orthonormal_left, h.sum_sq, ?_⟩
+  change TensorProduct.comm ℂ H.state K.state ψ.val = _
+  simp only [h.expansion, map_sum, map_smul, TensorProduct.comm_tmul]
+
+/-- Tracing out the right vectors leaves the left projectors with squared Schmidt weights. -/
+lemma IsSchmidtDecomposition.op_partialTraceRight (h : ψ.IsSchmidtDecomposition s u v) :
+    (Density.pure ψ).partialTraceRight.op = ∑ i, ((s i : ℂ) ^ 2) • Operator.outer (u i) (u i) := by
+  classical
+  simp only [Density.op_partialTraceRight, Density.op_pure, h.expansion, TensorProduct.smul_tmul',
+    Operator.outer_sum_left (H := H ⊗ K), Operator.outer_sum_right (H := H ⊗ K),
+    ← Operator.tensor_outer (H := H) (K := K), map_sum, Operator.partialTraceRight_tensor,
+    Operator.trace_outer (H := K), orthonormal_iff_ite.mp h.orthonormal_right]
+  simp only [ite_smul, one_smul, zero_smul, Fintype.sum_ite_eq',
+    Operator.outer_smul_self (H := H), Complex.norm_real, Real.norm_eq_abs,
+    abs_of_pos (h.positive _)]
+
+/-- Tracing out the left vectors leaves the right projectors with squared Schmidt weights. -/
+lemma IsSchmidtDecomposition.op_partialTraceLeft (h : ψ.IsSchmidtDecomposition s u v) :
+    (Density.pure ψ).partialTraceLeft.op = ∑ i, ((s i : ℂ) ^ 2) • Operator.outer (v i) (v i) := by
+  rw [← Density.partialTraceRight_pure_swap]
+  exact h.swap.op_partialTraceRight
+
+end Decomposition
+
+/-- The positive marginal eigenvalues and their Schmidt vectors give a reduced decomposition. -/
+lemma isSchmidtDecomposition (ψ : UnitState (H ⊗ K)) :
+    ψ.IsSchmidtDecomposition ψ.schmidtCoefficient ψ.schmidtLeft ψ.schmidtRight :=
+  ⟨ψ.schmidtCoefficient_pos, ψ.orthonormal_schmidtLeft, ψ.orthonormal_schmidtRight,
+    ψ.sum_sq_schmidtCoefficient, ψ.schmidt_decomposition⟩
 
 /-- A Schmidt decomposition indexed by `Fin r`, with positive coefficients and orthonormal
 families on both sides. The coefficients have squared sum one. -/

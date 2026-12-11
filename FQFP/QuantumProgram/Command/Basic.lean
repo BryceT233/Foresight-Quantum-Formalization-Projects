@@ -265,6 +265,18 @@ theorem Configuration.frontier_add (c : Configuration Store Cell H) (m n : ℕ) 
     rw [Nat.add_succ, frontier, ih, List.flatMap_assoc]
     rfl
 
+/-- A map that preserves the successor lists along an execution preserves its frontiers
+in order, including repeated occurrences. -/
+theorem Configuration.frontier_map {Store' Cell' : Type*} {K : Qudit}
+    (c : Configuration Store Cell H) (f : Configuration Store Cell H → Configuration Store' Cell' K)
+    (hnext : ∀ n d, d ∈ c.frontier n → (f d).next = d.next.map f) (n : ℕ) :
+    (f c).frontier n = (c.frontier n).map f := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    simp only [frontier, ih, List.flatMap_map, List.map_flatMap]
+    exact List.flatMap_congr (fun d hd => hnext n d hd)
+
 /-- Partition the next depth by the first successor, retaining repeated occurrences. -/
 theorem Configuration.frontier_succ (c : Configuration Store Cell H) (n : ℕ) :
     c.frontier (n + 1) = c.next.flatMap (·.frontier n) := by

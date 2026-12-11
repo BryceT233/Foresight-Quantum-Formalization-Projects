@@ -3,8 +3,20 @@ Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserv
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Postulates/API/RandomUnitaryChannel.lean: keeping each unitary with its branch probability.
+Here the branches form a classical random variable on sampled qDRIFT paths.
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+
+Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
+-/
 module
 
+public import FQFP.CQM.Qudit.Classical.RandomVariable
 public import FQFP.CQM.Qudit.Error.QDrift
 
 /-!
@@ -114,17 +126,24 @@ include hh in
 lemma qDriftPathWeight_nonneg {n : ℕ} (ω : Fin n → ι) : 0 ≤ qDriftPathWeight h ω :=
   Finset.prod_nonneg fun k _ => div_nonneg (hh (ω k)) (Finset.sum_nonneg fun i _ => hh i)
 
+/-- The sampled unitary, indexed by the draws at the precision-selected path length. -/
+def qDriftPathEnsemble (t ε : ℝ) :
+    ClassicalRandomVariable (Fin (qDriftSteps (∑ i, h i) t ε) → ι) (unitary (Operator H)) where
+  distribution := .ofWeights (qDriftPathWeight h) (qDriftPathWeight_nonneg h hh)
+    (sum_qDriftPathWeight h t ε)
+  value := qDriftPathUnitary K h t
+
 /-- The compiler's channel after the independent sample labels are forgotten. -/
 def qDriftAverage (t ε : ℝ) : QuantumChannel H H :=
-  randomUnitary (qDriftPathWeight h) (qDriftPathWeight_nonneg h hh)
-    (sum_qDriftPathWeight h t ε) (qDriftPathUnitary K h t)
+  let paths := qDriftPathEnsemble K h hh t ε
+  randomUnitaryOfDistribution paths.distribution paths.value
 
 /-- The full compiled channel is the mixture over the product-weighted path unitaries. -/
 lemma toSuperoperator_qDriftAverage (t ε : ℝ) :
     (qDriftAverage K h hh t ε).toSuperoperator =
       ∑ ω : Fin (qDriftSteps (∑ i, h i) t ε) → ι, (qDriftPathWeight h ω : ℂ) •
         (ofUnitary (qDriftPathUnitary K h t ω)).toSuperoperator :=
-  toSuperoperator_randomUnitary ..
+  toSuperoperator_randomUnitaryOfDistribution (qDriftPathEnsemble K h hh t ε).distribution _
 
 /-- For positive strength the path ensemble is exactly the composition of M1's single steps. -/
 theorem toSuperoperator_qDriftAverage_eq_pow (t ε : ℝ) (hpos : 0 < ∑ i, h i) :

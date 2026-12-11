@@ -24,15 +24,19 @@ variable {A : Type*} [Ring A] [Algebra ℚ A]
 
 attribute [local instance 100] LieRing.ofAssociativeRing
 
+private theorem evaluateTriangular_mul_exponentialCurve {p : PowerSeries (PowerSeries A)}
+    (hp : Triangular p) (W : PowerSeries A) (hW : constantCoeff W = 0) :
+    evaluateTriangular (p * exponentialCurve W) = evaluateTriangular p * formalExp W := by
+  rw [evaluateTriangular_mul _ _ hp (triangular_exponentialCurve W hW),
+    evaluateTriangular_exponentialCurve W hW]
+
 /-- Formal exponential has the negative exponential as a right inverse. -/
 theorem formalExp_mul_neg (W : PowerSeries A) (hW : constantCoeff W = 0) :
     formalExp W * formalExp (-W) = 1 := by
-  have h := congrArg evaluateTriangular (exponentialCurve_mul_neg W)
-  rw [evaluateTriangular_mul _ _ (triangular_exponentialCurve W hW)
-    (triangular_exponentialCurve (-W) (by simp [hW])),
-    evaluateTriangular_exponentialCurve W hW,
-    evaluateTriangular_exponentialCurve (-W) (by simp [hW]), evaluateTriangular_one] at h
-  exact h
+  rw [← evaluateTriangular_exponentialCurve W hW,
+    ← evaluateTriangular_mul_exponentialCurve (triangular_exponentialCurve W hW)
+      (-W) (by simp [hW]),
+    exponentialCurve_mul_neg, evaluateTriangular_one]
 
 /-- Every homogeneous coefficient of formal conjugation is a finite adjoint sum. -/
 theorem coeff_formalExp_conjugate (W V : PowerSeries A) (hW : constantCoeff W = 0)
@@ -42,12 +46,10 @@ theorem coeff_formalExp_conjugate (W V : PowerSeries A) (hW : constantCoeff W = 
         coeff n ((LieAlgebra.ad ℚ (PowerSeries A) W ^ j) V) := by
   have hF : evaluateTriangular (exponentialCurve W * C V * exponentialCurve (-W)) =
       formalExp W * V * formalExp (-W) := by
-    rw [evaluateTriangular_mul _ _
-      ((triangular_exponentialCurve W hW).mul (triangular_C V))
-      (triangular_exponentialCurve (-W) (by simp [hW])),
+    rw [evaluateTriangular_mul_exponentialCurve
+      ((triangular_exponentialCurve W hW).mul (triangular_C V)) (-W) (by simp [hW]),
       evaluateTriangular_mul _ _ (triangular_exponentialCurve W hW) (triangular_C V),
-      evaluateTriangular_C, evaluateTriangular_exponentialCurve W hW,
-      evaluateTriangular_exponentialCurve (-W) (by simp [hW])]
+      evaluateTriangular_C, evaluateTriangular_exponentialCurve W hW]
   rw [← hF, coeff_evaluateTriangular]
   simp only [coeff_conjugate_exponentialCurve, coeff_smul]
 
@@ -59,21 +61,12 @@ theorem coeff_rightLogarithmicDerivative_formalExp (D : A →ₗ[ℚ] A)
       ∑ j ∈ range n, (Nat.factorial (j + 1) : ℚ)⁻¹ •
         coeff n ((LieAlgebra.ad ℚ (PowerSeries A) W ^ j) (mapSeriesLinear D W)) := by
   have hd := mapSeriesLinear_mul D hD
-  have hF : evaluateTriangular
-      (mapSeriesLinear (mapSeriesLinear D) (exponentialCurve W) * exponentialCurve (-W)) =
-      mapSeriesLinear D (formalExp W) * formalExp (-W) := by
-    rw [evaluateTriangular_mul _ _ ((triangular_exponentialCurve W hW).mapSeriesLinear D)
-      (triangular_exponentialCurve (-W) (by simp [hW])),
-      evaluateTriangular_mapSeriesLinear, evaluateTriangular_exponentialCurve W hW,
-      evaluateTriangular_exponentialCurve (-W) (by simp [hW])]
-  rw [← hF, coeff_evaluateTriangular, sum_range_succ']
-  have hD1 : D 1 = 0 := by
-    have h := hD 1 1
-    simp only [mul_one, one_mul] at h
-    exact add_left_cancel (h.symm.trans (add_zero (D 1)).symm)
-  simp only [coeff_succ_rightLogarithmicDerivative (mapSeriesLinear D) hd, coeff_smul]
-  simp
-  split_ifs <;> simp [hD1]
+  rw [← evaluateTriangular_exponentialCurve W hW, ← evaluateTriangular_mapSeriesLinear,
+    ← evaluateTriangular_mul_exponentialCurve ((triangular_exponentialCurve W hW).mapSeriesLinear D)
+      (-W) (by simp [hW]), coeff_evaluateTriangular, sum_range_succ']
+  simp only [coeff_succ_rightLogarithmicDerivative (mapSeriesLinear D) hd, coeff_smul,
+    coeff_zero_eq_constantCoeff_apply, constantCoeff_rightLogarithmicDerivative _ hd,
+    map_zero, add_zero]
 
 omit [Algebra ℚ A] in
 /-- Powers of a single monomial need no commutativity of the coefficient algebra. -/

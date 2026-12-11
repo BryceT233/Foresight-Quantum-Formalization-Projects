@@ -85,8 +85,7 @@ theorem traceDistance_productFormula_le (P : ProductFormulaData Υ Γ)
     (ρ.evolve (productFormulaEvolution P A hA t)).traceDistance
         (ρ.evolve (exactEvolution A hA t)) ≤
       2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p A * t ^ (p + 1) := by
-  have : Nontrivial H.state := not_subsingleton_iff_nontrivial.mp fun h =>
-    ρ.op_ne_zero (Subsingleton.elim _ _)
+  have := ρ.nontrivialState
   apply ρ.traceDistance_evolve_le
   exact trotter_error_bound_comm_scaling_of_skewAdjoint P hCoeff A hA p hp horder hΥ t ht
 

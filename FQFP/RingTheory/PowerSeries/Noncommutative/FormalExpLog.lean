@@ -38,6 +38,14 @@ def formalExp (p : PowerSeries A) : PowerSeries A :=
 def formalLog (p : PowerSeries A) : PowerSeries A :=
   scalarSeriesApply (log ℚ) (fun n ↦ coeff n (p - 1))
 
+/-- Subtracting one preserves every positive-degree input to the scalar logarithm. -/
+theorem formalLog_eq_scalarSeriesApply (p : PowerSeries A) :
+    formalLog p = scalarSeriesApply (log ℚ) (fun n ↦ coeff n p) := by
+  ext n
+  apply coeff_scalarSeriesApply_congr_right
+  intro i hi _
+  simp [coeff_one, hi.ne']
+
 @[simp]
 theorem constantCoeff_formalLog (p : PowerSeries A) : constantCoeff (formalLog p) = 0 := by
   rw [formalLog, constantCoeff_scalarSeriesApply, constantCoeff_log, map_zero]
@@ -79,16 +87,16 @@ theorem coeff_log_eq_logCoeff (n : ℕ) : coeff n (log ℚ) = logCoeff n := by
     simp
   · simp [coeff_log, logCoeff, hn]
 
+/-- Formal logarithms depend only on the positive coefficients of the input. -/
+theorem coeff_formalLog (p : PowerSeries A) (n : ℕ) :
+    coeff n (formalLog p) = ∑ k ∈ Finset.range (n + 1),
+      logCoeff k • positivePowerCoeff (fun i ↦ coeff i p) k n := by
+  simp only [formalLog_eq_scalarSeriesApply, scalarSeriesApply, coeff_mk, coeff_log_eq_logCoeff]
+
 /-- The logarithm of an exponential list has exactly the existing homogeneous coefficients. -/
 theorem coeff_formalLog_expListSeries (l : List A) (n : ℕ) :
     coeff n (formalLog (expListSeries l)) = expListLogCoeff l n := by
-  have hp : positiveSeries (fun k ↦ coeff k (expListSeries l - 1)) =
-      positiveSeries (expListTerm l) := by
-    rw [positiveSeries_coeff _ (by simp [expListSeries]),
-      ← positiveSeries_expListTerm l]
-    simp
-  rw [formalLog, scalarSeriesApply_congr _ _ _ hp]
-  simp only [scalarSeriesApply, coeff_mk, coeff_log_eq_logCoeff, expListLogCoeff]
+  simp only [coeff_formalLog, coeff_expListSeries, expListLogCoeff]
 
 /-- Formal exponential coefficients are finite factorial-weighted power coefficients. -/
 theorem coeff_formalExp (p : PowerSeries A) (n : ℕ) :
@@ -120,25 +128,12 @@ theorem formalLog_one : formalLog (1 : PowerSeries A) = 0 := by
   rw [← expListSeries_nil, coeff_formalLog_expListSeries]
   simp
 
-/-- Formal logarithms depend only on the positive coefficients of the input. -/
-theorem coeff_formalLog (p : PowerSeries A) (n : ℕ) :
-    coeff n (formalLog p) = ∑ k ∈ Finset.range (n + 1),
-      logCoeff k • positivePowerCoeff (fun i ↦ coeff i p) k n := by
-  simp only [formalLog, scalarSeriesApply, coeff_mk, coeff_log_eq_logCoeff]
-  apply Finset.sum_congr rfl
-  intro k hk
-  congr 1
-  apply positivePowerCoeff_congr
-  intro i hi _
-  simp [coeff_one, hi.ne']
-
 /-- Equality of positive prefixes is preserved by formal logarithms. -/
 theorem coeff_formalLog_congr (p q : PowerSeries A) (n : ℕ)
     (h : ∀ i, 0 < i → i ≤ n → coeff i p = coeff i q) :
     coeff n (formalLog p) = coeff n (formalLog q) := by
-  simp only [coeff_formalLog]
-  exact Finset.sum_congr rfl fun k _ ↦ congrArg (logCoeff k • ·)
-    (positivePowerCoeff_congr _ _ n h k)
+  simpa only [formalLog_eq_scalarSeriesApply] using
+    coeff_scalarSeriesApply_congr_right (log ℚ) _ _ n h
 
 /-- The product's logarithm in degree `n` depends only on its positive coefficients up to `n`. -/
 theorem expListLogCoeff_congr (l r : List A) (n : ℕ)
@@ -151,10 +146,8 @@ theorem expListLogCoeff_congr (l r : List A) (n : ℕ)
 /-- Equality of positive prefixes is preserved by formal exponentials. -/
 theorem coeff_formalExp_congr (p q : PowerSeries A) (n : ℕ)
     (h : ∀ i, 0 < i → i ≤ n → coeff i p = coeff i q) :
-    coeff n (formalExp p) = coeff n (formalExp q) := by
-  simp only [coeff_formalExp]
-  exact Finset.sum_congr rfl fun k _ ↦ congrArg ((Nat.factorial k : ℚ)⁻¹ • ·)
-    (positivePowerCoeff_congr _ _ n h k)
+    coeff n (formalExp p) = coeff n (formalExp q) :=
+  coeff_scalarSeriesApply_congr_right (exp ℚ) _ _ n h
 
 /-- Exponentiating a matching positive logarithm prefix recovers the original coefficient. -/
 theorem coeff_formalExp_eq_of_log_eq (p q : PowerSeries A) (n : ℕ) (hq : constantCoeff q = 1)

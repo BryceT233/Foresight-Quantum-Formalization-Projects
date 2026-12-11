@@ -17,6 +17,7 @@ module
 public import FQFP.CQM.Qudit.Channel.MeasurePrepare
 public import FQFP.CQM.Qudit.Entropy.DataProcessing
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Attainment
+public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.RelativeEntropy
 
 /-!
 # A Rényi bound on quantum hypothesis testing
@@ -65,30 +66,6 @@ private lemma acceptance_rpow_le_sandwichedTraceFunctional (ρ σ : Density H)
   exact (Finset.single_le_sum (f := fun i : Fin 2 => p i ^ α * q i ^ (1 - α))
     (fun i _ => mul_nonneg (Real.rpow_nonneg ((testPOVM T).probability_nonneg ρ i) _)
       (Real.rpow_nonneg ((testPOVM T).probability_nonneg σ i) _)) (Finset.mem_univ 0)).trans hs
-
-/-- The negative log of the optimal type II error in nats, with infinity for zero error. -/
-def hypothesisTestingRelativeEntropy (ρ : Density H) (ε : unitInterval) (S : Set (Density H)) :
-    ℝ≥0∞ :=
-  if ρ.optimalTypeIIError ε S = 0 then ⊤ else ENNReal.ofReal (-Real.log (ρ.optimalTypeIIError ε S))
-
-/-- For a positive optimal type II error the hypothesis-testing divergence is finite. -/
-lemma hypothesisTestingRelativeEntropy_eq_of_pos (ρ : Density H) (ε : unitInterval)
-    (S : Set (Density H)) (h : 0 < ρ.optimalTypeIIError ε S) :
-    ρ.hypothesisTestingRelativeEntropy ε S =
-      ENNReal.ofReal (-Real.log (ρ.optimalTypeIIError ε S)) :=
-  ite_eq_right h.ne'
-
-/-- Enlarging the alternative set cannot increase the testing divergence. -/
-lemma hypothesisTestingRelativeEntropy_antitone (ρ : Density H) (ε : unitInterval) :
-    Antitone (ρ.hypothesisTestingRelativeEntropy ε) := by
-  intro S U hSU
-  have he := ρ.optimalTypeIIError_mono ε hSU
-  by_cases hS : ρ.optimalTypeIIError ε S = 0
-  · simp [hypothesisTestingRelativeEntropy, hS]
-  have hp : 0 < ρ.optimalTypeIIError ε S := lt_of_le_of_ne bot_le (Ne.symm hS)
-  rw [hypothesisTestingRelativeEntropy_eq_of_pos _ _ _ hp,
-    hypothesisTestingRelativeEntropy_eq_of_pos _ _ _ (hp.trans_le he)]
-  exact ENNReal.ofReal_le_ofReal (neg_le_neg (Real.log_le_log hp he))
 
 /-- For a supported singleton alternative, the negative log of the optimal type II error is
 at most the sandwiched Rényi divergence plus the correction for the type I error budget. -/

@@ -68,19 +68,23 @@ noncomputable def whileWpApprox : ℕ → Assertion Store H
 theorem whileWpApprox_succ_apply (n : ℕ) (σ : Store) :
     whileWpApprox b p B (n + 1) σ = if b σ then wp p (whileWpApprox b p B n) σ else B σ := rfl
 
+/-- Finite weakest preconditions are the iterates of the guard step starting at zero. -/
+theorem whileWpApprox_eq_iterate (n : ℕ) :
+    whileWpApprox b p B n = (whileWpStep b p B)^[n] Assertion.zero := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [whileWpApprox, Function.iterate_succ_apply', ih]
+
 /-- Increasing the number of guard tests can only increase the accepted effect. -/
 theorem monotone_whileWpApprox : Monotone (whileWpApprox b p B) := by
-  apply monotone_nat_of_le_succ
-  intro n
-  induction n with
-  | zero => exact Assertion.zero_le _
-  | succ n ih => exact (whileWpStep b p B).monotone ih
+  rw [funext (whileWpApprox_eq_iterate b p B)]
+  exact (whileWpStep b p B).monotone.monotone_iterate_of_le_map (Assertion.zero_le _)
 
 private theorem whileWpApprox_le_of_step_le {X : Assertion Store H}
     (hX : whileWpStep b p B X ≤ X) (n : ℕ) : whileWpApprox b p B n ≤ X := by
-  induction n with
-  | zero => exact Assertion.zero_le X
-  | succ n ih => exact ((whileWpStep b p B).monotone ih).trans hX
+  rw [whileWpApprox_eq_iterate]
+  exact Function.Iterate.rec (· ≤ X) (Assertion.zero_le X)
+    (fun _ h => ((whileWpStep b p B).monotone h).trans hX) n
 
 /-- Every finite unrolling lies below the precondition of the whole loop. -/
 theorem whileWpApprox_le_wp (n : ℕ) : whileWpApprox b p B n ≤ wp (.whileDo b p) B :=

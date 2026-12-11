@@ -97,8 +97,7 @@ of the inverse-square-root sandwich, including for singular reference states. -/
 theorem tendsto_sandwichedTraceFunctional_rpow_inv_atTop (ρ σ : Density H) :
     Tendsto (fun a : Set.Ioi (1 : ℝ) => (ρ.sandwichedTraceFunctional σ a) ^ a.val⁻¹) atTop
       (𝓝 ‖ρ.renyiSandwich σ 1‖) := by
-  have : Nontrivial H.state := not_subsingleton_iff_nontrivial.mp fun _ =>
-    ρ.op_ne_zero (Subsingleton.elim _ _)
+  have := ρ.nontrivialState
   let d : ℝ := Module.finrank ℂ H.state
   have hd : 0 < d := by
     dsimp [d]

@@ -90,6 +90,19 @@ noncomputable def whileActivePre : ℕ → Assertion Store H
   | 0 => Assertion.identity.mand b
   | n + 1 => (wp p (whileActivePre n)).mand b
 
+private theorem whileWpStep_zero (A : Assertion Store H) :
+    whileWpStep b p Assertion.zero A = (wp p A).mand b := by
+  funext σ
+  cases h : b σ <;> simp [whileWpStep, Assertion.mand, Assertion.mask, Assertion.zero, h]
+
+/-- Entry effects iterate the guard step with zero exit effect from the guarded identity. -/
+theorem whileActivePre_eq_iterate (n : ℕ) :
+    whileActivePre b p n =
+      (whileWpStep b p Assertion.zero)^[n] (Assertion.identity.mand b) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [Function.iterate_succ_apply', whileWpStep_zero, ← ih, whileActivePre]
+
 /-- Backward evaluation of the entry effect counts exactly the histories entering that iteration. -/
 theorem expectation_whileActivePre (n : ℕ) (s : CQState Store H) :
     ENNReal.ofReal (s.expectation (whileActivePre b p n s.store)) = whileActiveMass b p n s := by
@@ -115,11 +128,10 @@ theorem whileActiveMass_le_mass (n : ℕ) (s : CQState Store H) :
 
 /-- Entering a later iteration is a stronger test in the pointwise Löwner order. -/
 theorem antitone_whileActivePre : Antitone (whileActivePre b p) := by
-  apply antitone_nat_of_succ_le
-  intro n
-  induction n with
-  | zero => exact Assertion.mask_mono (fun σ => (wp p (whileActivePre b p 0) σ).2.2) (fun _ => id)
-  | succ n ih => exact Assertion.mask_mono (wp_mono p ih) (fun _ => id)
+  rw [funext (whileActivePre_eq_iterate b p)]
+  apply (whileWpStep b p Assertion.zero).monotone.antitone_iterate_of_map_le
+  rw [whileWpStep_zero]
+  exact Assertion.mask_mono (fun σ => (wp p (Assertion.identity.mand b) σ).2.2) (fun _ => id)
 
 /-- The mass entering successive iterations decreases, including for bodies that lose trace. -/
 theorem antitone_whileActiveMass (s : CQState Store H) :

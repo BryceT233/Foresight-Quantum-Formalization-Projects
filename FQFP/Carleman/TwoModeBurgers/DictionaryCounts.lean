@@ -64,8 +64,7 @@ private lemma firstDictionary_finite (N : ℕ) : (firstDictionary N).Finite :=
 /-- The odd-exponent dictionary has the paper's quadratic cardinality. -/
 theorem firstDictionary_ncard (N : ℕ) :
     (firstDictionary N).ncard = (N + 1) ^ 2 / 4 := by
-  let := (firstDictionary_finite N).fintype
-  rw [← Set.fintypeCard_eq_ncard, Fintype.card_congr (firstDictionaryEquiv N)]
+  rw [← Nat.card_coe_set_eq, Nat.card_congr (firstDictionaryEquiv N), Nat.card_eq_fintype_card]
   simp only [Fintype.card_sigma, Fintype.card_fin]
   rw [Fin.sum_univ_eq_sum_range (fun r => N - 2 * r)]
   exact odd_row_sum N
@@ -79,17 +78,15 @@ private lemma add_single_mem_positiveEvenIndices_iff (N : ℕ) (d : Fin 2 →₀
     Finsupp.single_eq_same, Finsupp.single_eq_of_ne Fin.zero_ne_one.symm, add_zero]
   lia
 
-private def evenTailEquiv (N : ℕ) : positiveEvenIndices N ≃ firstDictionary (N - 1) where
-  toFun d := by
-    refine ⟨d.val - Finsupp.single 0 1, (add_single_mem_positiveEvenIndices_iff N _).mp ?_⟩
-    simpa only [Finsupp.sub_add_single_one_cancel (Nat.ne_of_gt d.property.1)] using d.property
-  invFun d :=
-    ⟨d.val + Finsupp.single 0 1, (add_single_mem_positiveEvenIndices_iff N _).mpr d.property⟩
-  left_inv d := Subtype.ext (Finsupp.sub_add_single_one_cancel (Nat.ne_of_gt d.property.1))
-  right_inv d := Subtype.ext (add_tsub_cancel_right _ _)
-
 private lemma positiveEvenIndices_ncard (N : ℕ) : (positiveEvenIndices N).ncard = N ^ 2 / 4 := by
-  rw [Set.ncard_congr' (evenTailEquiv N), firstDictionary_ncard]
+  have hbij : Set.BijOn (· + Finsupp.single 0 1) (firstDictionary (N - 1))
+      (positiveEvenIndices N) := by
+    refine ⟨fun d hd ↦ (add_single_mem_positiveEvenIndices_iff N d).2 hd,
+      (add_left_injective _).injOn, ?_⟩
+    intro d hd
+    have h := Finsupp.sub_add_single_one_cancel (Nat.ne_of_gt hd.1)
+    exact ⟨_, (add_single_mem_positiveEvenIndices_iff N _).1 (h.symm ▸ hd), h⟩
+  rw [← hbij.ncard_eq, firstDictionary_ncard]
   cases N with
   | zero => norm_num
   | succ N => simp

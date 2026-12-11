@@ -30,8 +30,9 @@ The family is redundant. With zero-based `Fin 8` indices, Jacobi identifies entr
 optimal coefficients.
 
 The reference weights are stored as the exact rationals represented by the published
-decimals. Their local-error inequality is distinct from the quintic logarithm estimates
-proved using the coefficient upper bounds.
+decimals. The all-real one-step inequality using these weights is
+`FQFP.BCH.norm_suzukiProduct_sub_exp_le_weighted_of_skewAdjoint` in
+`FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.QuinticPrefactor`.
 -/
 
 @[expose] public section

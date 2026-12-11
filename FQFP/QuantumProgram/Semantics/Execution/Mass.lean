@@ -124,17 +124,23 @@ theorem sum_mass_frontier_le (c : Configuration Store Cell H) (n : ℕ) :
     ((c.frontier n).map (fun d => d.state.mass)).sum ≤ c.state.mass :=
   (le_add_of_nonneg_left zero_le).trans (c.sum_terminalMassAt_add_frontier_le n)
 
+private theorem tsum_massAt_le (c : Configuration Store Cell H) {massAt : ℕ → ℝ≥0}
+    (h : ∀ n, (∑ k ∈ Finset.range n, massAt k) +
+      ((c.frontier n).map (·.state.mass)).sum ≤ c.state.mass) :
+    (∑' n, (massAt n : ℝ≥0∞)) ≤ c.state.mass := by
+  apply ENNReal.tsum_le_of_sum_range_le
+  intro n
+  rw [← ENNReal.ofNNReal_finsetSum, ENNReal.coe_le_coe]
+  exact (le_add_of_nonneg_right zero_le).trans (h n)
+
 /-- The total terminating trace over all finite depths (QHL⁺ equation (7)). -/
 noncomputable def terminatingMass (c : Configuration Store Cell H) : ℝ≥0∞ :=
   ∑' n, (c.terminalMassAt n : ℝ≥0∞)
 
 /-- The mass of all terminating histories is bounded by the input trace. -/
 theorem terminatingMass_le (c : Configuration Store Cell H) :
-    c.terminatingMass ≤ c.state.mass := by
-  apply ENNReal.tsum_le_of_sum_range_le
-  intro n
-  rw [← ENNReal.ofNNReal_finsetSum, ENNReal.coe_le_coe]
-  exact (le_add_of_nonneg_right zero_le).trans (c.sum_terminalMassAt_add_frontier_le n)
+    c.terminatingMass ≤ c.state.mass :=
+  c.tsum_massAt_le c.sum_terminalMassAt_add_frontier_le
 
 /-- The total terminating mass is finite even when infinitely many depths contribute. -/
 theorem terminatingMass_lt_top (c : Configuration Store Cell H) : c.terminatingMass < ∞ :=
@@ -184,12 +190,11 @@ private theorem sum_exitMassAt (c : Configuration Store Cell H) (n : ℕ) :
 theorem terminatingMass_add_addressFaultMass_le (c : Configuration Store Cell H) :
     c.terminatingMass + c.addressFaultMass ≤ c.state.mass := by
   rw [terminatingMass, addressFaultMass, ← tsum_add]
-  apply ENNReal.tsum_le_of_sum_range_le
+  simp_rw [← ENNReal.coe_add]
+  apply c.tsum_massAt_le
   intro n
-  simp_rw [← ENNReal.coe_add, c.sum_exitMassAt]
-  rw [← ENNReal.ofNNReal_finsetSum, ENNReal.coe_le_coe]
-  exact (le_add_of_nonneg_right zero_le).trans
-    (c.sum_exits_add_frontier_le (·.exitReason.isSome) (fun _ => next_eq_nil_of_exitReason) n)
+  simp_rw [c.sum_exitMassAt]
+  exact c.sum_exits_add_frontier_le (·.exitReason.isSome) (fun _ => next_eq_nil_of_exitReason) n
 
 /-- The mass lost to address faults is bounded by the total mass that fails to terminate. -/
 theorem addressFaultMass_le_nonterminatingMass (c : Configuration Store Cell H) :

@@ -14,6 +14,7 @@ def main():
         ["lake", "exe", "lint-style"],
         ["lake", "env", "lean", "FQFPTest/Interfaces.lean"],
         ["lake", "env", "lean", "FQFPTest/Optimization.lean"],
+        ["lake", "env", "lean", "FQFPTest/SuzukiPrefactor.lean"],
     ]
     for command in commands:
         print("+ " + " ".join(command), flush=True)

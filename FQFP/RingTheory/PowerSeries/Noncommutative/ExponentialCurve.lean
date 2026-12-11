@@ -123,19 +123,22 @@ theorem mapSeriesLinear_ad (a : A) (F : PowerSeries A) :
   ext n
   simp [LieAlgebra.ad, LieModule.toEnd, Ring.lie_def]
 
+/-- The right logarithmic derivative in the coefficient algebra has zero constant term. -/
+theorem constantCoeff_rightLogarithmicDerivative (D : A →ₗ[ℚ] A)
+    (hD : ∀ a b, D (a * b) = D a * b + a * D b) (a : A) :
+    constantCoeff (mapSeriesLinear D (exponentialCurve a) * exponentialCurve (-a)) = 0 := by
+  have h : D 1 + D 1 = D 1 := by simpa only [one_mul, mul_one] using (hD 1 1).symm
+  simp [add_eq_left.mp h]
+
 /-- The right differential of an exponential curve has the divided adjoint coefficients. -/
 theorem coeff_succ_rightLogarithmicDerivative (D : A →ₗ[ℚ] A)
     (hD : ∀ a b, D (a * b) = D a * b + a * D b) (a : A) (n : ℕ) :
     coeff (n + 1) (mapSeriesLinear D (exponentialCurve a) * exponentialCurve (-a)) =
       (Nat.factorial (n + 1) : ℚ)⁻¹ • (LieAlgebra.ad ℚ A a ^ n) (D a) := by
-  have hD1 : D 1 = 0 := by
-    have h := hD 1 1
-    simp only [mul_one, one_mul] at h
-    exact add_left_cancel (h.symm.trans (add_zero (D 1)).symm)
   apply coeff_succ_of_seriesDerivative_eq_const_add_linear
   · simpa only [mapSeriesLinear_ad, add_sub_assoc] using
       seriesDerivative_rightLogarithmicDerivative D hD a
-  · simp [hD1]
+  · exact constantCoeff_rightLogarithmicDerivative D hD a
 
 /-- Formal conjugation has exactly the exponential adjoint coefficients. -/
 theorem coeff_conjugate_exponentialCurve (a b : A) (n : ℕ) :

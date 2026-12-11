@@ -49,11 +49,7 @@ namespace QuantumChannel
 /-- The unnormalized Choi operator of a channel has trace equal to the input dimension. -/
 lemma trace_choi (b : OrthonormalBasis ι ℂ H.state) (Φ : QuantumChannel H K) :
     (Superoperator.choi b Φ.toSuperoperator).trace = Module.finrank ℂ H.state := by
-  have h := (Superoperator.isTracePreserving_iff_partialTraceLeft_choi b _).mp Φ.tracePreserving
-  calc
-    _ = (Operator.partialTraceLeft (Superoperator.choi b Φ.toSuperoperator)).trace :=
-      (LinearMap.trace_partialTraceLeft _).symm
-    _ = _ := by rw [h, Operator.trace, LinearMap.trace_one]
+  rw [Superoperator.trace_choi, Φ.tracePreserving, Operator.trace, LinearMap.trace_one]
 
 /-- The Choi density operator, with the reference on the right. -/
 def choiState (b : OrthonormalBasis ι ℂ H.state) (Φ : QuantumChannel H K)

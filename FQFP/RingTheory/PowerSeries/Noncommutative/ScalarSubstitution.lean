@@ -59,6 +59,12 @@ theorem coeff_scalarSeriesApply_congr (c d : PowerSeries ℚ) (u : ℕ → A) (n
   exact sum_congr rfl fun k hk ↦ congrArg (· • positivePowerCoeff u k n)
     (h k (Nat.le_of_lt_succ (mem_range.mp hk)))
 
+/-- Degree `n` of a scalar substitution uses only degrees `1` through `n` of its input. -/
+theorem coeff_scalarSeriesApply_congr_right (c : PowerSeries ℚ) (u v : ℕ → A) (n : ℕ)
+    (h : ∀ i, 0 < i → i ≤ n → u i = v i) :
+    coeff n (scalarSeriesApply c u) = coeff n (scalarSeriesApply c v) := by
+  simp only [scalarSeriesApply, coeff_mk, positivePowerCoeff_congr u v n h]
+
 /-- Truncation above the requested degree suffices for scalar substitution. -/
 theorem coeff_scalarSeriesApply_eq_aeval_trunc (c : PowerSeries ℚ) (u : ℕ → A)
     (n N : ℕ) (hn : n < N) :

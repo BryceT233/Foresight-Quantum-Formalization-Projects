@@ -159,11 +159,8 @@ theorem outputBound_whileDo_le {F : OutputBound Store H} (hF : whileOpStep b p F
   rintro _ ⟨n, rfl⟩
   rw [← iterate_whileOpStep_bot]
   change (whileOpStep b p)^[n] ⊥ ≤ F
-  induction n with
-  | zero => exact bot_le
-  | succ n ih =>
-    rw [Function.iterate_succ_apply']
-    exact ((whileOpStep b p).monotone ih).trans hF
+  exact Function.Iterate.rec (· ≤ F) bot_le
+    (fun _ h => ((whileOpStep b p).monotone h).trans hF) n
 
 /-- The operational loop output is the least fixed point of the monotone guard step. -/
 theorem isLeast_fixedPoints_whileOpStep :

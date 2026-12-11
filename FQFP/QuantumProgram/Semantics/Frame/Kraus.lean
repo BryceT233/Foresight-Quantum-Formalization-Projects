@@ -173,13 +173,8 @@ theorem frontier_closed (hc : c.KrausFrame K) (n : ℕ) (hd : d ∈ c.frontier n
 
 /-- Transport of the whole frontier preserves branch order and multiplicities. -/
 theorem frontier_map (hc : c.KrausFrame K) (n : ℕ) :
-    (c.krausMap K).frontier n = (c.frontier n).map (·.krausMap K) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [frontier, ih, List.flatMap_map, frontier, List.map_flatMap]
-    simp only [List.flatMap_def]
-    exact congrArg List.flatten (List.map_congr_left fun d hd => (hc.frontier_closed n hd).next_map)
+    (c.krausMap K).frontier n = (c.frontier n).map (·.krausMap K) :=
+  c.frontier_map (·.krausMap K) (fun m _ hd => (hc.frontier_closed m hd).next_map) n
 
 /-- Pull a terminal weight back along the framed conjugation at any finite depth. -/
 theorem terminalWeightAt_map (hc : c.KrausFrame K) (n : ℕ) (w : CQState S H → ℝ≥0∞) :

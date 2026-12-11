@@ -20,6 +20,7 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.CQM.Qudit.State.Composite.Schmidt
 public import FQFP.CQM.Qudit.State.Purification.Mixture
 
 /-!
@@ -50,17 +51,26 @@ lemma coe_maximallyEntangled (b : OrthonormalBasis ι ℂ H.state) :
   simp only [maximallyEntangled, purifyMixture, coe_ofBasis, Real.sqrt_inv, Complex.ofReal_inv,
     TensorProduct.smul_tmul', Finset.smul_sum]
 
+/-- The defining basis is a Schmidt basis on both sides, with equal positive coefficients. -/
+lemma isSchmidtDecomposition_maximallyEntangled (b : OrthonormalBasis ι ℂ H.state) :
+    (maximallyEntangled b).IsSchmidtDecomposition
+      (fun _ : ι => (Real.sqrt (Fintype.card ι))⁻¹) b b := by
+  refine ⟨fun _ => by positivity, b.orthonormal, b.orthonormal, ?_, ?_⟩
+  · simp [inv_pow, Real.sq_sqrt, Fintype.card_ne_zero]
+  · rw [coe_maximallyEntangled, Finset.smul_sum]
+    simp only [Complex.ofReal_inv]
+
 /-- Discarding one half of the maximally entangled vector gives the maximally mixed state. -/
 lemma partialTraceRight_pure_maximallyEntangled (b : OrthonormalBasis ι ℂ H.state) :
     (Density.pure (maximallyEntangled b)).partialTraceRight =
       Density.maximallyMixed H (by
         rw [Module.finrank_eq_card_basis b.toBasis]
         exact Fintype.card_ne_zero) := by
-  rw [maximallyEntangled, partialTraceRight_pure_purifyMixture]
   apply Density.ext
-  rw [Density.op_mixture, Density.op_maximallyMixed, Module.finrank_eq_card_basis b.toBasis]
-  simp only [Density.op_pure, coe_ofBasis, Complex.ofReal_inv, Complex.ofReal_natCast,
-    ← Finset.smul_sum]
+  rw [(isSchmidtDecomposition_maximallyEntangled b).op_partialTraceRight,
+    Density.op_maximallyMixed, Module.finrank_eq_card_basis b.toBasis, ← Finset.smul_sum]
+  rw [← Complex.ofReal_pow, inv_pow, Real.sq_sqrt (Nat.cast_nonneg _), Complex.ofReal_inv,
+    Complex.ofReal_natCast]
   congr 1
   simpa using Operator.sum_outer_basis b (1 : Operator H)
 
@@ -72,9 +82,7 @@ lemma partialTraceLeft_pure_maximallyEntangled (b : OrthonormalBasis ι ℂ A.st
         exact Fintype.card_ne_zero) := by
   rw [← partialTraceRight_pure_maximallyEntangled b]
   apply Density.ext
-  simp only [Density.op_partialTraceLeft, Density.op_partialTraceRight, Density.op_pure,
-    coe_maximallyEntangled]
-  rw [Operator.outer_smul_self (H := A ⊗ A), map_smul, map_smul,
-    Operator.partialTraceLeft_outer_sum_basis b, Operator.partialTraceRight_outer_sum_basis b]
+  rw [(isSchmidtDecomposition_maximallyEntangled b).op_partialTraceLeft,
+    (isSchmidtDecomposition_maximallyEntangled b).op_partialTraceRight]
 
 end Qudit.UnitState

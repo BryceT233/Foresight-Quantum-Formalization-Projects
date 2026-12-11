@@ -62,67 +62,46 @@ private theorem apply_terminalProcessAt (c : Configuration Store Cell H) (n : �
     rw [map_list_sum, Command.step, List.map_map, List.map_map]
     exact congrArg List.sum (List.map_congr_left fun t _ => ih (t.apply s))
 
-private theorem summable_trace_terminalProcessAt (p : Command Store Cell H) (σ τ : Store)
-    (A : Operator H) (hA : A.IsPositive) :
-    Summable fun n => ((terminalProcessAt τ n (some p) σ).toSuperoperator A).trace.re := by
-  let c : Configuration Store Cell H := ⟨some p, ⟨σ, A, hA⟩⟩
-  simp_rw [show ∀ n, (terminalProcessAt τ n (some p) σ).toSuperoperator A =
-    c.terminalOpAt n τ from fun n => apply_terminalProcessAt c n τ]
-  exact (Operator.hasSum_re_trace (c.hasSum_terminalOpAt τ)).summable
-
 private theorem summable_norm_choi_terminalProcessAt (p : Command Store Cell H) (σ τ : Store) :
     Summable fun n =>
       ‖Superoperator.choi (stdOrthonormalBasis ℂ H.state)
         (terminalProcessAt τ n (some p) σ).toSuperoperator‖ := by
-  let b := stdOrthonormalBasis ℂ H.state
-  let F (n : ℕ) := (terminalProcessAt τ n (some p) σ).toSuperoperator
-  have htrace (n : ℕ) : (Superoperator.choi b (F n)).trace.re =
-      ∑ i, (F n (Operator.outer (b i) (b i))).trace.re := by
-    have htr : (Operator.partialTraceLeft (Superoperator.choi b (F n))).trace =
-        (Superoperator.choi b (F n)).trace := LinearMap.trace_partialTraceLeft _
-    rw [← htr]
-    change (LinearMap.trace ℂ _ _).re = _
-    rw [LinearMap.trace_eq_sum_inner _ b]
-    simp only [Superoperator.inner_partialTraceLeft_choi, Complex.re_sum]
-  have hs : Summable fun n => ∑ i, (F n (Operator.outer (b i) (b i))).trace.re :=
-    summable_sum fun i _ =>
-      summable_trace_terminalProcessAt p σ τ _ (Operator.isPositive_outer (b i))
-  simp_rw [← htrace] at hs
-  exact Operator.summable_norm_of_summable_re_trace
-    (fun n => (terminalProcessAt τ n (some p) σ).completelyPositive.choi_positive b) hs
+  let c : Configuration Store Cell H := ⟨some p, ⟨σ, 1, LinearMap.isPositive_one⟩⟩
+  have h (n : ℕ) : (terminalProcessAt τ n (some p) σ).toSuperoperator 1 =
+      c.terminalOpAt n τ := apply_terminalProcessAt c n τ
+  apply Operator.summable_norm_of_summable_re_trace
+    (fun n => (terminalProcessAt τ n (some p) σ).completelyPositive.choi_positive _)
+  simpa only [Superoperator.trace_choi, h] using
+    (Operator.hasSum_re_trace (c.hasSum_terminalOpAt τ)).summable
 
 private def terminalProcessAtCLM (p : Command Store Cell H) (σ τ : Store) (n : ℕ) :
     Operator H →L[ℂ] Operator H :=
   (terminalProcessAt τ n (some p) σ).toSuperoperator.toContinuousLinearMap
 
+private def choiCLM (H : Qudit) :
+    (Operator H →L[ℂ] Operator H) →L[ℂ] Operator (H ⊗ H) :=
+  ((Superoperator.choi (stdOrthonormalBasis ℂ H.state)).comp
+    (ContinuousLinearMap.coeLM ℂ : (Operator H →L[ℂ] Operator H) →ₗ[ℂ]
+      Superoperator H H)).toContinuousLinearMap
+
 private theorem summable_terminalProcessAtCLM (p : Command Store Cell H) (σ τ : Store) :
     Summable (terminalProcessAtCLM p σ τ) := by
-  let b := stdOrthonormalBasis ℂ H.state
-  let toChoi := (Superoperator.choi (K := H) b).comp
-    (ContinuousLinearMap.coeLM ℂ : (Operator H →L[ℂ] Operator H) →ₗ[ℂ] Superoperator H H)
-  have hinj : Function.Injective toChoi := fun f g h =>
-    ContinuousLinearMap.ext fun x => LinearMap.congr_fun ((Superoperator.choi_injective b) h) x
-  obtain ⟨K, _, hK⟩ := toChoi.injective_iff_antilipschitz.mp hinj
+  have hinj : Function.Injective (choiCLM H) :=
+    (Superoperator.choi_injective _).comp ContinuousLinearMap.coe_injective
+  obtain ⟨K, _, hK⟩ := (choiCLM H).toLinearMap.injective_iff_antilipschitz.mp hinj
   refine ((summable_norm_choi_terminalProcessAt p σ τ).mul_left (K : ℝ)).of_norm_bounded
-    fun n => hK.le_mul_norm (map_zero toChoi) _
+    fun n => hK.le_mul_norm (map_zero _) _
 
 /-- The successful process from input store `σ` to final store `τ`, acting linearly on operators. -/
 @[no_expose] def Command.outputProcess (p : Command Store Cell H) (σ τ : Store) : CPMap H H := by
   let F := ∑' n, terminalProcessAtCLM p σ τ n
   refine ⟨F.toLinearMap, ?_⟩
-  let b := stdOrthonormalBasis ℂ H.state
-  rw [Superoperator.isCompletelyPositive_iff_choi_positive b]
-  let choi := ((Superoperator.choi (K := H) b).comp
-    (ContinuousLinearMap.coeLM ℂ : (Operator H →L[ℂ] Operator H) →ₗ[ℂ]
-      Superoperator H H)).toContinuousLinearMap
-  have hsum := choi.hasSum (summable_terminalProcessAtCLM p σ τ).hasSum
+  rw [Superoperator.isCompletelyPositive_iff_choi_positive (stdOrthonormalBasis ℂ H.state)]
   apply LinearMap.nonneg_iff_isPositive.mp
-  exact isClosed_Ici.mem_of_tendsto hsum (Eventually.of_forall fun s => by
-    rw [Set.mem_Ici]
-    apply Finset.sum_nonneg
-    intro n _
-    exact LinearMap.nonneg_iff_isPositive.mpr
-      ((terminalProcessAt τ n (some p) σ).completelyPositive.choi_positive b))
+  change 0 ≤ choiCLM H F
+  rw [(choiCLM H).map_tsum (summable_terminalProcessAtCLM p σ τ)]
+  exact tsum_nonneg fun n => LinearMap.nonneg_iff_isPositive.mpr
+    ((terminalProcessAt τ n (some p) σ).completelyPositive.choi_positive _)
 
 /-- On every positive input, the CP semantics gives the same output as the small-step semantics. -/
 theorem Command.outputProcess_apply (p : Command Store Cell H) (s : CQState Store H) (τ : Store) :

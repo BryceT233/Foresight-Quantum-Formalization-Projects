@@ -190,6 +190,21 @@ lemma inner_partialTraceLeft_choi (b : OrthonormalBasis ι ℂ H.state)
   simp only [inner_choi b Φ]
   exact (LinearMap.trace_eq_sum_inner _ (stdOrthonormalBasis ℂ K.state)).symm
 
+/-- Tracing out the reference leg gives the image of the identity operator. -/
+lemma partialTraceRight_choi (b : OrthonormalBasis ι ℂ H.state) (Φ : Superoperator H K) :
+    Operator.partialTraceRight (choi b Φ) = Φ 1 := by
+  classical
+  have hI : ∑ i, Operator.outer (b i) (b i) = (1 : Operator H) := by
+    simpa only [one_apply_eq_self] using Operator.sum_outer_basis b (1 : Operator H)
+  rw [← hI, choi_apply]
+  simp [Operator.partialTraceRight_tensor, Operator.trace_outer, b.inner_eq_ite]
+
+/-- The trace of the unnormalized Choi operator equals the output trace on the identity. -/
+lemma trace_choi (b : OrthonormalBasis ι ℂ H.state) (Φ : Superoperator H K) :
+    (choi b Φ).trace = (Φ 1).trace := by
+  rw [← partialTraceRight_choi b Φ]
+  exact (LinearMap.trace_partialTraceRight _).symm
+
 /-- Trace preservation is exactly the identity input marginal of the unnormalized Choi operator. -/
 theorem isTracePreserving_iff_partialTraceLeft_choi (b : OrthonormalBasis ι ℂ H.state)
     (Φ : Superoperator H K) :

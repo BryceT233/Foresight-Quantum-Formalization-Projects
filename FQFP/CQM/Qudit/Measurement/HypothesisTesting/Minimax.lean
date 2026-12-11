@@ -16,6 +16,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Attainment
+public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.RelativeEntropy
 public import Mathlib.Topology.Sion
 
 /-!
@@ -89,5 +90,13 @@ theorem optimalTypeIIError_eq_iSup_singleton (ρ : Density H) (ε : unitInterval
       ρ.optimalTypeIIError_mono ε (Set.singleton_subset_iff.mpr hσ))
     obtain ⟨σ, hσ, he⟩ := ρ.exists_leastFavorableAlternative ε hne hS hc
     exact le_iSup_of_le σ (le_iSup_of_le hσ he.ge)
+
+/-- Testing divergence against a compact convex alternative is the infimum of its singleton
+divergences, including for the empty alternative set. -/
+theorem hypothesisTestingRelativeEntropy_eq_iInf_singleton (ρ : Density H) (ε : unitInterval)
+    {S : Set (Density H)} (hS : IsCompact S) (hc : Convex ℝ (Density.op '' S)) :
+    ρ.hypothesisTestingRelativeEntropy ε S = ⨅ σ ∈ S, ρ.hypothesisTestingRelativeEntropy ε {σ} := by
+  simp only [hypothesisTestingRelativeEntropy, ρ.optimalTypeIIError_eq_iSup_singleton ε hS hc,
+    unitInterval.negLog_iSup]
 
 end Qudit.Density

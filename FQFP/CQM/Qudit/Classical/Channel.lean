@@ -8,6 +8,8 @@ Authors: Alex Meiburg
 leanprover-community/physlib @ adccea9195c7c347a5f8cde1ddf6874f89ea6a9a
 QuantumInfo/ClassicalInfo/Channel.lean: discrete memoryless channels and the product
 distribution on fixed-length words and lists.
+leanprover-community/physlib @ 75b21373e4186e9ba004fcd09d7dc6b23001565c
+QuantumInfo/ClassicalInfo/Channel.lean: independent parallel channels, outlined upstream.
 
 Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
@@ -17,8 +19,7 @@ module
 
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
-public import Mathlib.Basic.Real.Basic
-public import Mathlib.Geometry.Convex.ConvexSpace.Defs
+public import FQFP.CQM.Qudit.Classical.Distribution
 
 /-!
 # Discrete memoryless channels
@@ -45,15 +46,12 @@ variable {I O : Type*} [Fintype O]
 
 /-- Transmit a word through independent uses of the channel. -/
 def onWord (C : MemorylessChannel I O) {n : ℕ} (x : Fin n → I) :
-    StdSimplex ℝ (Fin n → O) where
-  weights := Finsupp.equivFunOnFinite.symm (fun y => ∏ k, (C.row (x k)).weights (y k))
-  nonneg y := by
-    change 0 ≤ ∏ k, (C.row (x k)).weights (y k)
-    exact Finset.prod_nonneg fun k _ => (C.row (x k)).weights_nonneg (y k)
-  total := by
-    classical
-    simpa [Finsupp.sum_fintype] using
-      Finset.sum_prod_piFinset Finset.univ (fun k o => (C.row (x k)).weights o)
+    StdSimplex ℝ (Fin n → O) :=
+  .ofWeights (fun y => ∏ k, (C.row (x k)).weights (y k))
+    (fun y => Finset.prod_nonneg fun k _ => (C.row (x k)).weights_nonneg (y k))
+    (by
+      classical
+      simpa using Finset.sum_prod_piFinset Finset.univ (fun k o => (C.row (x k)).weights o))
 
 /-- The conditional probability of an output word factors over its positions. -/
 @[simp]
@@ -75,6 +73,20 @@ lemma onWord_ofFunction (f : I → O) {n : ℕ} (x : Fin n → I) :
   ext y
   simp [ofFunction, StdSimplex.weights_single, Finsupp.single_apply,
     Fintype.prod_ite_zero, funext_iff, Function.comp_def]
+
+variable {J P : Type*} [Fintype P]
+
+/-- Run two channels independently on paired input symbols. -/
+def prod (C : MemorylessChannel I O) (D : MemorylessChannel J P) :
+    MemorylessChannel (I × J) (O × P) := ⟨fun x => (C.row x.1).prod (D.row x.2)⟩
+
+/-- Separating the two output words of parallel channels gives their independent joint law. -/
+theorem onWord_prod (C : MemorylessChannel I O) (D : MemorylessChannel J P)
+    {n : ℕ} (x : Fin n → I × J) :
+    StdSimplex.mapEquiv (Equiv.arrowProdEquivProdArrow (Fin n) (fun _ => O) (fun _ => P))
+      ((C.prod D).onWord x) = (C.onWord (Prod.fst ∘ x)).prod (D.onWord (Prod.snd ∘ x)) := by
+  ext y
+  simp [StdSimplex.weights_mapEquiv, prod, Finset.prod_mul_distrib]
 
 end MemorylessChannel
 

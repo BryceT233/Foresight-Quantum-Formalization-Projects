@@ -71,9 +71,7 @@ lemma toReal_typeIIErrorExponent (F : FreeStateTheory H) (ρ : Density H) {ε : 
 /-- At unit budget the test that always rejects has zero type II error. -/
 lemma typeIIErrorExponent_one (F : FreeStateTheory H) (ρ : Density H) (n : ℕ) :
     F.typeIIErrorExponent ρ 1 n = ⊤ := by
-  have h : (ρ.tensorCopies (n + 1)).optimalTypeIIError 1 (F.free n) = 0 := by
-    simpa using (ρ.tensorCopies (n + 1)).optimalTypeIIError_le_one_sub 1 (F.free n)
-  rw [typeIIErrorExponent, Density.hypothesisTestingRelativeEntropy, ite_eq_left h,
+  rw [typeIIErrorExponent, Density.hypothesisTestingRelativeEntropy_one,
     ENNReal.top_div_of_ne_top (by finiteness)]
 
 /-- The normalized type II exponent is nonnegative. -/

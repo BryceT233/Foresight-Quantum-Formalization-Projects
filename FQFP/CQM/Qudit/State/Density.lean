@@ -13,6 +13,14 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Authors: FQFP authors
 -/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Postulates/StateSpace.lean: nontriviality of the space containing a density state.
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
 module
 
 public import FQFP.Geometry.Convex.StdSimplex
@@ -99,6 +107,10 @@ lemma op_ne_zero (ρ : Density H) : ρ.op ≠ 0 := by
 /-- There are no density operators on a zero-dimensional state space. -/
 instance [Subsingleton H.state] : IsEmpty (Density H) :=
   ⟨fun ρ => ρ.op_ne_zero (Subsingleton.elim _ _)⟩
+
+/-- A system containing a density state has a nontrivial state space. -/
+lemma nontrivialState (ρ : Density H) : Nontrivial H.state :=
+  not_subsingleton_iff_nontrivial.mp fun _ => isEmptyElim ρ
 
 /-- A unit vector determines its pure density operator. -/
 def pure (v : UnitState H) : Density H where

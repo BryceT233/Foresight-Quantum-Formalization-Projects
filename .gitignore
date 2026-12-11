@@ -12,6 +12,7 @@ __pycache__/
 /FQFPTest/*
 !/FQFPTest/Interfaces.lean
 !/FQFPTest/Optimization.lean
+!/FQFPTest/SuzukiPrefactor.lean
 
 # Keep only scripts used by CI, including the Lake style linter.
 /scripts/*
