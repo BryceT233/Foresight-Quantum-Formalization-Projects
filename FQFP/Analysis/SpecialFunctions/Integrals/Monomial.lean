@@ -18,6 +18,7 @@ explicit formulas.
 ## Main results
 
 * `TrotterError.integral_sum_mul_pow`.
+* `TrotterError.integral_succ_mul_pow_smul`.
 * `TrotterError.abs_integral_sum_mul_abs_pow`.
 * `TrotterError.iteratedIntegralMonomial`.
 * `TrotterError.monomialConstant`.
@@ -43,6 +44,13 @@ lemma abs_integral_eq_integral_uIoc {f : ℝ → ℝ} (hf : ∀ t, 0 ≤ f t) (a
 lemma integral_abs_pow_uIoc (n : ℕ) (t : ℝ) :
     (∫ x in Set.uIoc 0 t, |x| ^ n) = |t| ^ (n + 1) / ((n : ℝ) + 1) := by
   simpa only [sub_zero] using integral_pow_abs_sub_uIoc (a := 0) (b := t) n
+
+/-- Integrating a normalized monomial with a vector coefficient raises its degree by one. -/
+lemma integral_succ_mul_pow_smul {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] (n : ℕ) (v : E) (t : ℝ) :
+    (∫ x in 0..t, (((n : ℝ) + 1) * x ^ n) • v) = t ^ (n + 1) • v := by
+  rw [intervalIntegral.integral_smul_const, intervalIntegral.integral_const_mul,
+    integral_pow, zero_pow (Nat.succ_ne_zero _), sub_zero, mul_div_cancel₀ _ (by positivity)]
 
 /-- Integrating a finite sum of monomials from zero raises each exponent by one. -/
 theorem integral_sum_mul_pow {ι : Type*} (s : Finset ι) (p : ι → ℕ) (c : ι → ℝ) (t : ℝ) :

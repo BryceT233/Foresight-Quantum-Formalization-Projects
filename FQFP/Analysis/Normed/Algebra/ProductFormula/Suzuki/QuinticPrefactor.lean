@@ -307,22 +307,16 @@ theorem norm_suzukiProduct_sub_exp_le_weighted_of_skewAdjoint
   let W := ∑ i, suzukiFourthOrderCommutatorBoundWeight i * ‖binaryQuinticCommutator a b i‖
   have hW : 0 ≤ W := sum_mul_norm_binaryQuinticCommutator_nonneg
     suzukiFourthOrderCommutatorBoundWeight_nonneg a b
-  have hZ := norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b suzukiP
-    (norm_exp_smul_le_one_of_skewAdjoint ha) (norm_exp_smul_le_one_of_skewAdjoint hb)
-  have hG := norm_exp_smul_le_one_of_skewAdjoint (a := a + b)
-    (by simp [ha, hb, add_comm])
-  have he := groupedConjCoeff_fiveStageStrang_even a b suzukiP isSuzukiCubic_suzukiP
-  have h0 := he 0
-  have h2 := he 1
-  norm_num only [Fin.val_zero, Fin.val_one, Fin.reduceEq, Nat.reduceMul, ite_false] at h0 h2
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  have hZ := norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b suzukiP ha' hb'
+  obtain ⟨h0, h2, _⟩ :=
+    groupedConjCoeff_fiveStageStrang_zero_two_four a b suzukiP isSuzukiCubic_suzukiP
   rw [fiveStageStrangProduct_eq_symmetricExpProduct]
   calc
     _ ≤ |∫ x in 0..h, 5 * |x| ^ 4 * W| := by
       refine norm_symmetricExpProduct_sub_exp_le_abs_integral _ _ ?_ hG h
         ((by fun_prop : Continuous (fun x : ℝ ↦ 5 * |x| ^ 4 * W)).intervalIntegrable ..) ?_
-      · intro z hz t
-        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hz
-        exact hZ i t
+      · exact List.forall_mem_ofFn_iff.mpr hZ
       · intro x _
         have hr := norm_halfDefect_add_sub_sum_le Z (a + b) hZ 4 (by norm_num) x
         simp only [Z, sum_range_succ, sum_range_zero, h0, h2, smul_zero,
@@ -338,5 +332,3 @@ theorem norm_suzukiProduct_sub_exp_le_weighted_of_skewAdjoint
         (fun _ ↦ 4) (fun _ ↦ W) (fun _ _ ↦ hW) h
 
 end FQFP.BCH
-
-

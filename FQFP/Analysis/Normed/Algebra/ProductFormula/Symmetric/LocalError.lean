@@ -6,7 +6,6 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.Defect
-import FQFP.Analysis.Normed.Ring.ContractionProduct
 import FQFP.Analysis.SpecialFunctions.Integrals.Monomial
 
 /-!
@@ -40,9 +39,8 @@ lemma norm_expListProduct_mul_eq_of_le_one (l : List A) (B : A)
   induction l with
   | nil => simp
   | cons Z l ih =>
-      rw [expListProduct_cons, mul_assoc,
-        norm_exp_smul_mul_eq_of_le_one Z _ (hZ Z (by simp)) t]
-      exact ih (fun Z hmem ↦ hZ Z (by simp [hmem]))
+      obtain ⟨hhead, htail⟩ := List.forall_mem_cons.mp hZ
+      rw [expListProduct_cons, mul_assoc, norm_exp_smul_mul_eq_of_le_one Z _ hhead, ih htail]
 
 /-- Under two-sided contraction bounds, an ordered exponential product has the norm of one. -/
 lemma norm_expListProduct_eq_norm_one (l : List A)
@@ -54,14 +52,11 @@ lemma norm_expListProduct_eq_norm_one (l : List A)
 lemma norm_mul_expListProduct_eq_of_le_one (l : List A) (B : A)
     (hZ : ∀ Z ∈ l, ∀ t : ℝ, ‖exp (t • Z)‖ ≤ 1) (t : ℝ) :
     ‖B * expListProduct l t‖ = ‖B‖ := by
-  cases l with
-  | nil => simp only [expListProduct_nil, mul_one]
-  | cons Z l =>
-    have h1 : ‖(1 : A)‖ ≤ 1 := by simpa only [zero_smul, exp_zero] using hZ Z List.mem_cons_self 0
-    have hrev := norm_expListProduct_eq_norm_one (Z :: l).reverse
-      (by simpa only [List.mem_reverse] using hZ) (-t)
-    exact norm_mul_eq_norm_left_of_mul_eq_one (expListProduct_mul_reverse_neg (Z :: l) t)
-      ((norm_expListProduct_eq_norm_one _ hZ t).le.trans h1) (hrev.le.trans h1) B
+  induction l generalizing B with
+  | nil => simp
+  | cons Z l ih =>
+      obtain ⟨hhead, htail⟩ := List.forall_mem_cons.mp hZ
+      rw [expListProduct_cons, ← mul_assoc, ih _ htail, norm_mul_exp_smul_eq_of_le_one Z _ hhead]
 
 /-- The two exterior half-products preserve the norm of the middle defect. -/
 lemma norm_symmetricDefect_eq_of_le_one (l : List A) (G : A)
@@ -166,9 +161,7 @@ theorem norm_symmetricExpProduct_sub_exp_le_grouped {s : ℕ} (Z : Fin s → A) 
         (2 * groupedConjBound (fun i ↦ -Z i) Z (-(1 / 2 : ℝ) • G) 6 / 7) := by
   apply norm_symmetricExpProduct_sub_exp_le
   · exact div_nonneg (mul_nonneg (by norm_num) (groupedConjBound_nonneg ..)) (by norm_num)
-  · intro z hz t
-    rcases List.mem_ofFn.mp hz with ⟨i, rfl⟩
-    exact hZ i t
+  · exact List.forall_mem_ofFn_iff.mpr hZ
   · exact hG
   · intro x
     have hb := norm_halfDefect_add_sub_sum_le Z G hZ 6 (by norm_num) x

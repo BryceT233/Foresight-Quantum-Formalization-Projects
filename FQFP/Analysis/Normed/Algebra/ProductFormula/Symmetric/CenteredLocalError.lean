@@ -30,6 +30,7 @@ A second-order conjugation remainder controls its change of frame.
 * `norm_centered_half_transport_sub_conjugation_le`: the local error bounds the transport error.
 * `centered_symmetricExpProduct_sub_integral_eq`: integrate the centered defect after
   subtracting a prescribed leading term.
+* `norm_centered_symmetricExpProduct_sub_integral_le`: integrate a bound on the remaining defect.
 * `norm_centered_symmetricExpProduct_sub_quintic_le`: the centered local error bound.
 -/
 
@@ -281,6 +282,28 @@ theorem centered_symmetricExpProduct_sub_integral_eq (l : List A) (G : A) (h : �
     ← centered_symmetricExpProduct_sub_one_eq_integral, mul_sub, sub_mul,
     exp_neg_half_mul_exp_mul_exp_neg_half]
 
+/-- A continuous majorant of the centered defect remainder bounds the integrated error. -/
+theorem norm_centered_symmetricExpProduct_sub_integral_le (l : List A) (G : A)
+    {h : ℝ} (hh : 0 ≤ h) {P : ℝ → A} {g : ℝ → ℝ} (hP : Continuous P) (hg : Continuous g)
+    (hbound : ∀ x ∈ Set.Ioc 0 h, ‖centeredSymmetricDefect l G x - P x‖ ≤ g x) :
+    ‖exp ((-h / 2) • G) * (symmetricExpProduct l h - exp (h • G)) * exp ((-h / 2) • G) -
+      (∫ x in 0..h, P x)‖ ≤ ∫ x in 0..h, g x := by
+  rw [centered_symmetricExpProduct_sub_integral_eq l G h (hP.intervalIntegrable 0 h)]
+  exact intervalIntegral.norm_integral_le_of_norm_le hh (Filter.Eventually.of_forall hbound)
+    (hg.intervalIntegrable 0 h)
+
+/-- Split the centered defect error into the middle remainder at `P` and the error
+of transporting `P` to the centered approximation `Q`. -/
+lemma norm_centeredSymmetricDefect_sub_le (l : List A) (G P Q : A)
+    (hZ : ∀ Z ∈ l, ∀ t : ℝ, ‖exp (t • Z)‖ ≤ 1) (hG : ∀ t : ℝ, ‖exp (t • G)‖ ≤ 1) (x : ℝ) :
+    ‖centeredSymmetricDefect l G x - Q‖ ≤ ‖halfDefect l G x + halfDefect l G (-x) - P‖ +
+      ‖exp ((-x / 2) • G) * expListProduct l x * P *
+        expListProduct l.reverse x * exp ((-x / 2) • G) - Q‖ := by
+  refine (norm_sub_le_norm_sub_add_norm_sub _ _ Q).trans (add_le_add ?_ le_rfl)
+  rw [← norm_centered_half_transport_eq l G (_ - P) hZ hG x]
+  simp only [centeredSymmetricDefect, symmetricDefect_eq_halfDefect_add, mul_sub, sub_mul,
+    mul_assoc, le_refl]
+
 /-- The centered defect remainder retains only the paper's original commutator constants. -/
 theorem norm_centeredSymmetricDefect_sub_quartic_le (l : List A) (G L : A) (C : ℝ)
     (hC : 0 ≤ C) (hZ : ∀ Z ∈ l, ∀ t : ℝ, ‖exp (t • Z)‖ ≤ 1)
@@ -292,38 +315,13 @@ theorem norm_centeredSymmetricDefect_sub_quartic_le (l : List A) (G L : A) (C : 
       7 * C * |x| ^ 6 + 5 * x ^ 4 *
         (x ^ 2 / 2 * centeredConjugationConstant l G L +
           ‖L‖ * (|x| ^ 5 * ‖L‖ + |x| ^ 7 * C)) := by
-  let U := exp ((-x / 2) • G) * expListProduct l x
-  let V := expListProduct l.reverse x * exp ((-x / 2) • G)
-  have heq : centeredSymmetricDefect l G x - (5 * x ^ 4) • L =
-      U * (halfDefect l G x + halfDefect l G (-x) - (5 * x ^ 4) • L) * V +
-        (5 * x ^ 4) • (U * L * V - L) := by
-    rw [centeredSymmetricDefect, symmetricDefect_eq_halfDefect_add]
-    dsimp [U, V]
-    simp only [mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc, smul_sub]
-    noncomm_ring
-  rw [heq]
-  calc
-    _ ≤ ‖U * (halfDefect l G x + halfDefect l G (-x) - (5 * x ^ 4) • L) * V‖ +
-        ‖(5 * x ^ 4) • (U * L * V - L)‖ := norm_add_le _ _
-    _ = ‖halfDefect l G x + halfDefect l G (-x) - (5 * x ^ 4) • L‖ +
-        5 * x ^ 4 * ‖U * L * V - L‖ := by
-      rw [norm_smul, Real.norm_eq_abs,
-        abs_of_nonneg (by positivity : 0 ≤ 5 * x ^ 4)]
-      congr 1
-      simpa only [U, V, mul_assoc] using norm_centered_half_transport_eq l G _ hZ hG x
-    _ ≤ _ := by
-      apply add_le_add (hT x)
-      apply mul_le_mul_of_nonneg_left _ (by positivity)
-      simpa only [U, V, mul_assoc] using
-        (norm_centered_half_transport_sub_le l G L hZ hG hsum x).trans
-        (add_le_add_right (mul_le_mul_of_nonneg_left
-          (norm_symmetricExpProduct_sub_exp_le l G L C hC hZ hG hT x) (norm_nonneg L)) _)
-
-end FQFP
-
-namespace FQFP
-
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
+  refine (norm_centeredSymmetricDefect_sub_le l G _ _ hZ hG x).trans (add_le_add (hT x) ?_)
+  rw [mul_smul_comm, smul_mul_assoc, smul_mul_assoc, ← smul_sub, norm_smul, Real.norm_eq_abs,
+    abs_of_nonneg (by positivity : 0 ≤ 5 * x ^ 4)]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  exact (norm_centered_half_transport_sub_le l G L hZ hG hsum x).trans
+    (add_le_add_right (mul_le_mul_of_nonneg_left
+      (norm_symmetricExpProduct_sub_exp_le l G L C hC hZ hG hT x) (norm_nonneg L)) _)
 
 /-- **Centered local remainder.** The complete quintic coefficient is retained
 inside every commutator and norm, with the paper's seventh-, tenth-, and twelfth-degree terms. -/
@@ -341,20 +339,15 @@ theorem norm_centered_symmetricExpProduct_sub_quintic_le (l : List A) (G L : A) 
   let P : ℝ → ℝ := fun x ↦ (7 * C + 5 / 2 * alpha) * x ^ 6 +
     5 * ‖L‖ ^ 2 * x ^ 9 + 5 * ‖L‖ * C * x ^ 11
   have hpoly : (∫ x in 0..h, (5 * x ^ 4) • L) = h ^ 5 • L := by
-    rw [intervalIntegral.integral_smul_const, intervalIntegral.integral_const_mul, integral_pow]
-    norm_num
-    congr 1
-    ring
-  rw [← hpoly, centered_symmetricExpProduct_sub_integral_eq l G h
-    ((by fun_prop : Continuous (fun x : ℝ ↦ (5 * x ^ 4) • L)).intervalIntegrable 0 h)]
+    simpa only [Nat.cast_ofNat, show (4 : ℝ) + 1 = 5 by norm_num] using
+      integral_succ_mul_pow_smul 4 L h
+  rw [← hpoly]
   calc
     _ ≤ ∫ x in 0..h, P x := by
-      apply intervalIntegral.norm_integral_le_of_norm_le hh _
-        ((by fun_prop : Continuous P).intervalIntegrable 0 h)
-      filter_upwards with x hx
-      have hx0 : 0 ≤ x := le_of_lt hx.1
+      refine norm_centered_symmetricExpProduct_sub_integral_le l G hh (by fun_prop) (by fun_prop) ?_
+      intro x hx
       have hb := norm_centeredSymmetricDefect_sub_quartic_le l G L C hC hZ hG hsum hT x
-      rw [abs_of_nonneg hx0] at hb
+      rw [abs_of_nonneg hx.1.le] at hb
       convert hb using 1
       dsimp [P, alpha]
       ring

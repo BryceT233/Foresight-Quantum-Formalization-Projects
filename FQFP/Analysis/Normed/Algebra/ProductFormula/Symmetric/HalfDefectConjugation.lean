@@ -70,8 +70,7 @@ lemma conjCoeff_get_append_singleton (l : List A) (a B : A) (n : ℕ) :
       ∑ q ∈ range (n + 1), (Nat.factorial q : ℝ)⁻¹ • adPow (-a) q
         (conjCoeff (fun i : Fin l.length ↦ -l.get i) B (n - q)) := by
   let h : (l ++ [a]).length = l.length + 1 := by simp
-  rw [← conjCoeff_cast h]
-  rw [conjCoeff_succ]
+  rw [← conjCoeff_cast h, conjCoeff_succ]
   simp [List.get_eq_getElem]
 
 /-- A singleton appended to a list adds one last kick to the coefficient recursion. -/
@@ -83,8 +82,7 @@ lemma groupedConjCoeff_get_append_singleton (l : List A) (a B : A) (n : ℕ) :
           (fun i ↦ l.get i) B (n - q))) +
       if n = 0 then a else 0 := by
   let h : (l ++ [a]).length = l.length + 1 := by simp
-  rw [← groupedConjCoeff_cast h]
-  rw [groupedConjCoeff]
+  rw [← groupedConjCoeff_cast h, groupedConjCoeff]
   simp [List.get_eq_getElem]
 
 /-- With no generators the conjugation series is constant. -/
@@ -379,23 +377,9 @@ theorem norm_halfDefect_add_sub_sum_le_commutator_list (l : List A) (X Y : A)
         groupedConjCoeff (fun i : Fin l.length ↦ -l.get i) l.get
           (-(1 / 2 : ℝ) • (X + Y)) k‖ ≤
       (p + 1 : ℝ) * halfDefectCommutatorConstant l X Y p * |x| ^ p := by
-  let c := groupedConjCoeff (fun i : Fin l.length ↦ -l.get i) l.get
-    (-(1 / 2 : ℝ) • (X + Y))
-  let C := halfDefectCommutatorConstant l X Y p
-  have hb (t : ℝ) : ‖halfDefect l (X + Y) t - ∑ k ∈ range p, t ^ k • c k‖ ≤
-      ((p + 1 : ℝ) / 2) * C * |t| ^ p :=
-    norm_halfDefect_sub_sum_le_commutator l X Y hZ p hp t
-  change ‖_ + _ - ∑ k ∈ range p, (x ^ k + (-x) ^ k) • c k‖ ≤ (p + 1 : ℝ) * C * |x| ^ p
-  simp_rw [add_smul]
-  rw [sum_add_distrib, add_sub_add_comm]
-  calc
-    _ ≤ ‖halfDefect l (X + Y) x - ∑ k ∈ range p, x ^ k • c k‖ +
-        ‖halfDefect l (X + Y) (-x) - ∑ k ∈ range p, (-x) ^ k • c k‖ := norm_add_le _ _
-    _ ≤ ((p + 1 : ℝ) / 2) * C * |x| ^ p +
-        ((p + 1 : ℝ) / 2) * C * |-x| ^ p := add_le_add (hb x) (hb (-x))
-    _ = _ := by
-      rw [abs_neg]
-      ring
+  have hb := norm_halfDefect_sub_sum_le_commutator l X Y hZ p hp
+  simpa only [add_smul, sum_add_distrib, add_sub_add_comm, abs_neg, ← add_mul, add_halves] using
+    norm_add_le_of_le (hb x) (hb (-x))
 
 /-- The finite-family form of the ordinary even-defect remainder, with exactly
 the original multinomial constant and the grouped polynomial coefficients. -/
@@ -406,12 +390,9 @@ theorem norm_halfDefect_add_sub_sum_le_commutator {s : ℕ} (Z : Fin s → A) (X
       ∑ k ∈ range p, (x ^ k + (-x) ^ k) •
         groupedConjCoeff (fun i ↦ -Z i) Z (-(1 / 2 : ℝ) • (X + Y)) k‖ ≤
       (p + 1 : ℝ) * halfDefectCommutatorConstant (List.ofFn Z) X Y p * |x| ^ p := by
-  have hlist : ∀ z ∈ List.ofFn Z, ∀ t : ℝ, ‖exp (t • z)‖ ≤ 1 := by
-    intro z hz t
-    rcases List.mem_ofFn.mp hz with ⟨i, rfl⟩
-    exact hZ i t
   simpa only [groupedConjCoeff_get_ofFn] using
-    norm_halfDefect_add_sub_sum_le_commutator_list (List.ofFn Z) X Y hlist p hp x
+    norm_halfDefect_add_sub_sum_le_commutator_list (List.ofFn Z) X Y
+      (List.forall_mem_ofFn_iff.mpr hZ) p hp x
 
 end Analysis
 

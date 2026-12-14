@@ -97,10 +97,8 @@ theorem coeff_ad_pow_eq_zero_of_le (W V : PowerSeries A)
   intro ij hij
   have hij' := mem_antidiagonal.mp hij
   by_cases hi : ij.1 < j
-  · have hz : coeff ij.1 (adjointSeries W ^ j) = 0 := by
-      rw [← positiveSeries_coeff _ (constantCoeff_adjointSeries W hW)]
-      exact coeff_positiveSeries_pow_eq_zero_of_lt _ _ _ hi
-    rw [hz, LinearMap.zero_apply]
+  · rw [coeff_pow_eq_zero_of_constantCoeff_zero (constantCoeff_adjointSeries W hW) hi,
+      LinearMap.zero_apply]
   · rw [show ij.2 = 0 by lia, coeff_zero_eq_constantCoeff_apply, hV, map_zero]
 
 /-- The divided exponential of the adjoint is the right differential exponential. -/

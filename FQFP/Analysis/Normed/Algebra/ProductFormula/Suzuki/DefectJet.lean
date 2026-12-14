@@ -9,6 +9,7 @@ public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.Defect
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.DefectSeries
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Half
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Taylor
+import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.LocalError
 
 /-!
 # The leading even coefficients of the Suzuki half-defect
@@ -87,8 +88,7 @@ lemma coeff_symmetricHalfSeries_fiveStageStrang (a b : A) (p : ℝ)
   have hd := iteratedDeriv_fiveStageStrangProduct_zero a b p (n : ℕ)
   rw [hf, iteratedDeriv_prod_exp_smul_zero] at hd
   have he := (smul_right_injective A (by positivity : (Nat.factorial n : ℝ) ≠ 0)) hd
-  rw [← expListSeries_append, coeff_expListSeries]
-  rw [he]
+  rw [← expListSeries_append, coeff_expListSeries, he]
   have hbound := n.isLt
   have hn : (n : ℕ) ≠ 6 := by lia
   simpa [Fin.ext_iff, hn] using
@@ -104,9 +104,8 @@ lemma coeff_symmetricResidualSeries_fiveStageStrang (a b : A) (p : ℝ)
       if n = 4 then (5 : ℝ) • suzukiQuinticTerm a b p else 0 := by
   dsimp only
   have hbound := n.isLt
-  rw [map_sub, coeff_seriesDerivative, coeff_smul, map_add, coeff_C_mul, coeff_mul_C]
-  rw [coeff_symmetricHalfSeries_fiveStageStrang a b p hp
-      ⟨n + 1, by lia⟩,
+  rw [map_sub, coeff_seriesDerivative, coeff_smul, map_add, coeff_C_mul, coeff_mul_C,
+    coeff_symmetricHalfSeries_fiveStageStrang a b p hp ⟨n + 1, by lia⟩,
     coeff_symmetricHalfSeries_fiveStageStrang a b p hp ⟨n, by lia⟩]
   generalize a + b = G
   generalize suzukiQuinticTerm a b p = L
@@ -114,32 +113,46 @@ lemma coeff_symmetricResidualSeries_fiveStageStrang (a b : A) (p : ℝ)
     ← Rat.cast_smul_eq_qsmul ℝ, smul_add, smul_smul, mul_smul_comm, smul_mul_assoc]
   all_goals module
 
-/-- The constant and quadratic half-defect coefficients vanish; the quartic is `5 L₅ / 2`. -/
+/-- The reflected half-defect agrees with the symmetric residual through degree four. -/
+theorem coeff_suzuki_evenHalfDefect_through_four (a b : A) (p : ℝ)
+    (hp : IsSuzukiCubic p) (n : ℕ) (hn : n < 5) :
+    let l := List.ofFn (fiveStageStrangHalfGenerator a b p)
+    coeff n (halfDefectSeries l (a + b) - halfDefectSeries (l.map Neg.neg) (-(a + b))) =
+      if n = 4 then (5 : ℝ) • suzukiQuinticTerm a b p else 0 := by
+  let l := List.ofFn (fiveStageStrangHalfGenerator a b p)
+  let T := halfDefectSeries l (a + b) - halfDefectSeries (l.map Neg.neg) (-(a + b))
+  have hd (k : ℕ) (hk : k < 5) :
+      coeff k (expListSeries l * T * expListSeries l.reverse) =
+        if k = 4 then (5 : ℝ) • suzukiQuinticTerm a b p else 0 := by
+    rw [← symmetricResidualSeries_eq_halfDefect l (a + b)]
+    simpa [Fin.ext_iff, l] using coeff_symmetricResidualSeries_fiveStageStrang a b p hp ⟨k, hk⟩
+  refine (coeff_middle_eq_of_lt_eq_zero (expListSeries l) T (expListSeries l.reverse)
+    (by simp) (by simp) n ?_).trans (hd n hn)
+  intro k hk
+  rw [hd k (hk.trans hn), ite_eq_right (by lia)]
+
+/-- The constant and quadratic half-defect coefficients vanish and the quartic is `5 L₅ / 2`. -/
 theorem groupedConjCoeff_fiveStageStrang_even (a b : A) (p : ℝ)
     (hp : IsSuzukiCubic p) (n : Fin 3) :
     groupedConjCoeff (fun i ↦ -fiveStageStrangHalfGenerator a b p i)
       (fiveStageStrangHalfGenerator a b p) (-(1 / 2 : ℝ) • (a + b)) (2 * (n : ℕ)) =
       if n = 2 then (5 / 2 : ℝ) • suzukiQuinticTerm a b p else 0 := by
-  let l := List.ofFn (fiveStageStrangHalfGenerator a b p)
-  let T := halfDefectSeries l (a + b) - halfDefectSeries (l.map Neg.neg) (-(a + b))
-  have hfactor := symmetricResidualSeries_eq_halfDefect l (a + b)
-  have hd (k : Fin 5) :
-      coeff k (expListSeries l * T * expListSeries l.reverse) =
-        if k = 4 then (5 : ℝ) • suzukiQuinticTerm a b p else 0 := by
-    rw [← hfactor]
-    exact coeff_symmetricResidualSeries_fiveStageStrang a b p hp k
-  have ht := coeff_middle_eq_of_lt_eq_zero (expListSeries l) T
-    (expListSeries l.reverse) (by simp) (by simp) (2 * (n : ℕ)) (fun k hk ↦ by
-      have hn := n.isLt
-      have hk4 : k < 4 := by lia
-      simpa [Fin.ext_iff, show k ≠ 4 by lia] using hd ⟨k, by lia⟩)
-  have hbound := n.isLt
-  rw [hd ⟨2 * (n : ℕ), by lia⟩] at ht
-  dsimp only [T, l] at ht
-  rw [map_sub, coeff_halfDefectSeries_neg, coeff_halfDefectSeries] at ht
-  have hh := congrArg (fun v : A ↦ (1 / 2 : ℝ) • v) ht
-  fin_cases n <;> norm_num [Fin.ext_iff] at hh ⊢
-  all_goals convert hh using 1 <;> module
+  have ht := coeff_suzuki_evenHalfDefect_through_four a b p hp (2 * (n : ℕ)) (by lia)
+  dsimp only at ht
+  rw [map_sub, coeff_halfDefectSeries_neg, coeff_halfDefectSeries, pow_succ,
+    (even_two_mul _).neg_one_pow, one_mul, neg_one_smul, sub_neg_eq_add, ← two_smul ℝ] at ht
+  have hn : 2 * (n : ℕ) = 4 ↔ n = 2 := by lia
+  apply smul_right_injective A (by norm_num : (2 : ℝ) ≠ 0)
+  simpa only [hn, smul_ite, smul_zero, smul_smul, show (2 : ℝ) * (5 / 2) = 5 by norm_num] using ht
+
+/-- The three even coefficients used by the local error bounds. -/
+theorem groupedConjCoeff_fiveStageStrang_zero_two_four (a b : A) (p : ℝ)
+    (hp : IsSuzukiCubic p) :
+    let c := groupedConjCoeff (fun i ↦ -fiveStageStrangHalfGenerator a b p i)
+      (fiveStageStrangHalfGenerator a b p) (-(1 / 2 : ℝ) • (a + b))
+    c 0 = 0 ∧ c 2 = 0 ∧ c 4 = (5 / 2 : ℝ) • suzukiQuinticTerm a b p := by
+  have he := groupedConjCoeff_fiveStageStrang_even a b p hp
+  exact ⟨by simpa using he 0, by simpa using he 1, by simpa using he 2⟩
 
 /-- Reflecting and adding the degree-five polynomial leaves exactly the quintic defect term. -/
 theorem sum_groupedConjCoeff_fiveStageStrang_reflected (a b : A) (p x : ℝ)
@@ -149,14 +162,8 @@ theorem sum_groupedConjCoeff_fiveStageStrang_reflected (a b : A) (p x : ℝ)
     (∑ k ∈ range 6, x ^ k • c k) + (∑ k ∈ range 6, (-x) ^ k • c k) =
       (5 * x ^ 4) • suzukiQuinticTerm a b p := by
   dsimp only
-  have h0 := groupedConjCoeff_fiveStageStrang_even a b p hp 0
-  have h2 := groupedConjCoeff_fiveStageStrang_even a b p hp 1
-  have h4 := groupedConjCoeff_fiveStageStrang_even a b p hp 2
-  norm_num only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod, Nat.reduceMul,
-    Fin.reduceEq, ite_false, ite_true] at h0 h2 h4
-  simp only [sum_range_succ, sum_range_zero, h0, h2, h4, smul_zero,
-    add_zero, zero_add, smul_smul]
-  module
+  obtain ⟨h0, h2, h4⟩ := groupedConjCoeff_fiveStageStrang_zero_two_four a b p hp
+  simpa only [add_smul, sum_add_distrib] using sum_even_pow_smul_eq_quartic _ _ h0 h2 h4 x
 
 end
 

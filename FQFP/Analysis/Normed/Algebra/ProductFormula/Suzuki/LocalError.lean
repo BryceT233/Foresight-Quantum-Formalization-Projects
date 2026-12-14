@@ -72,9 +72,23 @@ lemma norm_exp_smul_fiveStageStrangHalfGenerator_le_one (a b : A) (p : ℝ)
     Fin.reduceFinMk, smul_smul]
   all_goals first | exact ha _ | exact hb _
 
+/-- The ordered list of half-stages inherits the exponential bounds of both generators. -/
+lemma norm_exp_smul_le_one_of_mem_fiveStageStrangHalfGenerator (a b : A) (p : ℝ)
+    (ha : ∀ t : ℝ, ‖exp (t • a)‖ ≤ 1) (hb : ∀ t : ℝ, ‖exp (t • b)‖ ≤ 1) :
+    ∀ Z ∈ List.ofFn (fiveStageStrangHalfGenerator a b p), ∀ t : ℝ, ‖exp (t • Z)‖ ≤ 1 :=
+  List.forall_mem_ofFn_iff.mpr (norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb)
+
 end HalfGenerators
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
+
+/-- Two skew-adjoint generators and their sum generate exponential contractions. -/
+lemma norm_exp_smul_le_one_of_skewAdjoint_pair [StarRing A] [CStarRing A] [StarModule ℝ A]
+    {a b : A} (ha : star a = -a) (hb : star b = -b) :
+    (∀ t : ℝ, ‖exp (t • a)‖ ≤ 1) ∧ (∀ t : ℝ, ‖exp (t • b)‖ ≤ 1) ∧
+      (∀ t : ℝ, ‖exp (t • (a + b))‖ ≤ 1) :=
+  ⟨norm_exp_smul_le_one_of_skewAdjoint ha, norm_exp_smul_le_one_of_skewAdjoint hb,
+    norm_exp_smul_le_one_of_skewAdjoint ((skewAdjoint A).add_mem ha hb)⟩
 
 /-- The original sixth-order finite conjugation remainder of the middle defect. -/
 theorem norm_fiveStageStrang_halfDefect_add_sub_quartic_le (a b : A) (p : ℝ)
@@ -83,11 +97,7 @@ theorem norm_fiveStageStrang_halfDefect_add_sub_quartic_le (a b : A) (p : ℝ)
     let l := List.ofFn (fiveStageStrangHalfGenerator a b p)
     ‖halfDefect l (a + b) x + halfDefect l (a + b) (-x) -
       (5 * x ^ 4) • suzukiQuinticTerm a b p‖ ≤ 7 * suzukiSepticConstant a b p * |x| ^ 6 := by
-  have h0 := groupedConjCoeff_fiveStageStrang_even a b p hp (0 : Fin 3)
-  have h2 := groupedConjCoeff_fiveStageStrang_even a b p hp (1 : Fin 3)
-  have h4 := groupedConjCoeff_fiveStageStrang_even a b p hp (2 : Fin 3)
-  norm_num only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod, Nat.reduceMul,
-    Fin.reduceEq, ite_false, ite_true] at h0 h2 h4
+  obtain ⟨h0, h2, h4⟩ := groupedConjCoeff_fiveStageStrang_zero_two_four a b p hp
   have hr := norm_halfDefect_add_sub_sum_le_commutator (fiveStageStrangHalfGenerator a b p)
     a b (norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb) 6 (by norm_num) x
   rw [sum_even_pow_smul_eq_quartic _ _ h0 h2 h4] at hr
@@ -104,9 +114,7 @@ theorem norm_fiveStageStrangProduct_sub_exp_le (a b : A) (p : ℝ)
       |h| ^ 5 * ‖suzukiQuinticTerm a b p‖ + |h| ^ 7 * suzukiSepticConstant a b p := by
   rw [fiveStageStrangProduct_eq_symmetricExpProduct]
   apply norm_symmetricExpProduct_sub_exp_le (hC := suzukiSepticConstant_nonneg a b p)
-  · intro Z hZ t
-    rcases List.mem_ofFn.mp hZ with ⟨i, rfl⟩
-    exact norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb i t
+  · exact norm_exp_smul_le_one_of_mem_fiveStageStrangHalfGenerator a b p ha hb
   · exact hG
   · exact norm_fiveStageStrang_halfDefect_add_sub_quartic_le a b p hp ha hb
 
@@ -118,12 +126,9 @@ theorem norm_fiveStageStrangProduct_sub_exp_le_grouped (a b : A) (p : ℝ)
     ‖fiveStageStrangProduct a b p h - exp (h • (a + b))‖ ≤
       |h| ^ 5 * ‖suzukiQuinticTerm a b p‖ + |h| ^ 7 * suzukiGroupedSepticConstant a b p := by
   rw [fiveStageStrangProduct_eq_symmetricExpProduct]
-  apply norm_symmetricExpProduct_sub_exp_le_grouped
-  · exact norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb
-  · exact hG
-  · simpa using groupedConjCoeff_fiveStageStrang_even a b p hp (0 : Fin 3)
-  · simpa using groupedConjCoeff_fiveStageStrang_even a b p hp (1 : Fin 3)
-  · simpa using groupedConjCoeff_fiveStageStrang_even a b p hp (2 : Fin 3)
+  obtain ⟨h0, h2, h4⟩ := groupedConjCoeff_fiveStageStrang_zero_two_four a b p hp
+  exact norm_symmetricExpProduct_sub_exp_le_grouped _ _ _
+    (norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb) hG h0 h2 h4 h
 
 /-- In a C*-algebra, skew-adjoint input generators automatically supply every
 exponential norm premise of the grouped local bound. -/
@@ -132,10 +137,8 @@ theorem norm_fiveStageStrangProduct_sub_exp_le_grouped_of_skewAdjoint
     (hp : IsSuzukiCubic p) (ha : star a = -a) (hb : star b = -b) (h : ℝ) :
     ‖fiveStageStrangProduct a b p h - exp (h • (a + b))‖ ≤
       |h| ^ 5 * ‖suzukiQuinticTerm a b p‖ + |h| ^ 7 * suzukiGroupedSepticConstant a b p := by
-  apply norm_fiveStageStrangProduct_sub_exp_le_grouped a b p hp
-    (norm_exp_smul_le_one_of_skewAdjoint ha) (norm_exp_smul_le_one_of_skewAdjoint hb)
-  exact norm_exp_smul_le_one_of_skewAdjoint (by simp only [star_add, ha, hb, neg_add_rev,
-    add_comm])
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact norm_fiveStageStrangProduct_sub_exp_le_grouped a b p hp ha' hb' hG h
 
 /-- The original local bound in a C*-algebra requires only skew-adjoint generators. -/
 theorem norm_fiveStageStrangProduct_sub_exp_le_of_skewAdjoint
@@ -143,10 +146,8 @@ theorem norm_fiveStageStrangProduct_sub_exp_le_of_skewAdjoint
     (hp : IsSuzukiCubic p) (ha : star a = -a) (hb : star b = -b) (h : ℝ) :
     ‖fiveStageStrangProduct a b p h - exp (h • (a + b))‖ ≤
       |h| ^ 5 * ‖suzukiQuinticTerm a b p‖ + |h| ^ 7 * suzukiSepticConstant a b p := by
-  apply norm_fiveStageStrangProduct_sub_exp_le a b p hp
-    (norm_exp_smul_le_one_of_skewAdjoint ha) (norm_exp_smul_le_one_of_skewAdjoint hb)
-  exact norm_exp_smul_le_one_of_skewAdjoint (by simp only [star_add, ha, hb, neg_add_rev,
-    add_comm])
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact norm_fiveStageStrangProduct_sub_exp_le a b p hp ha' hb' hG h
 
 /-- **Canonical Suzuki local bound.** The cubic cancellation of the fixed
 Suzuki parameter is supplied by the library, for every real step. -/

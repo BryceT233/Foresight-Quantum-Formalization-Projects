@@ -77,16 +77,31 @@ theorem coeff_suzuki_evenHalfDefect_through_six (a b : A) (p : ℝ)
         if n = 4 then (5 : ℝ) • suzukiQuinticTerm a b p else
           if n = 6 then (7 : ℝ) • suzukiDefectSepticTerm a b p else 0 := by
   dsimp only
+  by_cases hn : (n : ℕ) < 5
+  · simpa [Fin.ext_iff, show (n : ℕ) ≠ 6 by lia] using
+      coeff_suzuki_evenHalfDefect_through_four a b p hp n hn
   rw [map_sub, coeff_halfDefectSeries_neg, coeff_halfDefectSeries]
-  have h0 := groupedConjCoeff_fiveStageStrang_even a b p hp 0
-  have h2 := groupedConjCoeff_fiveStageStrang_even a b p hp 1
-  have h4 := groupedConjCoeff_fiveStageStrang_even a b p hp 2
-  norm_num only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod,
-    Nat.reduceMul, Fin.reduceEq, ite_false, ite_true] at h0 h2 h4
-  simp only [smul_add, neg_smul] at h0 h2 h4
-  fin_cases n <;> norm_num [Fin.ext_iff, h0, h2, h4,
-    suzukiDefectSepticTerm, smul_smul]
-  all_goals module
+  obtain h | h : (n : ℕ) = 5 ∨ (n : ℕ) = 6 := by lia
+  · norm_num [Fin.ext_iff, h]
+  · norm_num [Fin.ext_iff, h, suzukiDefectSepticTerm, smul_smul]
+    module
+
+/- Factoring out `X ^ n` reduces the first correction from centered transport
+to the quadratic coefficient of a product. -/
+private theorem coeff_centered_mul_add_two {R : Type*} [Semiring R]
+    (U T V : PowerSeries R) (n : ℕ) (hT : ∀ k < n, coeff k T = 0)
+    (hU0 : coeff 0 U = 1) (hV0 : coeff 0 V = 1)
+    (hU1 : coeff 1 U = 0) (hV1 : coeff 1 V = 0) :
+    coeff (n + 2) (U * T * V) =
+      coeff (n + 2) T + coeff 2 U * coeff n T + coeff n T * coeff 2 V := by
+  obtain ⟨S, rfl⟩ := X_pow_dvd_iff.mpr hT
+  rw [← mul_assoc U, (commute_X_pow U n).eq, mul_assoc (X ^ n), mul_assoc (X ^ n),
+    Nat.add_comm n 2, coeff_X_pow_mul, coeff_X_pow_mul]
+  have hS : coeff n (X ^ n * S) = coeff 0 S := by simpa using coeff_X_pow_mul S n 0
+  norm_num only [hS, coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
+    sum_range_succ, sum_range_zero, Nat.reduceSub, hU0, hV0, hU1, hV1,
+    mul_zero, zero_mul, mul_one, one_mul, add_zero, zero_add]
+  ac_rfl
 
 /-- The complete centered polynomial is the actual seventh formal product coefficient. -/
 theorem coeff_suzuki_centered_seven (a b : A) (p : ℝ) (hp : IsSuzukiCubic p) :
@@ -119,30 +134,21 @@ theorem coeff_suzuki_centered_seven (a b : A) (p : ℝ) (hp : IsSuzukiCubic p) :
     simpa only [V, U, coeff_expListSeries, expListTerm_one, List.sum_reverse] using hU1
   have hV2 : coeff 2 V = -suzukiHalfQuadraticTerm a b p := by
     simpa only [V, ← hU2] using coeff_expListSeries_reverse_two_of_one_eq_zero H hU1
-  have hTc (k : Fin 7) : coeff k T =
+  have hTc (k : ℕ) (hk : k < 7) : coeff k T =
       if k = 4 then (5 : ℝ) • suzukiQuinticTerm a b p else
-        if k = 6 then (7 : ℝ) • suzukiDefectSepticTerm a b p else 0 :=
-    coeff_suzuki_evenHalfDefect_through_six a b p hp k
-  have ht0 := hTc 0
-  have ht1 := hTc 1
-  have ht2 := hTc 2
-  have ht3 := hTc 3
-  have ht4 := hTc 4
-  have ht5 := hTc 5
-  have ht6 := hTc 6
-  norm_num only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod,
-    Fin.reduceEq, ite_false, ite_true] at ht0 ht1 ht2 ht3 ht4 ht5 ht6
+        if k = 6 then (7 : ℝ) • suzukiDefectSepticTerm a b p else 0 := by
+    simpa [Fin.ext_iff, T, l] using coeff_suzuki_evenHalfDefect_through_six a b p hp ⟨k, hk⟩
+  have ht : ∀ k < 4, coeff k T = 0 := by
+    intro k hk
+    rw [hTc k (by lia), ite_eq_right hk.ne, ite_eq_right (by lia)]
   have hd : seriesDerivative J = U * T * V := by
     simpa only [J, U, V, H, expListSeries_cons_eq_exponentialCurve,
       List.reverse_cons, expListSeries_append, expListSeries_nil, mul_one, mul_assoc] using
         seriesDerivative_centered_expListSeries l (a + b)
   have hc := congrArg (coeff 6) hd
-  norm_num only [coeff_seriesDerivative, ← Rat.cast_smul_eq_qsmul ℝ,
-    coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
-    sum_range_succ, sum_range_zero, Nat.reduceSub,
-    hU0, hU1, hU2, hV0, hV1, hV2,
-    ht0, ht1, ht2, ht3, ht4, ht5, ht6,
-    mul_zero, zero_mul, mul_one, one_mul, add_zero, zero_add] at hc
+  rw [coeff_centered_mul_add_two U T V 4 ht hU0 hV0 hU1 hV1, hU2, hV2,
+    hTc 4 (by decide), hTc 6 (by decide)] at hc
+  norm_num only [coeff_seriesDerivative, ← Rat.cast_smul_eq_qsmul ℝ, ite_false, ite_true] at hc
   apply (smul_right_injective A (by norm_num : (7 : ℝ) ≠ 0))
   change (7 : ℝ) • coeff 7 J = (7 : ℝ) • suzukiCenteredSepticTerm a b p
   rw [hc]

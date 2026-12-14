@@ -7,6 +7,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.PhaseEstimation.Readout
+public import FQFP.CQM.Qudit.Measurement.CoarseGrain
 public import FQFP.QuantumProgram.PhaseEstimation.Simulation
 
 /-!
@@ -180,8 +181,41 @@ private lemma ideal_badWords {m : ℕ} [NeZero m] (φ δ : ℝ) (v : UnitState H
   intro y _
   simp [wordEquiv_val, missed, readout, ite_not]
 
-/-- Single-run success for the averaged compiler at any depth satisfying the proven tail bound.
-The output event is measured on the decoded register and the initial state is an eigenstate. -/
+/-- Report whether a decoded word misses the requested circular phase window. -/
+def failureMeasurement (m : ℕ) (φ δ : ℝ) : POVM (Memory m) Bool :=
+  (POVM.ofBasis (registerBasis (ZBasis 2) m)).coarseGrain (fun y => decide (y ∈ badWords m φ δ))
+
+/-- The Boolean failure test reports false with probability at least `1 - P`. -/
+theorem estimate_success_probability (hw : ∀ i, 0 ≤ w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
+    (ε : ℕ → ℝ) (he : ∀ j, 0 < ε j) {e δ p P : ℝ} (v : UnitState H)
+    (hv : (∑ i, w i • K i).val v.val = (e : ℂ) • v.val)
+    (hd : 0 < δ) (hδ : δ ≤ 1 / 2) (hp : 0 < p)
+    (hb : p + 2 * ∑ j ∈ Finset.range (confidenceBits δ p), ε j ≤ P) :
+    let m := confidenceBits δ p
+    let out := (decode H m).map (estimate K w hw ε (Density.pure v) m)
+    1 - P ≤ (failureMeasurement m (e + 1 / 2) δ).probability out false := by
+  classical
+  let m := confidenceBits δ p
+  let : NeZero m := ⟨(confidenceBits_pos hd hδ).ne'⟩
+  let φ := e + 1 / 2
+  let out := (decode H m).map (estimate K w hw ε (Density.pure v) m)
+  let event := failureMeasurement m φ δ
+  let ideal := (decode H m).map (Density.pure (v.tensor (eigenRegister m φ)))
+  have ht := ((decode H m).traceDistance_map_le _ _).trans
+    (estimate_eigen_le K w hw hK ε he v hv m)
+  have hevent := (event.abs_probability_sub_le_traceDistance out ideal true).trans ht
+  have hideal : event.probability ideal true ≤ p := by
+    dsimp only [event, failureMeasurement]
+    rw [POVM.probability_mem]
+    exact (ideal_badWords (m := m) φ δ v).le.trans (failure_confidenceBits_le hd hδ hp φ)
+  have hall := event.sum_probability out
+  rw [Fintype.sum_bool] at hall
+  have hn := Finset.sum_nonneg (s := Finset.range m) (fun j _ => (he j).le)
+  change 1 - P ≤ event.probability out false
+  change p + 2 * ∑ j ∈ Finset.range m, ε j ≤ P at hb
+  linarith only [(abs_le.mp hevent).2, hideal, hall, hb, hn]
+
+/-- Single-run success expressed as a sum over the accepted words of the original readout. -/
 theorem estimate_success (hw : ∀ i, 0 ≤ w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
     (ε : ℕ → ℝ) (he : ∀ j, 0 < ε j) {e δ p P : ℝ} (v : UnitState H)
     (hv : (∑ i, w i • K i).val v.val = (e : ℂ) • v.val)
@@ -191,24 +225,8 @@ theorem estimate_success (hw : ∀ i, 0 ≤ w i) (hK : ∀ i, ‖(K i).val‖ �
     let out := (decode H m).map (estimate K w hw ε (Density.pure v) m)
     1 - P ≤ ∑ y ∈ (badWords m (e + 1 / 2) δ)ᶜ,
       (POVM.ofBasis (registerBasis (ZBasis 2) m)).probability out y := by
-  classical
-  let m := confidenceBits δ p
-  let : NeZero m := ⟨(confidenceBits_pos hd hδ).ne'⟩
-  let φ := e + 1 / 2
-  let M := POVM.ofBasis (registerBasis (ZBasis 2) m)
-  let out := (decode H m).map (estimate K w hw ε (Density.pure v) m)
-  let bad := badWords m φ δ
-  have ht := ((decode H m).traceDistance_map_le _ _).trans
-    (estimate_eigen_le K w hw hK ε he v hv m)
-  have hevent := (M.sum_probability_le_add_traceDistance _ _ bad).trans (add_le_add_right ht _)
-  have hideal := (ideal_badWords (m := m) φ δ v).le.trans (failure_confidenceBits_le hd hδ hp φ)
-  have hall := bad.sum_add_sum_compl (M.probability out)
-  rw [M.sum_probability] at hall
-  have hn := Finset.sum_nonneg (s := Finset.range m) (fun j _ => (he j).le)
-  change 1 - P ≤ ∑ y ∈ badᶜ, M.probability out y
-  change _ ≤ _ + ∑ j ∈ Finset.range m, ε j at hevent
-  change p + 2 * ∑ j ∈ Finset.range m, ε j ≤ P at hb
-  linarith only [hevent, hideal, hall, hb, hn]
+  simpa only [failureMeasurement, POVM.probability_notMem] using
+    estimate_success_probability K w hw hK ε he v hv hd hδ hp hb
 
 /-- Estimates whose ordinary energy representatives lie inside the requested tolerance. -/
 def energyWords (m : ℕ) (Λ E d : ℝ) : Finset (Fin m → Fin 2) := by

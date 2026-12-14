@@ -52,11 +52,7 @@ variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
 lemma norm_fiveStageStrangProduct_le_one (a b : A) (p : ℝ)
     (ha : ∀ t : ℝ, ‖exp (t • a)‖ ≤ 1) (hb : ∀ t : ℝ, ‖exp (t • b)‖ ≤ 1)
     (h : ℝ) : ‖fiveStageStrangProduct a b p h‖ ≤ 1 := by
-  have hZ : ∀ Z ∈ List.ofFn (fiveStageStrangHalfGenerator a b p),
-      ∀ t : ℝ, ‖exp (t • Z)‖ ≤ 1 := by
-    intro Z hZ t
-    rcases List.mem_ofFn.mp hZ with ⟨i, rfl⟩
-    exact norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb i t
+  have hZ := norm_exp_smul_le_one_of_mem_fiveStageStrangHalfGenerator a b p ha hb
   rw [fiveStageStrangProduct_eq_symmetricExpProduct, symmetricExpProduct,
     norm_expListProduct_mul_eq_of_le_one _ _ hZ,
     norm_expListProduct_eq_norm_one _ (by simpa only [List.mem_reverse] using hZ)]
@@ -74,14 +70,12 @@ theorem norm_fiveStageStrangProduct_pow_sub_midpoint_le (a b : A) (p : ℝ)
           (suzukiSepticConstant a b p) (suzukiCenteredConjugationConstant a b p) h +
         (r : ℝ) * ((r : ℝ) - 1) / 2 *
           quinticStepBound ‖suzukiQuinticTerm a b p‖ (suzukiSepticConstant a b p) h ^ 2 := by
-  apply norm_interactionProduct_sub_midpoint_le (a + b) _ _ hG
-    (norm_fiveStageStrangProduct_le_one a b p ha hb h) h
+  have hS := norm_fiveStageStrangProduct_le_one a b p ha hb h
+  apply norm_interactionProduct_sub_midpoint_le (a + b) _ _ hG hS h
   · exact norm_fiveStageStrangProduct_centered_sub_quintic_le a b p hp ha hb hG h hh
-  · apply le_min
-    · exact (norm_sub_le _ _).trans
-        (by linarith [norm_fiveStageStrangProduct_le_one a b p ha hb h, hG h])
-    · simpa only [abs_of_nonneg hh] using
-        norm_fiveStageStrangProduct_sub_exp_le a b p hp ha hb hG h
+  · refine le_min (norm_sub_le_two_of_le_one hS (hG h)) ?_
+    simpa only [abs_of_nonneg hh] using
+      norm_fiveStageStrangProduct_sub_exp_le a b p hp ha hb hG h
 
 /-- **Suzuki global operator remainder.** The complete continuous interaction
 coefficient is retained, for every nonnegative step and every finite step count. -/
@@ -149,11 +143,7 @@ theorem tendsto_nat_pow_four_mul_norm_fiveStageStrangProduct_pow_sub_exp (a b : 
     ‖⁅a + b, ⁅a + b, suzukiQuinticTerm a b p⁆⁆‖ t
     (norm_nonneg _) (suzukiSepticConstant_nonneg a b p) ht
     (norm_fiveStageStrangProduct_pow_sub_integral_le_div a b p hp ha hb hG t ht)
-  apply hlim.congr'
-  filter_upwards with r
-  congr 1
-  exact (norm_pow_sub_exp_eq_interaction (a + b)
-    (fiveStageStrangProduct a b p (t / r)) hG t r).symm
+  simpa only [← norm_pow_sub_exp_eq_interaction _ _ hG] using hlim
 
 /-- A vanishing continuous interaction coefficient improves the physical
 global error to sixth order in the inverse integer step count. -/
@@ -193,11 +183,9 @@ theorem norm_suzukiProduct_pow_sub_integral_le_of_skewAdjoint
     ‖exp ((-t) • (a + b)) * fiveStageStrangProduct a b suzukiP (t / r) ^ r - 1 -
       (t / r) ^ 4 • conjugationIntegral (a + b) (suzukiQuinticTerm a b suzukiP) t‖ ≤
         suzukiGlobalRemainder a b suzukiP t (t / r) r := by
-  apply norm_fiveStageStrangProduct_pow_sub_integral_le_div a b suzukiP
-    isSuzukiCubic_suzukiP (norm_exp_smul_le_one_of_skewAdjoint ha)
-    (norm_exp_smul_le_one_of_skewAdjoint hb) _ t ht r hr
-  exact norm_exp_smul_le_one_of_skewAdjoint
-    ((skewAdjoint A).add_mem ha hb)
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact norm_fiveStageStrangProduct_pow_sub_integral_le_div a b suzukiP
+    isSuzukiCubic_suzukiP ha' hb' hG t ht r hr
 
 /-- **Canonical sharp global coefficient.** The fixed-time integer sequence
 requires only skew-adjointness of the two splitting generators. -/
@@ -207,11 +195,9 @@ theorem tendsto_nat_pow_four_mul_norm_suzukiProduct_pow_sub_exp_of_skewAdjoint
     Tendsto (fun r : ℕ ↦ (r : ℝ) ^ 4 *
       ‖fiveStageStrangProduct a b suzukiP (t / r) ^ r - exp (t • (a + b))‖) atTop
         (𝓝 (t ^ 4 * ‖conjugationIntegral (a + b) (suzukiQuinticTerm a b suzukiP) t‖)) := by
-  apply tendsto_nat_pow_four_mul_norm_fiveStageStrangProduct_pow_sub_exp a b suzukiP
-    isSuzukiCubic_suzukiP (norm_exp_smul_le_one_of_skewAdjoint ha)
-    (norm_exp_smul_le_one_of_skewAdjoint hb) _ t ht
-  exact norm_exp_smul_le_one_of_skewAdjoint
-    ((skewAdjoint A).add_mem ha hb)
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact tendsto_nat_pow_four_mul_norm_fiveStageStrangProduct_pow_sub_exp a b suzukiP
+    isSuzukiCubic_suzukiP ha' hb' hG t ht
 
 /-- Complete cancellation of the integral coefficient gives sixth-order
 decay for the canonical C*-algebra Suzuki composition. -/
@@ -221,10 +207,8 @@ theorem isBigO_suzukiProduct_pow_sub_exp_of_skewAdjoint_of_integral_eq_zero
     (hK : conjugationIntegral (a + b) (suzukiQuinticTerm a b suzukiP) t = 0) :
     (fun r : ℕ ↦ fiveStageStrangProduct a b suzukiP (t / r) ^ r - exp (t • (a + b)))
       =O[atTop] (fun r : ℕ ↦ ((r : ℝ)⁻¹) ^ 6) := by
-  apply isBigO_fiveStageStrangProduct_pow_sub_exp_of_integral_eq_zero a b suzukiP
-    isSuzukiCubic_suzukiP (norm_exp_smul_le_one_of_skewAdjoint ha)
-    (norm_exp_smul_le_one_of_skewAdjoint hb) _ t ht hK
-  exact norm_exp_smul_le_one_of_skewAdjoint
-    ((skewAdjoint A).add_mem ha hb)
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact isBigO_fiveStageStrangProduct_pow_sub_exp_of_integral_eq_zero a b suzukiP
+    isSuzukiCubic_suzukiP ha' hb' hG t ht hK
 
 end FQFP.BCH

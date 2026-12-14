@@ -53,25 +53,16 @@ lemma coeff_prod_sub_eq_sum_of_lt (l : List (PowerSeries A × PowerSeries A)) (n
     (h : ∀ p ∈ l, ∀ j < n, coeff j p.1 = coeff j p.2) :
     coeff n (l.map Prod.fst).prod - coeff n (l.map Prod.snd).prod =
       (l.map fun p => coeff n p.1 - coeff n p.2).sum := by
-  induction l generalizing n with
+  induction l with
   | nil => simp
   | cons p l ih =>
-    have hp₀ := h₀ p (List.mem_cons_self ..)
-    have ht₀ (q : PowerSeries A × PowerSeries A) (hq : q ∈ l) :=
-      h₀ q (List.mem_cons_of_mem _ hq)
-    have ht (q : PowerSeries A × PowerSeries A) (hq : q ∈ l) (j : ℕ) (hj : j < n) :=
-      h q (List.mem_cons_of_mem _ hq) j hj
-    have htail : ∀ j < n, coeff j (l.map Prod.fst).prod = coeff j (l.map Prod.snd).prod := by
-      intro j hj
-      apply sub_eq_zero.mp
-      rw [ih j ht₀ (fun q hq i hi => ht q hq i (hi.trans hj))]
-      exact List.sum_eq_zero (List.forall_mem_map.mpr fun q hq => sub_eq_zero.mpr (ht q hq j hj))
+    rw [List.forall_mem_cons] at h₀ h
     have htail₀ : coeff 0 (l.map Prod.fst).prod = 1 :=
-      constantCoeff_prod_eq_one _ (List.forall_mem_map.mpr fun q hq => (ht₀ q hq).1)
+      constantCoeff_prod_eq_one _ (List.forall_mem_map.mpr fun q hq => (h₀.2 q hq).1)
     simp only [List.map_cons, List.prod_cons, List.sum_cons]
     rw [coeff_mul_sub_mul_eq_add _ _ _ _ n
-      (by simpa only [coeff_zero_eq_constantCoeff_apply] using hp₀.2)
-      htail₀ (h p (List.mem_cons_self ..)) htail, ih n ht₀ ht]
+      (by simpa only [coeff_zero_eq_constantCoeff_apply] using h₀.1.2)
+      htail₀ h.1 (coeff_list_prod_congr_of_lt l _ _ h.2), ih h₀.2 h.2]
 
 variable [Algebra ℚ A]
 

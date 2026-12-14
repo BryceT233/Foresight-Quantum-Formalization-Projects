@@ -136,19 +136,13 @@ theorem evaluateTriangular_mapSeriesLinear (D : A →ₗ[ℚ] A)
 theorem triangular_exponentialCurve (p : PowerSeries A) (hp : constantCoeff p = 0) :
     Triangular (exponentialCurve p) := by
   intro j n hnj
-  rw [coeff_exponentialCurve, coeff_smul, ← positiveSeries_coeff p hp,
-    coeff_positiveSeries_pow_eq_zero_of_lt _ j n hnj, smul_zero]
+  rw [coeff_exponentialCurve, coeff_smul, coeff_pow_eq_zero_of_constantCoeff_zero hp hnj, smul_zero]
 
 /-- Evaluating an exponential curve at auxiliary time one is the formal exponential. -/
 theorem evaluateTriangular_exponentialCurve (p : PowerSeries A) (hp : constantCoeff p = 0) :
     evaluateTriangular (exponentialCurve p) = formalExp p := by
   ext n
-  rw [coeff_evaluateTriangular]
-  simp only [coeff_exponentialCurve, coeff_smul, formalExp, scalarSeriesApply, coeff_mk,
-    coeff_exp, Algebra.algebraMap_self, RingHom.id_apply, one_div]
-  apply sum_congr rfl
-  intro j hj
-  rw [← coeff_positiveSeries_pow]
-  rw [positiveSeries_coeff p hp]
+  simp only [coeff_evaluateTriangular, coeff_exponentialCurve, coeff_smul,
+    coeff_formalExp_of_constantCoeff_zero hp]
 
 end FQFP

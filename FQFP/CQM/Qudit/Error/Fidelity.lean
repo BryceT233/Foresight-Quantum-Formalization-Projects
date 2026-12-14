@@ -13,6 +13,14 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Authors: FQFP authors
 -/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/NC/Ch9/Theorem9_4.lean: the symmetric maximum over both purifications.
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
 module
 
 public import FQFP.CQM.Qudit.State.Spectral.OperatorSqrt
@@ -379,6 +387,16 @@ theorem isGreatest_purification_overlap (ρ σ : Density H) (ψ : UnitState (H �
   refine ⟨⟨φ, hφ, he⟩, ?_⟩
   rintro r ⟨χ, hχ, rfl⟩
   exact ρ.norm_inner_le_fidelity σ ψ χ hψ hχ
+
+/-- Uhlmann's symmetric maximum over both purifications on a copy of the input system. -/
+theorem isGreatest_purification_overlaps (ρ σ : Density H) :
+    IsGreatest {r : ℝ | ∃ ψ φ : UnitState (H ⊗ H), (pure ψ).partialTraceRight = ρ ∧
+      (pure φ).partialTraceRight = σ ∧ ‖inner ℂ ψ.val φ.val‖ = r} (ρ.fidelity σ) := by
+  obtain ⟨φ, hφ, he⟩ := ρ.exists_purification_norm_inner_eq_fidelity σ ρ.purify
+    ρ.partialTraceRight_pure_purify (LinearMap.finrank_range_le σ.op)
+  refine ⟨⟨ρ.purify, φ, ρ.partialTraceRight_pure_purify, hφ, he⟩, ?_⟩
+  rintro r ⟨ψ, φ, hψ, hφ, rfl⟩
+  exact ρ.norm_inner_le_fidelity σ ψ φ hψ hφ
 
 /-- Squaring both sides gives the squared-fidelity convention for Uhlmann's maximum. -/
 theorem isGreatest_purification_overlap_sq (ρ σ : Density H) (ψ : UnitState (H ⊗ K))

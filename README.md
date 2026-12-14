@@ -31,6 +31,11 @@ from [Physlib’s `QuantumInfo` library][quantuminfo]. The core interfaces in
 [`qedia/quantum-formal-verification`][qfv] and
 [Google DeepMind’s `formal-quantum-computation`][fqc].
 
+Several quantum information and algorithm results adapt [AxQMLib][axqm] to
+FQFP's existing states, channels, instruments and programs. Each adapted file
+records its sources and the upstream revision.
+
+[axqm]: https://github.com/Axiomatic-AI/AxQMLib/tree/1bc3602193961227cad4f5fd3ae794fb584c05b6
 [cqm]: https://www.cs.ox.ac.uk/files/7051/notes.pdf
 [childs]: https://arxiv.org/abs/1912.08854
 [bch]: https://github.com/Jue-Xu/Lean-BCH
@@ -75,6 +80,25 @@ Place new shared results under the mathematical subject they extend. Keep the
 algebraic foundations independent of this project's analysis and application
 modules.
 
+## Quantum information and algorithms
+
+The [interface examples](FQFPTest/QuantumInformation.lean) show how these
+results compose. The links below point to the defining modules.
+
+| Result | Scope |
+| --- | --- |
+| [Instrument.Defers](FQFP/CQM/Qudit/Measurement/Deferred.lean) | Equality of unnormalized branches under relabelling and outcome-dependent channels, including zero-probability branches. |
+| [FourierIteration.defers_qft](FQFP/QuantumProgram/Circuit/Fourier/Semiclassical.lean) | Forward QFT readout on arbitrary inputs using local measurement vectors. Each measurement depends only on previously reported bits. |
+| [PhaseEstimation.joint_readout](FQFP/QuantumProgram/PhaseEstimation/JointMeasurement.lean) | Joint law of the phase word and an orthonormal eigenstate label after the inverse QFT. |
+| [IsSchmidtDecomposition.schmidtCoefficients_eq](FQFP/CQM/Qudit/State/Composite/SchmidtSpectrum.lean) | Recover the multiset of coefficients, rank and entropy from a supplied decomposition. |
+| [Density.exists_convexRoof_eq](FQFP/CQM/Qudit/State/ConvexRoof/Attainment.lean) | Continuous costs attain their minimum on a pure decomposition with at most d² labels. This includes entanglement of formation. |
+| [Density.entanglementOfFormation_eq_zero_iff](FQFP/CQM/Qudit/State/ConvexRoof/Attainment.lean) | Entanglement of formation vanishes exactly on separable states. |
+| [QuantumChannel.exists_holevoChi_eq](FQFP/CQM/Qudit/Channel/Holevo/Attainment.lean) | For positive input dimension d, at most d² pure inputs attain the single-use optimum. |
+| [ProductStateCode.information_le_mul_holevoChi](FQFP/CQM/Qudit/Channel/Capacity/ProductState.lean) | A joint decoder extracts at most n times the single-use Holevo information from n product inputs, in nats. |
+| [Shor.card_factors_orderOf_ge](FQFP/QuantumProgram/Examples/Shor/Factor.lean) | For an odd modulus greater than one with k distinct prime factors, at least a fraction $1 - 2^{1-k}$ of units yield a factor given the exact order. |
+| [PauliString.exists_simulation](FQFP/QuantumProgram/Circuit/PauliString.lean) | A real Pauli expansion gives a Trotter error bound and a count of Pauli exponentials, including the identity term. |
+| [StraightLine.not_within_of_input](FQFP/QuantumProgram/Circuit/StraightLine/ErrorWitness.lean) | An input exceeding the tolerance refutes a proposed operator-norm certificate. |
+
 ## Build and use
 
 Install [Elan](https://github.com/leanprover/elan), then clone and build FQFP.
@@ -105,9 +129,10 @@ import FQFP.CQM.Qudit.Channel.QDrift
 ## Checks
 
 To run the same checks as CI, use `python scripts/check.py`. It builds the
-library, runs both linters, and checks the public interface regressions in
-`FQFPTest/Interfaces.lean`. Only scripts used by CI are
-tracked in `scripts/`.
+library, runs both linters, audits transitive axiom dependencies with
+[`Integrity.lean`](FQFPTest/Integrity.lean), and runs the tracked regression
+tests in [`FQFPTest/`](FQFPTest). Only scripts used by CI are tracked in
+`scripts/`.
 
 Keep local Lean probes in `scratch/` and local regressions in `FQFPTest/`. Run an
 individual regression with `lake env lean FQFPTest/<file>.lean`.

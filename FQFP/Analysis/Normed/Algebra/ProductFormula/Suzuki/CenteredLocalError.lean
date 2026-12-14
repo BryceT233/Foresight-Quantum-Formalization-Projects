@@ -75,9 +75,7 @@ theorem norm_fiveStageStrangProduct_centered_sub_quintic_le (a b : A) (p : ℝ)
   rw [fiveStageStrangProduct_eq_symmetricExpProduct]
   apply norm_centered_symmetricExpProduct_sub_quintic_le
   · exact suzukiSepticConstant_nonneg a b p
-  · intro Z hZ t
-    rcases List.mem_ofFn.mp hZ with ⟨i, rfl⟩
-    exact norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb i t
+  · exact norm_exp_smul_le_one_of_mem_fiveStageStrangHalfGenerator a b p ha hb
   · exact hG
   · rw [fiveStageStrangHalfGenerator_ofFn, fiveStageStrangHalfArguments_sum]
   · exact norm_fiveStageStrang_halfDefect_add_sub_quartic_le a b p hp ha hb
@@ -92,11 +90,8 @@ theorem norm_fiveStageStrangProduct_centered_sub_quintic_le_of_skewAdjoint
         exp ((-h / 2) • (a + b)) - h ^ 5 • suzukiQuinticTerm a b p‖ ≤
       quinticCenteredRemainder ‖suzukiQuinticTerm a b p‖ (suzukiSepticConstant a b p)
         (suzukiCenteredConjugationConstant a b p) h := by
-  apply norm_fiveStageStrangProduct_centered_sub_quintic_le a b p hp
-    (norm_exp_smul_le_one_of_skewAdjoint ha) (norm_exp_smul_le_one_of_skewAdjoint hb)
-    _ h hh
-  exact norm_exp_smul_le_one_of_skewAdjoint
-    ((skewAdjoint A).add_mem ha hb)
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact norm_fiveStageStrangProduct_centered_sub_quintic_le a b p hp ha' hb' hG h hh
 
 /-- The canonical Suzuki parameter automatically satisfies the cubic cancellation condition. -/
 theorem norm_suzukiProduct_centered_sub_quintic_le_of_skewAdjoint

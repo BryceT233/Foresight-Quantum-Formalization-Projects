@@ -30,12 +30,10 @@ theorem scalarSeriesApply_rescale (c : PowerSeries ℚ) (r : ℚ) (p : PowerSeri
     (hp : constantCoeff p = 0) :
     scalarSeriesApply (rescale r c) (fun n ↦ coeff n p) =
       scalarSeriesApply c (fun n ↦ coeff n (r • p)) := by
-  have hs : positiveSeries (fun n ↦ r • coeff n p) = r • p := by
-    ext n
-    cases n <;> simp [positiveSeries, hp, coeff_zero_eq_constantCoeff_apply]
+  have hs : constantCoeff (r • p) = 0 := by simp [hp]
   ext n
-  simp only [scalarSeriesApply, coeff_mk, ← coeff_positiveSeries_pow,
-    positiveSeries_coeff p hp, coeff_smul, hs, smul_pow, smul_smul, coeff_rescale]
+  simp only [scalarSeriesApply, coeff_mk, positivePowerCoeff_coeff hp, positivePowerCoeff_coeff hs]
+  simp only [smul_pow, coeff_smul, smul_smul, coeff_rescale]
   apply sum_congr rfl
   intro j hj
   rw [mul_comm]

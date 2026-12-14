@@ -3,6 +3,15 @@ Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserv
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Postulates/API/Teleportation.lean: the coherent four-term Bell expansion.
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
+-/
 module
 
 public import FQFP.QuantumProgram.Examples.BellPreparation
@@ -60,17 +69,43 @@ private theorem bellContraction (i : Fin 4) :
     qubitBellEffects_eq_braArrow]
   rfl
 
+private theorem bellContraction_setup (i : Fin 4) :
+    ((TensorProduct.mk ℂ Qubit.state (Qubit ⊗ Qubit).state).flip (bellBasis i)).adjoint ∘ₗ
+      teleportationSetup.hom = teleportationMeasurementKraus i := by
+  rw [teleportationSetup, hom_comp, ← LinearMap.comp_assoc, bellContraction, ← hom_comp,
+    preparedBellKet_eq]
+  simp only [teleportationMeasurementKraus, teleportationBranch, Category.comp_id]
+
+/-- Before measurement, each Bell component carries Bob's inverse correction with amplitude ½. -/
+theorem teleportationSetup_eq_sum_bell (x : Qubit.state) :
+    teleportationSetup x = ∑ i, (1 / 2 : ℂ) •
+      (((corrections i).hom.adjoint x) ⊗ₜ[ℂ] bellBasis i) := by
+  have branch (i : Fin 4) : teleportationMeasurementKraus i x =
+      (1 / 2 : ℂ) • (corrections i).hom.adjoint x := by
+    rw [← hom_adjoint_apply_of_isIsometry (corrections i) (teleportationMeasurementKraus i x)]
+    have hc := LinearMap.congr_fun (teleportationKraus_eq_comp_measurement i).symm x
+    rw [LinearMap.comp_apply, teleportationKraus_eq_smul] at hc
+    rw [hc, LinearMap.smul_apply, LinearMap.id_apply, map_smul]
+  apply InnerProductSpace.ext_inner_left_basis ((ZBasis 2).tensorProduct bellBasis).toBasis
+  rintro ⟨j, i⟩
+  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
+  have hv := LinearMap.congr_fun (bellContraction_setup i) x
+  change ((TensorProduct.mk ℂ Qubit.state (Qubit ⊗ Qubit).state).flip (bellBasis i)).adjoint
+    (teleportationSetup x) = _ at hv
+  have hinner := LinearMap.adjoint_inner_right
+    ((TensorProduct.mk ℂ Qubit.state (Qubit ⊗ Qubit).state).flip (bellBasis i))
+    (ZBasis 2 j) (teleportationSetup x)
+  rw [hv, branch] at hinner
+  refine hinner.symm.trans ?_
+  simp [inner_sum, inner_smul_right, TensorProduct.inner_tmul, bellBasis.inner_eq_ite]
+
 private theorem bellReadout_branch (i : Fin 4) :
     (Instrument.read Qubit bellBasis).branch i ∘ₗ
       (QuantumChannel.ofIsometry teleportationSetup).toSuperoperator =
         teleportationMeasurement.branch i := by
   change Superoperator.conjugate _ ∘ₗ Superoperator.conjugate teleportationSetup.hom =
     Superoperator.conjugate (teleportationMeasurementKraus i)
-  rw [← Superoperator.conjugate_comp]
-  congr 1
-  rw [teleportationSetup, hom_comp, ← LinearMap.comp_assoc, bellContraction, ← hom_comp,
-    preparedBellKet_eq]
-  simp only [teleportationMeasurementKraus, teleportationBranch, Category.comp_id]
+  rw [← Superoperator.conjugate_comp, bellContraction_setup]
 
 /-- The output with its classical label agrees with the corrected teleportation instrument. -/
 theorem teleportationProgram_eq_record :

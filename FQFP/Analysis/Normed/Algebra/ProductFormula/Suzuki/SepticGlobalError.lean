@@ -97,8 +97,8 @@ theorem abs_norm_fiveStageStrangProduct_pow_error_sub_septic_midpoint_le (a b : 
     (r : ℕ) (hr : 1 ≤ r) :
     |‖fiveStageStrangProduct a b p (t / r) ^ r - exp (t • (a + b))‖ -
       ‖suzukiSepticMidpointTerm a b p r (t / r)‖| ≤
-        suzukiSepticGlobalRemainder a b p (t / r) r := by
-  exact (abs_norm_pow_sub_exp_sub_norm_le (a + b) _ _ hG t r).trans
+        suzukiSepticGlobalRemainder a b p (t / r) r :=
+  (abs_norm_pow_sub_exp_sub_norm_le (a + b) _ _ hG t r).trans
     (norm_fiveStageStrangProduct_pow_sub_septic_midpoint_le_div a b p hp ha hb hG t ht r hr)
 
 /-- The actual refined Suzuki operator remainder is `O(r⁻⁸)` with fixed inputs and time. -/
@@ -138,11 +138,9 @@ theorem norm_suzukiProduct_pow_sub_septic_midpoint_le_of_skewAdjoint
     ‖exp ((-t) • (a + b)) * fiveStageStrangProduct a b suzukiP (t / r) ^ r - 1 -
       suzukiSepticMidpointTerm a b suzukiP r (t / r)‖ ≤
         suzukiSepticGlobalRemainder a b suzukiP (t / r) r := by
-  apply norm_fiveStageStrangProduct_pow_sub_septic_midpoint_le_div a b suzukiP
-    isSuzukiCubic_suzukiP (norm_exp_smul_le_one_of_skewAdjoint ha)
-    (norm_exp_smul_le_one_of_skewAdjoint hb) _ t ht r hr
-  exact norm_exp_smul_le_one_of_skewAdjoint
-    ((skewAdjoint A).add_mem ha hb)
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact norm_fiveStageStrangProduct_pow_sub_septic_midpoint_le_div a b suzukiP
+    isSuzukiCubic_suzukiP ha' hb' hG t ht r hr
 
 /-- The canonical C*-algebra splitting has the refined two-sided error enclosure. -/
 theorem abs_norm_suzukiProduct_pow_error_sub_septic_midpoint_le_of_skewAdjoint
@@ -152,10 +150,8 @@ theorem abs_norm_suzukiProduct_pow_error_sub_septic_midpoint_le_of_skewAdjoint
     |‖fiveStageStrangProduct a b suzukiP (t / r) ^ r - exp (t • (a + b))‖ -
       ‖suzukiSepticMidpointTerm a b suzukiP r (t / r)‖| ≤
         suzukiSepticGlobalRemainder a b suzukiP (t / r) r := by
-  apply abs_norm_fiveStageStrangProduct_pow_error_sub_septic_midpoint_le a b suzukiP
-    isSuzukiCubic_suzukiP (norm_exp_smul_le_one_of_skewAdjoint ha)
-    (norm_exp_smul_le_one_of_skewAdjoint hb) _ t ht r hr
-  exact norm_exp_smul_le_one_of_skewAdjoint
-    ((skewAdjoint A).add_mem ha hb)
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact abs_norm_fiveStageStrangProduct_pow_error_sub_septic_midpoint_le a b suzukiP
+    isSuzukiCubic_suzukiP ha' hb' hG t ht r hr
 
 end FQFP.BCH

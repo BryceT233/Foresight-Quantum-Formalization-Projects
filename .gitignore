@@ -11,6 +11,8 @@ __pycache__/
 # Keep exploratory tests local and run the public interface checks in CI.
 /FQFPTest/*
 !/FQFPTest/Interfaces.lean
+!/FQFPTest/Integrity.lean
+!/FQFPTest/QuantumInformation.lean
 !/FQFPTest/Optimization.lean
 !/FQFPTest/SuzukiPrefactor.lean
 

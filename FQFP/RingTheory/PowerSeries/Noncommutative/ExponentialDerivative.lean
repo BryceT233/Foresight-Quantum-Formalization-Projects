@@ -83,11 +83,8 @@ theorem formalExp_monomial_one (a : A) :
   have hz : constantCoeff (PowerSeries.monomial 1 a) = 0 := by
     rw [← coeff_zero_eq_constantCoeff_apply]
     simp [PowerSeries.coeff_monomial]
-  simp only [formalExp, scalarSeriesApply, coeff_mk, coeff_exp,
-    Algebra.algebraMap_self, RingHom.id_apply, one_div]
-  simp only [← coeff_positiveSeries_pow]
-  rw [positiveSeries_coeff _ hz]
-  simp only [monomial_pow_noncomm, one_mul, PowerSeries.coeff_monomial, smul_ite, smul_zero]
+  simp only [coeff_formalExp_of_constantCoeff_zero hz, monomial_pow_noncomm, one_mul,
+    PowerSeries.coeff_monomial, smul_ite, smul_zero]
   rw [Finset.sum_ite_eq]
   simp [coeff_exponentialCurve]
 

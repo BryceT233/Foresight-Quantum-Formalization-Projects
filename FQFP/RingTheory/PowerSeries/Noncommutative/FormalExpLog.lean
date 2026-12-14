@@ -105,6 +105,13 @@ theorem coeff_formalExp (p : PowerSeries A) (n : ℕ) :
   simp only [formalExp, scalarSeriesApply, coeff_mk, coeff_exp,
     Algebra.algebraMap_self_apply, one_div]
 
+/-- For a series with zero constant term, its exponential is a finite sum of powers in each
+degree. -/
+theorem coeff_formalExp_of_constantCoeff_zero {p : PowerSeries A} (hp : constantCoeff p = 0)
+    (n : ℕ) : coeff n (formalExp p) = ∑ k ∈ Finset.range (n + 1),
+      (Nat.factorial k : ℚ)⁻¹ • coeff n (p ^ k) := by
+  simp only [coeff_formalExp, positivePowerCoeff_coeff hp]
+
 /-- Exponentiating the logarithm recovers each ordered product coefficient. -/
 theorem expListTerm_eq_sum_log_powers (l : List A) (n : ℕ) :
     expListTerm l n = ∑ k ∈ Finset.range (n + 1),

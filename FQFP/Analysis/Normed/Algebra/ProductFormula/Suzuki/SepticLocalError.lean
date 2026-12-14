@@ -102,13 +102,11 @@ theorem norm_fiveStageStrang_halfDefect_add_sub_quartic_sub_sextic_le (a b : A) 
         (7 / 2 : ℝ) • suzukiDefectSepticTerm a b p := by
     unfold suzukiDefectSepticTerm
     module
+  obtain ⟨h0, h2, h4⟩ := groupedConjCoeff_fiveStageStrang_zero_two_four a b p hp
   have h := norm_halfDefect_add_sub_quartic_sub_sextic_le
     (fiveStageStrangHalfGenerator a b p) (a + b) (suzukiQuinticTerm a b p)
     (suzukiDefectSepticTerm a b p)
-    (norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb)
-    (by simpa using groupedConjCoeff_fiveStageStrang_even a b p hp (0 : Fin 3))
-    (by simpa using groupedConjCoeff_fiveStageStrang_even a b p hp (1 : Fin 3))
-    (by simpa using groupedConjCoeff_fiveStageStrang_even a b p hp (2 : Fin 3)) h6 x
+    (norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb) h0 h2 h4 h6 x
   convert h using 1
   unfold suzukiNonicConstant
   ring
@@ -124,9 +122,7 @@ theorem norm_fiveStageStrangProduct_sub_exp_le_septic (a b : A) (p : ℝ)
   rw [fiveStageStrangProduct_eq_symmetricExpProduct]
   apply norm_symmetricExpProduct_sub_exp_le_septic
   · exact suzukiNonicConstant_nonneg a b p
-  · intro Z hZ t
-    rcases List.mem_ofFn.mp hZ with ⟨i, rfl⟩
-    exact norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb i t
+  · exact norm_exp_smul_le_one_of_mem_fiveStageStrangHalfGenerator a b p ha hb
   · exact hG
   · exact norm_fiveStageStrang_halfDefect_add_sub_quartic_sub_sextic_le a b p hp ha hb
 
@@ -142,10 +138,7 @@ theorem norm_fiveStageStrangProduct_centered_sub_septic_le (a b : A) (p : ℝ)
       septicCenteredRemainder ‖suzukiQuinticTerm a b p‖ ‖suzukiDefectSepticTerm a b p‖
         (suzukiNonicConstant a b p) (suzukiCenteredNonicConstant a b p) h := by
   let l := List.ofFn (fiveStageStrangHalfGenerator a b p)
-  have hZ : ∀ Z ∈ l, ∀ t : ℝ, ‖exp (t • Z)‖ ≤ 1 := by
-    intro Z hZ t
-    rcases List.mem_ofFn.mp hZ with ⟨i, rfl⟩
-    exact norm_exp_smul_fiveStageStrangHalfGenerator_le_one a b p ha hb i t
+  have hZ := norm_exp_smul_le_one_of_mem_fiveStageStrangHalfGenerator a b p ha hb
   rw [fiveStageStrangProduct_eq_symmetricExpProduct]
   simpa only [suzukiCenteredSepticTerm, suzukiCenteredNonicConstant] using
     norm_centered_symmetricExpProduct_sub_septic_le l (a + b) (suzukiQuinticTerm a b p)
@@ -168,10 +161,8 @@ theorem norm_fiveStageStrangProduct_sub_exp_le_septic_of_skewAdjoint
     ‖fiveStageStrangProduct a b p h - exp (h • (a + b))‖ ≤
       septicStepBound ‖suzukiQuinticTerm a b p‖ ‖suzukiDefectSepticTerm a b p‖
         (suzukiNonicConstant a b p) |h| := by
-  apply norm_fiveStageStrangProduct_sub_exp_le_septic a b p hp
-    (norm_exp_smul_le_one_of_skewAdjoint ha) (norm_exp_smul_le_one_of_skewAdjoint hb)
-  exact norm_exp_smul_le_one_of_skewAdjoint
-    ((skewAdjoint A).add_mem ha hb)
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact norm_fiveStageStrangProduct_sub_exp_le_septic a b p hp ha' hb' hG h
 
 /-- Skew-adjoint inputs supply all norm bounds in the centered refined estimate. -/
 theorem norm_fiveStageStrangProduct_centered_sub_septic_le_of_skewAdjoint
@@ -182,11 +173,9 @@ theorem norm_fiveStageStrangProduct_centered_sub_septic_le_of_skewAdjoint
         exp ((-h / 2) • (a + b)) - h ^ 5 • suzukiQuinticTerm a b p -
           h ^ 7 • suzukiCenteredSepticTerm a b p‖ ≤
       septicCenteredRemainder ‖suzukiQuinticTerm a b p‖ ‖suzukiDefectSepticTerm a b p‖
-        (suzukiNonicConstant a b p) (suzukiCenteredNonicConstant a b p) h :=
-  norm_fiveStageStrangProduct_centered_sub_septic_le a b p hp
-    (norm_exp_smul_le_one_of_skewAdjoint ha) (norm_exp_smul_le_one_of_skewAdjoint hb)
-    (norm_exp_smul_le_one_of_skewAdjoint
-      ((skewAdjoint A).add_mem ha hb)) h hh
+        (suzukiNonicConstant a b p) (suzukiCenteredNonicConstant a b p) h := by
+  obtain ⟨ha', hb', hG⟩ := norm_exp_smul_le_one_of_skewAdjoint_pair ha hb
+  exact norm_fiveStageStrangProduct_centered_sub_septic_le a b p hp ha' hb' hG h hh
 
 /-- The canonical parameter gives the refined local bound for all real steps. -/
 theorem norm_suzukiProduct_sub_exp_le_septic_of_skewAdjoint

@@ -1,4 +1,4 @@
-"""Build the library, run both linters, and check the public interface regressions."""
+"""Build the library, run both linters, audit axioms and check public interfaces."""
 
 from pathlib import Path
 import subprocess
@@ -12,6 +12,8 @@ def main():
         ["lake", "build", "FQFP"],
         ["lake", "exe", "runLinter"],
         ["lake", "exe", "lint-style"],
+        ["lake", "env", "lean", "FQFPTest/Integrity.lean"],
+        ["lake", "env", "lean", "FQFPTest/QuantumInformation.lean"],
         ["lake", "env", "lean", "FQFPTest/Interfaces.lean"],
         ["lake", "env", "lean", "FQFPTest/Optimization.lean"],
         ["lake", "env", "lean", "FQFPTest/SuzukiPrefactor.lean"],

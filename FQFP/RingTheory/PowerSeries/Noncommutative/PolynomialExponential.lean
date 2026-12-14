@@ -32,18 +32,15 @@ as the formal exponential. -/
 theorem coeff_polynomialExpPartial (P : Polynomial A) (hP : P.coeff 0 = 0)
     (N n : ℕ) (hn : n ≤ N) :
     (polynomialExpPartial P N).coeff n = PowerSeries.coeff n (formalExp (P : PowerSeries A)) := by
-  let Q : PowerSeries A := P
-  have hc : constantCoeff Q = 0 := by
-    rw [← coeff_zero_eq_constantCoeff_apply, show Q = (P : PowerSeries A) from rfl,
-      Polynomial.coeff_coe, hP]
-  have he (k : ℕ) : (P ^ k).coeff n = positivePowerCoeff (fun i ↦ coeff i Q) k n := by
-    rw [← coeff_positiveSeries_pow, positiveSeries_coeff Q hc]
-    rw [show Q = (P : PowerSeries A) from rfl, ← Polynomial.coe_pow, Polynomial.coeff_coe]
-  rw [polynomialExpPartial, Polynomial.finsetSum_coeff, coeff_formalExp]
-  simp only [AddMonoidAlgebra.coeff_smul_apply, he]
+  have hc : constantCoeff (P : PowerSeries A) = 0 := by
+    simpa only [Polynomial.constantCoeff_coe] using hP
+  rw [polynomialExpPartial, Polynomial.finsetSum_coeff, coeff_formalExp_of_constantCoeff_zero hc]
+  simp only [AddMonoidAlgebra.coeff_smul_apply, ← Polynomial.coe_pow, Polynomial.coeff_coe]
   symm
-  apply sum_subset (range_mono (by lia : n + 1 ≤ N + 1))
+  apply sum_subset (range_mono (Nat.succ_le_succ hn))
   intro i _ hi
-  rw [positivePowerCoeff_eq_zero_of_lt _ _ _ (by have := mem_range.not.mp hi; lia), smul_zero]
+  rw [mem_range] at hi
+  rw [← Polynomial.coeff_coe, Polynomial.coe_pow,
+    coeff_pow_eq_zero_of_constantCoeff_zero hc (show n < i by lia), smul_zero]
 
 end FQFP

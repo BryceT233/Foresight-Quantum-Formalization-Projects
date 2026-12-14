@@ -122,38 +122,24 @@ theorem norm_centeredSymmetricDefect_sub_sextic_le (l : List A) (G L M B : A)
         (5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖) * septicStepBound ‖L‖ ‖M‖ C x := by
   let P := (5 * x ^ 4) • L + (7 * x ^ 6) • M
   let Q := (5 * x ^ 4) • L + (7 * x ^ 6) • (M + (5 / 7 : ℝ) • B)
-  let H := exp ((-x / 2) • G) * expListProduct l x * P *
-    expListProduct l.reverse x * exp ((-x / 2) • G)
   let R := multiConj (centeredConjugationList l G).get P x
-  have hP : ‖P‖ ≤ 5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖ := by
-    calc
-      _ ≤ ‖(5 * x ^ 4 : ℝ) • L‖ + ‖(7 * x ^ 6 : ℝ) • M‖ := norm_add_le _ _
-      _ = _ := by simp [norm_smul, Real.norm_eq_abs, abs_of_nonneg hx]
-  have hfirst : ‖centeredSymmetricDefect l G x - H‖ ≤ 9 * C * x ^ 8 := by
-    have heq : centeredSymmetricDefect l G x - H =
-        exp ((-x / 2) • G) * expListProduct l x *
-          (halfDefect l G x + halfDefect l G (-x) - P) *
-            expListProduct l.reverse x * exp ((-x / 2) • G) := by
-      simp only [centeredSymmetricDefect, symmetricDefect_eq_halfDefect_add, H]
-      noncomm_ring
-    rw [heq, norm_centered_half_transport_eq l G _ hZ hG]
+  have hP : ‖P‖ ≤ 5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖ :=
+    (norm_add_le _ _).trans_eq (by simp [norm_smul, Real.norm_eq_abs, abs_of_nonneg hx])
+  have hmiddle : ‖halfDefect l G x + halfDefect l G (-x) - P‖ ≤ 9 * C * x ^ 8 := by
     simpa only [P, sub_add_eq_sub_sub, abs_of_nonneg hx] using hT x
-  have hsecond : ‖H - R‖ ≤
-      (5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖) * septicStepBound ‖L‖ ‖M‖ C x := by
-    exact (norm_centered_half_transport_sub_conjugation_le l G P hZ hG x).trans
-      (mul_le_mul hP
-        (by simpa only [abs_of_nonneg hx] using
-          norm_symmetricExpProduct_sub_exp_le_septic l G L M C hC hZ hG hT x)
-        (norm_nonneg _) (by positivity))
-  have hthird : ‖R - Q‖ ≤ (5 * R4 + 7 * R2) * x ^ 8 :=
+  have hstep : ‖symmetricExpProduct l x - exp (x • G)‖ ≤ septicStepBound ‖L‖ ‖M‖ C x := by
+    simpa only [abs_of_nonneg hx] using
+      norm_symmetricExpProduct_sub_exp_le_septic l G L M C hC hZ hG hT x
+  have htransport := (norm_centered_half_transport_sub_conjugation_le l G P hZ hG x).trans
+    (mul_le_mul hP hstep (norm_nonneg _) (by positivity))
+  have hconj : ‖R - Q‖ ≤ (5 * R4 + 7 * R2) * x ^ 8 :=
     norm_centeredConjugation_quartic_add_sextic_sub_le l G L M B R4 R2 hL hM x hx
   calc
-    _ ≤ ‖centeredSymmetricDefect l G x - H‖ + ‖H - R‖ + ‖R - Q‖ :=
-      (norm_sub_le_norm_sub_add_norm_sub _ H Q).trans
-        (by linarith [norm_sub_le_norm_sub_add_norm_sub H R Q])
-    _ ≤ 9 * C * x ^ 8 +
-        (5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖) * septicStepBound ‖L‖ ‖M‖ C x +
-          (5 * R4 + 7 * R2) * x ^ 8 := add_le_add (add_le_add hfirst hsecond) hthird
+    _ ≤ 9 * C * x ^ 8 + ((5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖) *
+        septicStepBound ‖L‖ ‖M‖ C x + (5 * R4 + 7 * R2) * x ^ 8) :=
+      (norm_centeredSymmetricDefect_sub_le l G P Q hZ hG x).trans
+        (add_le_add hmiddle ((norm_sub_le_norm_sub_add_norm_sub _ R Q).trans
+          (add_le_add htransport hconj)))
     _ = _ := by ring
 
 /-- Integrating the factored centered majorant gives every coefficient of the
@@ -194,25 +180,14 @@ theorem norm_centered_symmetricExpProduct_sub_septic_le (l : List A) (G L M B : 
     rw [intervalIntegral.integral_add
       ((by fun_prop : Continuous (fun x : ℝ ↦ (5 * x ^ 4) • L)).intervalIntegrable 0 h)
       ((by fun_prop : Continuous (fun x : ℝ ↦ (7 * x ^ 6) • N)).intervalIntegrable 0 h)]
-    simp only [intervalIntegral.integral_smul_const, intervalIntegral.integral_const_mul,
-      integral_pow]
-    norm_num
-    congr 1 <;> module
-  rw [← sub_add_eq_sub_sub, ← hi, centered_symmetricExpProduct_sub_integral_eq l G h
-    ((by fun_prop : Continuous P).intervalIntegrable 0 h)]
-  calc
-    _ ≤ ∫ x in 0..h, (9 * C + 5 * R4 + 7 * R2) * x ^ 8 +
-        (5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖) * septicStepBound ‖L‖ ‖M‖ C x := by
-      apply intervalIntegral.norm_integral_le_of_norm_le hh _
-        ((by
-          unfold septicStepBound
-          fun_prop : Continuous
-          (fun x : ℝ ↦ (9 * C + 5 * R4 + 7 * R2) * x ^ 8 +
-          (5 * x ^ 4 * ‖L‖ + 7 * x ^ 6 * ‖M‖) *
-            septicStepBound ‖L‖ ‖M‖ C x)).intervalIntegrable 0 h)
-      filter_upwards with x hx
-      exact norm_centeredSymmetricDefect_sub_sextic_le l G L M B C R4 R2 hC hZ hG hT
-        hL hM x (le_of_lt hx.1)
-    _ = _ := integral_septicCentered_majorant ..
+    simpa only [Nat.cast_ofNat, show (4 : ℝ) + 1 = 5 by norm_num,
+      show (6 : ℝ) + 1 = 7 by norm_num] using
+      congrArg₂ (· + ·) (integral_succ_mul_pow_smul 4 L h) (integral_succ_mul_pow_smul 6 N h)
+  rw [← sub_add_eq_sub_sub, ← hi, ← integral_septicCentered_majorant]
+  refine norm_centered_symmetricExpProduct_sub_integral_le l G hh (by fun_prop) ?_ ?_
+  · unfold septicStepBound
+    fun_prop
+  intro x hx
+  exact norm_centeredSymmetricDefect_sub_sextic_le l G L M B C R4 R2 hC hZ hG hT hL hM x hx.1.le
 
 end FQFP

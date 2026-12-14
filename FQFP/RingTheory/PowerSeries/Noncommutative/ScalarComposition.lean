@@ -28,15 +28,11 @@ theorem scalarSeriesApply_eq_subst (f c : PowerSeries ℚ) (hc : constantCoeff c
   ext n
   rw [coeff_subst' (HasSubst.of_constantCoeff_zero' hc),
     finsum_eq_sum_of_support_subset _ (s := range (n + 1))]
-  · simp only [scalarSeriesApply, coeff_mk, ← coeff_positiveSeries_pow,
-      positiveSeries_coeff c hc]
+  · simp only [scalarSeriesApply, coeff_mk, positivePowerCoeff_coeff hc]
   · intro k hk
+    apply mem_range.mpr
     by_contra hn
-    have hkn : n < k := by have := mem_range.not.mp hn; lia
-    have hz : coeff n (c ^ k) = 0 := by
-      rw [← positiveSeries_coeff c hc]
-      exact coeff_positiveSeries_pow_eq_zero_of_lt _ _ _ hkn
-    exact hk (by simp [hz])
+    exact hk (by simp [coeff_pow_eq_zero_of_constantCoeff_zero hc (show n < k by lia)])
 
 variable {A : Type*} [Semiring A] [Algebra ℚ A]
 
