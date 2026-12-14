@@ -52,11 +52,8 @@ theorem norm_expListProduct_le [NormedSpace ℝ A] [NormOneClass A] (l : List A)
   induction l with
   | nil => simp [expListProduct]
   | cons a l ih =>
-    simp only [expListProduct, List.map_cons, List.prod_cons, List.sum_cons] at ih ⊢
-    rw [mul_add, Real.exp_add]
-    exact (norm_mul_le _ _).trans (mul_le_mul
-      ((norm_exp_le (t • a)).trans_eq (congrArg Real.exp (norm_smul t a))) ih
-      (norm_nonneg _) (Real.exp_pos _).le)
+    simpa only [expListProduct, List.map_cons, List.prod_cons, List.sum_cons, mul_add,
+      Real.exp_add, norm_smul] using norm_mul_le_of_le (norm_exp_le (t • a)) ih
 
 variable [CompleteSpace A]
 
@@ -67,31 +64,17 @@ lemma prod_exp_mul_reverse_neg_eq_one (l : List A) :
     TrotterError.exp_mul_neg_self
 
 /-- The distance of an ordered exponential product from one has a scalar majorant. -/
-lemma norm_prod_exp_sub_one_le [NormOneClass A] (l : List A) :
+lemma norm_prod_exp_sub_one_le (l : List A) :
     ‖(l.map exp).prod - 1‖ ≤ Real.exp ((l.map norm).sum) - 1 := by
   induction l with
   | nil => simp
   | cons a l ih =>
-      simp only [List.map_cons, List.prod_cons, List.sum_cons]
-      rw [show exp a * (l.map exp).prod - 1 =
-        exp a * ((l.map exp).prod - 1) + (exp a - 1) by noncomm_ring]
-      calc
-        _ ≤ ‖exp a‖ * ‖(l.map exp).prod - 1‖ + ‖exp a - 1‖ :=
-          (norm_add_le _ _).trans (add_le_add (norm_mul_le _ _) le_rfl)
-        _ ≤ Real.exp ‖a‖ * (Real.exp ((l.map norm).sum) - 1) +
-            (Real.exp ‖a‖ - 1) :=
-          add_le_add (mul_le_mul (norm_exp_le a) ih (norm_nonneg _)
-            (Real.exp_pos _).le) (norm_exp_sub_one_le a)
-        _ = _ := by
-          rw [Real.exp_add]
-          ring
+    simp only [List.map_cons, List.prod_cons, List.sum_cons]
+    exact norm_mul_sub_one_le_exp_add (norm_exp_sub_one_le a) ih
 
 /-- A small sum of argument norms puts the product in the logarithm's convergence ball. -/
-lemma norm_prod_exp_sub_one_lt_one [NormOneClass A] (l : List A)
-    (hl : (l.map norm).sum < Real.log 2) : ‖(l.map exp).prod - 1‖ < 1 := by
-  refine (norm_prod_exp_sub_one_le l).trans_lt ?_
-  have h := Real.exp_strictMono hl
-  rw [Real.exp_log (by norm_num : (0 : ℝ) < 2)] at h
-  linarith only [h]
+lemma norm_prod_exp_sub_one_lt_one (l : List A) (hl : (l.map norm).sum < Real.log 2) :
+    ‖(l.map exp).prod - 1‖ < 1 :=
+  (norm_prod_exp_sub_one_le l).trans_lt (real_exp_sub_one_lt_one hl)
 
 end FQFP

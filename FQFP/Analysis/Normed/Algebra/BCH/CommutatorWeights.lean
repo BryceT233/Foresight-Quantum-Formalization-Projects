@@ -45,7 +45,6 @@ namespace FQFP.BCH
 -- lemmas are available.
 attribute [local instance] LieRing.ofAssociativeRing
 
-
 variable {𝔸 : Type*} [NormedRing 𝔸]
 
 /-! ### Weights and the unit-coefficient norm sum -/

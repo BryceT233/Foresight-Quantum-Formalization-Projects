@@ -21,7 +21,7 @@ The straight-segment comparison with the physical exponential uses Duhamel's for
 
 namespace TrotterError
 
-open FQFP NormedSpace Finset Set Filter
+open FQFP NormedSpace Finset Set Filter Asymptotics
 open scoped Topology
 attribute [local instance] LieRing.ofAssociativeRing
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
@@ -65,6 +65,21 @@ theorem sweepComplexStrang_real (X : Fin m → A) (s t : ℝ) :
     sweepComplexStrang X s t = suzuki2 X (sweepTime (s + t) - sweepTime s) := by
   simp only [sweepComplexStrang, ← Complex.ofReal_add, complexSweepTime_real,
     ← Complex.ofReal_sub, complexStrang_real]
+
+omit [NormedAlgebra ℚ A] [CompleteSpace A] in
+/-- The real restriction of a complex Strang step is independent of the chosen real algebra. -/
+theorem sweepComplexStrang_eq_suzuki2 [R : NormedAlgebra ℝ A] (X : Fin m → A) (s t : ℝ) :
+    sweepComplexStrang X s t = suzuki2 X (sweepTime (s + t) - sweepTime s) := by
+  rw [NormedAlgebra.ext_real R clockRealAlgebra]
+  exact sweepComplexStrang_real X s t
+
+/-- On the real axis the complex steps inherit the matching order of the real steps. -/
+theorem sweepComplexStrang_sub_sweepComplexCell_isBigO [NormOneClass A]
+    (X : Fin m → A) (q : ℕ) (s : ℝ) :
+    (fun t : ℝ ↦ sweepComplexStrang X s t - sweepComplexCell (List.ofFn X) q s t) =O[𝓝 0]
+      (fun t : ℝ ↦ t ^ (2 * q + 1)) := by
+  simp_rw [sweepComplexStrang_real, sweepComplexCell_real]
+  exact suzuki2_sub_sweepComparisonCell_isBigO X q s
 
 omit [NormedAlgebra ℚ A] in
 /-- The clock speed scales the derivative of the Strang step in the complex sweep coordinate. -/

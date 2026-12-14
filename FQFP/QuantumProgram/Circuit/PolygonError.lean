@@ -209,15 +209,6 @@ def polygonErrorConstant (m : ℕ) : ℝ :=
   ((2 * (m : ℝ) + 1) / 3) / polygonUniformRadius m ^ 2 + sweepUniformConstant m +
     polygonReferenceConstant m
 
-private theorem polygonUniformRadius_div_le_one {q : ℕ} (hq : 2 ≤ q) :
-    polygonUniformRadius m / q ≤ 1 := by
-  have hr : polygonUniformRadius m ≤ 1 := by
-    apply (min_le_right ..).trans
-    apply div_le_one_of_le₀ <;>
-      linarith [sweepCoefficientBase_pos m, polygonWeightConstant_pos m]
-  exact (div_le_self (polygonUniformRadius_pos m).le
-    (by exact_mod_cast (by lia : 1 ≤ q))).trans hr
-
 private theorem polygonCircuit_error_cost_aux (H : Fin m → A) (hH : ∀ i, star (H i) = H i)
     {q : ℕ} (hq : 2 ≤ q) (hsmall : generatorNormSum H ≤ (q : ℝ) ^ (2 / 3 : ℝ) ∨
       commutatorGrowth H ≤ polygonGrowthThreshold m)
@@ -243,7 +234,7 @@ private theorem polygonCircuit_error_cost_aux (H : Fin m → A) (hH : ∀ i, sta
   constructor
   · exact he.trans ((add_le_add le_rfl hp).trans_eq (by unfold polygonErrorConstant; ring))
   · apply exponentialCount_polygonCircuit_le m hq hδ hδr
-    exact hδr.trans (polygonUniformRadius_div_le_one hq)
+    exact hδr.trans (polygonUniformRadius_div_le_one m q)
 
 /-- A common arity-dependent constant for the error and the exponential count in Theorem 2. -/
 def polygonCircuitConstant (m : ℕ) : ℝ :=
@@ -252,10 +243,8 @@ def polygonCircuitConstant (m : ℕ) : ℝ :=
 /-- The common prefactor is strictly positive even for the empty family. -/
 theorem polygonCircuitConstant_pos (m : ℕ) : 0 < polygonCircuitConstant m := by
   apply lt_of_lt_of_le _ (le_max_left ..)
-  have hR : 0 < polygonReferenceConstant m := (polygonWeightConstant_pos m).trans_le
-    (le_max_right ..)
   unfold polygonErrorConstant
-  positivity [sweepUniformConstant_pos m]
+  positivity [sweepUniformConstant_pos m, polygonReferenceConstant_pos m]
 
 /-- Theorem 2 for the specified finite circuit, with one constant throughout both regimes. -/
 theorem polygonCircuit_error_cost (H : Fin m → A) (hH : ∀ i, star (H i) = H i)
@@ -301,7 +290,7 @@ theorem exponentialCount_polygonCircuit_half_le (m : ℕ) {q : ℕ} (hq : 2 ≤ 
   have hq₀ : (0 : ℝ) < q := by linarith
   have hr : 0 < r := div_pos (polygonUniformRadius_pos m) hq₀
   have hc := exponentialCount_polygonCircuit_le m hq (half_pos hr) (half_le_self hr.le)
-    ((half_le_self hr.le).trans (polygonUniformRadius_div_le_one hq))
+    ((half_le_self hr.le).trans (polygonUniformRadius_div_le_one m q))
   have hlog : Real.log (q * Real.log (Real.exp 1 * r / (r / 2))) ≤ 2 * Real.log q := by
     rw [show Real.exp 1 * r / (r / 2) = Real.exp 1 * 2 by field_simp,
       Real.log_mul (Real.exp_pos 1).ne' (by norm_num), Real.log_exp]

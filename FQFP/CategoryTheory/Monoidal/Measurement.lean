@@ -39,8 +39,8 @@ disjoint family under an invertible superposition rule as a corrected form of Pr
 * `Effect.isUnitary_bicone_lift_of_complete_disjoint` proves unitarity for a dagger bicone.
 * `Effect.sum_probability_eq_one_of_sum_comp_dagger_eq_id` gives normalization for effects
   resolving the identity.
-* `Effect.sum_probability_eq_one_of_complete_disjoint_bicone` gives normalization for a complete
-  disjoint family with an explicit dagger biproduct.
+* `Effect.sum_probability_eq_one_of_complete_disjoint` gives normalization for a finite
+  complete disjoint family without choosing a biproduct.
 
 ## Implementation notes
 
@@ -54,9 +54,9 @@ The effects sections preserve the established order of the `MonoidalCategory` an
 * The printed Proposition 2.55 is false for general complete families: with `A = ℂ²`,
   `x₁ = ⟨e₁|` and `x₂ = ⟨e₁| + ⟨e₂|`, the family is complete but not disjoint, and
   `Σᵢ Prob(xᵢ, |e₁⟩) = 2`. The corrected complete/disjoint theorem also assumes an
-  invertible superposition rule (`Preadditive C`), used through Lemma 2.53. Lemma 2.52 alone
-  gives the identity on `⨁ᵢ I`, whereas the Born-rule computation needs the identity on `A`.
-  The identity-resolution theorem gives a separate sufficient condition.
+  invertible superposition rule (`Preadditive C`). Subtraction lets a complete family
+  distinguish any two parallel arrows. Testing the sum of the rank-one operators against
+  each effect then proves the identity on `A` directly.
 
 The kernel in Lemma 2.52 is rendered as `kernel.ι X = 0` (the kernel map is the zero
 morphism). This is the `Prop`-valued form that follows directly from `Effect.Complete`;
@@ -101,6 +101,36 @@ lemma Effect.Disjoint.dagger_comp_eq_zero [HasZeroMorphisms C] {ι : Type*} {c :
   hx.2 h
 
 end Effects
+
+omit [DaggerCategory C] in
+/-- With subtraction, a complete family distinguishes parallel arrows into its domain. -/
+lemma Effect.Complete.hom_ext [Preadditive C] {x : ι → Effect c} (hx : Effect.Complete x)
+    {Y : C} {f g : Y ⟶ c} (h : ∀ i, f ≫ x i = g ≫ x i) : f = g := by
+  apply sub_eq_zero.mp
+  exact hx (f - g) fun i ↦ by rw [Preadditive.sub_comp, h i, sub_self]
+
+section FiniteEffects
+
+variable [Fintype ι] {x : ι → Effect c}
+
+/-- Every finite resolution of the identity detects nonzero processes. -/
+theorem Effect.complete_of_sum_comp_dagger_eq_id [Semiadditive C]
+    (hs : ∑ i, x i ≫ (x i)† = 𝟙 c) : Effect.Complete x := by
+  intro Y f hf
+  rw [← Category.comp_id f, ← hs, Semiadditive.comp_sum]
+  simp only [← Category.assoc, hf, zero_comp, Finset.sum_const_zero]
+
+/-- A finite complete disjoint family resolves the identity. Each effect reads back
+its own summand, so completeness identifies the sum with the identity. -/
+theorem Effect.Complete.sum_comp_dagger_eq_id [Preadditive C]
+    (hx : Effect.Complete x) (hd : Effect.Disjoint x) : ∑ i, x i ≫ (x i)† = 𝟙 c := by
+  apply hx.hom_ext
+  intro j
+  rw [Category.id_comp]
+  exact Semiadditive.sum_comp_retraction (Y := fun _ ↦ 𝟙_ C) x (fun i ↦ (x i)†) j (x j)
+    (hd.1 j) (fun _ hij ↦ hd.2 hij.symm)
+
+end FiniteEffects
 
 section EffectsBicone
 
@@ -185,16 +215,10 @@ theorem Effect.isUnitary_bicone_lift_of_complete_disjoint
   have hXX : (b.lift hb x)† ≫ b.lift hb x = 𝟙 b.pt := by
     have h := (Effect.disjoint_iff_isIsometry_dagger_lift b hb x).mp hxd
     simpa only [involutive_dagger] using h.comp_dagger_eq_id
-  have hy : b.lift hb x ≫ (b.lift hb x)† - 𝟙 c = 0 := by
-    refine hx (b.lift hb x ≫ (b.lift hb x)† - 𝟙 c) ?_
-    have hyX : (b.lift hb x ≫ (b.lift hb x)† - 𝟙 c) ≫ b.lift hb x = 0 := by
-      rw [Preadditive.sub_comp, Category.id_comp, Category.assoc, hXX, Category.comp_id,
-        sub_self]
-    intro i
-    have hi := congrArg (fun m ↦ m ≫ b.π i) hyX
-    simpa only [Category.assoc, Bicone.lift_π, zero_comp] using hi
-  let : IsIsometry (b.lift hb x) := ⟨sub_eq_zero.mp hy⟩
-  exact ⟨hXX⟩
+  refine (isUnitary_iff _).2 ⟨hx.hom_ext ?_, hXX⟩
+  intro i
+  rw [← b.lift_π hb x i, ← Category.assoc, Category.assoc _ _ (b.lift hb x), hXX,
+    Category.comp_id, Category.id_comp]
 
 end EffectsBiconeUnitary
 
@@ -227,6 +251,12 @@ theorem Effect.sum_probability_eq_one_of_sum_comp_dagger_eq_id
 
 end ProbabilityAdditive
 
+/-- The Born rule for finite complete disjoint families in a preadditive category. -/
+theorem Effect.sum_probability_eq_one_of_complete_disjoint [Preadditive C] [Fintype ι]
+    (x : ι → Effect c) (hx : Effect.Complete x) (hd : Effect.Disjoint x)
+    (a : State c) [IsIsometry a] : ∑ i, probability a (x i) = 1 :=
+  Effect.sum_probability_eq_one_of_sum_comp_dagger_eq_id x (hx.sum_comp_dagger_eq_id hd) a
+
 section ProbabilityBicone
 
 variable [Semiadditive C] {κ : Type*} [Fintype κ]
@@ -237,16 +267,7 @@ variable [Semiadditive C] {κ : Type*} [Fintype κ]
 This identity only requires commutative-monoid superposition. -/
 theorem Effect.bicone_lift_comp_dagger_eq_sum :
     b.lift hb x ≫ (b.lift hb x)† = ∑ i, x i ≫ (x i)† := by
-  calc
-    b.lift hb x ≫ (b.lift hb x)† =
-        b.lift hb x ≫ (∑ i, b.π i ≫ b.ι i) ≫ (b.lift hb x)† := by
-      rw [b.total hb, Category.id_comp]
-    _ = ∑ i, x i ≫ (x i)† := by
-      rw [← Category.assoc, Semiadditive.comp_sum, Semiadditive.sum_comp]
-      apply Finset.sum_congr rfl
-      intro i _
-      rw [← Category.assoc, b.lift_π hb x, Category.assoc,
-        Effect.iota_bicone_lift_dagger b hb x]
+  rw [b.dagger_lift, b.lift_desc]
 
 end ProbabilityBicone
 

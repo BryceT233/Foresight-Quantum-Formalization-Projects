@@ -8,6 +8,7 @@ module
 public import FQFP.Algebra.Lie.BCH.Compatibility.SymmetricTerms
 public import FQFP.Algebra.Lie.BCH.SuzukiTerms
 public import FQFP.Algebra.Lie.BCH.SuzukiGradedRecurrence
+import Mathlib.Tactic.NoncommRing
 
 /-!
 # Hall and right-nested presentations of the Suzuki quintic

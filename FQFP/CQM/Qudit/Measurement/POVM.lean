@@ -16,7 +16,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.State.Density
-public import FQFP.CQM.Qudit.Measurement.Basic
+public import FQFP.CQM.Qudit.Measurement.Basis
 public import FQFP.CQM.Category.ProjectiveMeasurement
 
 /-!

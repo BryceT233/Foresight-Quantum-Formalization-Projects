@@ -187,9 +187,8 @@ private lemma diamondNorm_deterministicSuzuki_le (k : ℕ+) (A : Fin L → Opera
     rw [norm_sub_rev]
     exact norm_suzukiEvolution_sub_exactEvolution_le k A hA τ Λ hΛ hbound
   rw [toSuperoperator_exactEvolution_eq_pow_of_div A hA t hr]
-  exact (Superoperator.diamondNorm_pow_sub_pow_le _ _ r
-    (QuantumChannel.traceNorm_amplify_ofUnitary_le U H)
-    (QuantumChannel.traceNorm_amplify_ofUnitary_le V H)).trans
+  exact ((QuantumChannel.ofUnitary U).diamondNorm_pow_sub_pow_le
+    (QuantumChannel.ofUnitary V) r).trans
     (mul_le_mul_of_nonneg_left ((QuantumChannel.diamondNorm_ofUnitary_sub_le U V).trans
       (mul_le_mul_of_nonneg_left herror (by norm_num))) (Nat.cast_nonneg _))
 

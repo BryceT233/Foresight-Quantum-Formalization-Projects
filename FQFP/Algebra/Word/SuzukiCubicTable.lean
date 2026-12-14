@@ -8,6 +8,7 @@ module
 public import FQFP.Algebra.Lie.BCH.SuzukiCubic
 public import FQFP.Algebra.Word.CoeffTable
 public import Mathlib.Basic.Real.Basic
+import Mathlib.Tactic.Module
 
 /-!
 # The Suzuki cubic in word certificates

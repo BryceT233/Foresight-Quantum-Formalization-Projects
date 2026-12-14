@@ -22,7 +22,7 @@ open Finset NormedSpace
 
 namespace FQFP
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [NormOneClass A] [CompleteSpace A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
 
 /-- The logarithm truncation error with the sum of the actual logarithm coefficient norms. -/
 theorem norm_log_prod_exp_sub_sum_le_weighted (l : List A)
@@ -33,20 +33,15 @@ theorem norm_log_prod_exp_sub_sum_le_weighted (l : List A)
   let s := (l.map norm).sum
   let y := (l.map exp).prod - 1
   have hs : 0 ≤ s := list_sum_norm_nonneg l
-  have hy : ‖y‖ ≤ 2 * s := norm_prod_exp_sub_one_le_two_mul l hl
-  have htail : ‖log ((l.map exp).prod) - logPartialSum A n y‖ ≤
-      2 ^ (n + 1) * s ^ n := by
-    rw [show (l.map exp).prod = 1 + y by dsimp [y]; abel]
-    exact norm_log_one_add_sub_logPartialSum_le_two_mul y n hs hl hy
-  have hfinite := norm_logPartialSum_prod_exp_sub_sum_le_weighted l hl n
-  calc
-    _ ≤ ‖log ((l.map exp).prod) - logPartialSum A n y‖ +
-        ‖logPartialSum A n y -
-          ∑ k ∈ range n, logCoeff k • positivePowerTrunc (expListTerm l) k n‖ :=
-      norm_sub_le_norm_sub_add_norm_sub _ _ _
-    _ ≤ 2 ^ (n + 1) * s ^ n + (∑ k ∈ range n, ‖logCoeff k‖) * 2 ^ (n - 1) * s ^ n :=
-      add_le_add htail hfinite
-    _ = _ := by ring
+  have hlog : s < Real.log 2 := by
+    rw [Real.lt_log_iff_exp_lt zero_lt_two]
+    linarith only [hl, real_exp_sub_one_le_two_mul hs (by linarith only [hl])]
+  have hy : ‖y‖ ≤ 2 * s := norm_prod_exp_sub_one_le_two_mul l hlog
+  have htail := norm_log_one_add_sub_logPartialSum_le_two_mul y n hs hl hy
+  have hfinite := norm_logPartialSum_prod_exp_sub_sum_le_weighted l hlog n
+  have h := norm_add_le_of_le htail hfinite
+  rw [sub_add_sub_cancel, ← add_mul, add_comm (2 ^ (n + 1) : ℝ)] at h
+  simpa only [y, add_sub_cancel] using h
 
 /-- Every small finite exponential product has a uniform homogeneous logarithm approximation. -/
 theorem norm_log_prod_exp_sub_sum_le (l : List A)

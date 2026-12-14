@@ -85,17 +85,14 @@ lemma traceDistance_eq_zero_iff (ρ σ : Density H) : traceDistance ρ σ = 0 �
 /-- The triangle inequality for density-state trace distance. -/
 lemma traceDistance_triangle (ρ σ τ : Density H) :
     traceDistance ρ τ ≤ traceDistance ρ σ + traceDistance σ τ := by
-  have h := LinearMap.traceNorm_add_le (ρ.op - σ.op) (σ.op - τ.op)
-  rw [sub_add_sub_cancel] at h
-  dsimp [traceDistance]
-  linarith
+  rw [traceDistance, traceDistance, traceDistance, ← add_div]
+  exact div_le_div_of_nonneg_right (LinearMap.traceNorm_sub_triangle ..) zero_le_two
 
 /-- Trace distance between density states is at most one. -/
 lemma traceDistance_le_one (ρ σ : Density H) : traceDistance ρ σ ≤ 1 := by
-  have h := LinearMap.traceNorm_add_le ρ.op (-σ.op)
-  rw [LinearMap.traceNorm_neg, ρ.traceNorm_op, σ.traceNorm_op, ← sub_eq_add_neg] at h
-  dsimp [traceDistance]
-  linarith
+  apply (div_le_iff₀ zero_lt_two).mpr
+  simpa only [traceNorm_op, one_add_one_eq_two, one_mul] using
+    LinearMap.traceNorm_sub_le ρ.op σ.op
 
 /-- Spectral formula for trace distance, independent of a choice of coordinates. -/
 lemma traceDistance_eq_sum_abs_eigenvalues (ρ σ : Density H) :
@@ -109,8 +106,7 @@ lemma abs_expectation_sub_le_traceDistance (ρ σ : Density H) {E : Operator H}
     (hE₀ : 0 ≤ E) (hE₁ : E ≤ 1) :
     |ρ.expectation E - σ.expectation E| ≤ traceDistance ρ σ := by
   have htr : LinearMap.trace ℂ H.state (ρ.op - σ.op) = 0 := by
-    change (ρ.op - σ.op).trace = 0
-    simp
+    rw [map_sub, ← Operator.trace, ← Operator.trace, ρ.trace_one, σ.trace_one, sub_self]
   simpa only [expectation, expectationComplex, traceDistance, mul_sub, map_sub,
     Complex.sub_re] using LinearMap.abs_re_trace_mul_le_half_traceNorm htr
       (LinearMap.nonneg_iff_isPositive.mp hE₀) hE₁
@@ -120,17 +116,12 @@ lemma traceDistance_mix_le (p : ℝ) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1)
     (ρ₁ ρ₂ σ₁ σ₂ : Density H) :
     traceDistance (mix p hp₀ hp₁ ρ₁ ρ₂) (mix p hp₀ hp₁ σ₁ σ₂) ≤
       p * traceDistance ρ₁ σ₁ + (1 - p) * traceDistance ρ₂ σ₂ := by
-  have heq : (mix p hp₀ hp₁ ρ₁ ρ₂).op - (mix p hp₀ hp₁ σ₁ σ₂).op =
-      (p : ℂ) • (ρ₁.op - σ₁.op) + ((1 - p : ℝ) : ℂ) • (ρ₂.op - σ₂.op) := by
-    simp only [op_mix, smul_sub]
-    abel
-  have h := LinearMap.traceNorm_add_le ((p : ℂ) • (ρ₁.op - σ₁.op))
-    (((1 - p : ℝ) : ℂ) • (ρ₂.op - σ₂.op))
-  rw [LinearMap.traceNorm_smul, LinearMap.traceNorm_smul, Complex.norm_real,
-    Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg hp₀,
-    abs_of_nonneg (sub_nonneg.mpr hp₁)] at h
-  simp only [traceDistance, heq]
-  linarith
+  simp only [traceDistance, op_mix, add_sub_add_comm, ← smul_sub,
+    ← mul_div_assoc, ← add_div]
+  apply div_le_div_of_nonneg_right _ zero_le_two
+  refine (LinearMap.traceNorm_add_le _ _).trans_eq ?_
+  simp only [LinearMap.traceNorm_smul, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_nonneg hp₀, abs_of_nonneg (sub_nonneg.mpr hp₁)]
 
 /-- Isometric endomorphisms with nearby operators produce nearby density operators. -/
 lemma traceNorm_map_sub_le (ρ : Density H) (U V : H ⟶ H) [IsIsometry U] [IsIsometry V] :
@@ -148,9 +139,8 @@ lemma traceNorm_map_sub_le (ρ : Density H) (U V : H ⟶ H) [IsIsometry U] [IsIs
 lemma traceDistance_map_le_opNorm (ρ : Density H) (U V : H ⟶ H)
     [IsIsometry U] [IsIsometry V] :
     traceDistance (ρ.map U) (ρ.map V) ≤ ‖U.hom - V.hom‖ := by
-  have h := ρ.traceNorm_map_sub_le U V
-  unfold traceDistance
-  linarith
+  rw [traceDistance, div_le_iff₀ zero_lt_two, mul_comm]
+  exact ρ.traceNorm_map_sub_le U V
 
 /-- An explicit operator error bound transfers to density-state trace distance. -/
 lemma traceDistance_map_le (ρ : Density H) (U V : H ⟶ H)

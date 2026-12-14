@@ -160,7 +160,7 @@ private lemma eval_smul_generators_one (P : ProductFormulaData Υ Γ)
     one_smul]
   simp_rw [smul_comm t]
 
-omit [IsScalarTower ℚ ℝ A] in
+omit [NormOneClass A] [IsScalarTower ℚ ℝ A] in
 private lemma hasSum_suzukiMeanTerm (k : ℕ+) (H : Fin Γ → A) :
     HasSum (suzukiMeanTerm k H) (suzukiOperatorMean k H 1) := by
   unfold suzukiMeanTerm suzukiOperatorMean

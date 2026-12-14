@@ -46,45 +46,27 @@ instance : MetricSpace (Density H) where
 /-- Metric distance between density operators is their trace distance. -/
 lemma dist_eq_traceDistance (ρ σ : Density H) : dist ρ σ = ρ.traceDistance σ := rfl
 
-private def halfTraceFunctional (H : Qudit) : Operator H →ₗ[ℂ] (Operator H →L[ℂ] ℂ) where
-  toFun A := (2 : ℂ)⁻¹ • (LinearMap.traceFunctional A).comp
-    (Operator.continuousLinearMapEquiv H).toContinuousLinearEquiv.toContinuousLinearMap
-  map_add' A B := by
-    rw [LinearMap.traceFunctional_add, ContinuousLinearMap.add_comp, smul_add]
-  map_smul' c A := by
-    rw [LinearMap.traceFunctional_smul, ContinuousLinearMap.smul_comp, smul_comm]
-    rfl
-
-private lemma norm_halfTraceFunctional (A : Operator H) :
-    ‖halfTraceFunctional H A‖ = LinearMap.traceNorm A / 2 := by
-  change ‖(2 : ℂ)⁻¹ • (LinearMap.traceFunctional A).comp _‖ = _
-  rw [norm_smul, ContinuousLinearMap.opNorm_comp_linearIsometryEquiv, norm_inv,
-    Complex.norm_two, inv_mul_eq_div, LinearMap.traceNorm]
-
-private lemma isClosedEmbedding_halfTraceFunctional :
-    Topology.IsClosedEmbedding (halfTraceFunctional H) := by
-  apply LinearMap.isClosedEmbedding_of_injective
-  rw [LinearMap.ker_eq_bot']
-  intro A h
-  let : NormedAddCommGroup (Operator H →L[ℂ] ℂ) := inferInstance
-  have hn := norm_halfTraceFunctional A
-  rw [h, norm_zero, eq_comm, div_eq_zero_iff] at hn
-  exact (LinearMap.traceNorm_eq_zero_iff _).mp (hn.resolve_right (by norm_num))
-
-private lemma isometry_halfTraceFunctional_op :
-    Isometry (fun ρ : Density H =>
-      halfTraceFunctional H ρ.op) := by
-  apply Isometry.of_dist_eq
+/-- Trace distance controls operator-norm distance with a dimension-independent constant. -/
+lemma lipschitzWith_op : LipschitzWith 2 (fun ρ : Density H => ρ.op) := by
+  apply LipschitzWith.of_dist_le_mul
   intro ρ σ
-  rw [dist_eq_norm_sub]
-  rw [← map_sub]
-  exact norm_halfTraceFunctional _
+  rw [dist_eq_norm_sub, dist_eq_traceDistance, NNReal.coe_ofNat, two_mul_traceDistance]
+  exact LinearMap.opNorm_le_traceNorm _
+
+private lemma isEmbedding_op : Topology.IsEmbedding (fun ρ : Density H => ρ.op) := by
+  let T : Operator H →L[ℂ] ((H.state →L[ℂ] H.state) →L[ℂ] ℂ) :=
+    LinearMap.traceFunctionalLinear.toContinuousLinearMap
+  have h : AntilipschitzWith ‖T‖₊ (fun ρ : Density H => ρ.op) := by
+    apply AntilipschitzWith.of_le_mul_dist
+    intro ρ σ
+    rw [dist_eq_norm_sub, dist_eq_traceDistance, traceDistance]
+    exact (div_le_self (LinearMap.traceNorm_nonneg _) one_le_two).trans (T.le_opNorm _)
+  exact h.isEmbedding lipschitzWith_op.continuous
 
 /-- Density operators embed as a closed subspace of the operator-norm space. -/
 theorem isClosedEmbedding_op :
     Topology.IsClosedEmbedding (fun ρ : Density H => ρ.op) := by
-  refine ⟨isClosedEmbedding_halfTraceFunctional.isEmbedding.of_comp_iff.mp
-    isometry_halfTraceFunctional_op.isEmbedding, ?_⟩
+  refine ⟨isEmbedding_op, ?_⟩
   have hr : Set.range (fun ρ : Density H => ρ.op) =
       Set.Ici 0 ∩ {A : Operator H | LinearMap.trace ℂ H.state A = 1} := by
     ext A
@@ -104,18 +86,16 @@ lemma continuous_op :
   isClosedEmbedding_op.continuous
 
 instance : CompactSpace (Density H) := by
-  let D := Operator H →L[ℂ] ℂ
-  let : ProperSpace D := FiniteDimensional.proper ℂ _
-  have he := isClosedEmbedding_halfTraceFunctional.comp
-    (isClosedEmbedding_op (H := H))
+  let : ProperSpace (Operator H) := FiniteDimensional.proper ℂ _
   constructor
-  have hc := he.isCompact_preimage (isCompact_closedBall (0 : D) (1 / 2))
+  have hc := isClosedEmbedding_op.isCompact_preimage (isCompact_closedBall (0 : Operator H) 1)
   convert hc using 1
   symm
   apply Set.eq_univ_of_forall
   intro ρ
-  change dist (halfTraceFunctional H ρ.op) 0 ≤ 1 / 2
-  rw [dist_zero_right, norm_halfTraceFunctional, traceNorm_op]
+  change dist ρ.op 0 ≤ 1
+  rw [dist_zero_right, ← ρ.traceNorm_op]
+  exact LinearMap.opNorm_le_traceNorm _
 
 /-- The expectation in a fixed state depends continuously on the observable. -/
 @[fun_prop]

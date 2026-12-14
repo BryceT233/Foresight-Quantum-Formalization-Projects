@@ -47,6 +47,16 @@ theorem polygonUniformRadius_pos (m : ℕ) : 0 < polygonUniformRadius m := by
   apply lt_min (polygonRadius_pos m)
   positivity [polygonWeightConstant_pos m, sweepCoefficientBase_pos m]
 
+/-- The working radius lies in the unit interval at every order. -/
+theorem polygonUniformRadius_div_le_one (m q : ℕ) : polygonUniformRadius m / q ≤ 1 := by
+  obtain rfl | hq := q.eq_zero_or_pos
+  · simp
+  apply (div_le_self (polygonUniformRadius_pos m).le
+    (by exact_mod_cast (show 1 ≤ q from hq))).trans
+  apply (min_le_right ..).trans
+  apply div_le_one_of_le₀ <;>
+    linarith [sweepCoefficientBase_pos m, polygonWeightConstant_pos m]
+
 /-- The small-growth branch allows a positive interval at each arity. -/
 theorem polygonGrowthThreshold_pos (m : ℕ) : 0 < polygonGrowthThreshold m :=
   lt_min sweepGrowthThreshold_pos (by positivity)
@@ -54,7 +64,8 @@ theorem polygonGrowthThreshold_pos (m : ℕ) : 0 < polygonGrowthThreshold m :=
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
 variable {m q : ℕ}
 
-open PolygonPath in
+open PolygonPath
+
 private theorem norm_smul_deriv_polygonPath_le [NormOneClass A] (H : Fin m → A)
     {T r K : ℝ} (hT : 0 ≤ T) (hr : 0 ≤ r) (hK : IsCommutatorGrowthBound H K)
     (hK₀ : 0 < K) (h₄ : 2 * Real.exp 4 * K ≤ 1) (hm : 2 * Real.exp 1 * m * K ≤ 1 / 2)
@@ -165,8 +176,7 @@ private theorem growth_radius_conditions {m q : ℕ} (hq : 2 ≤ q) {K : ℝ} (h
   let W := polygonWeightConstant m
   have hC := (sweepCoefficientBase_pos m).le
   have hW := (polygonWeightConstant_pos m).le
-  have hq' : (1 : ℝ) ≤ q := by exact_mod_cast (by lia : 1 ≤ q)
-  have hq₀ : (0 : ℝ) < q := by linarith
+  have hq₀ : (0 : ℝ) < q := Nat.cast_pos.mpr (by lia)
   have hR : 0 < R := polygonUniformRadius_pos m
   have hr : 0 ≤ r := div_nonneg hR.le hq₀.le
   have hRq : r * q = R := div_mul_cancel₀ _ hq₀.ne'
@@ -179,12 +189,10 @@ private theorem growth_radius_conditions {m q : ℕ} (hq : 2 ≤ q) {K : ℝ} (h
     calc
       _ ≤ 2 * Real.exp 4 * m * K := by gcongr; norm_num
       _ ≤ _ := by nlinarith [mul_nonneg (Real.exp_pos 4).le hK]
-  have hden : 1 ≤ 1 + 32 * C + 4 * W := by dsimp [C,W]; linarith
-  have hRden := (le_div_iff₀ (zero_lt_one.trans_le hden)).mp
+  have hRden := (le_div_iff₀ (by positivity : 0 < 1 + 32 * C + 4 * W)).mp
     (min_le_right (polygonRadius m) (1 / (1 + 32 * C + 4 * W)))
   change R * (1 + 32 * C + 4 * W) ≤ 1 at hRden
-  have hR₁ : R ≤ 1 := (min_le_right ..).trans ((div_le_one (zero_lt_one.trans_le hden)).mpr hden)
-  have hr₁ : r ≤ 1 := (div_le_self hR.le hq').trans hR₁
+  have hr₁ : r ≤ 1 := polygonUniformRadius_div_le_one m q
   refine ⟨h₄, hm, ?_, ?_⟩
   · change (2 * C) * (4 * q) * r ≤ _
     nlinarith [mul_nonneg hR.le (show 0 ≤ W from hW)]
@@ -204,7 +212,6 @@ private theorem node_sq (q j : ℕ) (t : ℂ) :
     (polygonNode q (j + 1) : ℂ) * t ^ 2 = ((PolygonPath.sine q j : ℂ) * t) ^ 2 := by
   simp [polygonNode, PolygonPath.sine, mul_pow]
 
-open PolygonPath in
 private theorem norm_polygonMap_dressed_le [NormOneClass A] (H : Fin m → A)
     (hH : ∀ i, star (H i) = -H i) (hq : 2 ≤ q) {T : ℝ} (hT : 0 ≤ T)
     (hJ₀ : 0 < commutatorGrowth H) (hsmall : commutatorGrowth H ≤ polygonGrowthThreshold m)
@@ -310,25 +317,26 @@ theorem norm_polygonMap_sweepRelativeEvolution_le_of_growth (H : Fin m → A)
   apply Tendsto.norm
   apply Tendsto.sub_const
   unfold polygonMap
-  induction List.range (2 * q - 1) with
-  | nil => exact tendsto_const_nhds
-  | cons j l ih =>
-    simp only [List.map_cons, List.prod_cons]
-    apply Tendsto.mul _ ih
-    rw [node_sq]
-    let t := PolygonPath.sine q j * δ
-    have hh := tendsto_dressedSweepEvolution (List.ofFn H) hl q (t : ℂ)
-    have hu := sweepRelativeEvolution_mem_unitary (List.ofFn H) hl q t
-    simp only [t, Complex.ofReal_mul] at hh hu
-    split
-    · let u : unitary A := ⟨_, hu⟩
-      exact (differentiableAt_inverse (𝕜 := ℂ) (Unitary.toUnits u).isUnit).continuousAt.tendsto.comp
-        hh
-    · exact hh
+  apply tendsto_list_prod
+  intro j _
+  rw [node_sq]
+  let t := sine q j * δ
+  have hh := tendsto_dressedSweepEvolution (List.ofFn H) hl q (t : ℂ)
+  have hu := sweepRelativeEvolution_mem_unitary (List.ofFn H) hl q t
+  simp only [t, Complex.ofReal_mul] at hh hu
+  split
+  · let u : unitary A := ⟨_, hu⟩
+    exact (differentiableAt_inverse (𝕜 := ℂ) (Unitary.toUnits u).isUnit).continuousAt.tendsto.comp
+      hh
+  · exact hh
 
 /-- The uniform remainder constant for the entire reference polygon. -/
 def polygonReferenceConstant (m : ℕ) : ℝ :=
   max (9 * polygonCorrectionConstant m * Real.exp 1) (polygonWeightConstant m)
+
+/-- The growth estimate gives a strictly positive lower bound for the common prefactor. -/
+theorem polygonReferenceConstant_pos (m : ℕ) : 0 < polygonReferenceConstant m :=
+  (polygonWeightConstant_pos m).trans_le (le_max_right ..)
 
 /-- Reference-polygon estimate under either alternative of Theorem 2, at the same radius. -/
 theorem norm_polygonMap_sweepRelativeEvolution_le (H : Fin m → A)
@@ -350,15 +358,11 @@ theorem norm_polygonMap_sweepRelativeEvolution_le (H : Fin m → A)
   rcases hsmall with hN | hK
   · have hh := norm_polygonMap_sweepRelativeEvolution_le_of_norm H hH hq hN hδ (hδr.trans hrR)
     apply hh.trans
-    have he (c v : ℝ) : c * pairCommutatorNormSum H * commutatorGrowth H * v ^ 2 *
-        (δ / v) ^ (2 * q) = (c * pairCommutatorNormSum H * commutatorGrowth H) *
-          (v ^ 2 * (δ / v) ^ (2 * q)) := by ring
-    rw [he, he]
-    have hp : 0 < polygonReferenceConstant m := (polygonWeightConstant_pos m).trans_le
-      (le_max_right ..)
+    rw [mul_assoc _ (R ^ 2), mul_assoc _ (r ^ 2)]
     apply mul_le_mul _ (sq_mul_div_pow_antitone_radius hr hrR hδ (by lia))
-      (by positivity [hr.trans_le hrR]) (by positivity)
-    gcongr; exact le_max_left ..
+      (by positivity [hr.trans_le hrR]) (by positivity [polygonReferenceConstant_pos m])
+    gcongr
+    exact le_max_left ..
   · apply (norm_polygonMap_sweepRelativeEvolution_le_of_growth H hH hq hK hδ hδr).trans
     gcongr
     exact le_max_right ..

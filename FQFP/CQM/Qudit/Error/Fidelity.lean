@@ -68,12 +68,14 @@ variable {H K : Qudit}
 
 namespace Operator
 
+/-- The trace norm of an outer product also covers unnormalized vectors. -/
+lemma traceNorm_outer (v w : H.state) : LinearMap.traceNorm (outer v w) = ‖v‖ * ‖w‖ :=
+  LinearMap.traceNorm_rankOne v w
+
 /-- A linear isometry has operator norm at most one, including on the zero space. -/
 lemma opNorm_linearIsometry_le_one (V : H.state →ₗᵢ[ℂ] K.state) :
-    ‖V.toLinearMap.toContinuousLinearMap‖ ≤ 1 := by
-  apply ContinuousLinearMap.opNorm_le_bound _ zero_le_one
-  intro x
-  simp
+    ‖V.toLinearMap.toContinuousLinearMap‖ ≤ 1 :=
+  V.norm_toContinuousLinearMap_le
 
 /-- Finite-dimensional polar decomposition with a unitary factor, also for singular operators. -/
 lemma exists_polar_isometryEquiv (A : Operator H) :
@@ -124,42 +126,19 @@ lemma exists_isometryEquiv_norm_trace_eq (A : Operator H) :
     ∃ U : H.state ≃ₗᵢ[ℂ] H.state,
       ‖Operator.trace (H := H) (U.toLinearMap * A)‖ = LinearMap.traceNorm A := by
   obtain ⟨V, hV⟩ := exists_polar_isometryEquiv A
-  let P := sqrt (H := H) (A.adjoint * A)
-  change A = V.toLinearMap * P at hV
-  have he : V.symm.toLinearMap * A = P := by
-    conv_lhs => rw [hV]
-    ext x
-    exact V.symm_apply_apply _
-  have hn := (congrArg LinearMap.traceNorm hV).trans (traceNorm_isometryEquiv_mul V P)
   refine ⟨V.symm, ?_⟩
-  rw [he, hn]
-  apply le_antisymm (LinearMap.norm_trace_le_traceNorm P)
-  rw [(sqrt_positive (H := H) (A.adjoint * A)).traceNorm_eq_re_trace]
-  exact Complex.re_le_norm _
+  rw [traceNorm_eq_norm_trace_sqrt_adjoint_mul]
+  congr 2
+  conv_lhs => rw [hV]
+  ext x
+  exact V.symm_apply_apply _
 
 /-- Contractive maps on either side cannot increase the trace norm, even across dimensions. -/
 lemma traceNorm_sandwich_le (A : Operator H) (f : H.state →ₗ[ℂ] K.state)
     (g : K.state →ₗ[ℂ] H.state)
     (hf : ‖f.toContinuousLinearMap‖ ≤ 1) (hg : ‖g.toContinuousLinearMap‖ ≤ 1) :
     LinearMap.traceNorm (f ∘ₗ A ∘ₗ g) ≤ LinearMap.traceNorm A := by
-  apply LinearMap.traceNorm_le (LinearMap.traceNorm_nonneg A)
-  intro B
-  have ht : LinearMap.trace ℂ K.state (B.toLinearMap * (f ∘ₗ A ∘ₗ g)) =
-      LinearMap.trace ℂ H.state ((g ∘ₗ B.toLinearMap ∘ₗ f) * A) := by
-    change LinearMap.trace ℂ K.state (B.toLinearMap ∘ₗ f ∘ₗ A ∘ₗ g) = _
-    rw [← LinearMap.comp_assoc, ← LinearMap.comp_assoc, LinearMap.trace_comp_comm']
-    rfl
-  rw [ht]
-  have hn : ‖(g ∘ₗ B.toLinearMap ∘ₗ f : Operator H)‖ ≤ ‖B‖ := by
-    change ‖g.toContinuousLinearMap.comp (B.comp f.toContinuousLinearMap)‖ ≤ ‖B‖
-    calc
-      _ ≤ ‖g.toContinuousLinearMap‖ * ‖B.comp f.toContinuousLinearMap‖ :=
-        ContinuousLinearMap.opNorm_comp_le _ _
-      _ ≤ ‖B.comp f.toContinuousLinearMap‖ := mul_le_of_le_one_left (norm_nonneg _) hg
-      _ ≤ ‖B‖ * ‖f.toContinuousLinearMap‖ := ContinuousLinearMap.opNorm_comp_le _ _
-      _ ≤ ‖B‖ := mul_le_of_le_one_right (norm_nonneg _) hf
-  exact (LinearMap.norm_trace_mul_le A _).trans
-    ((mul_le_mul_of_nonneg_right hn (LinearMap.traceNorm_nonneg A)).trans_eq (mul_comm _ _))
+  simpa only [one_mul] using LinearMap.traceNorm_comp_le A f g hf hg
 
 /-- The adjoint of an isometry is contractive, including between unequal dimensions. -/
 lemma opNorm_adjoint_linearIsometry_le_one (V : H.state →ₗᵢ[ℂ] K.state) :
@@ -430,19 +409,17 @@ lemma fidelity_self (ρ : Density H) : ρ.fidelity ρ = 1 := by
 
 /-- Fidelity between density operators is at most one. -/
 lemma fidelity_le_one (ρ σ : Density H) : ρ.fidelity σ ≤ 1 := by
-  obtain ⟨φ, _, he⟩ := ρ.exists_purification_norm_inner_eq_fidelity σ ρ.purify
-    ρ.partialTraceRight_pure_purify (LinearMap.finrank_range_le σ.op)
+  obtain ⟨ψ, φ, _, _, he⟩ := (ρ.isGreatest_purification_overlaps σ).1
   rw [← he]
-  simpa only [ρ.purify.norm_eq_one, φ.norm_eq_one, one_mul] using
-    norm_inner_le_norm (𝕜 := ℂ) ρ.purify.val φ.val
+  simpa only [ψ.norm_eq_one, φ.norm_eq_one, one_mul] using
+    norm_inner_le_norm (𝕜 := ℂ) ψ.val φ.val
 
 /-- Fidelity is symmetric in the two density operators. -/
 lemma fidelity_comm (ρ σ : Density H) : ρ.fidelity σ = σ.fidelity ρ := by
   have h (a b : Density H) : a.fidelity b ≤ b.fidelity a := by
-    obtain ⟨φ, hφ, he⟩ := a.exists_purification_norm_inner_eq_fidelity b a.purify
-      a.partialTraceRight_pure_purify (LinearMap.finrank_range_le b.op)
+    obtain ⟨ψ, φ, hψ, hφ, he⟩ := (a.isGreatest_purification_overlaps b).1
     rw [← he, norm_inner_symm]
-    exact b.norm_inner_le_fidelity a φ a.purify hφ a.partialTraceRight_pure_purify
+    exact b.norm_inner_le_fidelity a φ ψ hφ hψ
   exact le_antisymm (h ρ σ) (h σ ρ)
 
 /-- Two densities have zero fidelity exactly when their supports are orthogonal. -/
@@ -458,41 +435,11 @@ lemma fidelity_eq_zero_iff (ρ σ : Density H) : ρ.fidelity σ = 0 ↔ ρ.suppo
 This uses the unsquared convention and includes zero expectations and singular densities. -/
 lemma fidelity_pure (ρ : Density H) (v : UnitState H) :
     ρ.fidelity (pure v) = Real.sqrt (ρ.expectation (pure v).op) := by
-  let r := ρ.expectation (pure v).op
-  have hr : 0 ≤ r := ρ.expectation_nonneg (pure v).positive
-  have hc : (r : ℂ) = inner ℂ v.val (ρ.op v.val) := by
-    have hi := ρ.expectationComplex_im_eq_zero (pure v).positive.isSelfAdjoint
-    have he : ρ.expectationComplex (pure v).op = inner ℂ v.val (ρ.op v.val) := by
-      exact (LinearMap.trace_mul_comm ℂ (pure v).op ρ.op).trans
-        (Operator.trace_mul_outer ρ.op v.val v.val)
-    rw [← he]
-    exact Complex.ext rfl (by simpa using hi.symm)
-  have hs : (pure v).op.sqrt = (pure v).op :=
-    Operator.sqrt_eq_self _ (pure v).positive (pure_mul_self v)
-  have hg : (ρ.op.sqrt * (pure v).op).adjoint * (ρ.op.sqrt * (pure v).op) =
-      (r : ℂ) • (pure v).op := by
-    change (ρ.op.sqrt ∘ₗ (pure v).op).adjoint * _ = _
-    rw [LinearMap.adjoint_comp]
-    change ((pure v).op.adjoint * ρ.op.sqrt.adjoint) *
-      (ρ.op.sqrt * (pure v).op) = _
-    rw [adjoint_op, Operator.adjoint_sqrt, mul_assoc,
-      ← mul_assoc ρ.op.sqrt, Operator.sqrt_mul_sqrt _ ρ.positive]
-    ext x
-    simp only [mul_apply_eq_comp, pure_apply, map_smul,
-      LinearMap.smul_apply, smul_smul, hc]
-    rw [mul_comm]
-  have hroot : Operator.sqrt (H := H) ((r : ℂ) • (pure v).op) =
-      (Real.sqrt r : ℂ) • (pure v).op := by
-    apply Operator.sqrt_unique _ ((pure v).positive.smul_of_nonneg (by
-      exact_mod_cast Real.sqrt_nonneg r))
-    rw [smul_mul_smul_comm, pure_mul_self, ← pow_two, ← Complex.ofReal_pow,
-      Real.sq_sqrt hr]
-  rw [fidelity, hs, Operator.traceNorm_eq_norm_trace_sqrt_adjoint_mul, hg, hroot]
-  change ‖LinearMap.trace ℂ H.state ((Real.sqrt r : ℂ) • (pure v).op)‖ = _
-  rw [map_smul]
-  change ‖(Real.sqrt r : ℂ) * (pure v).op.trace‖ = _
-  rw [(pure v).trace_one, mul_one, Complex.norm_real, Real.norm_eq_abs,
-    abs_of_nonneg (Real.sqrt_nonneg r)]
+  rw [fidelity, Operator.sqrt_eq_self _ (pure v).positive (pure_mul_self v), op_pure,
+    Operator.mul_outer, Operator.traceNorm_outer, v.norm_eq_one, mul_one,
+    expectation, expectationComplex, Operator.trace, LinearMap.trace_mul_comm,
+    ← Operator.trace, Operator.trace_mul_outer, ρ.op.re_inner_apply_eq_norm_sqrt_sq ρ.positive,
+    Real.sqrt_sq (norm_nonneg _)]
 
 /-- Squared fidelity against a pure density is its projector expectation. -/
 lemma fidelity_pure_sq (ρ : Density H) (v : UnitState H) :
@@ -512,39 +459,21 @@ lemma pure_fidelity_sq (v : UnitState H) (ρ : Density H) :
 /-- Fidelity of pure densities is the modulus of the existing unit-vector inner product. -/
 lemma fidelity_pure_pure (v w : UnitState H) :
     (pure v).fidelity (pure w) = ‖inner ℂ v.val w.val‖ := by
-  have hf (u : UnitState H) :
-      LinearMap.toSpanSingleton ℂ H.state u.val ∘ₗ
-        (LinearMap.toSpanSingleton ℂ H.state u.val).adjoint = (pure u).op := by
-    rw [LinearMap.adjoint_toSpanSingleton]
-    rfl
-  rw [fidelity_eq_traceNorm_cross (K := 𝟙_ Qudit) (pure v) (pure w)
-    (LinearMap.toSpanSingleton ℂ H.state v.val) (LinearMap.toSpanSingleton ℂ H.state w.val)
-    (hf v) (hf w), LinearMap.adjoint_toSpanSingleton]
-  have he : innerₛₗ ℂ v.val ∘ₗ LinearMap.toSpanSingleton ℂ H.state w.val =
-      inner ℂ v.val w.val • (LinearMap.id : ℂ →ₗ[ℂ] ℂ) := by
-    apply LinearMap.ext
-    intro c
-    simp [inner_smul_right, mul_comm]
-  rw [he, LinearMap.traceNorm_smul,
-    (LinearMap.isPositive_id (𝕜 := ℂ) (E := ℂ)).traceNorm_eq_re_trace]
-  simp [LinearMap.trace_id]
+  rw [fidelity_pure, expectation_pure_pure, Real.sqrt_sq (norm_nonneg _), norm_inner_symm]
 
 /-- Squared pure-state fidelity agrees with the existing density expectation interface. -/
 lemma fidelity_pure_pure_sq (v w : UnitState H) :
-    (pure v).fidelity (pure w) ^ 2 = (pure v).expectation (pure w).op := by
-  rw [fidelity_pure_pure, expectation_pure_pure, norm_inner_symm]
+    (pure v).fidelity (pure w) ^ 2 = (pure v).expectation (pure w).op :=
+  fidelity_pure_sq (pure v) w
 
 /-- Fidelity one characterizes equality of density operators. -/
 lemma fidelity_eq_one_iff (ρ σ : Density H) : ρ.fidelity σ = 1 ↔ ρ = σ := by
   constructor
   · intro h
-    obtain ⟨φ, hφ, he⟩ := ρ.exists_purification_norm_inner_eq_fidelity σ ρ.purify
-      ρ.partialTraceRight_pure_purify (LinearMap.finrank_range_le σ.op)
-    have hp : pure ρ.purify = pure φ :=
-      (expectation_pure_pure_eq_one_iff ρ.purify φ).mp (by
-        rw [expectation_pure_pure, norm_inner_symm, he, h, one_pow])
-    exact ρ.partialTraceRight_pure_purify.symm.trans
-      ((congrArg Density.partialTraceRight hp).trans hφ)
+    obtain ⟨ψ, φ, hψ, hφ, he⟩ := (ρ.isGreatest_purification_overlaps σ).1
+    have hp : pure ψ = pure φ := (expectation_pure_pure_eq_one_iff ψ φ).mp (by
+      rw [expectation_pure_pure, norm_inner_symm, he, h, one_pow])
+    rw [← hψ, ← hφ, hp]
   · rintro rfl
     exact ρ.fidelity_self
 

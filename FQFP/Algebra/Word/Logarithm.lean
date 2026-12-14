@@ -8,6 +8,7 @@ module
 public import FQFP.Algebra.Word.PositivePower
 public import FQFP.RingTheory.PowerSeries.Noncommutative.ExponentialListCoefficients
 public import Mathlib.Data.Nat.Choose.Sum
+import Mathlib.Algebra.Order.Field.Basic
 
 /-!
 # Word coefficients of the logarithm of an exponential product

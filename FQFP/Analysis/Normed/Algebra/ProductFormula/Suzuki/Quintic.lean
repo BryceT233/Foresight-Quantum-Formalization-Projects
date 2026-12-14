@@ -34,7 +34,27 @@ open Finset NormedSpace
 
 namespace FQFP.BCH
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A] [NormOneClass A]
+variable {A : Type*} [NormedRing A]
+
+/-- A remainder of order `n` in the total argument norm is locally of order `n` in time. -/
+lemma exists_norm_le_mul_pow_of_fiveStageStrangArgNormBound (a b : A) (p : ℝ)
+    {f : ℝ → A} {n : ℕ} {M : ℝ} (hM : 0 ≤ M)
+    (h : ∀ t : ℝ, fiveStageStrangArgNormBound a b p t < 1 / 4 →
+      ‖f t‖ ≤ M * fiveStageStrangArgNormBound a b p t ^ n) :
+    ∃ δ > (0 : ℝ), ∃ K ≥ (0 : ℝ), ∀ t : ℝ, ‖t‖ < δ → ‖f t‖ ≤ K * ‖t‖ ^ n := by
+  let C := fiveStageStrangArgNormBound a b p 1
+  have hC : 0 ≤ C := fiveStageStrangArgNormBound_nonneg a b p 1
+  refine ⟨1 / (4 * (C + 1)), by positivity, M * C ^ n, by positivity, ?_⟩
+  intro t ht
+  have hscale : fiveStageStrangArgNormBound a b p t = ‖t‖ * C := by
+    simp [fiveStageStrangArgNormBound, C]
+  have hsmall : fiveStageStrangArgNormBound a b p t < 1 / 4 := by
+    rw [hscale]
+    have htC := (lt_div_iff₀ (by positivity)).mp ht
+    linarith only [htC, norm_nonneg t]
+  simpa only [hscale, mul_pow, mul_assoc, mul_comm, mul_left_comm] using h t hsmall
+
+variable [NormedAlgebra ℚ A] [CompleteSpace A]
 
 /-- The quintic Suzuki coefficient leaves a sixth-order tail on the quarter-radius domain. -/
 theorem norm_fiveStageStrangLog_sub_smul_sub_quintic_le_of_lt_quarter (a b : A) (p t : ℝ)
@@ -52,24 +72,9 @@ theorem norm_fiveStageStrangLog_sub_smul_sub_quintic_le (a b : A) (p : ℝ)
     (hp : IsSuzukiCubic p) :
     ∃ δ > (0 : ℝ), ∃ K ≥ (0 : ℝ), ∀ t : ℝ, ‖t‖ < δ →
       ‖fiveStageStrangLog a b p t - t • (a + b) - t ^ 5 • suzukiQuinticTerm a b p‖ ≤
-        K * ‖t‖ ^ 6 := by
-  let C := fiveStageStrangArgNormBound a b p 1
-  have hC : 0 ≤ C := fiveStageStrangArgNormBound_nonneg a b p 1
-  have hC1 : 0 < C + 1 := by linarith only [hC]
-  refine ⟨1 / (4 * (C + 1)), by positivity, 320 * C ^ 6, by positivity, ?_⟩
-  intro t ht
-  have hscale : fiveStageStrangArgNormBound a b p t = ‖t‖ * C := by
-    simp [fiveStageStrangArgNormBound, C]
-  have htC : ‖t‖ * (4 * (C + 1)) < 1 := (lt_div_iff₀ (by positivity)).mp ht
-  have hsmall : fiveStageStrangArgNormBound a b p t < 1 / 4 := by
-    rw [hscale]
-    have ht0 := norm_nonneg t
-    nlinarith only [htC, ht0]
-  calc
-    _ ≤ 320 * (‖t‖ * C) ^ 6 := by
-      simpa only [hscale] using
-        norm_fiveStageStrangLog_sub_smul_sub_quintic_le_of_lt_quarter a b p t hp hsmall
-    _ = _ := by ring
+        K * ‖t‖ ^ 6 :=
+  exists_norm_le_mul_pow_of_fiveStageStrangArgNormBound a b p (M := 320) (by norm_num)
+    (fun t => norm_fiveStageStrangLog_sub_smul_sub_quintic_le_of_lt_quarter a b p t hp)
 
 /-- A norm bound on the quintic coefficient transfers to the local Suzuki logarithm error. -/
 theorem norm_fiveStageStrangLog_sub_smul_le_of_quintic_bound (a b : A) (p : ℝ)
@@ -87,9 +92,7 @@ theorem norm_fiveStageStrangLog_sub_smul_le_of_quintic_bound (a b : A) (p : ℝ)
     _ ≤ ‖fiveStageStrangLog a b p t - t • (a + b) - t ^ 5 • suzukiQuinticTerm a b p‖ +
         ‖t ^ 5 • suzukiQuinticTerm a b p‖ := norm_le_norm_sub_add _ _
     _ ≤ K * ‖t‖ ^ 6 + t ^ 5 * C := add_le_add hres hterm
-    _ = _ := by
-      rw [Real.norm_eq_abs, abs_of_nonneg ht]
-      ring
+    _ = _ := by rw [Real.norm_eq_abs, abs_of_nonneg ht, add_comm]
 
 /-- Cubic cancellation gives the source quintic-magnitude bound with unit commutator weights. -/
 theorem norm_fiveStageStrangLog_sub_smul_le (a b : A) (p : ℝ)

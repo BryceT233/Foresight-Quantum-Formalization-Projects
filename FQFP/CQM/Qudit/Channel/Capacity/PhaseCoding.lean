@@ -79,24 +79,12 @@ private lemma inner_reverse_gram {ι : Type*} [Fintype ι] (b : OrthonormalBasis
 
 end Superoperator
 
-private lemma traceNorm_outer_le (u v : H.state) :
-    LinearMap.traceNorm (Operator.outer u v) ≤ ‖u‖ * ‖v‖ := by
-  apply LinearMap.traceNorm_le (by positivity)
-  intro T
-  change ‖Operator.trace (T.toLinearMap * Operator.outer u v)‖ ≤ _
-  rw [Operator.trace_mul_outer]
-  exact (norm_inner_le_norm _ _).trans ((mul_le_mul_of_nonneg_left
-    (T.le_opNorm u) (norm_nonneg v)).trans_eq (by ring))
-
 /-- Trace-norm disturbance of cutting down a pure vector, including an unnormalized
 retained vector. Discarding a subsystem preserves the bound. -/
 theorem Operator.traceNorm_partialTraceRight_outer_sub_le (u v : (E ⊗ B).state) :
     LinearMap.traceNorm (Operator.partialTraceRight (Operator.outer u u - Operator.outer v v)) ≤
       (‖u‖ + ‖v‖) * ‖u - v‖ := by
-  have hsym := (Operator.isPositive_outer u).isSymmetric.sub
-    (Operator.isPositive_outer v).isSymmetric
-  apply (hsym.traceNorm_map_le Operator.partialTraceRight
-    (fun _ h => h.partialTraceRight) (fun _ => LinearMap.trace_partialTraceRight _)).trans
+  apply (Operator.traceNorm_partialTraceRight_le _).trans
   have he : Operator.outer u u - Operator.outer v v =
       Operator.outer (u - v) u + Operator.outer v (u - v) := by
     ext x
@@ -104,10 +92,8 @@ theorem Operator.traceNorm_partialTraceRight_outer_sub_le (u v : (E ⊗ B).state
       inner_sub_left, smul_sub, sub_smul]
     abel
   rw [he]
-  calc
-    _ ≤ _ := LinearMap.traceNorm_add_le _ _
-    _ ≤ ‖u - v‖ * ‖u‖ + ‖v‖ * ‖u - v‖ := add_le_add (traceNorm_outer_le ..) (traceNorm_outer_le ..)
-    _ = _ := by ring
+  apply (LinearMap.traceNorm_add_le _ _).trans_eq
+  rw [Operator.traceNorm_outer, Operator.traceNorm_outer, add_mul, mul_comm ‖u - v‖]
 
 /-- For the same phases used in the random code, replacing a dilation by a contraction
 costs at most four times its mean squared vector loss in squared marginal trace norm. -/

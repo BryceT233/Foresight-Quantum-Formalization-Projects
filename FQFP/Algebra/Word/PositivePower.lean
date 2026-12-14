@@ -7,6 +7,7 @@ module
 
 public import FQFP.Algebra.Word.CoeffTable
 public import FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients
+import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # Powers of positive-degree word series

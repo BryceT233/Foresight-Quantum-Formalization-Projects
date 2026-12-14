@@ -9,17 +9,20 @@ public import FQFP.CQM.Qudit.Channel.Basic
 public import FQFP.CQM.Qudit.Error.DiamondNorm
 public import FQFP.CQM.Qudit.Error.FidelityTensor
 public import FQFP.CQM.Qudit.Error.TraceDistance
+import FQFP.CQM.Qudit.Channel.Dilation.Basic
 
 /-!
 # Contractivity and composable channel errors
 
-Positive trace-preserving maps contract the trace norm of self-adjoint operators;
-quantum channels therefore contract trace distance. Sequential errors add when each
-step's error is bounded uniformly over all input density states. Reference systems
-are explicit: unextended error bounds are not asserted to be diamond-norm bounds.
+Every quantum channel contracts the trace norm on arbitrary operators, including after
+extension by an identity channel. This follows by factoring the channel into an isometry
+and a partial trace. The diamond norm is one whenever the input admits a density state.
+Sequential errors add when each step's error is bounded uniformly over all input states.
 
 ## Main definitions and results
 
+* `Qudit.QuantumChannel.traceNorm_amplify_le` covers arbitrary finite reference systems.
+* `Qudit.QuantumChannel.diamondNorm_eq_one` gives the norm for a nontrivial input space.
 * `Qudit.QuantumChannel.traceDistance_map_le`: contractivity of trace distance under a channel.
 * `Qudit.QuantumChannel.traceDistance_comp_map_le`: error bounds for sequential channel composition.
 * `Qudit.QuantumChannel.trajectory`: states evolving along a sequence of channels.
@@ -35,6 +38,22 @@ namespace Qudit
 
 noncomputable section
 
+/-- An isometric conjugation preserves the trace norm, even between different spaces. -/
+lemma Superoperator.traceNorm_conjugate_of_isIsometry {H K : Qudit} (V : H ⟶ K)
+    [DaggerCategory.IsIsometry V] (X : Operator H) :
+    LinearMap.traceNorm (conjugate V.hom X) = LinearMap.traceNorm X :=
+  Operator.traceNorm_isometry_sandwich X (LIOfIsIsometry V) (LIOfIsIsometry V)
+
+/-- Discarding the right factor contracts the trace norm of any operator. -/
+lemma Operator.traceNorm_partialTraceRight_le {H K : Qudit} (X : Operator (H ⊗ K)) :
+    LinearMap.traceNorm (partialTraceRight X) ≤ LinearMap.traceNorm X := by
+  apply LinearMap.traceNorm_le (LinearMap.traceNorm_nonneg X)
+  intro B
+  rw [LinearMap.trace_mul_partialTraceRight, mul_comm]
+  exact (LinearMap.norm_trace_mul_le X (tensorOneHom H K B.toLinearMap)).trans
+    (mul_le_mul_of_nonneg_right (norm_tensorOneHom_le K B.toLinearMap)
+      (LinearMap.traceNorm_nonneg X))
+
 /-- The diamond norm controls the unamplified output trace norm on density operators. -/
 lemma Superoperator.traceNorm_apply_density_le_diamondNorm {H J : Qudit}
     (Φ : Superoperator H J) (ρ : Density H) : LinearMap.traceNorm (Φ ρ.op) ≤ Φ.diamondNorm := by
@@ -48,13 +67,64 @@ namespace QuantumChannel
 
 variable {H K L : Qudit}
 
+/-- Every quantum channel contracts the trace norm on all input operators. -/
+theorem traceNorm_apply_le (Φ : QuantumChannel H K) (X : Operator H) :
+    LinearMap.traceNorm (Φ.toSuperoperator X) ≤ LinearMap.traceNorm X := by
+  obtain ⟨n, V, hV, hΦ⟩ := Φ.exists_dilation
+  rw [hΦ, LinearMap.comp_apply]
+  exact (Operator.traceNorm_partialTraceRight_le _).trans_eq
+    (Superoperator.traceNorm_conjugate_of_isIsometry V X)
+
+/-- A finite reference system preserves trace-norm contractivity. -/
+theorem traceNorm_amplify_le (Φ : QuantumChannel H K) (R : Qudit) (X : Operator (H ⊗ R)) :
+    LinearMap.traceNorm (Φ.toSuperoperator.amplify R X) ≤ LinearMap.traceNorm X :=
+  (Φ.tensor (id R)).traceNorm_apply_le X
+
+/-- The diamond norm of a channel is at most one, including for a zero-dimensional input. -/
+theorem diamondNorm_le_one (Φ : QuantumChannel H K) : Φ.toSuperoperator.diamondNorm ≤ 1 :=
+  Φ.toSuperoperator.diamondNorm_le fun X hX => (Φ.traceNorm_amplify_le H X).trans hX
+
+/-- Every channel on a nontrivial input space has diamond norm one. -/
+theorem diamondNorm_eq_one [Nontrivial H.state] (Φ : QuantumChannel H K) :
+    Φ.toSuperoperator.diamondNorm = 1 := by
+  let ρ := Density.maximallyMixed H (Module.finrank_pos (R := ℂ)).ne'
+  exact le_antisymm Φ.diamondNorm_le_one
+    ((Φ.map ρ).traceNorm_op.symm.trans_le
+      (Φ.toSuperoperator.traceNorm_apply_density_le_diamondNorm ρ))
+
+/-- A channel with zero-dimensional input has zero diamond norm. -/
+theorem diamondNorm_eq_zero_of_subsingleton [Subsingleton H.state] (Φ : QuantumChannel H K) :
+    Φ.toSuperoperator.diamondNorm = 0 := by
+  have h : Φ.toSuperoperator = 0 := by
+    ext X : 1
+    rw [Subsingleton.elim X 0, map_zero, map_zero]
+  rw [h, Superoperator.diamondNorm_zero]
+
+/-- A uniform one-step error bound on a reference system accumulates linearly under
+repetition with the same reference system. -/
+theorem traceNorm_amplify_pow_sub_pow_le (Φ Ψ : QuantumChannel H H) (n : ℕ) (R : Qudit)
+    {b : ℝ} (hb : 0 ≤ b) (hstep : ∀ Y : Operator (H ⊗ R),
+      LinearMap.traceNorm (Φ.toSuperoperator.amplify R Y - Ψ.toSuperoperator.amplify R Y) ≤
+        b * LinearMap.traceNorm Y) (X : Operator (H ⊗ R)) :
+    LinearMap.traceNorm ((Φ.toSuperoperator ^ n).amplify R X -
+      (Ψ.toSuperoperator ^ n).amplify R X) ≤ n * b * LinearMap.traceNorm X := by
+  rw [Superoperator.amplify_pow, Superoperator.amplify_pow, mul_assoc]
+  refine Superoperator.traceNorm_pow_sub_pow_le_of_step _ _ n
+    (Φ.traceNorm_amplify_le R) (Ψ.traceNorm_amplify_le R) ?_ X le_rfl
+  exact fun Y hY => (hstep Y).trans (mul_le_mul_of_nonneg_left hY hb)
+
+/-- Repeating two channels accumulates at most their one-step diamond error per step. -/
+theorem diamondNorm_pow_sub_pow_le (Φ Ψ : QuantumChannel H H) (n : ℕ) :
+    (Φ.toSuperoperator ^ n - Ψ.toSuperoperator ^ n : Superoperator H H).diamondNorm ≤
+      n * (Φ.toSuperoperator - Ψ.toSuperoperator).diamondNorm :=
+  Superoperator.diamondNorm_pow_sub_pow_le _ _ n
+    (Φ.traceNorm_amplify_le H) (Ψ.traceNorm_amplify_le H)
+
 /-- Applying the same quantum channel cannot increase trace distance. -/
 theorem traceDistance_map_le (Φ : QuantumChannel H K) (ρ σ : Density H) :
     (Φ.map ρ).traceDistance (Φ.map σ) ≤ ρ.traceDistance σ := by
-  have h := (ρ.positive.isSymmetric.sub σ.positive.isSymmetric).traceNorm_map_le
-    Φ.toSuperoperator Φ.completelyPositive.isPositive Φ.tracePreserving
-  simpa only [Density.traceDistance, op_map, map_sub] using
-    div_le_div_of_nonneg_right h (by norm_num : (0 : ℝ) ≤ 2)
+  rw [Density.traceDistance, Density.traceDistance, op_map, op_map, ← map_sub]
+  exact div_le_div_of_nonneg_right (Φ.traceNorm_apply_le _) zero_le_two
 
 /-- Contractivity also holds for arbitrary, possibly entangled, reference-system inputs. -/
 theorem traceDistance_tensor_id_map_le (Φ : QuantumChannel H K) (R : Qudit)
@@ -105,6 +175,11 @@ theorem traceDistance_trajectory_le {S : ℕ → Qudit}
       _ = _ := by rw [Finset.sum_range_succ, add_assoc]
 
 end QuantumChannel
+
+/-- Discarding the left factor contracts the trace norm of any operator. -/
+lemma Operator.traceNorm_partialTraceLeft_le {H K : Qudit} (X : Operator (H ⊗ K)) :
+    LinearMap.traceNorm (partialTraceLeft X) ≤ LinearMap.traceNorm X :=
+  (QuantumChannel.partialTraceLeft H K).traceNorm_apply_le X
 
 namespace Density
 

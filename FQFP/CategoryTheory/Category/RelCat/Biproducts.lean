@@ -115,7 +115,7 @@ instance hasDaggerBiproduct : HasDaggerBiproduct (C := RelCat.{u}) F where
 
 /-- Small disjoint unions supply Mathlib's finite-biproduct existence interface. -/
 instance : HasFiniteBiproducts RelCat.{u} where
-  out _ := ⟨fun F ↦ HasBiproduct.mk ⟨sumBicone F, sumBiconeIsBilimit F⟩⟩
+  out _ := ⟨fun _ ↦ inferInstance⟩
 
 /-- The binary disjoint-union bicone of two relations. -/
 def sumBinaryBicone (X Y : RelCat.{u}) : BinaryBicone X Y :=
@@ -134,21 +134,13 @@ instance hasDaggerBinaryBiproduct (X Y : RelCat.{u}) : HasDaggerBinaryBiproduct 
   exists_daggerBinaryBiproduct :=
     ⟨sumBinaryBicone X Y, sumBinaryBiconeIsBilimit X Y, inferInstance⟩
 
-/-- The binary disjoint unions supply Mathlib's binary-biproduct interface. -/
-instance : HasBinaryBiproducts RelCat.{u} where
-  has_binary_biproduct X Y :=
-    HasBinaryBiproduct.mk ⟨sumBinaryBicone X Y, sumBinaryBiconeIsBilimit X Y⟩
+/-- Finite biproducts supply the ordinary binary-biproduct interface. -/
+instance : HasBinaryBiproducts RelCat.{u} :=
+  hasBinaryBiproducts_of_finite_biproducts _
 
 /-- The empty disjoint union is a zero object. -/
-theorem isZero_sumSpace [IsEmpty ι] : IsZero (C := RelCat.{u}) (sumSpace F) := by
-  apply (IsZero.iff_id_eq_zero _).2
-  apply Hom.ext
-  ext ⟨x, y⟩
-  exact isEmptyElim ((sumEquiv F).symm x).1
-
-/-- Empty disjoint union supplies the zero object of `RelCat`. -/
-instance : HasZeroObject RelCat.{u} :=
-  (isZero_sumSpace (fun i : Empty ↦ (isEmptyElim i : RelCat.{u}))).hasZeroObject
+theorem isZero_sumSpace [IsEmpty ι] : IsZero (C := RelCat.{u}) (sumSpace F) :=
+  (sumBicone F).isZero_of_isEmpty (sumBiconeIsBilimit F)
 
 end
 

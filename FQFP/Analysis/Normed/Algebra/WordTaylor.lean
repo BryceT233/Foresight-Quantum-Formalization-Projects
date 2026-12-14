@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Word.Taylor
-public import FQFP.Analysis.Normed.Algebra.Word
+public import FQFP.Analysis.Normed.Algebra.BinaryWord
 public import FQFP.Analysis.Normed.Algebra.WordTable
 
 /-!
@@ -26,8 +26,9 @@ one factor without imposing a common bound on that direction.
 
 * `FQFP.norm_wordTaylorPiece_le`, `FQFP.norm_wordLinDiffShift_le`: ordered word estimates.
 * `FQFP.WordTable.norm_taylorPiece_le_of_le`: retain a chosen number of perturbation factors.
+* `FQFP.WordTable.norm_taylorPiece_pair_le_of_rat`: check a two-letter component bound over `ℚ`.
 * `FQFP.WordTable.norm_sum_taylorPiece_le_of_le`: combine finitely many perturbation degrees.
-* `FQFP.WordTable.norm_eval_pair_sub_eval_pair_le`: bound a change in the first letter.
+* `FQFP.WordTable.norm_eval_pair_sub_eval_pair_le_of_rat` uses only the first Taylor weight.
 * `FQFP.WordTable.norm_linDiffShift_le`: estimate a derivative shift in a word table.
 -/
 
@@ -47,13 +48,6 @@ lemma List.sum_map_norm_mul_natCast {ι : Type*} (l : List ι) (c : ι → ℚ) 
     simp only [Rat.cast_mul, Rat.cast_abs, Rat.cast_natCast, ← Rat.norm_cast_real, Real.norm_eq_abs]
 
 namespace FQFP
-
-/-- A two-letter assignment is bounded when each of its two values is bounded. -/
-lemma norm_pair_le {A : Type*} [Norm A] (x y : A) {M : ℝ}
-    (hx : ‖x‖ ≤ M) (hy : ‖y‖ ≤ M) (i : Fin 2) : ‖![x, y] i‖ ≤ M := by
-  fin_cases i
-  · exact hx
-  · exact hy
 
 section Bounds
 
@@ -218,6 +212,21 @@ lemma norm_taylorPiece_le_of_le (scale : ℚ) (t : Table κ) (a : κ)
       pow_mul_pow_le_of_le (norm_nonneg V) hM hVM n k r hrk hkn
     _ ≤ _ := by gcongr
 
+/-- Bound a single Taylor component in the first of two letters using a rational weight bound.
+Only the actual perturbation norm must lie below `M`, so `Vn` can be chosen independently. -/
+lemma norm_taylorPiece_pair_le_of_rat (scale : ℚ) (t : Table (Fin 2)) (x V y : A)
+    (k r : ℕ) {n : ℕ} (hn : 0 < n) (hrk : r ≤ k) (hkn : k ≤ n)
+    (hlen : ∀ p ∈ t, p.1.length = n) {M Vn : ℝ}
+    (hx : ‖x‖ ≤ M) (hy : ‖y‖ ≤ M) (hVM : ‖V‖ ≤ M) (hV : ‖V‖ ≤ Vn)
+    (C : ℚ) (hC : taylorWeightRat scale t 0 k ≤ C) :
+    ‖taylorPiece scale t 0 ![x, y] V k‖ ≤ (C : ℝ) * Vn ^ r * M ^ (n - r) := by
+  have hM := (norm_nonneg V).trans hVM
+  have hVn := (norm_nonneg V).trans hV
+  refine (norm_taylorPiece_le_of_le scale t 0 ![x, y] V k n r hn hrk hkn hlen
+    (fun p _ i ↦ norm_pair_le x y hx hy (p.1.get i)) hVM hV).trans ?_
+  rw [taylorWeight_eq_ratCast, mul_assoc]
+  exact mul_le_mul_of_nonneg_right (Rat.cast_le.mpr hC) (by positivity)
+
 /-- Bound a finite family of Taylor components while retaining a common perturbation degree. -/
 lemma norm_sum_taylorPiece_le_of_le {ι : Type*} (scale : ℚ) (t : Table κ) (a : κ)
     (letters : κ → A) (V : A) (s : Finset ι) (degree : ι → ℕ) (n r : ℕ) (hn : 0 < n)
@@ -256,25 +265,37 @@ lemma norm_sum_taylorPiece_pair_le (scale : ℚ) (t : Table (Fin 2)) (x V y : A)
     (fun p _ i ↦ norm_pair_le x y hx hy (p.1.get i)) hVM hV hC
   simpa only [mul_comm, mul_left_comm, mul_assoc] using h
 
-/-- Changing the first letter of a homogeneous two-letter table is controlled by the
-sum of its positive-degree Taylor weights, up to the maximal number of first-letter positions. -/
+/-- Telescoping each word counts each occurrence of the first letter once. Thus only the
+first Taylor weight enters the Lipschitz bound, and the difference itself need not be
+bounded by the common scale `M`. -/
 lemma norm_eval_pair_sub_eval_pair_le (scale : ℚ) (t : Table (Fin 2)) (z x y : A)
-    (m : ℕ) {n : ℕ} (hn : 0 < n) (hm : m ≤ n) (hlen : ∀ p ∈ t, p.1.length = n)
-    (hcard : ∀ p ∈ t, (wordPositions p.1.get 0).card ≤ m) {C : ℝ}
-    (hC : ∑ i ∈ range m, taylorWeight scale t 0 (i + 1) ≤ C) :
+    {n : ℕ} (hlen : ∀ p ∈ t, p.1.length = n + 1) {M : ℝ}
+    (hz : ‖z‖ ≤ M) (hx : ‖x‖ ≤ M) (hy : ‖y‖ ≤ M)
+    {C : ℝ} (hC : taylorWeight scale t 0 1 ≤ C) :
+    ‖eval scale ![z, y] t - eval scale ![x, y] t‖ ≤ C * M ^ n * ‖z - x‖ := by
+  have hM := (norm_nonneg x).trans hx
+  have hdiff : eval scale ![z, y] t - eval scale ![x, y] t =
+      (t.map fun p ↦ ((p.2 : ℚ) / scale ^ p.1.length) •
+        ((p.1.map ![z, y]).prod - (p.1.map ![x, y]).prod)).sum := by
+    rw [eval, eval, sub_eq_iff_eq_add, ← List.sum_map_add]
+    simp only [smul_sub, sub_add_cancel]
+  rw [hdiff, mul_assoc]
+  refine le_trans ?_ (mul_le_mul_of_nonneg_right hC (by positivity))
+  simp only [taylorWeight, card_wordPositions_get, Nat.choose_one_right]
+  apply List.norm_sum_map_smul_le
+  intro p hp
+  rw [← mul_assoc]
+  exact BCH.norm_prod_map_pair_sub_le p.1 (hlen p hp) z x y hz hx hy
+
+/-- Check the Lipschitz coefficient over `ℚ` and use the largest input norm as the scale. -/
+lemma norm_eval_pair_sub_eval_pair_le_of_rat (scale : ℚ) (t : Table (Fin 2)) (z x y : A)
+    {n : ℕ} (hlen : ∀ p ∈ t, p.1.length = n + 1)
+    (C : ℚ) (hC : taylorWeightRat scale t 0 1 ≤ C) :
     ‖eval scale ![z, y] t - eval scale ![x, y] t‖ ≤
-      C * (‖z‖ + ‖x‖ + ‖y‖) ^ (n - 1) * ‖z - x‖ := by
-  have hexp : eval scale ![z, y] t =
-      ∑ k ∈ range (m + 1), taylorPiece scale t 0 ![x, y] (z - x) k := by
-    simpa only [Matrix.vecCons, Fin.cons_zero, Fin.update_cons_zero,
-      show x + (z - x) = z by abel] using
-      eval_update_add_eq_sum_taylorPiece scale t 0 ![x, y] (z - x) m hcard
-  rw [hexp, sum_range_succ', taylorPiece_zero, add_sub_cancel_right]
-  have hx : ‖x‖ ≤ ‖z‖ + ‖x‖ + ‖y‖ := by linarith only [norm_nonneg z, norm_nonneg y]
-  have hy : ‖y‖ ≤ ‖z‖ + ‖x‖ + ‖y‖ := le_add_of_nonneg_left (by positivity)
-  have hV := (norm_sub_le z x).trans (le_add_of_nonneg_right (norm_nonneg y))
-  simpa only [Nat.add_sub_cancel, pow_one] using
-    norm_sum_taylorPiece_pair_le scale t x (z - x) y m 1 hn hm hlen hx hy hV le_rfl hC
+      (C : ℝ) * max ‖z‖ (max ‖x‖ ‖y‖) ^ n * ‖z - x‖ := by
+  apply norm_eval_pair_sub_eval_pair_le scale t z x y hlen (le_max_left ..)
+    (le_max_of_le_right (le_max_left ..)) (le_max_of_le_right (le_max_right ..))
+  simpa only [taylorWeight_eq_ratCast, Rat.cast_le] using hC
 
 /-- Bound a table derivative shift by the product of independent perturbation bounds. -/
 lemma norm_linDiffShift_le (scale : ℚ) (t : Table κ) (a : κ)

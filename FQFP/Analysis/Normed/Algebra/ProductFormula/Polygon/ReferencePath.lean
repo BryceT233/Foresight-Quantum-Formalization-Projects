@@ -194,13 +194,10 @@ theorem timeOrderedExp_generator [NormOneClass A] (H : List A) (q : ℕ) {T : �
   intro j _
   let y := (polygonNode q (j + 1) : ℂ) * z ^ 2
   let G := dressedSweepGenerator H q y
-  have hG : Continuous G := continuous_finsetSum _ fun k _ ↦
-    (continuous_dressedSweepCorrection H _).const_smul _
+  have hG : Continuous G := continuous_dressedSweepGenerator H q y
   have hf (s : ℝ) : f j s = speed T j s • G (clock T j s) := by
     rw [show f j s = _ from field_eq H q T j z s]
-    change _ = @SMul.smul ℝ A (sweepCellRealAlgebra (A := A)).toSMul _ _
-    rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra]
-    exact (clockReal_smul _ _).symm
+    exact (sweepCellReal_smul _ _).symm
   rw [funext hf, timeOrderedExp_reparam _ hG _ _ (hasDerivAt_clock hT j) (continuous_speed hT j)]
   obtain ⟨hz, ho, _, _⟩ := compactSweepClock_endpoints T
   by_cases hj : (j + 1) % 2 = 0

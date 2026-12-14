@@ -8,12 +8,15 @@ module
 public import FQFP.Analysis.Normed.Algebra.BCH.Basic
 public import FQFP.Analysis.Normed.Algebra.ExponentialProduct
 
+import Mathlib.Algebra.Ring.GeomSum
+
 /-!
 # Error of the homogeneous BCH truncation
 
-On the ball `‖a‖ + ‖b‖ < 1 / 10`, the finite logarithm error and the exponential tail
-give an explicit remainder bound at every truncation order.
-A bound for the preceding order extends a local remainder estimate to `s < log 2`.
+Write `s = ‖a‖ + ‖b‖` and let `B` bound the finite logarithm error in units of `s ^ n`.
+After clearing the denominator, this error contributes at most `B * (1 - s)` in those
+units. The logarithm tail contributes at most `(1 + s) ^ n ≤ 1 + (2 ^ n - 1) * s`.
+Thus `max (2 ^ n) (1 + B)` suffices throughout `s < log 2`.
 -/
 
 @[expose] public noncomputable section
@@ -22,31 +25,46 @@ open Finset
 
 namespace FQFP.BCH
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A] [NormOneClass A]
+/-- The chord through the endpoints of `[0, 1]` bounds `(1 + s) ^ n`. -/
+private lemma one_add_pow_le_chord {s K : ℝ} (hs : 0 ≤ s) (hs1 : s ≤ 1)
+    (n : ℕ) (hK : 2 ^ n ≤ K) : (1 + s) ^ n ≤ (K - 1) * s + 1 := by
+  rw [add_comm 1 s, ← geom_sum_mul_add]
+  refine add_le_add_left (mul_le_mul_of_nonneg_right ?_ hs) _
+  rw [le_sub_iff_add_le]
+  calc
+    _ ≤ (∑ i ∈ range n, (1 + 1 : ℝ) ^ i) + 1 := by gcongr
+    _ = 2 ^ n := by simpa only [mul_one, one_add_one_eq_two] using geom_sum_mul_add (1 : ℝ) n
+    _ ≤ K := hK
+
+/-- Combine the exponential tail and the finite logarithm error before dividing by
+`2 - exp s`, so their coefficients need only be bounded at the two endpoints. -/
+private lemma exp_tail_add_le {s B K : ℝ} (hs : 0 ≤ s) (hlog : s < Real.log 2)
+    (n : ℕ) (hpow : 2 ^ n ≤ K) (hB : 0 ≤ B) (hK : 1 + B ≤ K) :
+    (Real.exp s - 1) ^ n / (2 - Real.exp s) + B * s ^ n ≤
+      K * s ^ n / (2 - Real.exp s) := by
+  have hd := (exp_log_two_denominator_bounds hs hlog).1
+  have hd' : 2 - Real.exp s ≤ 1 - s := by linarith only [Real.add_one_le_exp s]
+  have hs1 : s ≤ 1 := by linarith only [hd, hd']
+  rw [div_add' _ _ _ hd.ne', div_le_div_iff_of_pos_right hd]
+  calc
+    _ ≤ ((K - 1) * s + 1) * s ^ n + (K - 1) * s ^ n * (1 - s) := by
+      refine add_le_add ((real_exp_sub_one_pow_le_of_le hs le_rfl hs1 n).trans
+        (mul_le_mul_of_nonneg_right (one_add_pow_le_chord hs hs1 n hpow) (pow_nonneg hs n))) ?_
+      have hBK : B ≤ K - 1 := by linarith only [hK]
+      exact mul_le_mul (mul_le_mul_of_nonneg_right hBK (pow_nonneg hs n)) hd' hd.le
+        (mul_nonneg (hB.trans hBK) (pow_nonneg hs n))
+    _ = _ := by ring
+
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
 
 /-- Bound the error after retaining the homogeneous BCH terms of degree strictly below `n`. -/
 theorem norm_bch_sub_sum_positivePowerTrunc_le (a b : A) (n : ℕ) {K : ℝ}
-    (hab : ‖a‖ + ‖b‖ < Real.log 2) (hs : ‖a‖ + ‖b‖ < 1 / 10)
-    (hK : (1 + 1 / 10 : ℝ) ^ n + (∑ k ∈ range n, ‖logCoeff k‖) * 2 ^ (n - 1) ≤ K) :
+    (hab : ‖a‖ + ‖b‖ < Real.log 2)
+    (hK : 2 ^ n ≤ K ∧ 1 + (∑ k ∈ range n, ‖logCoeff k‖) * 2 ^ (n - 1) ≤ K) :
     ‖bch a b - ∑ k ∈ range n, logCoeff k • positivePowerTrunc (expMulTerm a b) k n‖ ≤
       K * (‖a‖ + ‖b‖) ^ n / (2 - Real.exp (‖a‖ + ‖b‖)) :=
-  norm_bch_sub_le_div_of_logPartialSum a b _ n hab (by positivity)
-    (norm_logPartialSum_sub_sum_positivePowerTrunc_le_weighted a b hs n)
-    (real_exp_sub_one_pow_le_of_le (add_nonneg (norm_nonneg a) (norm_nonneg b)) hs.le
-      (by norm_num) n) hK
-
-/-- Extend a local remainder estimate to the BCH convergence ball by subtracting the next
-homogeneous term from a remainder of order `n` outside the local radius `r`. -/
-theorem norm_sub_le_succ_pow_div_of_lt_log_two {E : Type*} [SeminormedAddCommGroup E]
-    {x y : E} (n : ℕ) {s r K M L : ℝ} (hs : 0 ≤ s) (hlog : s < Real.log 2)
-    (hx : ‖x‖ ≤ K * s ^ n / (2 - Real.exp s)) (hy : ‖y‖ ≤ s ^ n)
-    (hsmall : s < r → ‖x - y‖ ≤ M * s ^ (n + 1) / (2 - Real.exp s))
-    (hML : M ≤ L) (hlarge : r ≤ s → K + 1 ≤ L * s) :
-    ‖x - y‖ ≤ L * s ^ (n + 1) / (2 - Real.exp s) := by
-  obtain ⟨hd, hd1⟩ := exp_log_two_denominator_bounds hs hlog
-  rcases lt_or_ge s r with h | h
-  · exact (hsmall h).trans (div_le_div_of_nonneg_right
-      (mul_le_mul_of_nonneg_right hML (pow_nonneg hs _)) hd.le)
-  · exact norm_sub_le_succ_pow_div x y n hs hd hd1 hx hy (hlarge h)
+  (norm_bch_sub_le_of_logPartialSum a b _ n hab
+    (norm_logPartialSum_sub_sum_positivePowerTrunc_le_weighted a b hab n)).trans
+    (exp_tail_add_le (by positivity) hab n hK.1 (by positivity) hK.2)
 
 end FQFP.BCH

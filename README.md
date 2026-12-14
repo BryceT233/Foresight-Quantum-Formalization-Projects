@@ -71,16 +71,31 @@ modules such as `FQFP.Algebra.Lie.BCH.Coefficients`,
 `FQFP.Analysis.Normed.Algebra.ProductFormula.ErrorBounds`, or
 `FQFP.CategoryTheory.Dagger.Basic`.
 
-`FQFP.lean` is the only umbrella file. We removed the subject and compatibility
-umbrellas and kept the existing declaration names, including those in the
-`FQFP.BCH` and `TrotterError` namespaces. Module documentation identifies the
-source papers.
+`FQFP.lean` is the only umbrella file. It directly imports each project module
+that no other project module publicly imports. When adding a module, follow
+only `public import` edges to decide whether it needs an entry. The integrity
+check reports missing exports and redundant direct imports. Existing names
+in the `FQFP.BCH` and `TrotterError` namespaces remain available.
 
 Place new shared results under the mathematical subject they extend. Keep the
 algebraic foundations independent of this project's analysis and application
 modules.
 
 ## Quantum information and algorithms
+
+[`Qudit.toHilbCat`](FQFP/CQM/Qudit/HilbCat.lean) embeds qudits fully faithfully
+into the category of Hilbert spaces. It preserves the dagger and identifies
+the qudit model with the finite-dimensional part of `HilbCat`.
+
+For qudit scalars and inner products, import
+[`FQFP.CQM.Qudit.Scalar`](FQFP/CQM/Qudit/Scalar.lean).
+[`FQFP.CQM.Qudit.Measurement.Basis`](FQFP/CQM/Qudit/Measurement/Basis.lean)
+adds Born probabilities for orthonormal bases.
+[`FQFP.CQM.Qudit.Measurement.Basic`](FQFP/CQM/Qudit/Measurement/Basic.lean)
+also provides the coordinate map into an orthogonal sum and the qubit examples.
+At the categorical level, a finite complete disjoint family in a preadditive
+dagger category [resolves the identity](FQFP/CategoryTheory/Monoidal/Measurement.lean)
+without a choice of biproduct.
 
 The [interface examples](FQFPTest/QuantumInformation.lean) show how these
 results compose. The links below point to the defining modules.
@@ -129,7 +144,8 @@ import FQFP.CQM.Qudit.Channel.QDrift
 ## Checks
 
 To run the same checks as CI, use `python scripts/check.py`. It builds the
-library, runs both linters, audits transitive axiom dependencies with
+library, runs both linters, checks that `FQFP` publicly imports every module
+under `FQFP/` directly or transitively, audits transitive axiom dependencies with
 [`Integrity.lean`](FQFPTest/Integrity.lean), and runs the tracked regression
 tests in [`FQFPTest/`](FQFPTest). Only scripts used by CI are tracked in
 `scripts/`.

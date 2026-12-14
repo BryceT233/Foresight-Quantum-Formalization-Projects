@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.SepticCoefficients
 public import FQFP.Algebra.Word.SuzukiDefectSepticVerification
 public import FQFP.Algebra.Word.SuzukiSepticCertificate
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The actual Suzuki septic defect and its complete word certificate

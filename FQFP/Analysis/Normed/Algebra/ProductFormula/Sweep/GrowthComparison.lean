@@ -23,8 +23,7 @@ proportional to the order, even when the total operator norm is arbitrarily larg
 
 namespace TrotterError
 
-open Filter Set Metric NormedSpace MeasureTheory
-open scoped Topology
+open Set Metric MeasureTheory
 
 /-- Arity-dependent radius numerator for both comparison regimes. -/
 def sweepUniformRadius (m : ℕ) : ℝ :=
@@ -48,7 +47,6 @@ private theorem cellGrowthConstant_pos (m : ℕ) : 0 < sweepCellGrowthConstant m
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
 variable [NormOneClass A] {m : ℕ}
-attribute [local instance] clockRealAlgebra
 
 private theorem cell_logDeriv_bound (H : Fin m → A) (q : ℕ) (s : ℝ) {r : ℝ}
     (hJ : 0 < commutatorGrowth H) (hJ₁ : commutatorGrowth H ≤ 1)
@@ -159,8 +157,7 @@ private theorem radius_conditions (m : ℕ) {q : ℕ} (hq : 2 ≤ q) {K : ℝ} (
       _ = R * (m * G + 24 * C ^ 3) := by ring
       _ ≤ _ := (hscale hBsum).trans (by norm_num)
 
-section Cell
-
+attribute [local instance] sweepCellRealAlgebra
 variable [StarRing A] [CStarRing A] [StarModule ℂ A] [StarModule ℝ A]
 
 private theorem growth_cell_le (H : Fin m → A) (hH : ∀ i, star (H i) = -H i)
@@ -176,7 +173,7 @@ private theorem growth_cell_le (H : Fin m → A) (hH : ∀ i, star (H i) = -H i)
   let U := sweepComplexCell l q s
   let S := sweepComplexStrang H s
   have hSr (t : ℝ) : S t = suzuki2 H (sweepTime (s + t) - sweepTime s) :=
-    sweepComplexStrang_real H s t
+    sweepComplexStrang_eq_suzuki2 H s t
   have hUr (t : ℝ) : U t = sweepComparisonCell l q s t := sweepComplexCell_real l q s t
   have huS (z : ℂ) : IsUnit (S z) := isUnit_complexStrang H _
   have huSr (t : ℝ) : S t ∈ unitary A := by
@@ -185,27 +182,18 @@ private theorem growth_cell_le (H : Fin m → A) (hH : ∀ i, star (H i) = -H i)
   have hl : ∀ a ∈ l, star a = -a := by simpa [l, List.mem_ofFn] using hH
   have huUr (t : ℝ) : U t ∈ unitary A := by
     rw [hUr]
-    let : @StarModule ℝ A _ _ (sweepCellRealAlgebra (A := A)).toSMul := by
-      rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra]
-      infer_instance
     exact sweepComparisonCell_mem_unitary l hl q s t
   obtain ⟨hr, hr₁, hJ₁, hc, hqr, hstr, hL⟩ := radius_conditions m hq hJ.le hsmall
-  have hmatch := (suzuki2_sub_sweepComparisonCell_isBigO H q s).neg_left
   have hh := norm_sub_le_of_logDeriv_sub_le (S := S) (U := U)
     (differentiable_sweepComplexStrang H s) (differentiable_sweepComplexCell l q s)
     huS (isUnit_sweepComplexCell l q s) huSr huUr (2 * q)
-    (by simpa only [hUr, hSr, neg_sub, Pi.neg_apply] using hmatch)
+    (sweepComplexStrang_sub_sweepComplexCell_isBigO H q s).symm
     hr (fun z hz ↦ cell_logDeriv_bound H q s hJ hJ₁ hc hr.le hr₁ hqr hstr hL
-      (show ‖z‖ ≤ r by exact le_of_eq (by simpa [mem_sphere] using hz))) ⟨hδ.le, hδr⟩
+      (show ‖z‖ = r by simpa [mem_sphere] using hz).le) ⟨hδ.le, hδr⟩
   rw [hUr, hSr, norm_sub_rev] at hh
   apply hh.trans_eq
   push_cast
   ring
-
-end Cell
-
-attribute [local instance] sweepCellRealAlgebra
-variable [StarRing A] [CStarRing A] [StarModule ℂ A] [StarModule ℝ A]
 
 /-- Arity-dependent prefactor, shared by the norm and growth branches. -/
 def sweepUniformConstant (m : ℕ) : ℝ := max (sweepNormComparisonConstant m)
@@ -254,12 +242,8 @@ theorem norm_infiniteSweep_sub_sweepFullEvolution_le_of_growth (H : Fin m → A)
     dsimp [b]; positivity [cellGrowthConstant_pos m, pairCommutatorNormSum_nonneg H]
   have hh := norm_infiniteSweep_sub_sweepFullEvolution_le_of_cell_bound H hH q hδ
     (hδr.trans (hr₁.trans (by norm_num))) hr hb (fun i ↦ by
-      let : @StarModule ℝ A _ _ (clockRealAlgebra (A := A)).toSMul := by
-        rw [NormedAlgebra.ext_real (clockRealAlgebra (A := A)) sweepCellRealAlgebra]
-        infer_instance
-      have hh := growth_cell_le H hH hq hJ hsmall (i * δ) hδ hδr
-      rw [NormedAlgebra.ext_real (clockRealAlgebra (A := A)) sweepCellRealAlgebra] at hh
-      simpa only [sweepWidth, add_mul, one_mul] using hh)
+      simpa only [sweepWidth, add_mul, one_mul] using
+        growth_cell_le H hH hq hJ hsmall (i * δ) hδ hδr)
   apply hh.trans
   calc
     _ = ((sweepWeight 0 + ∫ s in Ioi (0 : ℝ), sweepWeight s) * sweepCellGrowthConstant m) *

@@ -29,27 +29,8 @@ namespace Operator
 variable {H : Qudit}
 
 /-- The trace norm dominates the Hilbert-space operator norm. -/
-lemma norm_le_traceNorm (A : Operator H) : ‖A‖ ≤ LinearMap.traceNorm A := by
-  change ‖LinearMap.toContinuousLinearMap A‖ ≤ _
-  apply ContinuousLinearMap.opNorm_le_bound _ (LinearMap.traceNorm_nonneg _)
-  intro v
-  change ‖A v‖ ≤ _
-  by_cases hv : A v = 0
-  · rw [hv, norm_zero]
-    exact mul_nonneg (LinearMap.traceNorm_nonneg _) (norm_nonneg _)
-  have h := (LinearMap.traceFunctional A).le_opNorm
-    (LinearMap.toContinuousLinearMap (outer v (A v)))
-  change ‖(outer v (A v) * A).trace‖ ≤ LinearMap.traceNorm A * _ at h
-  rw [Operator.trace, LinearMap.trace_mul_comm, ← Operator.trace, trace_mul_outer,
-    inner_self_eq_norm_sq_to_K] at h
-  have hout : LinearMap.toContinuousLinearMap (outer v (A v)) =
-      InnerProductSpace.rankOne ℂ v (A v) := by
-    ext x
-    rfl
-  rw [hout, norm_pow, RCLike.norm_ofReal, abs_of_nonneg (norm_nonneg _),
-    InnerProductSpace.norm_rankOne] at h
-  rw [pow_two, ← mul_assoc] at h
-  exact (mul_le_mul_iff_left₀ (norm_pos_iff.mpr hv)).mp h
+lemma norm_le_traceNorm (A : Operator H) : ‖A‖ ≤ LinearMap.traceNorm A :=
+  LinearMap.opNorm_le_traceNorm A
 
 end Operator
 
@@ -168,15 +149,12 @@ lemma traceNorm_pow_sub_pow_le_of_step (Φ Ψ : Superoperator H H) (n : ℕ) {b 
   | zero => simp [LinearMap.traceNorm_zero]
   | succ n ih =>
     rw [pow_succ', pow_succ', mul_apply_eq_comp, mul_apply_eq_comp, Nat.cast_succ, add_mul, one_mul]
-    let A := (Φ ^ n) X
-    let B := (Ψ ^ n) X
-    change LinearMap.traceNorm (Φ A - Ψ B) ≤ _
-    rw [show Φ A - Ψ B = Φ (A - B) + (Φ B - Ψ B) by rw [map_sub, sub_add_sub_cancel]]
-    have hB : LinearMap.traceNorm B ≤ b := by
-      change LinearMap.traceNorm ((Ψ ^ n) X) ≤ b
+    have hB : LinearMap.traceNorm ((Ψ ^ n) X) ≤ b := by
       rw [pow_apply_eq_iterate]
       exact hball.iterate n hX
-    exact (LinearMap.traceNorm_add_le _ _).trans (add_le_add ((hΦ _).trans ih) (hstep B hB))
+    refine (LinearMap.traceNorm_sub_triangle _ (Φ ((Ψ ^ n) X)) _).trans ?_
+    rw [← map_sub]
+    exact add_le_add ((hΦ _).trans ih) (hstep _ hB)
 
 /-- For amplified trace-norm contractions, the errors of repeated applications add. -/
 lemma diamondNorm_pow_sub_pow_le (Φ Ψ : Superoperator H H) (n : ℕ)

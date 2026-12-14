@@ -183,10 +183,10 @@ theorem fiveStageStrangProduct_eq_strangBlock_prod (a b : A) (p t : K) :
 theorem strangBlock_eq_exp_of_commute (a b : A) (hab : Commute a b) (c t : K) :
     strangBlock a b c t = exp ((c * t) • (a + b)) := by
   let : NormedAlgebra ℚ A := .restrictScalars ℚ K A
-  rw [strangBlock, ← exp_add_of_commute ((hab.smul_left (c * t / 2)).smul_right (c * t))]
-  rw [← exp_add_of_commute
-    (((Commute.refl a).smul_left (c * t / 2)).smul_right (c * t / 2) |>.add_left
-      ((hab.symm.smul_left (c * t)).smul_right (c * t / 2)))]
+  rw [strangBlock, ← exp_add_of_commute ((hab.smul_left (c * t / 2)).smul_right (c * t)),
+    ← exp_add_of_commute
+      (((Commute.refl a).smul_left (c * t / 2)).smul_right (c * t / 2) |>.add_left
+        ((hab.symm.smul_left (c * t)).smul_right (c * t / 2)))]
   congr 1
   module
 
@@ -216,8 +216,6 @@ theorem fiveStageStrangProduct_neg_mul_eq_one (a b : A) (p t : K) :
     fiveStageStrangProduct a b p (-t) * fiveStageStrangProduct a b p t = 1 := by
   simpa only [neg_neg] using fiveStageStrangProduct_mul_neg_eq_one a b p (-t)
 
-variable [NormOneClass A]
-
 /-- A small Strang block has the same logarithm as the nested symmetric BCH element. -/
 theorem log_strangBlock_eq_symmetricBch (a b : A) (c t : K)
     (h : ‖((2 : K)⁻¹ * (c * t)) • a‖ + ‖(c * t) • b‖ < Real.log 2) :
@@ -244,9 +242,8 @@ theorem norm_fiveStageStrangProduct_sub_one_le (a b : A) (p t : K) :
 /-- The source coefficient regime puts the Suzuki product inside the logarithm ball. -/
 theorem norm_fiveStageStrangProduct_sub_one_lt_one (a b : A) (p t : K)
     (h : fiveStageStrangArgNormBound a b p t < Real.log 2) :
-    ‖fiveStageStrangProduct a b p t - 1‖ < 1 := by
-  let : NormedAlgebra ℚ A := .restrictScalars ℚ K A
-  exact norm_prod_exp_sub_one_lt_one _ (by rwa [sum_norm_fiveStageStrangArguments])
+    ‖fiveStageStrangProduct a b p t - 1‖ < 1 :=
+  (norm_fiveStageStrangProduct_sub_one_le a b p t).trans_lt (real_exp_sub_one_lt_one h)
 
 /-- The exponential of the Suzuki logarithm equals the product on the source domain. -/
 theorem exp_fiveStageStrangLog (a b : A) (p t : K)
@@ -266,11 +263,8 @@ theorem fiveStageStrangLog_neg (a b : A) (p t : K)
     rw [exp_fiveStageStrangLog a b p t h, exp_fiveStageStrangLog a b p (-t) (by simpa using h)]
     exact fiveStageStrangProduct_mul_neg_eq_one a b p t
   have heq : exp (fiveStageStrangLog a b p (-t)) = exp (-fiveStageStrangLog a b p t) := by
-    calc
-      _ = (exp (-fiveStageStrangLog a b p t) * exp (fiveStageStrangLog a b p t)) *
-          exp (fiveStageStrangLog a b p (-t)) := by
-        rw [TrotterError.exp_neg_mul_self, one_mul]
-      _ = _ := by rw [mul_assoc, hprod, mul_one]
+    apply (isUnit_exp (fiveStageStrangLog a b p t)).mul_left_cancel
+    rw [hprod, TrotterError.exp_mul_neg_self]
   calc
     _ = log (exp (fiveStageStrangLog a b p (-t))) := (log_exp_of_norm_lt _ hnt).symm
     _ = log (exp (-fiveStageStrangLog a b p t)) := congrArg log heq
@@ -281,9 +275,9 @@ theorem norm_fiveStageStrangLog_lt_log_two (a b : A) (p t : K)
     (h : fiveStageStrangArgNormBound a b p t < 1 / 4) :
     ‖fiveStageStrangLog a b p t‖ < Real.log 2 := by
   let : NormedAlgebra ℚ A := .restrictScalars ℚ K A
-  have hd := eleven_sixteenths_le_two_sub_exp (fiveStageStrangArgNormBound_nonneg a b p t) h le_rfl
+  have hd := five_sevenths_le_two_sub_exp h.le
   have hb := norm_fiveStageStrangProduct_sub_one_le a b p t
-  have hn : ‖fiveStageStrangProduct a b p t - 1‖ ≤ 5 / 16 := by linarith only [hd, hb]
+  have hn : ‖fiveStageStrangProduct a b p t - 1‖ ≤ 2 / 7 := by linarith only [hd, hb]
   have hl := norm_log_one_add_le (fiveStageStrangProduct a b p t - 1)
     (by linarith only [hn] : ‖fiveStageStrangProduct a b p t - 1‖ < 1)
   rw [← add_sub_assoc, add_sub_cancel_left] at hl

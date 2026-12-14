@@ -35,6 +35,26 @@ def dressedSweepCorrection (H : List A) (n : ℕ) (s : ℝ) : A :=
 def dressedSweepGenerator (H : List A) (q : ℕ) (z : ℂ) (s : ℝ) : A :=
   ∑ j ∈ Finset.range (q - 1), z ^ (j + 1) • dressedSweepCorrection H (2 * j + 3) s
 
+/-- The dressed generator conjugates just the correction to the physical clock field. -/
+theorem dressedSweepGenerator_eq (H : List A) (q : ℕ) (z : ℂ) (s : ℝ) :
+    let v := (1 - (sweepTime s : ℂ)) • H.sum
+    dressedSweepGenerator H q z s =
+      exp v * (sweepSquaredGenerator H q s z - sweepDensity s • H.sum) * exp (-v) := by
+  simp only [sweepSquaredGenerator, add_sub_cancel_left, Finset.mul_sum, Finset.sum_mul,
+    mul_smul_comm, smul_mul_assoc, dressedSweepGenerator, dressedSweepCorrection]
+
+/-- At real clock times, dressing preserves the norm of the generator correction. -/
+theorem norm_dressedSweepGenerator_sq [StarRing A] [CStarRing A] [StarModule ℂ A]
+    (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (z : ℂ) (s : ℝ) :
+    ‖dressedSweepGenerator H q (z ^ 2) s‖ =
+      ‖sweepComparisonGenerator H q s z - sweepDensity s • H.sum‖ := by
+  have hs : star H.sum = -H.sum := skewAdjoint.mem_iff.mp (list_sum_mem hH)
+  have hv : (1 - (sweepTime s : ℂ)) • H.sum ∈ skewAdjoint A := by
+    simp [skewAdjoint.mem_iff, star_smul, hs]
+  rw [dressedSweepGenerator_eq, sweepSquaredGenerator_sq,
+    CStarRing.norm_mul_mem_unitary _ (exp_mem_unitary_of_mem_skewAdjoint (neg_mem hv)),
+    CStarRing.norm_mem_unitary_mul _ (exp_mem_unitary_of_mem_skewAdjoint hv)]
+
 /-- Continuity of each dressed coefficient on the real clock. -/
 theorem continuous_dressedSweepCorrection (H : List A) (n : ℕ) :
     Continuous (dressedSweepCorrection H n) := by
@@ -45,30 +65,33 @@ theorem continuous_dressedSweepCorrection (H : List A) (n : ℕ) :
   exact ((exp_continuous.comp hv).mul ((sweepCorrection H n).property.continuous.comp
     Complex.continuous_ofReal)).mul (exp_continuous.comp hv.neg)
 
+/-- The dressed generator is continuous in the auxiliary clock for every squared step. -/
+theorem continuous_dressedSweepGenerator (H : List A) (q : ℕ) (z : ℂ) :
+    Continuous (dressedSweepGenerator H q z) :=
+  continuous_finsetSum _ fun _ _ ↦ (continuous_dressedSweepCorrection H _).const_smul _
+
 /-- Dressing preserves skew-adjointness of every homogeneous correction. -/
 theorem star_dressedSweepCorrection [StarRing A] [CStarRing A] [StarModule ℂ A]
     (H : List A) (hH : ∀ a ∈ H, star a = -a) {n : ℕ} (hn : 0 < n) (s : ℝ) :
     star (dressedSweepCorrection H n s) = -dressedSweepCorrection H n s := by
-  have hsum : star H.sum = -H.sum := by
-    induction H with
-    | nil => simp
-    | cons h l ih =>
-      rw [List.sum_cons, star_add, hH h List.mem_cons_self, ih (fun a ha ↦ hH a (by simp [ha]))]
-      abel
+  have hsum : star H.sum = -H.sum := skewAdjoint.mem_iff.mp (list_sum_mem hH)
   simp [dressedSweepCorrection, star_exp, hsum, star_sweepCorrection_real H hH n hn, mul_assoc]
 
 /-- Finite reference evolution on a common cutoff interval, parametrized by the squared step. -/
 def dressedSweepEvolution (H : List A) (q : ℕ) (T : ℝ) (z : ℂ) : A :=
   timeOrderedExp (dressedSweepGenerator H q z) 0 T
 
+/-- The generator vanishes when the step is zero. -/
+theorem dressedSweepGenerator_zero (H : List A) (q : ℕ) :
+    dressedSweepGenerator H q 0 = fun _ ↦ 0 := by
+  funext s
+  simp [dressedSweepGenerator]
+
 /-- The finite reference has value one at zero. -/
 theorem dressedSweepEvolution_zero (H : List A) (q : ℕ) (T : ℝ) :
     dressedSweepEvolution H q T 0 = 1 := by
-  have he : dressedSweepGenerator H q 0 = fun _ ↦ 0 := by
-    funext s
-    simp [dressedSweepGenerator]
-  rw [dressedSweepEvolution, he]
-  rw [timeOrderedExp_eq_integral _ continuous_const]
+  rw [dressedSweepEvolution, dressedSweepGenerator_zero,
+    timeOrderedExp_eq_integral _ continuous_const]
   simp
 
 /-- The finite reference is unitary at real squared steps. -/
@@ -76,7 +99,7 @@ theorem dressedSweepEvolution_mem_unitary [StarRing A] [CStarRing A] [StarModule
     [StarModule ℝ A] (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (T t : ℝ) :
     dressedSweepEvolution H q T t ∈ unitary A := by
   apply timeOrderedExp_mem_unitary_of_skewAdjoint
-  · exact continuous_finsetSum _ fun j _ ↦ (continuous_dressedSweepCorrection H _).const_smul _
+  · exact continuous_dressedSweepGenerator H q t
   · intro s
     simp [dressedSweepGenerator, star_smul,
       star_dressedSweepCorrection H hH (by lia : 0 < 2 * _ + 3)]
@@ -119,7 +142,7 @@ private theorem timeOrderedExp_mul_conj {B : Type*} [NormedRing B] [NormedAlgebr
 
 /-- On taking the common cutoff to infinity the dressed propagator converges
 to the same relative operator as the original comparison evolution. -/
-theorem tendsto_dressedSweepEvolution [StarRing A] [CStarRing A] [StarModule ℂ A] [StarModule ℝ A]
+theorem tendsto_dressedSweepEvolution [StarRing A] [ContinuousStar A]
     (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (z : ℂ) :
     Tendsto (fun T ↦ dressedSweepEvolution H q T (z ^ 2)) atTop
       (𝓝 (sweepRelativeEvolution H q (z ^ 2))) := by
@@ -151,8 +174,7 @@ theorem tendsto_dressedSweepEvolution [StarRing A] [CStarRing A] [StarModule ℂ
   have heq (s : ℝ) : dressedSweepGenerator H q (z ^ 2) s =
       U * (E s 0 * B s * E 0 s) * Ui := by
     rw [← mul_assoc U, ← mul_assoc U, mul_assoc _ (E 0 s), hE, hEi]
-    simp only [B, Finset.mul_sum, Finset.sum_mul, mul_smul_comm, smul_mul_assoc,
-      dressedSweepGenerator, dressedSweepCorrection]
+    simp only [dressedSweepGenerator_eq, sweepSquaredGenerator, add_sub_cancel_left, B]
   have hsol (t : ℝ) : dressedSweepEvolution H q t (z ^ 2) = U * V t * Ui := by
     rw [dressedSweepEvolution, funext heq]
     exact timeOrderedExp_mul_conj _ hV _ _ hu hi t
@@ -169,16 +191,10 @@ theorem tendsto_dressedSweepEvolution [StarRing A] [CStarRing A] [StarModule ℂ
     simp only [mul_assoc]
     rw [← mul_assoc (E t 0) (E 0 t), hei, one_mul]
   have htime : Tendsto (fun t ↦ (1 - (sweepTime t : ℂ))) atTop (𝓝 0) := by
-    have hh := Real.tendsto_exp_atBot.comp (tendsto_atBot_add_const_right atTop (1 : ℝ)
-      (tendsto_neg_atTop_atBot.comp Real.tendsto_exp_atTop))
-    simpa [sweepTime, Function.comp_def, sub_eq_add_neg, add_comm] using
-      (Complex.continuous_ofReal.tendsto 0).comp hh
-  have hU := sweepFullEvolution_mem_unitary H hH q 0
-  simp only [Complex.ofReal_zero, zero_pow (by decide : 2 ≠ 0), sweepFullEvolution_zero] at hU
+    simpa only [Function.comp_apply, Complex.ofReal_one, sub_self] using
+      ((Complex.continuous_ofReal.tendsto 1).comp tendsto_sweepTime).const_sub 1
   have hs : Ui = star U := by
-    calc
-      Ui = Ui * (U * star U) := by rw [Unitary.mul_star_self_of_mem hU, mul_one]
-      _ = star U := by rw [← mul_assoc, hi, one_mul]
+    simp only [Ui, U, star_exp, skewAdjoint.mem_iff.mp (list_sum_mem hH)]
   simp_rw [he, hs]
   simpa only [Function.comp_apply, sweepRelativeEvolution, hs, zero_smul, exp_zero,
     one_mul, U] using

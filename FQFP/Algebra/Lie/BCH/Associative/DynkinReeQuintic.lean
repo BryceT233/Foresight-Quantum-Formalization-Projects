@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeToolbox
+import Mathlib.Tactic.Module
 
 /-!
 # Degree-five BCH coefficient identity
@@ -156,11 +157,7 @@ one ahead of the degree; the companion at degree 6 is `septic_pure_identity` in
 `DynkinReeSextic.lean`. -/
 theorem sextic_pure_identity {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     (2 : ℚ)⁻¹ • bchW5 a b + (3 : ℚ)⁻¹ • bchY35 a b - (4 : ℚ)⁻¹ • bchY45 a b +
-      (5 : ℚ)⁻¹ • bchZ a b ^ 5 - bchQuinticTerm a b = 0 := by
-  have h := eval_dynkin5Tab (𝔸 := 𝔸) a b
-  rw [eval_dynkin5Tab_eq_zero] at h
-  rcases smul_eq_zero.mp h.symm with h60 | hX
-  · exact absurd h60 (by norm_num)
-  · exact hX
+      (5 : ℚ)⁻¹ • bchZ a b ^ 5 - bchQuinticTerm a b = 0 :=
+  eq_zero_of_eval_eq_smul (eval_dynkin5Tab a b) (eval_dynkin5Tab_eq_zero a b) (by norm_num)
 
 end FQFP.BCH

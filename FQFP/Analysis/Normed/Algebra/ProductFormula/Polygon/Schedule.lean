@@ -46,6 +46,13 @@ theorem monotone_sweepTime : Monotone sweepTime := by
   exact sub_le_sub_left (Real.exp_le_exp.mpr
     (sub_le_sub_left (Real.exp_le_exp.mpr hxy) 1)) 1
 
+/-- The physical clock approaches one as auxiliary time tends to infinity. -/
+theorem tendsto_sweepTime : Tendsto sweepTime atTop (𝓝 1) := by
+  have h := Real.tendsto_exp_atBot.comp (tendsto_atBot_add_const_right atTop (1 : ℝ)
+    (tendsto_neg_atTop_atBot.comp Real.tendsto_exp_atTop))
+  unfold sweepTime
+  simpa [Function.comp_def, sub_eq_add_neg, add_comm] using h.const_sub 1
+
 /-- All physical cell widths are nonnegative for a nonnegative auxiliary step. -/
 theorem sweepWidth_nonneg {δ : ℝ} (hδ : 0 ≤ δ) (i : ℕ) : 0 ≤ sweepWidth δ i :=
   sub_nonneg.mpr (monotone_sweepTime (by gcongr; linarith))
@@ -83,11 +90,9 @@ theorem sum_sweepWidth_add_sweepTail (δ : ℝ) (r : ℕ) :
 /-- The residual physical time tends to zero at fixed positive grid step. -/
 theorem tendsto_sweepTail {δ : ℝ} (hδ : 0 < δ) :
     Tendsto (sweepTail δ) atTop (𝓝 0) := by
-  have hexp : Tendsto (fun r : ℕ => Real.exp (r * δ)) atTop atTop :=
-    Real.tendsto_exp_atTop.comp (tendsto_natCast_atTop_atTop.atTop_mul_const hδ)
-  apply Real.tendsto_exp_atBot.comp
-  simpa only [sub_eq_add_neg, add_comm, Function.comp_apply] using
-    (tendsto_atBot_add_const_right atTop (1 : ℝ) (tendsto_neg_atTop_atBot.comp hexp))
+  rw [funext (sweepTail_eq_one_sub_sweepTime δ)]
+  simpa only [Function.comp_def, sub_self] using
+    (tendsto_sweepTime.comp (tendsto_natCast_atTop_atTop.atTop_mul_const hδ)).const_sub 1
 
 /-- Auxiliary time at which the physical tail is `η`, for `0 < η ≤ 1`. -/
 def sweepCutoffTime (η : ℝ) : ℝ := Real.log (1 + Real.log (1 / η))

@@ -7,8 +7,6 @@ module
 
 public import FQFP.CategoryTheory.Dagger.Basic
 public import FQFP.CategoryTheory.Semiadditive.Biproducts
-public import FQFP.CategoryTheory.Limits.Shapes.Biproducts
-public import Mathlib.CategoryTheory.Limits.Shapes.Biproducts
 public import Mathlib.CategoryTheory.Preadditive.Biproducts
 
 /-!
@@ -34,11 +32,9 @@ The dagger condition is carried by an explicit bilimit bicone.
 
 @[expose] public section
 
-open CategoryTheory Limits
+open CategoryTheory Limits DaggerCategory
 
 namespace CategoryTheory.Limits.Bicone
-
-open DaggerCategory
 
 universe u v
 
@@ -165,8 +161,6 @@ end Comparison
 end CategoryTheory.Limits.Bicone
 
 namespace CategoryTheory.Limits.BinaryBicone
-
-open DaggerCategory
 
 universe u v
 
@@ -342,14 +336,10 @@ variable {C : Type u} [Category.{v} C] [DaggerCategory C] [Semiadditive C]
 /-- The dagger distributes over addition given a binary dagger biproduct of the domain. -/
 theorem dagger_add {X Y : C} (b : BinaryBicone X X) (hb : b.IsBilimit) [b.IsDagger]
     (f g : X ⟶ Y) : (f + g)† = f† + g† := by
-  have hd : b.desc hb f g = b.fst ≫ f + b.snd ≫ g := by
-    apply BinaryCofan.IsColimit.hom_ext hb.isColimit <;> simp
-  have hl : b.lift hb f† g† = f† ≫ b.inl + g† ≫ b.inr := by
-    apply BinaryFan.IsLimit.hom_ext hb.isLimit <;>
-      simp [Category.assoc, b.inl_fst, b.inl_snd, b.inr_fst, b.inr_snd]
-  have hsum : f + g = b.lift hb (𝟙 X) (𝟙 X) ≫ b.desc hb f g := by simp [hd]
-  rw [hsum, dagger_comp, b.dagger_desc, b.dagger_lift, dagger_id, hl]
-  simp [Category.assoc]
+  have hsum : f + g = b.lift hb (𝟙 X) (𝟙 X) ≫ b.desc hb f g := by
+    rw [b.lift_desc, Category.id_comp, Category.id_comp]
+  rw [hsum, dagger_comp, b.dagger_desc, b.dagger_lift, dagger_id, b.lift_desc,
+    Category.comp_id, Category.comp_id]
 
 end Additive
 

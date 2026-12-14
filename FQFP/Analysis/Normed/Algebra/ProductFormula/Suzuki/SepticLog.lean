@@ -110,8 +110,6 @@ theorem norm_suzukiBchSepticTerm_suzukiP_le (a b : A) :
   apply le_of_mul_le_mul_left _ (by norm_num [denominator] : 0 < (denominator : ℝ))
   simpa only [mul_left_comm, mul_assoc] using h
 
-variable [NormOneClass A]
-
 /-- After the two leading error coefficients, the logarithm of the five-stage product
 has an explicit eighth-order remainder on the quarter-radius domain. -/
 theorem norm_fiveStageStrangLog_sub_quintic_sub_septic_le (a b : A) (p t : ℝ)
@@ -147,7 +145,7 @@ theorem norm_fiveStageStrangLog_sub_quintic_sub_septic_le (a b : A) (p t : ℝ)
 
 end LocalError
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A] [NormOneClass A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A]
 
 /-- The local logarithm error at the standard parameter retains the individual quintic
 commutator weights and the uniform seventh-order word bound, with an eighth-order tail. -/
@@ -156,33 +154,28 @@ theorem norm_fiveStageStrangLog_sub_smul_le_septic_at_suzukiP (a b : A) :
       ‖fiveStageStrangLog a b suzukiP t - t • (a + b)‖ ≤
         t ^ 5 * (∑ i : Fin 8, suzukiQuinticCoeffUpperBound i * ‖binaryQuinticCommutator a b i‖) +
         t ^ 7 * (0.01951 * max ‖a‖ ‖b‖ ^ 7) + K * t ^ 8 := by
-  have hlocal := norm_fiveStageStrangLog_sub_quintic_sub_septic_le a b suzukiP
-  have hseptic := norm_suzukiBchSepticTerm_suzukiP_le a b
-  let C := fiveStageStrangArgNormBound a b suzukiP 1
-  have hC : 0 ≤ C := fiveStageStrangArgNormBound_nonneg a b suzukiP 1
-  refine ⟨1 / (4 * (C + 1)), by positivity, 1536 * C ^ 8, by positivity, ?_⟩
-  intro t ht hδ
-  have hscale : fiveStageStrangArgNormBound a b suzukiP t = t * C := by
-    simp [fiveStageStrangArgNormBound, C, Real.norm_eq_abs, abs_of_nonneg ht]
-  have hsmall : fiveStageStrangArgNormBound a b suzukiP t < 1 / 4 := by
-    rw [hscale]
-    have h : t * (4 * (C + 1)) < 1 := (lt_div_iff₀ (by positivity)).mp hδ
-    linarith only [h, ht]
+  obtain ⟨δ, hδ, K, hK, hlocal⟩ :=
+    exists_norm_le_mul_pow_of_fiveStageStrangArgNormBound a b suzukiP (M := 1536) (by norm_num)
+      (fun t => norm_fiveStageStrangLog_sub_quintic_sub_septic_le a b suzukiP t
+        isSuzukiCubic_suzukiP)
+  refine ⟨δ, hδ, K, hK, ?_⟩
+  intro t ht htd
   let e := fiveStageStrangLog a b suzukiP t - t • (a + b)
   let q := t ^ 5 • suzukiQuinticTerm a b suzukiP
   let s := t ^ 7 • suzukiBchSepticTerm a b suzukiP
-  have htail : ‖e - q - s‖ ≤ (1536 * C ^ 8) * t ^ 8 := by
-    simpa only [e, q, s, hscale, mul_pow, mul_left_comm, mul_assoc, mul_comm] using
-      hlocal t isSuzukiCubic_suzukiP hsmall
+  have ht' : ‖t‖ = t := Real.norm_of_nonneg ht
+  have htail : ‖e - q - s‖ ≤ K * t ^ 8 := by
+    simpa only [ht'] using hlocal t (by rwa [ht'])
   calc
     ‖e‖ ≤ ‖e - q‖ + ‖q‖ := norm_le_norm_sub_add ..
     _ ≤ (‖e - q - s‖ + ‖s‖) + ‖q‖ := add_le_add_left (norm_le_norm_sub_add ..) _
-    _ = ‖q‖ + ‖s‖ + ‖e - q - s‖ := by ring
+    _ = ‖q‖ + ‖s‖ + ‖e - q - s‖ := by rw [add_comm, add_comm _ ‖s‖, add_assoc]
     _ ≤ _ := by
       simp only [q, s, norm_smul, Real.norm_eq_abs, abs_of_nonneg (pow_nonneg ht _)]
       exact add_le_add (add_le_add
         (mul_le_mul_of_nonneg_left (norm_suzukiQuinticTerm_suzukiP_le a b) (pow_nonneg ht _))
-        (mul_le_mul_of_nonneg_left hseptic (pow_nonneg ht _)))
+        (mul_le_mul_of_nonneg_left (norm_suzukiBchSepticTerm_suzukiP_le a b)
+          (pow_nonneg ht _)))
         htail
 
 end FQFP.BCH

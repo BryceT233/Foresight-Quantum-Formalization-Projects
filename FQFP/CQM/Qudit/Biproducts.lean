@@ -149,7 +149,7 @@ instance {ι : Type} [Finite ι] (F : ι → Qudit) : HasDaggerBiproduct F := by
 
 /-- The normalized witnesses supply Mathlib's finite-biproduct existence interface. -/
 instance : HasFiniteBiproducts Qudit where
-  out _ := ⟨fun F ↦ HasBiproduct.mk ⟨sumBicone F, sumBiconeIsBilimit F⟩⟩
+  out _ := ⟨fun _ ↦ inferInstance⟩
 
 /-- The binary orthogonal sum is the two-index instance of the family construction. -/
 def sumBinaryBicone (X Y : Qudit) : BinaryBicone X Y :=
@@ -168,25 +168,14 @@ instance (X Y : Qudit) : HasDaggerBinaryBiproduct X Y where
   exists_daggerBinaryBiproduct :=
     ⟨sumBinaryBicone X Y, sumBinaryBiconeIsBilimit X Y, inferInstance⟩
 
-/-- The binary witnesses also supply Mathlib's binary-biproduct interface. -/
-instance : HasBinaryBiproducts Qudit where
-  has_binary_biproduct X Y :=
-    HasBinaryBiproduct.mk ⟨sumBinaryBicone X Y, sumBinaryBiconeIsBilimit X Y⟩
+/-- Finite biproducts supply the ordinary binary-biproduct interface. -/
+instance : HasBinaryBiproducts Qudit :=
+  hasBinaryBiproducts_of_finite_biproducts _
 
 /-- The orthogonal sum over an empty index type is a zero object. -/
 theorem isZero_sumSpace {ι : Type} [Fintype ι] [IsEmpty ι] (F : ι → Qudit) :
-    IsZero (sumSpace F) := by
-  apply (IsZero.iff_id_eq_zero _).2
-  apply hom_ext
-  apply LinearMap.ext
-  intro x
-  apply PiLp.ext
-  intro i
-  exact isEmptyElim i
-
-/-- The empty orthogonal sum supplies the zero object of `Qudit`. -/
-instance : HasZeroObject Qudit :=
-  (isZero_sumSpace (fun i : Empty ↦ isEmptyElim i)).hasZeroObject
+    IsZero (sumSpace F) :=
+  (sumBicone F).isZero_of_isEmpty (sumBiconeIsBilimit F)
 
 end
 

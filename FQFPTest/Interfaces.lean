@@ -4,16 +4,84 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
 import FQFP.Algebra.Word.Compatibility
+import FQFP.Analysis.Normed.Algebra.BCH.Commutator
+import FQFP.Analysis.Normed.Algebra.ExponentialListSeries
 import FQFP.Analysis.Normed.Algebra.ProductFormula.Data
+import FQFP.CategoryTheory.Category.RelCat.Biproducts
+import FQFP.CategoryTheory.Monoidal.Measurement
+import FQFP.CQM.Qudit.Biproducts
 import FQFP.CQM.Qudit.Channel.RandomUnitary
+import FQFP.CQM.Qudit.HilbCat
 import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
 import FQFP.QuantumProgram.Circuit.Parametric.Optimize
 import FQFP.QuantumProgram.Semantics.Cost.Oracle
 import FQFP.QuantumProgram.Semantics.Output.Terminal
 
 /-!
-# Public interface regressions for circuit rewrites, observations, queries and word collection
+# Public interface regressions
+
+These examples cover exponential and logarithmic series, circuit rewrites, observations,
+queries and word collection.
 -/
+
+section ExponentialAndLogarithm
+
+open NormedSpace
+
+-- A scalar field beyond the rational and real specializations.
+example : (logSeries ℂ ℂ).radius = 1 :=
+  FQFP.logSeries_radius_eq_one_of_normedAlgebra
+
+-- Positive-order tails, ordered products and the inverse identities work without NormOneClass.
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]
+
+example : 1 ≤ (logSeries ℚ A).radius := FQFP.one_le_logSeries_radius
+
+-- Neither the scalar bound nor absolute summability requires completeness.
+example (l : List A) {n : ℕ} (hn : 0 < n) :
+    ‖FQFP.expListTerm l n‖ ≤ (l.map norm).sum ^ n / n.factorial :=
+  FQFP.norm_expListTerm_le_of_pos l hn
+
+example (l : List A) : Summable fun i => ‖FQFP.expListTerm l i‖ :=
+  FQFP.summable_norm_expListTerm l
+
+variable [CompleteSpace A]
+
+example (x : A) (n : ℕ) (hn : 0 < n) :
+    ‖exp x - ∑ i ∈ Finset.range n, (i.factorial : ℚ)⁻¹ • x ^ i‖ ≤
+      Real.exp ‖x‖ - ∑ i ∈ Finset.range n, ‖x‖ ^ i / i.factorial :=
+  FQFP.norm_exp_sub_sum_le_of_pos x hn
+
+example (l : List A) : ‖(l.map exp).prod - 1‖ ≤ Real.exp (l.map norm).sum - 1 :=
+  FQFP.norm_prod_exp_sub_one_le l
+
+example (l : List A) : HasSum (FQFP.expListTerm l) (l.map exp).prod :=
+  FQFP.hasSum_expListTerm l
+
+example (l : List A) {n : ℕ} (hn : 0 < n) :
+    ‖(l.map exp).prod - ∑ i ∈ Finset.range n, FQFP.expListTerm l i‖ ≤
+      Real.exp (l.map norm).sum - ∑ i ∈ Finset.range n, (l.map norm).sum ^ i / i.factorial :=
+  FQFP.norm_prod_exp_sub_sum_le_of_pos l hn
+
+example (x : A) (hx : ‖x‖ < 1) : exp (log (1 + x)) = 1 + x :=
+  FQFP.exp_log_one_add x hx
+
+example (y : A) (hy : ‖y - 1‖ < 1) : exp (log y) = y :=
+  FQFP.exp_log hy
+
+example (x : A) (hx : ‖x‖ < Real.log 2) : log (exp x) = x :=
+  FQFP.log_exp_of_norm_lt x hx
+
+example (a b : A) (h : ‖a‖ + ‖b‖ < Real.log 2) :
+    exp (FQFP.BCH.bch a b) = exp a * exp b :=
+  FQFP.BCH.exp_bch a b h
+
+example (a b : A) (h : ‖a‖ + ‖b‖ < Real.log 2) :
+    ‖FQFP.BCH.bch a b - (a + b) - (2 : ℚ)⁻¹ • (a * b - b * a)‖ ≤
+      10 * (‖a‖ + ‖b‖) ^ 3 / (2 - Real.exp (‖a‖ + ‖b‖)) :=
+  FQFP.BCH.norm_bch_sub_add_sub_bracket_le a b h
+
+end ExponentialAndLogarithm
 
 section CircuitRewrite
 
@@ -76,8 +144,8 @@ private theorem pair_eq_onWire {n : ℕ} (p : Gate 1) (r : Fin 2 ↪ Fin n) :
   rw [place (Parametric.controlWire r), place (Parametric.targetWire r)]
   rfl
 
-example : optimize [cx, targetGate .z, cx] = [controlGate .z, targetGate .z] := by
-  exact pair_eq_onWire .z cx.wires
+example : optimize [cx, targetGate .z, cx] = [controlGate .z, targetGate .z] :=
+  pair_eq_onWire .z cx.wires
 
 example (g : Gate 1) (hg : g ∈ [.s, .t]) :
     optimize [cx, targetGate g, cx] = [cx, targetGate g, cx] := by
@@ -93,8 +161,8 @@ example :
 
 -- Square fusion exposes a triple for the next round within the same call.
 example : optimize [cx, targetGate .s, targetGate .s, cx] =
-    [controlGate .z, targetGate .z] := by
-  exact pair_eq_onWire .z cx.wires
+    [controlGate .z, targetGate .z] :=
+  pair_eq_onWire .z cx.wires
 
 example :
     let y := Instruction.onWire .y (0 : Fin 1)
@@ -167,7 +235,8 @@ example :
   refine ⟨rfl, ?_⟩
   rw [denote_optimize]
   have zero : (Instruction.phase 0 leftWire).program.toOperator = 1 := by
-    change StraightLine.singleSiteLift (fun _ => Qudit.Qubit) leftWire (Qudit.Qubit.phaseShift 0) = 1
+    change StraightLine.singleSiteLift (fun _ => Qudit.Qubit) leftWire
+      (Qudit.Qubit.phaseShift 0) = 1
     rw [Qudit.Qubit.phaseShift_zero, map_one]
   simp only [StraightLine.denote_cons, StraightLine.denote_nil, one_mul, mul_one, zero,
     hadamard_mul_self, toOperator_globalPhase, Complex.exp_pi_mul_I, neg_one_smul]
@@ -385,7 +454,41 @@ variable {C : Type*} [Category* C] [MonoidalCategory C] [DaggerCategory C] {H S 
 example (r : Register H S) [MonoidalDaggerCategory C] (f : S ⟶ S) :
     (r.liftHom f)† = r.liftHom f† := r.dagger_liftHom f
 
+-- Normalization needs no chosen biproduct, even for outcomes in a larger universe.
+example [Preadditive C] {ι : Type*} [Fintype ι] (x : ι → Effect H)
+    (hc : Effect.Complete x) (hd : Effect.Disjoint x) (a : State H)
+    [DaggerCategory.IsIsometry a] : ∑ i, probability a (x i) = 1 :=
+  Effect.sum_probability_eq_one_of_complete_disjoint x hc hd a
+
 end Dagger
+
+section HilbertSpaces
+
+variable {H K : Qudit}
+
+-- A continuous map between the embedded spaces has a unique linear representative.
+example (g : toHilbCat.obj H ⟶ toHilbCat.obj K) : ∃! f : H ⟶ K, toHilbCat.map f = g :=
+  ⟨toHilbCat.preimage g, toHilbCat.map_preimage g,
+    fun _ h ↦ toHilbCat.map_injective (h.trans (toHilbCat.map_preimage g).symm)⟩
+
+example (f : H ⟶ K) (y : K.state) : (toHilbCat.map f)† y = f† y := by
+  rw [← toHilbCat_map_dagger, toHilbCat_map_apply]
+
+example (H : Qudit) : toHilbCat.essImage (toHilbCat.obj H) :=
+  (toHilbCat_essImage_iff _).2 inferInstance
+
+end HilbertSpaces
+
+section Biproducts
+
+open CategoryTheory.Limits
+
+example : HasZeroObject Qudit := inferInstance
+example : HasZeroObject RelCat.{1} := inferInstance
+example : HasBinaryBiproducts Qudit := inferInstance
+example : HasBinaryBiproducts RelCat.{1} := inferInstance
+
+end Biproducts
 
 section Processes
 
@@ -444,8 +547,8 @@ example (B : Assertion (Store × ℕ) (tensorCopies S n)) (σ : Store) (i : ℕ)
     let a := sameGate r U readout
     wp (a.compile U) B (σ, i) =
       wp (a.circuit.compile (D := fun _ => S) (a.interpretGate U) a.readout)
-        (fun τ => B (τ, i + 1)) σ := by
-  exact (sameGate r U readout).wp_compile_ofList U [.inl (), .inr r] rfl B σ i
+        (fun τ => B (τ, i + 1)) σ :=
+  (sameGate r U readout).wp_compile_ofList U [.inl (), .inr r] rfl B σ i
 
 example :
     let a := sameGate r U readout

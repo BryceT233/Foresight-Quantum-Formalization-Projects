@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import Mathlib.Analysis.Complex.AbsMax
+public import FQFP.Analysis.Complex.VanishingOrder
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.DistLEIntegral
 
@@ -34,14 +34,6 @@ theorem norm_sub_le_of_analytic_speed {A E : Type*} [NormedAddCommGroup A] [Norm
     (hP : ContinuousOn P (Icc 0 R)) (hd : DifferentiableOn ℝ P (Ioo 0 R))
     (hs : ∀ t ∈ Ioo 0 R, ‖deriv P t‖ ≤ ‖Ψ t‖) {x : ℝ} (hx : x ∈ Icc 0 R) :
     ‖P x - P 0‖ ≤ M * R / (n + 1) * (x / R) ^ (n + 1) := by
-  have hb (z : ℂ) (hz : z ∈ ball 0 R) : ‖G z‖ ≤ M / R ^ n := by
-    apply Complex.norm_le_of_forall_mem_frontier_norm_le isBounded_ball hG _ (subset_closure hz)
-    intro w hw
-    have hw' := frontier_ball_subset_sphere hw
-    have hh := hM w hw'
-    rw [hzero w (sphere_subset_closedBall hw'), norm_smul, norm_pow,
-      show ‖w‖ = R by simpa [mem_sphere] using hw'] at hh
-    exact (le_div_iff₀ (pow_pos hR n)).mpr ((mul_comm ..).trans_le hh)
   have hsub : Ioo (0 : ℝ) x ⊆ Ioo 0 R := Ioo_subset_Ioo_right hx.2
   calc
     _ ≤ ∫ t in (0 : ℝ)..x, M / R ^ n * t ^ n := by
@@ -49,12 +41,12 @@ theorem norm_sub_le_of_analytic_speed {A E : Type*} [NormedAddCommGroup A] [Norm
         (hd.mono hsub) _ ((continuous_const.mul (continuous_id.pow n)).intervalIntegrable _ _)
       apply ae_of_all
       intro t ht
-      have hball : (t : ℂ) ∈ ball 0 R := by
-        simpa [mem_ball, Real.norm_eq_abs, abs_of_pos ht.1] using (hsub ht).2
+      have hball : (t : ℂ) ∈ closedBall 0 R := by
+        simpa [mem_closedBall, Real.norm_of_nonneg ht.1.le] using (hsub ht).2.le
       apply (hs t (hsub ht)).trans
-      rw [hzero _ (ball_subset_closedBall hball), norm_smul, norm_pow,
-        Complex.norm_real, Real.norm_eq_abs, abs_of_pos ht.1, mul_comm]
-      exact mul_le_mul_of_nonneg_right (hb _ hball) (pow_nonneg ht.1.le _)
+      simpa only [Pi.mul_apply, Pi.pow_apply, id_eq, Complex.norm_real,
+        Real.norm_of_nonneg ht.1.le] using
+        norm_le_of_pow_smul_on_closedBall hR hG hzero hM hball
     _ = _ := by
       rw [intervalIntegral.integral_const_mul, integral_pow]
       simp only [zero_pow (Nat.succ_ne_zero n), sub_zero, div_pow]

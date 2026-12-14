@@ -7,6 +7,7 @@ module
 
 public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeToolbox
 public import FQFP.Algebra.Word.BinaryTable
+import Mathlib.Tactic.Module
 
 /-!
 # Degree-eight BCH coefficient identity
@@ -165,9 +166,8 @@ theorem bchOcticTerm_eq {A : Type*} [Ring A] [Algebra ℚ A] (a b : A) :
         (4 : ℚ)⁻¹ • bchY48 a b + (5 : ℚ)⁻¹ • bchY58 a b -
         (6 : ℚ)⁻¹ • bchY68 a b + (7 : ℚ)⁻¹ • bchY78 a b -
         (8 : ℚ)⁻¹ • bchZ a b ^ 8 := by
-  have h := eval_dynkin8Tab (A := A) a b
-  rw [eval_dynkin8Tab_eq_zero] at h
-  have hzero := (smul_eq_zero.mp h.symm).resolve_left (by norm_num)
-  exact (sub_eq_zero.mp hzero).symm
+  have h := eq_zero_of_eval_eq_smul (eval_dynkin8Tab a b) (eval_dynkin8Tab_eq_zero a b)
+    (by norm_num)
+  exact (sub_eq_zero.mp h).symm
 
 end FQFP.BCH

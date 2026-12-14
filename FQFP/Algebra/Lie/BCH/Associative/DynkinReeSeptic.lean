@@ -7,6 +7,7 @@ module
 
 public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeSextic
 public import FQFP.Algebra.Word.BinaryTable
+import Mathlib.Tactic.Module
 
 /-!
 # Degree-seven BCH coefficient identity
@@ -214,11 +215,7 @@ This is the degree-7 cancellation behind `pieceB_octic_decomp`, and the companio
 theorem octic_pure_identity {𝔸 : Type*} [Ring 𝔸] [Algebra ℚ 𝔸] (a b : 𝔸) :
     (2 : ℚ)⁻¹ • bchW7 a b + (3 : ℚ)⁻¹ • bchY37 a b - (4 : ℚ)⁻¹ • bchY47 a b +
       (5 : ℚ)⁻¹ • bchY57 a b - (6 : ℚ)⁻¹ • bchY67 a b + (7 : ℚ)⁻¹ • bchZ a b ^ 7 -
-      bchSepticTerm a b = 0 := by
-  have h := eval_dynkin7Tab (𝔸 := 𝔸) a b
-  rw [eval_dynkin7Tab_eq_zero] at h
-  rcases smul_eq_zero.mp h.symm with h420 | hX
-  · exact absurd h420 (by norm_num)
-  · exact hX
+      bchSepticTerm a b = 0 :=
+  eq_zero_of_eval_eq_smul (eval_dynkin7Tab a b) (eval_dynkin7Tab_eq_zero a b) (by norm_num)
 
 end FQFP.BCH

@@ -51,16 +51,15 @@ variable {H K : Qudit}
 /-- Applying the same quantum channel cannot decrease mixed-state fidelity. -/
 theorem fidelity_le_map (Φ : QuantumChannel H K) (ρ σ : Density H) :
     ρ.fidelity σ ≤ (Φ.map ρ).fidelity (Φ.map σ) := by
-  obtain ⟨φ, hφ, he⟩ := ρ.exists_purification_norm_inner_eq_fidelity σ ρ.purify
-    ρ.partialTraceRight_pure_purify (LinearMap.finrank_range_le σ.op)
+  obtain ⟨ψ, φ, hψ, hφ, he⟩ := (ρ.isGreatest_purification_overlaps σ).1
   obtain ⟨n, W, hW, hΦ⟩ := Φ.exists_purification_map H
-  have hρ := hΦ ρ.purify
-  rw [ρ.partialTraceRight_pure_purify] at hρ
+  have hρ := hΦ ψ
+  rw [hψ] at hρ
   have hσ := hΦ φ
   rw [hφ] at hσ
   calc
-    ρ.fidelity σ = ‖inner ℂ ρ.purify.val φ.val‖ := he.symm
-    _ = ‖inner ℂ (ρ.purify.map W).val (φ.map W).val‖ := by
+    ρ.fidelity σ = ‖inner ℂ ψ.val φ.val‖ := he.symm
+    _ = ‖inner ℂ (ψ.map W).val (φ.map W).val‖ := by
       rw [UnitState.coe_map, UnitState.coe_map, inner_map_map_of_isIsometry]
     _ ≤ (Φ.map ρ).fidelity (Φ.map σ) :=
       Density.norm_inner_le_fidelity _ _ _ _ hρ hσ

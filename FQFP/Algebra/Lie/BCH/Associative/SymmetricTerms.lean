@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Word.Table
+import Mathlib.Tactic.Ring
 
 /-!
 # Homogeneous terms of symmetric BCH

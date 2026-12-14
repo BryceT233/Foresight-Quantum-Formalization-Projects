@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.Superoperator
-public import FQFP.CQM.Qudit.Measurement.Basic
+public import FQFP.CQM.Qudit.Scalar
 
 /-!
 # Outer products and single Kraus branches

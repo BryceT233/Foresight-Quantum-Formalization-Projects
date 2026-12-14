@@ -133,12 +133,7 @@ theorem sweepFullEvolution_zero (H : List A) (q : ℕ) :
   have h := (fullEvolution_spec H q).2 0
   simp only [sweepSquaredGenerator, zero_pow (Nat.succ_ne_zero _), zero_smul,
     Finset.sum_const_zero, add_zero] at h
-  have ht : Tendsto (fun s ↦ sweepTime s) atTop (𝓝 1) := by
-    have hh := Real.tendsto_exp_atBot.comp (tendsto_atBot_add_const_right atTop (1 : ℝ)
-      (tendsto_neg_atTop_atBot.comp Real.tendsto_exp_atTop))
-    simpa [sweepTime, Function.comp_def, sub_eq_add_neg, add_comm] using
-      (tendsto_const_nhds (x := (1 : ℝ))).sub hh
-  have he := ((Complex.continuous_ofReal.tendsto 1).comp ht).smul_const H.sum
+  have he := ((Complex.continuous_ofReal.tendsto 1).comp tendsto_sweepTime).smul_const H.sum
   have he' := (exp_continuous.tendsto _).comp he
   apply tendsto_nhds_unique h
   convert he' using 1
@@ -168,17 +163,14 @@ theorem differentiable_sweepRelativeEvolution [StarRing A] (H : List A) (q : ℕ
 theorem sweepRelativeEvolution_mem_unitary [StarRing A] [CStarRing A] [StarModule ℂ A]
     [StarModule ℝ A] (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (t : ℝ) :
     sweepRelativeEvolution H q ((t : ℂ) ^ 2) ∈ unitary A := by
-  have hu := sweepFullEvolution_mem_unitary H hH q 0
-  simp only [Complex.ofReal_zero, zero_pow (by decide : 2 ≠ 0), sweepFullEvolution_zero] at hu
-  exact (unitary A).mul_mem (sweepFullEvolution_mem_unitary H hH q t) (Unitary.star_mem hu)
+  exact (unitary A).mul_mem (sweepFullEvolution_mem_unitary H hH q t)
+    (Unitary.star_mem (exp_mem_unitary_of_mem_skewAdjoint (list_sum_mem hH)))
 
 /-- The constant term of the relative comparison family is the identity. -/
-theorem sweepRelativeEvolution_zero [StarRing A] [CStarRing A] [StarModule ℂ A]
-    [StarModule ℝ A] (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) :
+theorem sweepRelativeEvolution_zero [StarRing A] [ContinuousStar A]
+    (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) :
     sweepRelativeEvolution H q 0 = 1 := by
-  have hu := sweepFullEvolution_mem_unitary H hH q 0
-  simp only [Complex.ofReal_zero, zero_pow (by decide : 2 ≠ 0), sweepFullEvolution_zero] at hu
-  exact (congrArg (· * star (exp H.sum)) (sweepFullEvolution_zero H q)).trans
-    (Unitary.mul_star_self_of_mem hu)
+  rw [sweepRelativeEvolution, sweepFullEvolution_zero]
+  exact Unitary.mul_star_self_of_mem (exp_mem_unitary_of_mem_skewAdjoint (list_sum_mem hH))
 
 end TrotterError

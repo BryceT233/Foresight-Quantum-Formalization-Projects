@@ -11,6 +11,21 @@ open CategoryTheory MonoidalCategory Qudit QuantumProgram QuantumProgram.Fourier
 
 variable {H K : Qudit} {ι : Type} [Fintype ι]
 
+-- A channel with a reference contracts even off-diagonal, unnormalized outer products.
+example (Φ : QuantumChannel H K) (R : Qudit) (u v : (H ⊗ R).state) :
+    LinearMap.traceNorm (Φ.toSuperoperator.amplify R (Operator.outer u v)) ≤ ‖u‖ * ‖v‖ :=
+  (Φ.traceNorm_amplify_le R _).trans_eq (Operator.traceNorm_outer u v)
+
+-- A density witnesses norm one without a separate dimension hypothesis.
+example (Φ : QuantumChannel H K) (ρ : Density H) :
+    LinearMap.traceNorm (Φ.toSuperoperator ρ.op) = Φ.toSuperoperator.diamondNorm := by
+  have := ρ.nontrivialState
+  rw [Φ.diamondNorm_eq_one, ← QuantumChannel.op_map, Density.traceNorm_op]
+
+-- The identity on a zero-dimensional input is the zero superoperator.
+example : (QuantumChannel.id (std 0)).toSuperoperator.diamondNorm = 0 :=
+  (QuantumChannel.id (std 0)).diamondNorm_eq_zero_of_subsingleton
+
 -- A concrete Schmidt witness determines the rank, including repeated coefficients.
 example [Nonempty ι] (b : OrthonormalBasis ι ℂ H.state) :
     (UnitState.maximallyEntangled b).schmidtRank = Fintype.card ι :=

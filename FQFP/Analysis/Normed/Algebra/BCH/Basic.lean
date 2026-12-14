@@ -36,8 +36,7 @@ namespace FQFP.BCH
 def bch {𝔸 : Type*} [Ring 𝔸] [TopologicalSpace 𝔸] [IsTopologicalRing 𝔸]
     (a b : 𝔸) : 𝔸 := log (exp a * exp b)
 
-variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
-  [CompleteSpace 𝔸] [NormOneClass 𝔸]
+variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
 
 /-- **The structural BCH theorem** on the sufficient convergence range `‖a‖ + ‖b‖ < log 2`. -/
 theorem exp_bch (a b : 𝔸) (hab : ‖a‖ + ‖b‖ < Real.log 2) :
@@ -66,19 +65,10 @@ theorem norm_bch_sub_le_of_logPartialSum (a b C : 𝔸) (n : ℕ) {B : ℝ}
     (hpoly : ‖logPartialSum 𝔸 n (exp a * exp b - 1) - C‖ ≤ B) :
     ‖bch a b - C‖ ≤
       (Real.exp (‖a‖ + ‖b‖) - 1) ^ n / (2 - Real.exp (‖a‖ + ‖b‖)) + B := by
-  have he : Real.exp (‖a‖ + ‖b‖) < 2 := by
-    calc Real.exp (‖a‖ + ‖b‖) < Real.exp (Real.log 2) := Real.exp_strictMono hab
-         _ = 2 := Real.exp_log (by norm_num)
   have hlog := norm_log_one_add_sub_logPartialSum_le_of_norm_le
-    (exp a * exp b - 1) n (norm_exp_mul_exp_sub_one_le a b)
-    (show Real.exp (‖a‖ + ‖b‖) - 1 < 1 by linarith only [he])
-  rw [show 1 + (exp a * exp b - 1) = exp a * exp b by abel] at hlog
-  have hdecomp : bch a b - C =
-      (log (exp a * exp b) - logPartialSum 𝔸 n (exp a * exp b - 1)) +
-        (logPartialSum 𝔸 n (exp a * exp b - 1) - C) := by rw [bch]; abel
-  rw [hdecomp]
-  simpa only [show 1 - (Real.exp (‖a‖ + ‖b‖) - 1) =
-    2 - Real.exp (‖a‖ + ‖b‖) by ring, div_eq_mul_inv] using norm_add_le_of_le hlog hpoly
+    (exp a * exp b - 1) n (norm_exp_mul_exp_sub_one_le a b) (real_exp_sub_one_lt_one hab)
+  rw [add_sub_cancel, sub_sub_eq_add_sub, one_add_one_eq_two] at hlog
+  simpa only [bch, sub_add_sub_cancel, div_eq_mul_inv] using norm_add_le_of_le hlog hpoly
 
 /-- Homogeneous finite logarithm and scalar tail budgets give a BCH remainder bound. -/
 theorem norm_bch_sub_le_div_of_logPartialSum (a b C : 𝔸) (n : ℕ) {B E K : ℝ}
@@ -90,17 +80,14 @@ theorem norm_bch_sub_le_div_of_logPartialSum (a b C : 𝔸) (n : ℕ) {B E K : �
   let s := ‖a‖ + ‖b‖
   have hs : 0 ≤ s := add_nonneg (norm_nonneg a) (norm_nonneg b)
   obtain ⟨hd, hd1⟩ := exp_log_two_denominator_bounds hs hab
-  have hBtail : B * s ^ n * (2 - Real.exp s) ≤ B * s ^ n := by
-    simpa only [mul_one] using
-      mul_le_mul_of_nonneg_left hd1 (mul_nonneg hB (pow_nonneg hs n))
+  have hBtail : B * s ^ n * (2 - Real.exp s) ≤ B * s ^ n :=
+    mul_le_of_le_one_right (mul_nonneg hB (pow_nonneg hs n)) hd1
   calc
     _ ≤ (Real.exp s - 1) ^ n / (2 - Real.exp s) + B * s ^ n :=
       norm_bch_sub_le_of_logPartialSum a b C n hab hpoly
     _ ≤ (E + B) * s ^ n / (2 - Real.exp s) := by
-      rw [div_add' _ _ _ (ne_of_gt hd)]
-      apply div_le_div_of_nonneg_right _ hd.le
-      exact (add_le_add hexp hBtail).trans_eq (by ring)
-    _ ≤ _ := div_le_div_of_nonneg_right
-      (mul_le_mul_of_nonneg_right hbudget (pow_nonneg hs n)) hd.le
+      rw [div_add' _ _ _ hd.ne', add_mul]
+      exact div_le_div_of_nonneg_right (add_le_add hexp hBtail) hd.le
+    _ ≤ _ := by gcongr
 
 end FQFP.BCH

@@ -8,6 +8,7 @@ module
 public import FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients
 public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeSeptic
 public import FQFP.Algebra.Lie.BCH.Associative.DynkinReeOctic
+import Mathlib.Tactic.Module
 
 /-!
 # Finite BCH truncations

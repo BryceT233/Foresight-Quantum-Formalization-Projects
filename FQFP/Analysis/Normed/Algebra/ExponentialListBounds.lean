@@ -16,7 +16,8 @@ public import FQFP.Analysis.Normed.Algebra.PowerTruncation
 # Coefficient and truncation bounds for ordered exponential products
 
 The sum of the argument norms bounds the Cauchy coefficients and tails of any finite
-ordered product of exponentials. On the quarter-radius ball these estimates also bound
+ordered product of exponentials. Only estimates that include degree zero require
+`NormOneClass`. Below total norm `log 2` these estimates also bound
 the error from truncating the homogeneous powers in a finite logarithm polynomial.
 -/
 
@@ -46,15 +47,9 @@ lemma norm_logPartialSum_sub_sum_positivePowerTrunc_le_of_pow
       (∑ k ∈ range n, ‖logCoeff k‖) * M := by
   rw [logPartialSum, ← sum_sub_distrib]
   simp only [← smul_sub]
-  calc
-    _ ≤ ∑ k ∈ range n, ‖logCoeff k • (y ^ k - positivePowerTrunc u k n)‖ :=
-      norm_sum_le _ _
-    _ ≤ ∑ k ∈ range n, ‖logCoeff k‖ * M := by
-      apply sum_le_sum
-      intro k hk
-      exact (norm_smul_le _ _).trans
-        (mul_le_mul_of_nonneg_left (h k (mem_range.mp hk)) (norm_nonneg _))
-    _ = _ := (sum_mul ..).symm
+  rw [sum_mul]
+  exact norm_sum_le_of_le _ fun k hk ↦ (norm_smul_le _ _).trans
+    (mul_le_mul_of_nonneg_left (h k (mem_range.mp hk)) (norm_nonneg _))
 
 /-- The absolute coefficient sum of a finite logarithm is at most its cutoff. -/
 lemma sum_norm_logCoeff_le (n : ℕ) : (∑ k ∈ range n, ‖logCoeff k‖) ≤ (n : ℝ) := by
@@ -70,24 +65,62 @@ lemma list_sum_norm_nonneg {B : Type*} [SeminormedAddGroup B] (l : List B) :
   obtain ⟨a, _, rfl⟩ := List.mem_map.mp hx
   exact norm_nonneg a
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [NormOneClass A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]
+
+/-- At positive degree, a zero-degree factor in the convolution acts as the identity.
+Cancelling it before taking norms avoids any assumption on the norm of the unit. -/
+lemma norm_expListTerm_le_of_pos (l : List A) {n : ℕ} (hn : 0 < n) :
+    ‖expListTerm l n‖ ≤ (l.map norm).sum ^ n / Nat.factorial n := by
+  induction l generalizing n with
+  | nil => simp [expListTerm, hn.ne']
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons, ← factorial_convolution, expListTerm]
+    refine norm_sum_le_of_le _ ?_
+    rintro ⟨i, j⟩ hij
+    have hij' : i + j = n := mem_antidiagonal.mp hij
+    rcases Nat.eq_zero_or_pos i with rfl | hi
+    · simpa using ih (n := j) (by lia)
+    have ha : ‖(i.factorial : ℚ)⁻¹ • a ^ i‖ ≤ ‖a‖ ^ i / i.factorial := by
+      rw [norm_exp_term]
+      exact div_le_div_of_nonneg_right (norm_pow_le' a hi) (by positivity)
+    rcases Nat.eq_zero_or_pos j with rfl | hj
+    · simpa using ha
+    exact norm_mul_le_of_le ha (ih hj)
+
+/-- The power bound for positive degrees does not require a normalized unit. -/
+lemma norm_expListTerm_le_pow_of_pos (l : List A) {n : ℕ} (hn : 0 < n) :
+    ‖expListTerm l n‖ ≤ (l.map norm).sum ^ n := by
+  have hf : (1 : ℝ) ≤ Nat.factorial n := by exact_mod_cast Nat.factorial_pos n
+  exact (norm_expListTerm_le_of_pos l hn).trans
+    (div_le_self (pow_nonneg (list_sum_norm_nonneg l) n) hf)
+
+section
+
+variable [NormOneClass A]
 
 /-- Every list coefficient is bounded by the corresponding scalar exponential coefficient. -/
 lemma norm_expListTerm_le (l : List A) (n : ℕ) :
     ‖expListTerm l n‖ ≤ (l.map norm).sum ^ n / Nat.factorial n := by
-  induction l generalizing n with
-  | nil => by_cases hn : n = 0 <;> simp [expListTerm, hn]
-  | cons a l ih =>
-      simp only [List.map_cons, List.sum_cons, expListTerm]
-      refine (norm_sum_le _ _).trans ?_
-      rw [← factorial_convolution]
-      exact sum_le_sum fun ij _ ↦ norm_mul_le_of_le (norm_exp_term_le a ij.1) (ih ij.2)
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp
+  exact norm_expListTerm_le_of_pos l hn
 
 /-- Dropping the factorial gives a homogeneous power bound. -/
 lemma norm_expListTerm_le_pow (l : List A) (n : ℕ) :
     ‖expListTerm l n‖ ≤ (l.map norm).sum ^ n := by
-  have hf : (1 : ℝ) ≤ Nat.factorial n := by exact_mod_cast Nat.factorial_pos n
-  exact (norm_expListTerm_le l n).trans (div_le_self (pow_nonneg (list_sum_norm_nonneg l) n) hf)
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp
+  exact norm_expListTerm_le_pow_of_pos l hn
+
+end
+
+/-- The positive-degree factorial bound gives absolute summability without completeness. -/
+lemma summable_norm_expListTerm (l : List A) : Summable fun i => ‖expListTerm l i‖ := by
+  apply Summable.of_norm_bounded_eventually_nat (Real.summable_pow_div_factorial (l.map norm).sum)
+  filter_upwards [Filter.eventually_gt_atTop 0] with n hn
+  simpa only [norm_norm] using norm_expListTerm_le_of_pos l hn
+
+section
 
 variable [CompleteSpace A]
 
@@ -96,24 +129,27 @@ lemma hasSum_expListTerm (l : List A) :
     HasSum (expListTerm l) (l.map exp).prod := by
   induction l with
   | nil =>
-      simpa only [expListTerm, List.map_nil, List.prod_nil] using
-        (hasSum_ite_eq (0 : ℕ) (1 : A))
+    simpa only [expListTerm, List.map_nil, List.prod_nil] using
+      (hasSum_ite_eq (0 : ℕ) (1 : A))
   | cons a l ih =>
-      have ha : Summable fun i : ℕ ↦ ‖(Nat.factorial i : ℚ)⁻¹ • a ^ i‖ :=
-        (Real.summable_pow_div_factorial ‖a‖).of_nonneg_of_le
-          (fun _ ↦ norm_nonneg _) (norm_exp_term_le a)
-      have hl : Summable fun i : ℕ ↦ ‖expListTerm l i‖ :=
-        (Real.summable_pow_div_factorial ((l.map norm).sum)).of_nonneg_of_le
-          (fun _ ↦ norm_nonneg _) (norm_expListTerm_le l)
-      have hs := summable_norm_sum_mul_antidiagonal_of_summable_norm ha hl
-      simp only [List.map_cons, List.prod_cons]
-      change HasSum (fun n ↦ ∑ ij ∈ antidiagonal n,
-        ((Nat.factorial ij.1 : ℚ)⁻¹ • a ^ ij.1) * expListTerm l ij.2) _
-      rw [hs.of_norm.hasSum_iff]
-      exact (tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm ha hl).symm.trans
-        (by
-          rw [ih.tsum_eq]
-          simp only [exp_eq_tsum_rat])
+    rw [(summable_norm_expListTerm (a :: l)).of_norm.hasSum_iff, List.map_cons, List.prod_cons,
+      ← ih.tsum_eq, congrFun exp_eq_tsum_rat a]
+    simp only [expListTerm]
+    exact (tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm
+      (norm_expSeries_summable' (𝕂 := ℚ) a) (summable_norm_expListTerm l)).symm
+
+/-- Subtracting the constant coefficient removes the need to normalize the unit. -/
+lemma norm_prod_exp_sub_sum_le_of_pos (l : List A) {n : ℕ} (hn : 0 < n) :
+    ‖(l.map exp).prod - ∑ i ∈ range n, expListTerm l i‖ ≤
+      Real.exp (l.map norm).sum - ∑ i ∈ range n, (l.map norm).sum ^ i / Nat.factorial i :=
+  norm_sub_sum_le_real_exp_tail_of_le (hasSum_expListTerm l) n fun _ hi =>
+    norm_expListTerm_le_of_pos l (hn.trans_le hi)
+
+end
+
+section
+
+variable [NormOneClass A] [CompleteSpace A]
 
 /-- Every product tail is bounded by the corresponding real exponential tail. -/
 lemma norm_prod_exp_sub_sum_le (l : List A) (n : ℕ) :
@@ -127,34 +163,43 @@ lemma norm_prod_exp_sub_sum_le_mul_exp (l : List A) (n : ℕ) {s : ℝ} (hs : 0 
     (hl : (l.map norm).sum ≤ s) :
     ‖(l.map exp).prod - ∑ i ∈ range n, expListTerm l i‖ ≤
       (s ^ n / Nat.factorial n) * Real.exp s := by
-  refine (norm_sub_sum_le_real_exp_tail _ _ _ (hasSum_expListTerm l) ?_ n).trans
-    (real_exp_sub_sum_le_mul_exp hs n)
-  intro i
-  exact (norm_expListTerm_le l i).trans
-    (div_le_div_of_nonneg_right (pow_le_pow_left₀ (list_sum_norm_nonneg l) hl _) (by positivity))
+  have hl0 := list_sum_norm_nonneg l
+  refine (norm_prod_exp_sub_sum_le l n).trans ((real_exp_sub_sum_le_mul_exp hl0 n).trans ?_)
+  gcongr
 
-/-- Every tail of degree at least two is bounded by its scale power on the quarter ball. -/
+end
+
+variable [CompleteSpace A]
+
+/-- For `n ≥ 2` and `s < log 2`, the factorial in the tail bound absorbs `exp s`. -/
 lemma norm_prod_exp_sub_sum_le_pow (l : List A) (n : ℕ) (hn : 2 ≤ n)
-    (hl : (l.map norm).sum < 1 / 4) :
+    (hl : (l.map norm).sum < Real.log 2) :
     ‖(l.map exp).prod - ∑ i ∈ range n, expListTerm l i‖ ≤ (l.map norm).sum ^ n := by
-  exact (norm_prod_exp_sub_sum_le l n).trans
-    (real_exp_sub_sum_le_pow (list_sum_norm_nonneg l) (by linarith only [hl]) n hn)
+  have hs := list_sum_norm_nonneg l
+  have he := (Real.lt_log_iff_exp_lt zero_lt_two).mp hl
+  have hf : (2 : ℝ) ≤ n.factorial := by
+    exact_mod_cast (show 2 ≤ n.factorial from Nat.factorial_le hn)
+  refine (norm_prod_exp_sub_sum_le_of_pos l (n := n) (by lia)).trans
+    ((real_exp_sub_sum_le_mul_exp hs n).trans ?_)
+  rw [div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
+  exact mul_le_mul_of_nonneg_left (he.le.trans hf) (pow_nonneg hs n)
 
 /-- The positive product part has norm at most twice the total argument norm. -/
 lemma norm_prod_exp_sub_one_le_two_mul (l : List A)
-    (hl : (l.map norm).sum < 1 / 4) :
+    (hl : (l.map norm).sum < Real.log 2) :
     ‖(l.map exp).prod - 1‖ ≤ 2 * (l.map norm).sum :=
   (norm_prod_exp_sub_one_le l).trans
-    (real_exp_sub_one_le_two_mul (list_sum_norm_nonneg l) (by linarith only [hl]))
+    (real_exp_sub_one_le_two_mul (list_sum_norm_nonneg l)
+      (hl.le.trans ((Real.log_le_sub_one_of_pos zero_lt_two).trans_eq (by norm_num))))
 
 /-- Every power of the positive product has the common homogeneous tail bound. -/
 lemma norm_prod_exp_sub_one_pow_sub_positivePowerTrunc_le (l : List A)
-    (hl : (l.map norm).sum < 1 / 4) (k n : ℕ) (hkn : k < n) :
+    (hl : (l.map norm).sum < Real.log 2) (k n : ℕ) (hkn : k < n) :
     ‖((l.map exp).prod - 1) ^ k - positivePowerTrunc (expListTerm l) k n‖ ≤
       (2 : ℝ) ^ (n - 1) * (l.map norm).sum ^ n := by
   apply norm_pow_sub_positivePowerTrunc_le _ _ (list_sum_norm_nonneg l)
     (norm_prod_exp_sub_one_le_two_mul l hl) k n hkn
-    (fun i _ _ ↦ norm_expListTerm_le_pow l i)
+    (fun _ hi _ => norm_expListTerm_le_pow_of_pos l hi)
   intro j hj _
   have hsum : (∑ i ∈ range j, expListTerm l i) =
       1 + ∑ i ∈ range (j - 1), expListTerm l (i + 1) := by
@@ -165,7 +210,7 @@ lemma norm_prod_exp_sub_one_pow_sub_positivePowerTrunc_le (l : List A)
 
 /-- The finite logarithm error retains the norms of the logarithm coefficients. -/
 lemma norm_logPartialSum_prod_exp_sub_sum_le_weighted (l : List A)
-    (hl : (l.map norm).sum < 1 / 4) (n : ℕ) :
+    (hl : (l.map norm).sum < Real.log 2) (n : ℕ) :
     ‖logPartialSum A n ((l.map exp).prod - 1) -
       ∑ k ∈ range n, logCoeff k • positivePowerTrunc (expListTerm l) k n‖ ≤
       (∑ k ∈ range n, ‖logCoeff k‖) * 2 ^ (n - 1) * (l.map norm).sum ^ n := by
@@ -175,7 +220,7 @@ lemma norm_logPartialSum_prod_exp_sub_sum_le_weighted (l : List A)
 
 /-- Bounding each logarithm coefficient by one gives a bound in terms of the cutoff. -/
 lemma norm_logPartialSum_prod_exp_sub_sum_le (l : List A)
-    (hl : (l.map norm).sum < 1 / 4) (n : ℕ) :
+    (hl : (l.map norm).sum < Real.log 2) (n : ℕ) :
     ‖logPartialSum A n ((l.map exp).prod - 1) -
       ∑ k ∈ range n, logCoeff k • positivePowerTrunc (expListTerm l) k n‖ ≤
       (n : ℝ) * 2 ^ (n - 1) * (l.map norm).sum ^ n :=

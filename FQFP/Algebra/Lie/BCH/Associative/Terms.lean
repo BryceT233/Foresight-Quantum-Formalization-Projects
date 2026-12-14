@@ -8,6 +8,7 @@ module
 public import FQFP.Algebra.Word.Basic
 public import FQFP.Algebra.Word.Table
 public import Mathlib.Algebra.Module.Rat
+import Mathlib.Tactic.Module
 
 /-!
 # Homogeneous BCH polynomials

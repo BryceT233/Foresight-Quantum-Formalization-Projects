@@ -182,19 +182,12 @@ theorem tendsto_finiteSweep {δ : ℝ} (hδ : 0 < δ) :
 theorem tendsto_sweepPrefix {δ : ℝ} (hδ : 0 < δ) :
     Tendsto (fun r => (sweepPrefix K hK δ r : A)) atTop (𝓝 (infiniteSweep K hK δ hδ : A)) := by
   let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
-  have hs : ∀ n (G : Fin n → A), Continuous (suzuki2 G) ∧ suzuki2 G 0 = 1 := by
-    intro n
-    induction n with
-    | zero => intro G; simp [suzuki2, continuous_const]
-    | succ n ih =>
-      intro G
-      obtain ⟨hc, hz⟩ := ih (fun i => G i.succ)
-      have he : Continuous (fun t : ℝ => exp ((t / 2) • G 0)) :=
-        NormedSpace.exp_continuous.comp ((continuous_id.div_const 2).smul continuous_const)
-      refine ⟨(he.mul hc).mul he, ?_⟩
-      simp [suzuki2, hz]
-  have htail := ((hs m K).1.tendsto 0).comp (tendsto_sweepTail hδ)
-  rw [(hs m K).2] at htail
+  have hc : Continuous ((suzuki2Data m).eval K) := by
+    unfold ProductFormulaData.eval ProductFormulaData.evalFactor
+    fun_prop
+  have htail : Tendsto (fun r ↦ suzuki2 K (sweepTail δ r)) atTop (𝓝 1) := by
+    simpa only [suzuki2_eq_eval, ProductFormulaData.eval_zero, Function.comp_def] using
+      (hc.tendsto 0).comp (tendsto_sweepTail hδ)
   have hp := htail.star.mul (tendsto_finiteSweep K hK hδ)
   rw [star_one, one_mul] at hp
   refine hp.congr fun r => ?_

@@ -14,12 +14,12 @@ public import FQFP.Analysis.Normed.Algebra.BCH.TermBounds
 
 The logarithm of the symmetric exponential product has only its linear, cubic, and quintic
 components through degree six. The finite coefficient identity and the analytic logarithm
-tail are estimated separately, preserving the source seventh-order remainder bound.
+tail give a seventh-order remainder with coefficient `413`.
 
 ## Main results
 
 * `norm_symmetricBchCubicTerm_le`, `norm_symmetricBchQuinticTerm_le`: polynomial bounds.
-* `norm_symmetric_bch_quintic_sub_poly_le`: the source bound with coefficient `20000000000`.
+* `norm_symmetric_bch_quintic_sub_poly_le` bounds the seventh-order remainder.
 -/
 
 @[expose] public noncomputable section
@@ -32,34 +32,24 @@ section PolynomialBounds
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]
 
-/-- The cubic symmetric correction is bounded by the cube of the total input norm. -/
+/-- The symmetric cubic correction has norm at most `s³ / 12` for `s = ‖a‖ + ‖b‖`. -/
 theorem norm_symmetricBchCubicTerm_le (a b : A) :
-    ‖symmetricBchCubicTerm a b‖ ≤ (‖a‖ + ‖b‖) ^ 3 := by
-  let s := ‖a‖ + ‖b‖
-  have hs : 0 ≤ s := add_nonneg (norm_nonneg a) (norm_nonneg b)
-  have ha : ‖a‖ ≤ s := le_add_of_nonneg_right (norm_nonneg b)
-  have hb : ‖b‖ ≤ s := le_add_of_nonneg_left (norm_nonneg a)
-  have hD (x y : A) (hx : ‖x‖ ≤ s) (hy : ‖y‖ ≤ s) :
-      ‖x * (x * y - y * x) - (x * y - y * x) * x‖ ≤ 4 * s ^ 3 := by
-    apply (norm_double_commutator_le x y).trans
-    calc
-      _ ≤ 4 * s ^ 2 * s := by gcongr
-      _ = _ := by ring
-  have h₁ := (norm_smul_le ((24 : ℚ)⁻¹) _).trans
-    (mul_le_mul_of_nonneg_left (hD a b ha hb) (norm_nonneg _))
-  have h₂ := (norm_smul_le ((12 : ℚ)⁻¹) _).trans
-    (mul_le_mul_of_nonneg_left (hD b a hb ha) (norm_nonneg _))
+    ‖symmetricBchCubicTerm a b‖ ≤ 1 / 12 * (‖a‖ + ‖b‖) ^ 3 := by
+  rw [symmetricBchCubicTerm]
+  apply (norm_add_le _ _).trans
+  rw [norm_neg, norm_smul, norm_smul]
   calc
-    _ ≤ ‖(24 : ℚ)⁻¹ • (a * (a * b - b * a) - (a * b - b * a) * a)‖ +
-        ‖(12 : ℚ)⁻¹ • (b * (b * a - a * b) - (b * a - a * b) * b)‖ := by
-      simpa only [symmetricBchCubicTerm, norm_neg] using norm_add_le
-        (-((24 : ℚ)⁻¹ • (a * (a * b - b * a) - (a * b - b * a) * a)))
-        ((12 : ℚ)⁻¹ • (b * (b * a - a * b) - (b * a - a * b) * b))
-    _ ≤ ‖(24 : ℚ)⁻¹‖ * (4 * s ^ 3) + ‖(12 : ℚ)⁻¹‖ * (4 * s ^ 3) := add_le_add h₁ h₂
-    _ = (1 / 2 : ℝ) * s ^ 3 := by
+    _ ≤ ‖(24 : ℚ)⁻¹‖ * (4 * ‖a‖ ^ 2 * ‖b‖) + ‖(12 : ℚ)⁻¹‖ * (4 * ‖b‖ ^ 2 * ‖a‖) :=
+      add_le_add (mul_le_mul_of_nonneg_left (norm_double_commutator_le a b) (norm_nonneg _))
+        (mul_le_mul_of_nonneg_left (norm_double_commutator_le b a) (norm_nonneg _))
+    _ = 1 / 3 * (‖a‖ / 2 + ‖b‖) * (‖a‖ * ‖b‖) := by
       norm_num [← Rat.norm_cast_real]
       ring
-    _ ≤ s ^ 3 := mul_le_of_le_one_left (pow_nonneg hs 3) (by norm_num)
+    _ ≤ 1 / 3 * (‖a‖ + ‖b‖) * ((‖a‖ + ‖b‖) ^ 2 / 4) := by
+      gcongr
+      · exact half_le_self (norm_nonneg a)
+      · exact norm_mul_norm_le_sq_add_div_four a b
+    _ = _ := by ring
 
 /-- The quintic symmetric correction is bounded by the fifth power of the total input norm. -/
 theorem norm_symmetricBchQuinticTerm_le (a b : A) :
@@ -70,14 +60,15 @@ theorem norm_symmetricBchQuinticTerm_le (a b : A) :
 end PolynomialBounds
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]
-  [CompleteSpace A] [NormOneClass A]
+  [CompleteSpace A]
 
-/-- **Symmetric BCH through degree five** with the source seventh-order remainder constant. -/
+/-- The sum of the first six nonzero logarithm coefficient norms is `49/20`.
+Rounding `(49/20) * 2^6 + 2^8` up gives the coefficient `413`. -/
 theorem norm_symmetric_bch_quintic_sub_poly_le (a b : A) (hab : ‖a‖ + ‖b‖ < 1 / 4) :
     ‖symmetricBch a b - (a + b) - symmetricBchCubicTerm a b - symmetricBchQuinticTerm a b‖ ≤
-      20000000000 * (‖a‖ + ‖b‖) ^ 7 := by
+      413 * (‖a‖ + ‖b‖) ^ 7 := by
   simpa only [sub_add_eq_sub_sub] using
-    norm_symmetricBch_sub_le_of_sum_eq a b hab 7 (C := 20000000000)
-      (sum_logCoeff_positivePowerTrunc_eq_symmetric a b) (by norm_num)
+    norm_symmetricBch_sub_le_of_sum_eq a b hab 7 (C := 413)
+      (sum_logCoeff_positivePowerTrunc_eq_symmetric a b) (by norm_num [sum_range_succ])
 
 end FQFP.BCH

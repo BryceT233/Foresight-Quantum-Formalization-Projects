@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Polygon.Disk
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.DressedEvolution
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.GrowthComparison
 
 /-!
@@ -19,8 +20,7 @@ so only the integrated norm of the clock correction enters the exponential bound
 
 namespace TrotterError
 
-open Filter MeasureTheory Set NormedSpace FQFP Metric
-open scoped Topology ComplexConjugate
+open Filter MeasureTheory Set FQFP
 
 attribute [local instance] sweepCellRealAlgebra
 
@@ -33,9 +33,10 @@ def polygonCorrectionConstant (m : ℕ) : ℝ :=
 
 /-- The integrated clock correction has a nonnegative majorant. -/
 theorem polygonCorrectionConstant_nonneg (m : ℕ) : 0 ≤ polygonCorrectionConstant m := by
-  apply mul_nonneg _ (integral_nonneg fun s ↦ (Real.exp_pos _).le)
+  apply mul_nonneg _ (integral_nonneg sweepWeight_nonneg)
   positivity [sweepCoefficientBase_pos m]
 
+omit [StarModule ℝ A] in
 /-- On a complex step disk the relative comparison factor is within `b exp b` of one,
 where `b` only counts the clock corrections to the ideal unitary evolution. -/
 theorem norm_sweepRelativeEvolution_sub_one_le [NormOneClass A] (X : Fin m → A)
@@ -44,37 +45,20 @@ theorem norm_sweepRelativeEvolution_sub_one_le [NormOneClass A] (X : Fin m → A
     (hsmall : commutatorGrowth X ≤ 1 ∨ generatorNormSum X ≤ q) {z : ℂ} (hz : ‖z‖ ≤ R) :
     let b := polygonCorrectionConstant m * pairCommutatorNormSum X * commutatorGrowth X * R ^ 2
     ‖sweepRelativeEvolution (List.ofFn X) q (z ^ 2) - 1‖ ≤ b * Real.exp b := by
+  intro b
   let l := List.ofFn X
-  let L (s : ℝ) := sweepDensity s • l.sum
-  let M (s : ℝ) := sweepComparisonGenerator l q s z
-  let B (s : ℝ) := M s - L s
-  let K (s : ℝ) := timeOrderedExp L s 0 * B s * timeOrderedExp L 0 s
+  let K := dressedSweepGenerator l q (z ^ 2)
   let c := 2 * (2 * sweepCoefficientBase m) ^ 3 *
     (4 * pairCommutatorNormSum X * commutatorGrowth X) * R ^ 2
-  let b := c * ∫ s in Ioi (0 : ℝ), sweepWeight s
   have hc : 0 ≤ c := by
     dsimp [c]
     positivity [sweepCoefficientBase_pos m, pairCommutatorNormSum_nonneg X,
       commutatorGrowth_nonneg X]
-  have hL : Continuous L := (differentiable_sweepDensity.continuous.comp
-    Complex.continuous_ofReal).smul continuous_const
-  have hM : Continuous M := (differentiable_sweepComparisonGenerator l q z).continuous.comp
-    Complex.continuous_ofReal
-  have hB := hM.sub hL
-  have hK : Continuous K := ((continuous_timeOrderedExp_lower L hL 0).mul hB).mul
-    (continuous_timeOrderedExp L hL 0)
-  have he (s : ℝ) : sweepComparisonGenerator l q s 0 = L s := by
-    simp [L, sweepComparisonGenerator]
   have hl : ∀ a ∈ l, star a = -a := by simpa [l] using hX
-  have hu (s t : ℝ) : timeOrderedExp L s t ∈ unitary A := by
-    apply timeOrderedExp_mem_unitary_of_skewAdjoint L hL _ s t
-    intro v
-    simpa only [Complex.ofReal_zero, he] using star_sweepComparisonGenerator_real l hl q v 0
+  have hK : Continuous K := continuous_dressedSweepGenerator l q (z ^ 2)
   have hnorm (s : ℝ) : ‖K s‖ ≤ c * sweepWeight s := by
-    let u : unitary A := ⟨_, hu s 0⟩
-    let v : unitary A := ⟨_, hu 0 s⟩
-    change ‖(u : A) * B s * (v : A)‖ ≤ _
-    rw [CStarRing.norm_mul_coe_unitary, CStarRing.norm_coe_unitary_mul]
+    unfold K
+    rw [norm_dressedSweepGenerator_sq l hl]
     exact norm_sweepComparisonGenerator_sub_le X q hsmall hR hRq s (by simp) hz
   have hi (t : ℝ) (ht : 0 ≤ t) : |∫ s in (0 : ℝ)..t, ‖K s‖| ≤ b := by
     rw [intervalIntegral.integral_of_le ht, abs_of_nonneg (integral_nonneg fun _ ↦ norm_nonneg _)]
@@ -86,38 +70,22 @@ theorem norm_sweepRelativeEvolution_sub_one_le [NormOneClass A] (X : Fin m → A
         exact fun s _ ↦ hnorm s
       _ ≤ ∫ s in Ioi (0 : ℝ), c * sweepWeight s :=
         setIntegral_mono_set (integrableOn_sweepWeight.const_mul c)
-          (ae_of_all _ fun s ↦ mul_nonneg hc (Real.exp_pos _).le)
+          (ae_of_all _ fun s ↦ mul_nonneg hc (sweepWeight_nonneg s))
           Ioc_subset_Ioi_self.eventuallySubset
-      _ = b := integral_const_mul ..
-  have hfinite (t : ℝ) (ht : 0 ≤ t) :
-      ‖timeOrderedExp M 0 t - timeOrderedExp L 0 t‖ ≤ b * Real.exp b := by
-    have h := timeOrderedExp_interaction_picture L B hL hB t
-    have hML : (fun s ↦ L s + B s) = M := funext fun s ↦ by dsimp [B]; abel
-    rw [hML] at h
-    let u : unitary A := ⟨_, hu 0 t⟩
-    rw [h]
-    change ‖(u : A) * timeOrderedExp K 0 t - (u : A)‖ ≤ _
-    rw [← mul_sub_one, CStarRing.norm_coe_unitary_mul]
-    have hd := timeOrderedExp_dist_le K (fun _ ↦ (0 : A)) hK continuous_const 0 t
-    have hzero : timeOrderedExp (fun _ : ℝ ↦ (0 : A)) 0 t = 1 := by
-      rw [timeOrderedExp_eq_integral _ continuous_const]
-      simp
-    simp only [hzero, sub_zero, norm_zero, add_zero] at hd
-    exact hd.trans (mul_le_mul (hi t ht) (Real.exp_le_exp.mpr (hi t ht)) (Real.exp_pos _).le
-      ((abs_nonneg _).trans (hi t ht)))
-  have ht := tendsto_sweepFullEvolution l q z
-  have ht₀ := tendsto_sweepFullEvolution l q 0
-  simp only [he, zero_pow (by decide : 2 ≠ 0), sweepFullEvolution_zero] at ht₀
-  have hlim := le_of_tendsto (ht.sub ht₀).norm
-    ((eventually_ge_atTop (0 : ℝ)).mono fun t ht ↦ hfinite t ht)
-  let u : unitary A := ⟨_, by simpa [sweepFullEvolution_zero] using
-    sweepFullEvolution_mem_unitary l hl 0 0⟩
-  have heq : (u : A) * (↑u⁻¹ : A) = 1 := congrArg Subtype.val (mul_inv_cancel u)
-  change ‖sweepFullEvolution l q (z ^ 2) * (↑u⁻¹ : A) - 1‖ ≤ _
-  rw [← heq, ← sub_mul, CStarRing.norm_mul_coe_unitary]
-  convert hlim using 1
-  dsimp only [b, c, polygonCorrectionConstant]
-  ring_nf
+      _ = b := by
+        rw [integral_const_mul]
+        dsimp only [b, c, polygonCorrectionConstant]
+        ring
+  apply le_of_tendsto ((tendsto_dressedSweepEvolution l hl q z).sub_const 1).norm
+  filter_upwards [eventually_ge_atTop (0 : ℝ)] with t ht
+  have hd := timeOrderedExp_dist_le K (dressedSweepGenerator l q 0) hK
+    (continuous_dressedSweepGenerator l q 0) 0 t
+  change ‖dressedSweepEvolution l q t (z ^ 2) - dressedSweepEvolution l q t 0‖ ≤ _ at hd
+  simp only [dressedSweepEvolution_zero, dressedSweepGenerator_zero, sub_zero, norm_zero,
+    add_zero] at hd
+  have hb := hi t ht
+  exact hd.trans (mul_le_mul hb (Real.exp_le_exp.mpr hb) (Real.exp_pos _).le
+    ((abs_nonneg _).trans hb))
 
 /-- Radius numerator shared by the norm estimate and the finite-vertex replacements. -/
 def polygonRadius (m : ℕ) : ℝ :=

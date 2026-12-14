@@ -55,7 +55,7 @@ theorem iteratedDeriv_fiveStageStrangProduct_zero (a b : A) (p : ℝ) (n : ℕ) 
   exact iteratedDeriv_prod_exp_smul_zero _ n
 
 /-- The controlled sixth-order Taylor jet, valid for all real times. -/
-theorem norm_fiveStageStrangProduct_sub_taylor_le [NormOneClass A]
+theorem norm_fiveStageStrangProduct_sub_taylor_le
     (a b : A) (p t : ℝ) (hp : IsSuzukiCubic p) :
     ‖fiveStageStrangProduct a b p t -
       ((∑ k ∈ range 7, (t ^ k / Nat.factorial k : ℝ) • (a + b) ^ k) +
@@ -83,11 +83,12 @@ theorem norm_fiveStageStrangProduct_sub_taylor_le [NormOneClass A]
       Rat.cast_natCast, smul_add, smul_smul]
     norm_num [sum_range_succ, div_eq_mul_inv]
     module
-  have h := norm_prod_exp_sub_sum_le (fiveStageStrangArguments a b p t) 7
+  have h := norm_prod_exp_sub_sum_le_of_pos (fiveStageStrangArguments a b p t)
+    (n := 7) (by decide)
   rwa [hj, sum_norm_fiveStageStrangArguments] at h
 
 /-- The formal logarithm jet gives a seventh-order analytic remainder on the quarter ball. -/
-theorem norm_fiveStageStrangLog_sub_quintic_le_septic [NormOneClass A]
+theorem norm_fiveStageStrangLog_sub_quintic_le_septic
     (a b : A) (p t : ℝ) (hp : IsSuzukiCubic p)
     (ht : fiveStageStrangArgNormBound a b p t < 1 / 4) :
     ‖fiveStageStrangLog a b p t - t • (a + b) - t ^ 5 • suzukiQuinticTerm a b p‖ ≤

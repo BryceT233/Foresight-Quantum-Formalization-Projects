@@ -46,7 +46,8 @@ namespace FQFP.BCH
 
 noncomputable section
 
-variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+
 /-! ### The quadratic bound for `bch`
 
 `‖bch a b - (a + b)‖ ≤ 3 s² / (2 - eˢ)` where `s = ‖a‖ + ‖b‖`. The proof splits
@@ -62,7 +63,7 @@ theorem norm_bch_sub_add_le (a b : 𝔸) (hab : ‖a‖ + ‖b‖ < Real.log 2) 
     ‖bch a b - (a + b)‖ ≤ 3 * (‖a‖ + ‖b‖) ^ 2 / (2 - Real.exp (‖a‖ + ‖b‖)) := by
   let s := ‖a‖ + ‖b‖
   have hs : 0 ≤ s := add_nonneg (norm_nonneg a) (norm_nonneg b)
-  obtain ⟨hd, -⟩ := exp_log_two_denominator_bounds hs hab
+  have hd := (exp_log_two_denominator_bounds hs hab).1
   have hs1 : s ≤ 1 := by linarith only [hd, Real.add_one_le_exp s]
   have ht := real_exp_sub_one_sub_id_le_sq hs hs1
   have he := real_exp_sub_one_le_two_mul hs hs1
@@ -127,7 +128,7 @@ end
 
 section CubicBoundLie
 
-variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
 
 attribute [local instance] LieRing.ofAssociativeRing
 

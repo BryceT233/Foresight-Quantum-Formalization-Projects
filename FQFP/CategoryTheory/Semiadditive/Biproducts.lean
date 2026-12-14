@@ -5,9 +5,9 @@ Authors: Bingyu Xia
 -/
 module
 
+public import FQFP.CategoryTheory.Limits.Shapes.Biproducts
 public import FQFP.CategoryTheory.Semiadditive.Basic
 public import Mathlib.CategoryTheory.Preadditive.OfBiproducts
-public import Mathlib.CategoryTheory.Limits.Shapes.BinaryBiproducts
 
 /-!
 # Semiadditive categories and biproducts
@@ -18,6 +18,7 @@ Biproducts determine addition, and finite bilimit bicones resolve the identity.
 
 * `Semiadditive.ofHasBinaryBiproducts`: the explicit superposition construction.
 * `Semiadditive.add_eq_lift_id_desc`: addition via a binary biproduct.
+* `Limits.Bicone.lift_desc`, `Limits.BinaryBicone.lift_desc`: composition through a biproduct.
 * `Limits.Bicone.total`: the finite identity resolution.
 -/
 
@@ -73,19 +74,39 @@ namespace Limits.Bicone
 variable {C : Type u} [Category.{v} C] [Semiadditive C]
   {ι : Type*} [Fintype ι] {F : ι → C} (b : Bicone F)
 
-/-- The coordinate projections and injections of a finite bilimit resolve its identity.
-Additive inverses are unnecessary. -/
-theorem total (hb : b.IsBilimit) : ∑ i, b.π i ≫ b.ι i = 𝟙 b.pt := by
+/-- A column into a finite bilimit bicone is the sum of its components with the injections. -/
+theorem lift_eq_sum (hb : b.IsBilimit) {X : C} (f : ∀ i, X ⟶ F i) :
+    b.lift hb f = ∑ i, f i ≫ b.ι i := by
   apply hb.isLimit.hom_ext
   rintro ⟨j⟩
-  change (∑ i, b.π i ≫ b.ι i) ≫ b.π j = 𝟙 b.pt ≫ b.π j
-  rw [Semiadditive.sum_comp, Finset.sum_eq_single j]
-  · simp only [Category.assoc, bicone_ι_π_self, Category.comp_id, Category.id_comp]
-  · intro i _ hij
-    rw [Category.assoc, bicone_ι_π_ne b hij, comp_zero]
-  · intro h
-    exact (h (Finset.mem_univ j)).elim
+  exact (b.lift_π hb f j).trans (Semiadditive.sum_comp_retraction f b.ι j (b.π j)
+    (bicone_ι_π_self b j) (fun _ hij ↦ bicone_ι_π_ne b hij)).symm
+
+/-- Composing a column with a row sums the componentwise composites. -/
+theorem lift_desc (hb : b.IsBilimit) {X Y : C} (f : ∀ i, X ⟶ F i) (g : ∀ i, F i ⟶ Y) :
+    b.lift hb f ≫ b.desc hb g = ∑ i, f i ≫ g i := by
+  simp only [b.lift_eq_sum hb, Semiadditive.sum_comp, Category.assoc, ι_desc]
+
+/-- The coordinate projections and injections of a finite bilimit resolve its identity. -/
+theorem total (hb : b.IsBilimit) : ∑ i, b.π i ≫ b.ι i = 𝟙 b.pt := by
+  rw [← b.lift_eq_sum hb]
+  apply hb.isLimit.hom_ext
+  exact fun i ↦ (b.lift_π hb b.π i.as).trans (Category.id_comp _).symm
 
 end Limits.Bicone
+
+namespace Limits.BinaryBicone
+
+variable {C : Type u} [Category.{v} C] [Semiadditive C] {X Y : C}
+
+/-- Composing a binary column with a row adds the two componentwise composites. -/
+theorem lift_desc (b : BinaryBicone X Y) (hb : b.IsBilimit) {T U : C}
+    (f : T ⟶ X) (g : T ⟶ Y) (h : X ⟶ U) (k : Y ⟶ U) :
+    b.lift hb f g ≫ b.desc hb h k = f ≫ h + g ≫ k := by
+  have hd : b.desc hb h k = b.fst ≫ h + b.snd ≫ k := by
+    apply BinaryCofan.IsColimit.hom_ext hb.isColimit <;> simp
+  simp [hd]
+
+end Limits.BinaryBicone
 
 end CategoryTheory

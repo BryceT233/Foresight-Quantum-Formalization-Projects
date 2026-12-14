@@ -92,9 +92,8 @@ theorem traceNorm_amplify_qDriftStep_sub_le (s : ℝ) (R : Qudit) (X : Operator 
   have hmean := LinearMap.traceNorm_weighted_sum_le p hp hs _ hbranch
   simp only [Complex.coe_smul] at hmean
   change LinearMap.traceNorm (_ - F total s) ≤ _
-  rw [hdiff, sub_eq_add_neg]
-  refine (LinearMap.traceNorm_add_le _ _).trans ?_
-  rw [LinearMap.traceNorm_neg]
+  rw [hdiff]
+  refine (LinearMap.traceNorm_sub_le _ _).trans ?_
   exact (add_le_add hmean hideal).trans_eq (by dsimp only [b, L]; ring)
 
 /-- Full diamond norm error of a single physical time slice. -/
@@ -112,20 +111,9 @@ theorem traceNorm_amplify_qDriftStep_pow_sub_le (t : ℝ) {n : ℕ} (hn : 0 < n)
     LinearMap.traceNorm (((qDriftStep K h hh hpos (t / n)).toSuperoperator ^ n).amplify R X -
       (ofUnitary (hamiltonianRotation (∑ i, h i • K i) t)).toSuperoperator.amplify
         R X) ≤ 4 * ((∑ i, h i) * t) ^ 2 / n * LinearMap.traceNorm X := by
-  let s := t / n
-  let Φ := (qDriftStep K h hh hpos s).toSuperoperator
-  let U := hamiltonianRotation (∑ i, h i • K i) s
-  rw [hamiltonianRotation_eq_pow_of_div _ t hn, toSuperoperator_ofUnitary_pow,
-    Superoperator.amplify_pow, Superoperator.amplify_pow]
-  have hstep (Y : Operator (H ⊗ R)) (hY : LinearMap.traceNorm Y ≤ LinearMap.traceNorm X) :
-      LinearMap.traceNorm (Φ.amplify R Y - (ofUnitary U).toSuperoperator.amplify
-        R Y) ≤ 4 * ((∑ i, h i) * s) ^ 2 * LinearMap.traceNorm X :=
-    (traceNorm_amplify_qDriftStep_sub_le K h hh hpos hK s R Y).trans
-      (mul_le_mul_of_nonneg_left hY (by positivity))
-  refine (Superoperator.traceNorm_pow_sub_pow_le_of_step _ _ n
-    (traceNorm_amplify_randomUnitary_le _ _ _ _ R)
-    (traceNorm_amplify_ofUnitary_le U R) hstep X le_rfl).trans_eq ?_
-  dsimp only [s]
+  rw [hamiltonianRotation_eq_pow_of_div _ t hn, toSuperoperator_ofUnitary_pow]
+  refine (QuantumChannel.traceNorm_amplify_pow_sub_pow_le _ _ n R (by positivity)
+    (traceNorm_amplify_qDriftStep_sub_le K h hh hpos hK (t / n) R) X).trans_eq ?_
   field_simp [Nat.cast_ne_zero.mpr hn.ne']
 
 /-- Full diamond norm error after independent qDRIFT steps covering time `t`. -/

@@ -7,6 +7,7 @@ module
 
 public import FQFP.Algebra.Lie.BCH.Associative.Terms
 public import FQFP.Algebra.Word.Taylor
+import Mathlib.Tactic.Module
 
 /-!
 # The Taylor expansion of the degree-5 term
@@ -46,8 +47,8 @@ and its weighted counts of size-`k` subsets give the norm bounds.
 Ported from `Lean-BCH/BCH/Basic.lean:3028-4830`. The source presents both sides as explicit
 `+`-chains of monomials and closes the identity with `match_scalars <;> ring` under
 `maxHeartbeats 1024000000`; see `artifacts/quintic-taylor2-route.md` for why that presentation is
-not available here. The source constant of the remainder is `(1680 + 720 + 30)/720 = 2430/720`, the
-sum of the three pieces' constants.
+not available here. The norm estimates in `FQFP.Analysis.Normed.Algebra.BCH.QuinticBounds`
+use the weighted substitution counts of the coefficient table.
 -/
 
 @[expose] public section

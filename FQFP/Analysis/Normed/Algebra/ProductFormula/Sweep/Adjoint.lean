@@ -70,13 +70,7 @@ theorem star_sweepCorrection_real (H : List A) (hH : ∀ x ∈ H, star x = -x)
 theorem star_sweepComparisonGenerator_real (H : List A) (hH : ∀ x ∈ H, star x = -x)
     (q : ℕ) (s δ : ℝ) :
     star (sweepComparisonGenerator H q s δ) = -sweepComparisonGenerator H q s δ := by
-  have hs : star H.sum = -H.sum := by
-    induction H with
-    | nil => simp
-    | cons x l ih =>
-      rw [List.sum_cons, star_add, hH x List.mem_cons_self,
-        ih (fun a ha ↦ hH a (List.mem_cons_of_mem _ ha))]
-      abel
+  have hs : star H.sum = -H.sum := skewAdjoint.mem_iff.mp (list_sum_mem hH)
   simp [sweepComparisonGenerator, star_smul, hs, star_sweepCorrection_real H hH,
     sweepDensity, ← Complex.exp_conj, Finset.sum_neg_distrib, add_comm]
 

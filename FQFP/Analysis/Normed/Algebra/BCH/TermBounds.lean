@@ -78,55 +78,69 @@ private lemma bchCubicTerm_eq_smul_lie (a b : 𝔸) :
   rw [← smul_add, sub_lie, ← lie_skew b a, lie_neg, sub_eq_add_neg]
 
 private lemma norm_twelfth_smul_double_commutator_le (u v w : 𝔸) :
-    ‖(12 : ℚ)⁻¹ • ⁅u, ⁅v, w⁆⁆‖ ≤ ‖u‖ * ‖v‖ * ‖w‖ := by
-  simpa [nestedCommOfList, mul_comm, mul_left_comm, mul_assoc] using
-    norm_smul_nestedCommOfList_le_of_le_one w [v, u] (c := (12 : ℚ)⁻¹)
-      (by norm_num [← Rat.norm_cast_real])
+    ‖(12 : ℚ)⁻¹ • ⁅u, ⁅v, w⁆⁆‖ ≤ 1 / 3 * ‖u‖ * ‖v‖ * ‖w‖ := by
+  rw [norm_smul]
+  apply (mul_le_mul_of_nonneg_left (norm_nestedCommOfList_le w [v, u]) (norm_nonneg _)).trans_eq
+  norm_num [← Rat.norm_cast_real]
+  ring
 
-/-- Norm bound for `bchCubicTerm`: `‖C₃(a,b)‖ ≤ s³` where `s = ‖a‖ + ‖b‖`. -/
+/-- The product of two norms is at most a quarter of the square of their sum. -/
+lemma norm_mul_norm_le_sq_add_div_four {E : Type*} [SeminormedAddGroup E] (a b : E) :
+    ‖a‖ * ‖b‖ ≤ (‖a‖ + ‖b‖) ^ 2 / 4 := by
+  linarith only [four_mul_le_sq_add ‖a‖ ‖b‖]
+
+/-- The cubic term has norm at most `s³ / 12` for `s = ‖a‖ + ‖b‖`. -/
 theorem norm_bchCubicTerm_le (a b : 𝔸) :
-    ‖bchCubicTerm a b‖ ≤ (‖a‖ + ‖b‖) ^ 3 := by
-  rw [bchCubicTerm_eq_smul_lie, pow_succ, pow_two]
+    ‖bchCubicTerm a b‖ ≤ 1 / 12 * (‖a‖ + ‖b‖) ^ 3 := by
+  rw [bchCubicTerm_eq_smul_lie]
   apply (norm_twelfth_smul_double_commutator_le (a - b) a b).trans
-  gcongr <;> first | exact norm_sub_le a b | simp
+  rw [mul_assoc]
+  calc
+    _ ≤ 1 / 3 * (‖a‖ + ‖b‖) * ((‖a‖ + ‖b‖) ^ 2 / 4) := by
+      gcongr
+      · exact norm_sub_le a b
+      · exact norm_mul_norm_le_sq_add_div_four a b
+    _ = _ := by ring
 
 /-- **Lipschitz-style bound for `bchCubicTerm` in its first argument**:
-`‖C₃(z,y) - C₃(x,y)‖ ≤ (‖z‖+‖x‖+‖y‖)² ‖z-x‖`.
+`‖C₃(z,y) - C₃(x,y)‖ ≤ (1/3)(‖z‖+‖x‖+‖y‖)² ‖z-x‖`.
 
 Writing the cubic as `(1/12) • [a-b,[a,b]]` splits the difference into two double
 commutators, each with one factor `z-x`. -/
 theorem norm_bchCubicTerm_diff_le (z x y : 𝔸) :
-    ‖bchCubicTerm z y - bchCubicTerm x y‖ ≤ (‖z‖ + ‖x‖ + ‖y‖) ^ 2 * ‖z - x‖ := by
+    ‖bchCubicTerm z y - bchCubicTerm x y‖ ≤ 1 / 3 * (‖z‖ + ‖x‖ + ‖y‖) ^ 2 * ‖z - x‖ := by
   have hdiff : ⁅z - y, ⁅z, y⁆⁆ - ⁅x - y, ⁅x, y⁆⁆ =
       ⁅z - x, ⁅z, y⁆⁆ + ⁅x - y, ⁅z - x, y⁆⁆ := by
     simp only [sub_lie, lie_sub]
     abel
   rw [bchCubicTerm_eq_smul_lie, bchCubicTerm_eq_smul_lie, ← smul_sub, hdiff, smul_add]
   calc
-    _ ≤ ‖z - x‖ * ‖z‖ * ‖y‖ + ‖x - y‖ * ‖z - x‖ * ‖y‖ :=
+    _ ≤ 1 / 3 * ‖z - x‖ * ‖z‖ * ‖y‖ +
+        1 / 3 * ‖x - y‖ * ‖z - x‖ * ‖y‖ :=
       norm_add_le_of_le (norm_twelfth_smul_double_commutator_le (z - x) z y)
         (norm_twelfth_smul_double_commutator_le (x - y) (z - x) y)
-    _ ≤ ‖z - x‖ * ‖z‖ * ‖y‖ + (‖x‖ + ‖y‖) * ‖z - x‖ * ‖y‖ := by
+    _ ≤ 1 / 3 * ‖z - x‖ * ‖z‖ * ‖y‖ +
+        1 / 3 * (‖x‖ + ‖y‖) * ‖z - x‖ * ‖y‖ := by
       gcongr
       exact norm_sub_le x y
-    _ = (‖z‖ + ‖x‖ + ‖y‖) * ‖y‖ * ‖z - x‖ := by ring
+    _ = 1 / 3 * ((‖z‖ + ‖x‖ + ‖y‖) * ‖y‖) * ‖z - x‖ := by ring
     _ ≤ _ := by
       rw [pow_two]
       gcongr
       exact le_add_of_nonneg_left (by positivity)
 
-/-- Norm bound for `bchQuarticTerm`: `‖C₄(a,b)‖ ≤ s⁴` where `s = ‖a‖ + ‖b‖`.
-
-`C₄` is a single triple bracket, so `‖C₄‖ ≤ (1/24)·2‖b‖·4‖a‖²‖b‖ = (1/3)‖a‖²‖b‖² ≤ s⁴`. -/
+/-- The quartic term has norm at most `s⁴ / 48` for `s = ‖a‖ + ‖b‖`. -/
 theorem norm_bchQuarticTerm_le (a b : 𝔸) :
-    ‖bchQuarticTerm a b‖ ≤ (‖a‖ + ‖b‖) ^ 4 := by
-  rw [bchQuarticTerm, norm_neg]
-  have h := norm_smul_nestedCommOfList_le_of_le_one b [a, a, b] (c := (24 : ℚ)⁻¹)
-    (by norm_num [← Rat.norm_cast_real])
+    ‖bchQuarticTerm a b‖ ≤ 1 / 48 * (‖a‖ + ‖b‖) ^ 4 := by
+  rw [bchQuarticTerm, norm_neg, norm_smul]
   calc
-    _ ≤ ‖b‖ * (‖a‖ * (‖a‖ * ‖b‖)) := by simpa [nestedCommOfList, Ring.lie_def] using h
-    _ ≤ (‖a‖ + ‖b‖) * ((‖a‖ + ‖b‖) * ((‖a‖ + ‖b‖) * (‖a‖ + ‖b‖))) := by
-      gcongr <;> simp
+    _ ≤ ‖(24 : ℚ)⁻¹‖ * (2 * ‖b‖ * (4 * ‖a‖ ^ 2 * ‖b‖)) :=
+      mul_le_mul_of_nonneg_left ((norm_mul_sub_mul_le _ _).trans
+        (mul_le_mul_of_nonneg_left (norm_double_commutator_le a b) (by positivity))) (by positivity)
+    _ = 1 / 3 * (‖a‖ * ‖b‖) ^ 2 := by norm_num [← Rat.norm_cast_real]; ring
+    _ ≤ 1 / 3 * ((‖a‖ + ‖b‖) ^ 2 / 4) ^ 2 := by
+      gcongr
+      exact norm_mul_norm_le_sq_add_div_four a b
     _ = _ := by ring
 
 /-- Norm bound for the coefficient-1 group: `‖bchQuinticGroup1 a b‖ ≤ 4 s⁵` with `s = ‖a‖ + ‖b‖`. -/

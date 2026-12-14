@@ -7,6 +7,7 @@ module
 
 public import FQFP.Algebra.Word.SuzukiSepticData
 public import FQFP.Algebra.Word.Enumeration
+public import Mathlib.Basic.Real.Basic
 
 /-!
 # Exact back-expansion of the binary septic commutator data

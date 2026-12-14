@@ -19,11 +19,11 @@ Counting the same substitution sets used in the algebraic expansion gives the bo
 ## Main results
 
 * `norm_bchQuinticTermMixed2Remainder_le_of_le`: independent bounds on the base and perturbations.
-* `norm_bchQuinticTermMixed2Remainder_le`: the source bound with coefficient `4488/720`.
+* `norm_bchQuinticTermMixed2Remainder_le`: the bound with coefficient `1040/720`.
 
 The actual perturbation norms must be bounded by `M`; their independent upper bounds
 `Vn` and `Wn` need not be. No completeness or normalization of the identity norm is required.
-The weighted substitution count is `1040`, which is smaller than the source budget `4488`.
+The weighted substitution count is `1040`.
 -/
 
 @[expose] public noncomputable section
@@ -147,7 +147,7 @@ theorem norm_bchQuinticTermMixed2Remainder_le_of_le (x V W y : A) (M Vn Wn : ℝ
     (hx : ‖x‖ ≤ M) (hy : ‖y‖ ≤ M) (hVM : ‖V‖ ≤ M) (hWM : ‖W‖ ≤ M)
     (hV : ‖V‖ ≤ Vn) (hW : ‖W‖ ≤ Wn) :
     ‖bchQuinticTermMixed2Remainder x V W y‖ ≤
-      (4488 / 720 : ℝ) * (Vn * Wn * (Vn + Wn) * M ^ 2) := by
+      (1040 / 720 : ℝ) * (Vn * Wn * (Vn + Wn) * M ^ 2) := by
   let R := Vn * Wn * (Vn + Wn) * M ^ 2
   have hcount : ∑ k ∈ Ico 3 5, ∑ p ∈ Ico 1 k, mixedSubsetCount k p = 1040 := by decide +kernel
   rw [bchQuinticTermMixed2Remainder_eq_sum]
@@ -157,18 +157,14 @@ theorem norm_bchQuinticTermMixed2Remainder_le_of_le (x V W y : A) (M Vn Wn : ℝ
       obtain ⟨hk3, hk5⟩ := mem_Ico.mp hk
       obtain ⟨hp1, hpk⟩ := mem_Ico.mp hp
       exact norm_bchQuinticMixedSubsetPiece_le k p hk3 hk5.le hp1 hpk x V W y hx hy hVM hWM hV hW
-    _ = (1040 / 720 : ℝ) * R := by
-      simp only [← sum_mul, ← sum_div, ← Nat.cast_sum, hcount, Nat.cast_ofNat]
-    _ ≤ _ := by
-      have hv := (norm_nonneg V).trans hV
-      have hw := (norm_nonneg W).trans hW
-      exact mul_le_mul_of_nonneg_right (by norm_num) (by dsimp [R]; positivity)
+    _ = _ := by
+      simp only [← sum_mul, ← sum_div, ← Nat.cast_sum, hcount, Nat.cast_ofNat, R]
 
-/-- **Mixed second-difference remainder bound** with the source coefficient `4488/720`:
+/-- **Mixed second-difference remainder bound** with coefficient `1040/720`:
 the common scale is `M = ‖x‖ + ‖V‖ + ‖W‖ + ‖y‖`. -/
 theorem norm_bchQuinticTermMixed2Remainder_le (x V W y : A) :
     ‖bchQuinticTermMixed2Remainder x V W y‖ ≤
-      (4488 / 720 : ℝ) *
+      (1040 / 720 : ℝ) *
         (‖V‖ * ‖W‖ * (‖V‖ + ‖W‖) * (‖x‖ + ‖V‖ + ‖W‖ + ‖y‖) ^ 2) := by
   apply norm_bchQuinticTermMixed2Remainder_le_of_le
   all_goals linarith only [norm_nonneg x, norm_nonneg V, norm_nonneg W, norm_nonneg y]

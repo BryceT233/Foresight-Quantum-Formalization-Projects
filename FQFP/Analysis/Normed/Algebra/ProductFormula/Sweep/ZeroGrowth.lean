@@ -55,8 +55,6 @@ theorem infiniteSweep_eq_sweepFullEvolution_of_growth_zero [StarRing A] [CStarRi
   simp only [mul_zero, zero_mul] at h0
   rw [← sub_eq_zero.mp (norm_le_zero_iff.mp h0), finiteSweep_zero, coe_suzuki2Unitary,
     sub_eq_zero.mp (norm_le_zero_iff.mp hs), sweepFullEvolution_eq_exp_of_growth_zero H hJ,
-    List.sum_ofFn]
-  rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra, clockReal_smul]
-  simp
+    List.sum_ofFn, sweepCellReal_smul, Complex.ofReal_one, one_smul]
 
 end TrotterError

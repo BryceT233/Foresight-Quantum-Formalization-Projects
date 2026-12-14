@@ -29,12 +29,10 @@ variable {H E B E' B' : Qudit}
 private lemma traceNorm_sub_sq_le_three (a b c d : Operator E) :
     LinearMap.traceNorm (a - d) ^ 2 ≤ 3 * (LinearMap.traceNorm (a - b) ^ 2 +
       LinearMap.traceNorm (b - c) ^ 2 + LinearMap.traceNorm (d - c) ^ 2) := by
-  have hs : a - d = ((a - b) + (b - c)) + -(d - c) := by abel
-  have ht := (LinearMap.traceNorm_add_le ((a - b) + (b - c)) (-(d - c))).trans
-    (add_le_add (LinearMap.traceNorm_add_le (a - b) (b - c)) le_rfl)
-  rw [← hs, LinearMap.traceNorm_neg] at ht
-  have hpos := fun x : Operator E => LinearMap.traceNorm_nonneg x
-  apply ((sq_le_sq₀ (hpos _) (add_nonneg (add_nonneg (hpos _) (hpos _)) (hpos _))).mpr ht).trans
+  have ht := (LinearMap.traceNorm_sub_triangle a c d).trans
+    (add_le_add (LinearMap.traceNorm_sub_triangle a b c) le_rfl)
+  rw [← LinearMap.traceNorm_neg (c - d), neg_sub] at ht
+  apply (pow_le_pow_left₀ (LinearMap.traceNorm_nonneg _) ht 2).trans
   nlinarith only [sq_nonneg (LinearMap.traceNorm (a - b) - LinearMap.traceNorm (b - c)),
     sq_nonneg (LinearMap.traceNorm (a - b) - LinearMap.traceNorm (d - c)),
     sq_nonneg (LinearMap.traceNorm (b - c) - LinearMap.traceNorm (d - c))]
@@ -68,11 +66,7 @@ theorem Dilation.exists_input_of_compressed_dilation {Φ : QuantumChannel H E} (
       ρ.expect_phase_marginal_disturbance_sq_le (LIOfIsIsometry d.toHom) U hU
   have h₂ : (𝔼 z, LinearMap.traceNorm (M U (t z) - M U ρ.op) ^ 2) ≤
       Module.finrank ℂ E'.state * (τ ^ 2).trace.re := by
-    simp only [hcut, ← map_sub]
-    have hiso (a : Operator E') : LinearMap.traceNorm (conjugate V.hom a) =
-        LinearMap.traceNorm a :=
-      Operator.traceNorm_isometry_sandwich a (LIOfIsIsometry V) (LIOfIsIsometry V)
-    simp only [hiso]
+    simp only [hcut, ← map_sub, traceNorm_conjugate_of_isIsometry]
     simp only [map_sub]
     exact ρ.expect_phase_partialTraceRight_sq_le T
   have h₃ : LinearMap.traceNorm (M d.toHom.hom ρ.op - M U ρ.op) ^ 2 ≤ 4 * loss := by

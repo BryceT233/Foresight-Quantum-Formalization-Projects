@@ -5,9 +5,9 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.Analysis.Complex.VanishingOrder
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.CellMatching
 public import FQFP.Analysis.ODE.ComplexSegment
-public import Mathlib.Analysis.Complex.RemovableSingularity
 
 /-!
 # Complex extension of one comparison cell
@@ -21,8 +21,7 @@ actual complex cell discrepancy, also for noncommuting generators.
 
 namespace TrotterError
 
-open Filter NormedSpace Asymptotics
-open scoped Topology
+open NormedSpace
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
 attribute [local instance] clockRealAlgebra
@@ -107,37 +106,5 @@ theorem sweepComplexCell_real (H : List A) (q : ℕ) (s h : ℝ) :
   unfold sweepComplexCell sweepComparisonCell
   rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra, funext he]
   simpa only [one_mul] using congrFun hu 1
-
-/-- A real-axis order estimate detects a zero of an entire Banach-valued function.
-The quotient extends across zero and is entire on the same complex plane. -/
-theorem exists_differentiable_factor_of_isBigO_real {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℂ E] [CompleteSpace E] {f : ℂ → E} (hf : Differentiable ℂ f) (n : ℕ)
-    (h : (fun t : ℝ ↦ f t) =O[𝓝 0] (fun t : ℝ ↦ t ^ n)) :
-    ∃ g : ℂ → E, Differentiable ℂ g ∧ ∀ z, f z = z ^ n • g z := by
-  obtain ⟨C, _, hC⟩ := h.exists_pos
-  have hb : ∀ᶠ t : ℝ in 𝓝[>] 0, ‖f t‖ ≤ C * t ^ n := by
-    filter_upwards [hC.bound.filter_mono nhdsWithin_le_nhds, self_mem_nhdsWithin] with t ht ht'
-    simpa [Real.norm_eq_abs, abs_of_pos (show 0 < t from ht')] using ht
-  clear h hC
-  induction n generalizing f with
-  | zero => exact ⟨f, hf, by simp⟩
-  | succ n ih =>
-    have hl := (hf.continuous.comp Complex.continuous_ofReal).continuousAt.continuousWithinAt
-      (s := Set.Ioi (0 : ℝ)) (x := 0)
-    have h₀ : f 0 = 0 := by
-      have hh := le_of_tendsto_of_tendsto hl.norm
-        ((continuous_const.mul (continuous_id.pow (n + 1))).continuousAt.continuousWithinAt) hb
-      simpa using hh
-    let d := dslope f 0
-    have hd : Differentiable ℂ d := differentiableOn_univ.mp
-      ((Complex.differentiableOn_dslope Filter.univ_mem).mpr hf.differentiableOn)
-    have he (z : ℂ) : z • d z = f z := by simpa [h₀, d] using sub_smul_dslope f 0 z
-    have hbd : ∀ᶠ t : ℝ in 𝓝[>] 0, ‖d t‖ ≤ C * t ^ n := by
-      filter_upwards [hb, self_mem_nhdsWithin] with t ht ht'
-      have ht₀ : 0 < t := ht'
-      rw [← he, norm_smul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos ht₀, pow_succ] at ht
-      exact (mul_le_mul_iff_right₀ ht₀).mp (by linarith only [ht])
-    obtain ⟨g, hg, heg⟩ := ih hd hbd
-    exact ⟨g, hg, fun z ↦ by rw [← he z, heg, ← mul_smul, pow_succ']⟩
 
 end TrotterError

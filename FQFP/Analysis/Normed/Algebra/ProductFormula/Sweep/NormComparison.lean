@@ -22,8 +22,7 @@ to half the disk absorbs the reciprocal order required when summing polygon vert
 
 namespace TrotterError
 
-open Filter Set Metric NormedSpace MeasureTheory
-open scoped Topology
+open Set MeasureTheory
 
 /-- Arity-dependent numerator of the working comparison radius. -/
 def sweepComparisonRadius (m : ℕ) : ℝ := 1 / (32 * (1 + 2 * sweepCoefficientBase m))
@@ -66,11 +65,13 @@ theorem sweepNormComparisonConstant_pos (m : ℕ) : 0 < sweepNormComparisonConst
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
 variable {m : ℕ}
 
+attribute [local instance] sweepCellRealAlgebra
+
 private theorem norm_cell_le [NormOneClass A] (X : Fin m → A) {q : ℕ} (hq : 2 ≤ q)
     (hN : generatorNormSum X ≤ q) {δ : ℝ} (hδ : 0 < δ)
     (hδρ : δ ≤ sweepComparisonRadius m / q) (s : ℝ) :
     let ρ := sweepComparisonRadius m / q
-    ‖@suzuki2 A _ (clockRealAlgebra (A := A)) m X (sweepTime (s + δ) - sweepTime s) -
+    ‖suzuki2 X (sweepTime (s + δ) - sweepTime s) -
       sweepComparisonCell (List.ofFn X) q s δ‖ ≤
       (32 * sweepCellNormConstant m * pairCommutatorNormSum X * commutatorGrowth X) *
         ρ ^ 3 / (2 * q + 1) * (δ / ρ) ^ (2 * q + 1) * sweepWeight s := by
@@ -99,41 +100,32 @@ private theorem norm_cell_le [NormOneClass A] (X : Fin m → A) {q : ℕ} (hq : 
   let f (z : ℂ) := sweepComplexStrang X s z - sweepComplexCell (List.ofFn X) q s z
   have hf : Differentiable ℂ f :=
     (differentiable_sweepComplexStrang X s).sub (differentiable_sweepComplexCell (List.ofFn X) q s)
-  have he (t : ℝ) : f t = @suzuki2 A _ clockRealAlgebra m X (sweepTime (s + t) - sweepTime s) -
-      sweepComparisonCell (List.ofFn X) q s t := by
-    simp only [f, sweepComplexStrang_real, sweepComplexCell_real]
-  obtain ⟨g, hg, hfg⟩ := exists_differentiable_factor_of_isBigO_real hf k (by
-    simp_rw [he]
-    exact suzuki2_sub_sweepComparisonCell_isBigO X q s)
   let M := sweepCellNormConstant m * a * (2 * ρ) ^ 3 * sweepWeight s
-  have hbd (z : ℂ) (hz : z ∈ sphere 0 (2 * ρ)) : ‖g z‖ ≤ M / (2 * ρ) ^ k := by
-    have hez : ‖z‖ = 2 * ρ := by simpa [mem_sphere] using hz
-    have hh : ‖f z‖ ≤ M := norm_complexStrang_sub_sweepComplexCell_le X q
-      (by positivity) hr hqr hN hs s hez.le
-    rw [hfg, norm_smul, norm_pow, hez] at hh
-    exact (le_div_iff₀ (by positivity)).mpr (by linarith only [hh])
-  have hgδ : ‖g δ‖ ≤ M / (2 * ρ) ^ k := by
-    apply Complex.norm_le_of_forall_mem_frontier_norm_le isBounded_ball hg.diffContOnCl
-      (fun z hz ↦ hbd z (frontier_ball_subset_sphere hz)) (subset_closure ?_)
-    simpa [mem_ball, Real.norm_eq_abs, abs_of_pos hδ] using
-      (show δ < 2 * ρ by change δ ≤ ρ at hδρ; linarith)
+  have hbd (z : ℂ) (hz : ‖z‖ = 2 * ρ) : ‖f z‖ ≤ M :=
+    norm_complexStrang_sub_sweepComplexCell_le X q (by positivity) hr hqr hN hs s hz.le
+  have hδ₂ : δ ≤ 2 * ρ := hδρ.trans (by linarith only [hρ])
+  have hstep := norm_le_mul_div_pow_of_isBigO_real hf
+    (sweepComplexStrang_sub_sweepComplexCell_isBigO X q s) (by positivity) hbd hδ.le hδ₂
   have hk : (k : ℝ) ≤ 2 ^ k := by exact_mod_cast (Nat.lt_two_pow_self (n := k)).le
   have hk₀ : (0 : ℝ) < k := by dsimp [k]; positivity
   have ha : 0 ≤ a := by
     dsimp [a]
     positivity [pairCommutatorNormSum_nonneg X, commutatorGrowth_nonneg X]
   have hμ := sweepWeight_nonneg s
-  rw [← he, hfg, norm_smul, norm_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hδ]
-  apply (mul_le_mul_of_nonneg_left hgδ (pow_nonneg hδ.le _)).trans
+  rw [← sweepComplexStrang_eq_suzuki2, ← sweepComplexCell_real]
+  apply hstep.trans
   let b := 8 * sweepCellNormConstant m * a * ρ ^ 3 * (δ / ρ) ^ k * sweepWeight s
   calc
-    _ = b / 2 ^ k := by dsimp only [M, b]; rw [mul_pow, div_pow]; ring
-    _ ≤ b / k := by
-      exact div_le_div_of_nonneg_left
-        (by dsimp only [b]; positivity [sweepCellNormConstant_pos m]) hk₀ hk
-    _ = _ := by dsimp only [a, b, k, ρ]; push_cast; ring
-
-attribute [local instance] sweepCellRealAlgebra
+    _ = b / 2 ^ k := by
+      dsimp only [M, b, k]
+      rw [mul_comm 2 ρ, ← div_div δ ρ, div_pow]
+      ring
+    _ ≤ b / k := div_le_div_of_nonneg_left
+      (by dsimp only [b]; positivity [sweepCellNormConstant_pos m]) hk₀ hk
+    _ = _ := by
+      dsimp only [a, b, k, ρ]
+      push_cast
+      ring
 
 /-- Full-radius infinite-sweep comparison under the norm condition. The stronger
 linear threshold suffices for this cell estimate and includes the paper's sublinear threshold. -/
@@ -156,9 +148,7 @@ theorem norm_infiniteSweep_sub_sweepFullEvolution_le_of_norm [StarRing A] [CStar
     (fun i ↦ ?_)).trans_eq
   · simp only [sweepNormComparisonConstant]
     ring
-  · have hh := norm_cell_le X hq hN hδ hδρ (i * δ)
-    rw [NormedAlgebra.ext_real (clockRealAlgebra (A := A)) sweepCellRealAlgebra] at hh
-    simpa only [sweepWidth, add_mul, one_mul] using hh
+  · simpa only [sweepWidth, add_mul, one_mul] using norm_cell_le X hq hN hδ hδρ (i * δ)
 
 /-- The Hamiltonian form of the comparison estimate at the paper's norm threshold,
 with uniform constants fixed before the choice of operators or order. -/

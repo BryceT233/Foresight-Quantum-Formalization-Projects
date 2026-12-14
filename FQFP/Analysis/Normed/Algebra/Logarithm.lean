@@ -7,7 +7,7 @@ module
 
 public import FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients
 public import FQFP.Analysis.Normed.Algebra.Exponential
-public import Mathlib.Topology.Connected.Clopen
+public import Mathlib.Topology.Order.IntermediateValue
 public import Mathlib.Analysis.Calculus.Deriv.Pow
 public import Mathlib.Analysis.Calculus.SmoothSeries
 public import Mathlib.Analysis.Normed.Algebra.Logarithm
@@ -32,7 +32,8 @@ Imported from `FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients`.
 
 ## Main results
 
-* `logSeries_radius_eq_one` gives radius of convergence `1`.
+* `one_le_logSeries_radius` gives a radius of at least one when the scalar norm extends the
+  rational norm. With `‖1‖ = 1`, `logSeries_radius_eq_one_of_normedAlgebra` gives equality.
 * `log_hasFPowerSeriesOnBall` identifies `log` with its series on the open unit ball around `1`.
 * `hasStrictFDerivAt_log_one` gives the identity as the strict derivative of `log` at `1`.
 * `log_exp_of_norm_lt` proves `log (exp a) = a` for `‖a‖ < Real.log 2`.
@@ -77,84 +78,86 @@ theorem logSeries_apply_two (x : 𝔸) :
   rw [logSeries_apply_eq]
   norm_num [div_eq_mul_inv]
 
-private lemma neg_one_pow_div_natCast_eq_inv_intCast (T : Type*) [DivisionRing T] (k n : ℕ) :
-    ((-1) ^ k / n : T) = (((-1) ^ k * n : ℤ) : T)⁻¹ := by
-  rcases Nat.even_or_odd k with hk | hk <;> simp [hk.neg_one_pow, div_eq_mul_inv, inv_neg]
-
-/-- If `E` is a module over two division rings `R` and `S`, then scalar multiplication by the
-coefficients `(-1) ^ k / n` of the logarithm series agrees in `R` and in `S`. -/
-private lemma neg_one_pow_div_natCast_smul_eq {E : Type*} (R S : Type*) [AddCommGroup E]
-    [DivisionRing R] [DivisionRing S] [Module R E] [Module S E] (k n : ℕ) (x : E) :
-    ((-1) ^ k / n : R) • x = ((-1) ^ k / n : S) • x := by
-  rw [neg_one_pow_div_natCast_eq_inv_intCast R, neg_one_pow_div_natCast_eq_inv_intCast S,
-    inv_intCast_smul_eq R S]
-
 /-- A version of `logSeries_eq_logSeries_rat` for two arbitrary scalar fields. Counterpart of
 `NormedSpace.expSeries_eq_expSeries`. -/
 theorem logSeries_eq_logSeries {𝕂' : Type*} [Field 𝕂'] [Algebra 𝕂' 𝔸] (n : ℕ) (x : 𝔸) :
     (logSeries 𝕂 𝔸 n fun _ => x) = logSeries 𝕂' 𝔸 n fun _ => x := by
-  rw [logSeries_apply_eq, logSeries_apply_eq, neg_one_pow_div_natCast_smul_eq 𝕂 𝕂']
+  rw [logSeries_apply_eq, logSeries_apply_eq, div_eq_mul_inv, div_eq_mul_inv, mul_smul,
+    mul_smul, inv_natCast_smul_eq 𝕂 𝕂']
+  rcases Nat.even_or_odd (n + 1) with h | h <;> simp [h.neg_one_pow]
 
 end Series
 
 /-! ### The radius of convergence
 
-Unlike `expSeries`, whose radius is infinite (`expSeries_radius_eq_top`), the log series has radius
-`1`: its coefficients are `1/n`, so the ratio test tends to `1`.
-
-The coefficient norms and the ratio tests mention only `ℚ` and `ℝ`, so they carry no algebra
-variables at all. The radius itself is then computed separately over the two scalar fields, since
-`logSeries ℚ 𝔸` and `logSeries ℝ 𝔸` are different series: the ODE route below uses a real
-parameter and needs the `ℝ` one, while `log` itself is defined through the `ℚ` one. -/
-
-/-- **The coefficients of the log series have norm `1/n`.** -/
-theorem norm_logSeries_coeff (n : ℕ) : ‖((-1 : ℚ) ^ (n + 1) / n)‖ = (n : ℝ)⁻¹ := by
-  rw [norm_div, norm_pow, show ‖(-1 : ℚ)‖ = 1 by simp, one_pow, one_div]
-  congr 1
-  rw [← Rat.norm_cast_real]
-  norm_num
-
-/-- **The coefficients of the log series have norm `1/n`, over `ℝ`.** -/
-theorem norm_logSeries_coeff_real (n : ℕ) : ‖((-1 : ℝ) ^ (n + 1) / n)‖ = (n : ℝ)⁻¹ := by
-  rw [norm_div, norm_pow, show ‖(-1 : ℝ)‖ = 1 by simp, one_pow, one_div]
-  simp
-
-/-- **The ratio of consecutive coefficient norms tends to `1`**, which is the ratio test that fixes
-the radius. Its orientation matches `ofScalars_radius_eq_of_tendsto`. -/
-theorem tendsto_norm_logSeries_coeff_ratio :
-    Tendsto (fun n : ℕ => ‖((-1 : ℚ) ^ (n + 1) / n)‖ / ‖((-1 : ℚ) ^ (n.succ + 1) / n.succ)‖)
-      atTop (𝓝 1) := by
-  simp_rw [norm_logSeries_coeff]
-  simpa only [inv_div_inv, Nat.cast_succ, inv_div, inv_one] using
-    (tendsto_natCast_div_add_atTop (𝕜 := ℝ) 1).inv₀ (by norm_num : (1 : ℝ) ≠ 0)
-
-/-- **The ratio of consecutive coefficient norms tends to `1`**, over `ℝ`. The two coefficient norms
-are the same function of `n`, so this follows from the `ℚ` statement by rewriting. -/
-theorem tendsto_norm_logSeries_coeff_ratio_real :
-    Tendsto (fun n : ℕ => ‖((-1 : ℝ) ^ (n + 1) / n)‖ / ‖((-1 : ℝ) ^ (n.succ + 1) / n.succ)‖)
-      atTop (𝓝 1) := by
-  simpa only [norm_logSeries_coeff, norm_logSeries_coeff_real] using
-    tendsto_norm_logSeries_coeff_ratio
+The scalar norm on a normed `ℚ`-algebra agrees with the rational norm on the coefficients.
+This gives a single ratio test for both the rational series defining `log` and the real series
+used in differentiation. -/
 
 section Radius
 
+variable [NontriviallyNormedField 𝕂] [NormedAlgebra ℚ 𝕂]
+
+variable (𝕂) in
+private lemma norm_logSeries_coeff_eq_inv (n : ℕ) :
+    ‖((-1 : 𝕂) ^ (n + 1) / n)‖ = (n : ℝ)⁻¹ := by
+  rw [norm_div, norm_pow, norm_neg, norm_one, one_pow, one_div,
+    ← map_natCast (algebraMap ℚ 𝕂) n, norm_algebraMap', ← Rat.norm_cast_real,
+    Rat.cast_natCast, Real.norm_natCast]
+
+/-- The coefficients of the log series over `ℚ` have norm `1/n`. -/
+theorem norm_logSeries_coeff (n : ℕ) : ‖((-1 : ℚ) ^ (n + 1) / n)‖ = (n : ℝ)⁻¹ :=
+  norm_logSeries_coeff_eq_inv ℚ n
+
+/-- The coefficients of the log series over `ℝ` have norm `1/n`. -/
+theorem norm_logSeries_coeff_real (n : ℕ) : ‖((-1 : ℝ) ^ (n + 1) / n)‖ = (n : ℝ)⁻¹ :=
+  norm_logSeries_coeff_eq_inv ℝ n
+
+private lemma tendsto_norm_logSeries_coeff_ratio_of_normedAlgebra :
+    Tendsto (fun n : ℕ => ‖((-1 : 𝕂) ^ (n + 1) / n)‖ / ‖((-1 : 𝕂) ^ (n.succ + 1) / n.succ)‖)
+      atTop (𝓝 1) := by
+  simp_rw [norm_logSeries_coeff_eq_inv]
+  simpa only [inv_div_inv, Nat.cast_succ, inv_div, inv_one] using
+    (tendsto_natCast_div_add_atTop (𝕜 := ℝ) 1).inv₀ one_ne_zero
+
+/-- The ratio of consecutive coefficient norms over `ℚ` tends to one. -/
+theorem tendsto_norm_logSeries_coeff_ratio :
+    Tendsto (fun n : ℕ => ‖((-1 : ℚ) ^ (n + 1) / n)‖ / ‖((-1 : ℚ) ^ (n.succ + 1) / n.succ)‖)
+      atTop (𝓝 1) :=
+  tendsto_norm_logSeries_coeff_ratio_of_normedAlgebra
+
+/-- The ratio of consecutive coefficient norms over `ℝ` tends to one. -/
+theorem tendsto_norm_logSeries_coeff_ratio_real :
+    Tendsto (fun n : ℕ => ‖((-1 : ℝ) ^ (n + 1) / n)‖ / ‖((-1 : ℝ) ^ (n.succ + 1) / n.succ)‖)
+      atTop (𝓝 1) :=
+  tendsto_norm_logSeries_coeff_ratio_of_normedAlgebra
+
 variable [NormedRing 𝔸]
 
-variable [NormedAlgebra ℚ 𝔸] [NormOneClass 𝔸] in
-/-- **The radius of `logSeries ℚ 𝔸` is `1`.** Counterpart of `expSeries_radius_eq_top`. -/
-theorem logSeries_radius_eq_one : (logSeries ℚ 𝔸).radius = 1 := by
+/-- The ratio test gives a unit lower bound even if the norm of the unit differs from one. -/
+theorem one_le_logSeries_radius [NormedAlgebra 𝕂 𝔸] : 1 ≤ (logSeries 𝕂 𝔸).radius := by
   rw [logSeries_eq_ofScalars]
-  convert FormalMultilinearSeries.ofScalars_radius_eq_of_tendsto (E := 𝔸)
-    (fun n : ℕ => ((-1 : ℚ) ^ (n + 1) / n)) (r := 1) one_ne_zero
-    tendsto_norm_logSeries_coeff_ratio using 1
+  simpa only [inv_one, ENNReal.coe_one] using inv_le_ofScalars_radius_of_tendsto 𝔸
+    (fun n : ℕ => (-1 : 𝕂) ^ (n + 1) / n) (r := 1) (by
+      simpa only [inv_div, inv_one, NNReal.coe_one] using
+        (tendsto_norm_logSeries_coeff_ratio_of_normedAlgebra (𝕂 := 𝕂)).inv₀ one_ne_zero)
+
+/-- For a normalized unit, the radius is exactly one. -/
+theorem logSeries_radius_eq_one_of_normedAlgebra [NormedAlgebra 𝕂 𝔸] [NormOneClass 𝔸] :
+    (logSeries 𝕂 𝔸).radius = 1 := by
+  rw [logSeries_eq_ofScalars]
+  exact ofScalars_radius_eq_of_tendsto 𝔸 _ (r := 1) one_ne_zero
+    tendsto_norm_logSeries_coeff_ratio_of_normedAlgebra
+
+variable [NormedAlgebra ℚ 𝔸] [NormOneClass 𝔸] in
+/-- The radius of `logSeries ℚ 𝔸` is one. -/
+theorem logSeries_radius_eq_one : (logSeries ℚ 𝔸).radius = 1 :=
+  logSeries_radius_eq_one_of_normedAlgebra
 
 variable [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] in
-/-- **The radius of `logSeries ℝ 𝔸` is `1`.** Counterpart of `logSeries_radius_eq_one`. -/
-theorem logSeries_radius_eq_one_real : (logSeries ℝ 𝔸).radius = 1 := by
-  rw [logSeries_eq_ofScalars]
-  convert FormalMultilinearSeries.ofScalars_radius_eq_of_tendsto (E := 𝔸)
-    (fun n : ℕ => ((-1 : ℝ) ^ (n + 1) / n)) (r := 1) one_ne_zero
-    tendsto_norm_logSeries_coeff_ratio_real using 1
+/-- The radius of `logSeries ℝ 𝔸` is one. -/
+theorem logSeries_radius_eq_one_real : (logSeries ℝ 𝔸).radius = 1 :=
+  logSeries_radius_eq_one_of_normedAlgebra
 
 end Radius
 
@@ -204,8 +207,8 @@ theorem logSeries_summable_of_mem_ball' (x : 𝔸)
 /-! ### The power series
 
 `log` is the sum of its power series on the open ball around `1` with the series' actual radius.
-For rational and real scalars, that radius is `1` when `‖1‖ = 1`. The generic statements below use
-the actual radius and apply to any normed scalar field of characteristic zero. -/
+For rational and real scalars, that radius is at least one, with equality when `‖1‖ = 1`.
+The generic statements below use the actual radius. -/
 
 variable [CharZero 𝕂]
 
@@ -236,23 +239,32 @@ end PowerSeries
 
 section Ball
 
-variable [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+variable [NormedRing 𝔸]
 
-variable [NormOneClass 𝔸] in
+private lemma mem_eball_logSeries_radius_of_norm_lt_one [NontriviallyNormedField 𝕂]
+    [NormedAlgebra ℚ 𝕂] [NormedAlgebra 𝕂 𝔸] {x : 𝔸} (hx : ‖x‖ < 1) :
+    x ∈ Metric.eball (0 : 𝔸) (logSeries 𝕂 𝔸).radius := by
+  rw [mem_eball_zero_iff, ← ofReal_norm]
+  exact (ENNReal.ofReal_lt_one.mpr hx).trans_le one_le_logSeries_radius
+
+variable [NormedAlgebra ℚ 𝔸]
+
 /-- Any point of the open unit ball lies inside the radius of convergence. -/
 theorem mem_eball_logSeries_radius {x : 𝔸} (hx : ‖x‖ < 1) :
-    x ∈ Metric.eball (0 : 𝔸) (logSeries ℚ 𝔸).radius := by
-  rwa [mem_eball_zero_iff, logSeries_radius_eq_one, ← ofReal_norm, ENNReal.ofReal_lt_one]
+    x ∈ Metric.eball (0 : 𝔸) (logSeries ℚ 𝔸).radius :=
+  mem_eball_logSeries_radius_of_norm_lt_one hx
 
-variable [CompleteSpace 𝔸] [NormOneClass 𝔸]
+variable [CompleteSpace 𝔸]
 
-/-- **`log` is the sum of its power series on the open unit ball around `1`.** Counterpart of
-`exp_hasFPowerSeriesOnBall`, whose ball is instead all of `𝔸`. -/
+/-- The logarithm agrees with its series throughout its ball of convergence. -/
+theorem log_hasFPowerSeriesOnBall_radius :
+    HasFPowerSeriesOnBall log (logSeries ℚ 𝔸) 1 (logSeries ℚ 𝔸).radius :=
+  log_hasFPowerSeriesOnBall_of_radius_pos (zero_lt_one.trans_le one_le_logSeries_radius)
+
+/-- The logarithm agrees with its series on the open unit ball around `1`. -/
 theorem log_hasFPowerSeriesOnBall :
-    HasFPowerSeriesOnBall log (logSeries ℚ 𝔸) 1 1 := by
-  simpa only [logSeries_radius_eq_one] using
-    log_hasFPowerSeriesOnBall_of_radius_pos (𝕂 := ℚ) (𝔸 := 𝔸)
-      (by simp only [logSeries_radius_eq_one, zero_lt_one])
+    HasFPowerSeriesOnBall log (logSeries ℚ 𝔸) 1 1 :=
+  log_hasFPowerSeriesOnBall_radius.mono zero_lt_one one_le_logSeries_radius
 
 /-- **`log` has a power series at its center.** Counterpart of
 `hasFPowerSeriesAt_exp_zero_of_radius_pos`. -/
@@ -262,17 +274,14 @@ theorem log_hasFPowerSeriesAt_one : HasFPowerSeriesAt log (logSeries ℚ 𝔸) 1
 /-- **`log` is continuous on its ball.** Counterpart of `continuousOn_exp`, whose ball is instead
 all of `𝔸`. -/
 theorem continuousOn_log :
-    ContinuousOn (log : 𝔸 → 𝔸) (Metric.eball (1 : 𝔸) (logSeries ℚ 𝔸).radius) := by
-  rw [logSeries_radius_eq_one]
-  exact log_hasFPowerSeriesOnBall.continuousOn
+    ContinuousOn (log : 𝔸 → 𝔸) (Metric.eball (1 : 𝔸) (logSeries ℚ 𝔸).radius) :=
+  log_hasFPowerSeriesOnBall_radius.continuousOn
 
-/-- **`log` is analytic at every point of its ball.** Counterpart of
-`analyticAt_exp_of_mem_ball`. -/
+/-- The logarithm is analytic at every point of its ball of convergence. -/
 theorem analyticAt_log_of_mem_ball (x : 𝔸)
     (hx : x ∈ Metric.eball (1 : 𝔸) (logSeries ℚ 𝔸).radius) :
-    AnalyticAt ℚ log x := by
-  rw [logSeries_radius_eq_one] at hx
-  exact log_hasFPowerSeriesOnBall.analyticAt_of_mem hx
+    AnalyticAt ℚ log x :=
+  log_hasFPowerSeriesOnBall_radius.analyticAt_of_mem hx
 
 end Ball
 
@@ -293,20 +302,20 @@ theorem logSeries_hasSum_log_one_add_of_mem_ball_real (x : 𝔸)
     HasSum (fun n => logSeries ℝ 𝔸 n fun _ => x) (log (1 + x)) :=
   logSeries_hasSum_log_one_add_of_mem_ball x hx
 
-variable [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] in
+variable [NormedAlgebra ℝ 𝔸] in
 /-- Any point of the open unit ball lies inside the radius of convergence, over `ℝ`. -/
 theorem mem_eball_logSeries_radius_real {x : 𝔸} (hx : ‖x‖ < 1) :
-    x ∈ Metric.eball (0 : 𝔸) (logSeries ℝ 𝔸).radius := by
-  rwa [mem_eball_zero_iff, logSeries_radius_eq_one_real, ← ofReal_norm, ENNReal.ofReal_lt_one]
+    x ∈ Metric.eball (0 : 𝔸) (logSeries ℝ 𝔸).radius :=
+  mem_eball_logSeries_radius_of_norm_lt_one hx
 
-variable [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸] in
-/-- **`x ↦ log (1 + x)` is the sum of `logSeries ℝ 𝔸` at `0`.** -/
+variable [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+/-- The real series for `x ↦ log (1 + x)` converges on the open unit ball. -/
 theorem hasFPowerSeriesOnBall_log_one_add_real :
     HasFPowerSeriesOnBall (fun y : 𝔸 => log (1 + y)) (logSeries ℝ 𝔸) 0 1 := by
-  have h := log_hasFPowerSeriesOnBall_of_radius_pos (𝕂 := ℝ) (𝔸 := 𝔸)
-    (by simp only [logSeries_radius_eq_one_real, zero_lt_one])
-  simpa only [sub_neg_eq_add, add_neg_cancel, logSeries_radius_eq_one_real, add_comm] using
-    h.comp_sub (-1 : 𝔸)
+  have hr := one_le_logSeries_radius (𝕂 := ℝ) (𝔸 := 𝔸)
+  have h := (log_hasFPowerSeriesOnBall_of_radius_pos
+    (zero_lt_one.trans_le hr)).mono zero_lt_one hr
+  simpa only [sub_neg_eq_add, add_neg_cancel, add_comm] using h.comp_sub (-1 : 𝔸)
 
 end BallReal
 
@@ -333,11 +342,7 @@ theorem norm_logCoeff (i : ℕ) : ‖logCoeff i‖ = (i : ℝ)⁻¹ :=
 /-- **The log coefficients have norm at most `1`.** -/
 theorem norm_logCoeff_le_one (i : ℕ) : ‖logCoeff i‖ ≤ 1 := by
   rw [norm_logCoeff]
-  rcases Nat.eq_zero_or_pos i with h | h
-  · rw [h]
-    norm_num
-  · rw [inv_le_one₀ (by positivity)]
-    exact_mod_cast (Nat.succ_le_iff.mpr h)
+  exact Nat.cast_inv_le_one i
 
 /-- **Each logarithm term is bounded by the corresponding power of the norm.** The constant
 coefficient vanishes, so this estimate does not require `‖1‖ = 1`. -/
@@ -361,35 +366,25 @@ private lemma norm_logSeries_tail_le (x : 𝔸) {n : ℕ} (hx : ‖x‖ < 1) :
     (f := fun k : ℕ => logCoeff (k + n) • x ^ (k + n))
     ((hasSum_geometric_of_lt_one (norm_nonneg x) hx).mul_left (‖x‖ ^ n)) hterm
 
-/-- **`log (1 + x)` is bounded by `‖x‖ / (1 - ‖x‖)` on the unit ball.**
-Completeness is unnecessary: a nonsummable logarithm series has sum zero. -/
+/-- Dropping a zero constant term preserves the sum even without summability. -/
+private lemma tsum_eq_tsum_succ_of_zero {E : Type*} [AddCommMonoid E] [TopologicalSpace E]
+    {f : ℕ → E} (h : f 0 = 0) : ∑' n, f n = ∑' n, f (n + 1) :=
+  (tsum_pnat_eq_tsum_of_eq_zero h).symm.trans tsum_pnat_eq_tsum_succ
+
+/-- The norm of `log (1 + x)` is bounded by `‖x‖ / (1 - ‖x‖)` without completeness. -/
 theorem norm_log_one_add_le (x : 𝔸) (hx : ‖x‖ < 1) :
     ‖log (1 + x)‖ ≤ ‖x‖ / (1 - ‖x‖) := by
-  rw [congrFun (log_eq_tsum ℚ) (1 + x), add_sub_cancel_left]
-  change ‖∑' i : ℕ, logCoeff i • x ^ i‖ ≤ ‖x‖ / (1 - ‖x‖)
-  by_cases hs : Summable fun i : ℕ => logCoeff i • x ^ i
-  · rw [hs.tsum_eq_zero_add]
-    simpa only [logCoeff_zero, zero_smul, zero_add, pow_one, div_eq_mul_inv] using
-      norm_logSeries_tail_le x (n := 1) hx
-  · rw [tsum_eq_zero_of_not_summable hs, norm_zero]
-    exact div_nonneg (norm_nonneg x) (sub_nonneg.mpr hx.le)
+  rw [congrFun (log_eq_tsum ℚ) (1 + x), add_sub_cancel_left, tsum_eq_tsum_succ_of_zero (by simp)]
+  simpa only [logCoeff, pow_one, ← div_eq_mul_inv] using norm_logSeries_tail_le x (n := 1) hx
 
 variable [CompleteSpace 𝔸]
-
-/-- The log series is summable on the unit ball: each term is dominated by the geometric series.
-This avoids the radius API, which would need `‖1‖ = 1`. -/
-private lemma summable_logCoeff_smul (x : 𝔸) (hx : ‖x‖ < 1) :
-    Summable fun i : ℕ => logCoeff i • x ^ i :=
-  Summable.of_norm_bounded (summable_geometric_of_lt_one (norm_nonneg x) hx)
-    (norm_logCoeff_smul_pow_le x)
 
 /-- `log (1 + x)` is the partial sum through degree `n - 1` plus the tail of the log series. -/
 theorem log_one_add_eq_logPartialSum_add_tsum (x : 𝔸) (n : ℕ) (hx : ‖x‖ < 1) :
     log (1 + x) = logPartialSum 𝔸 n x
       + ∑' k : ℕ, logCoeff (k + n) • x ^ (k + n) := by
-  have hS := summable_logCoeff_smul x hx
-  rw [congrFun (log_eq_tsum ℚ) (1 + x), add_sub_cancel_left]
-  exact (hS.sum_add_tsum_nat_add n).symm
+  have h := logSeries_hasSum_log_one_add_of_mem_ball' x (mem_eball_logSeries_radius hx)
+  exact ((h.summable.sum_add_tsum_nat_add n).trans h.tsum_eq).symm
 
 /-- **The `n`-th remainder of `log (1 + ·)` is bounded by `‖x‖ ^ n · (1 - ‖x‖)⁻¹`.**
 Each term satisfies `‖logCoeff i • x ^ i‖ ≤ ‖x‖ ^ i`, including the vanishing constant term.
@@ -419,21 +414,19 @@ theorem norm_log_one_add_sub_logPartialSum_le_of_norm_le (x : 𝔸) (n : ℕ) {r
 lemma norm_log_one_add_sub_logPartialSum_le_two_mul (y : 𝔸) (n : ℕ) {s : ℝ}
     (hs : 0 ≤ s) (hs4 : s < 1 / 4) (hy : ‖y‖ ≤ 2 * s) :
     ‖log (1 + y) - logPartialSum 𝔸 n y‖ ≤ 2 ^ (n + 1) * s ^ n := by
-  have hden : 1 / 2 ≤ 1 - ‖y‖ := by linarith only [hy, hs4]
-  have hy1 : ‖y‖ < 1 := by linarith only [hy, hs4]
+  have hden : 1 / 2 ≤ 1 - 2 * s := by linarith only [hs4]
   calc
-    _ ≤ ‖y‖ ^ n * (1 - ‖y‖)⁻¹ := norm_log_one_add_sub_logPartialSum_le y n hy1
+    _ ≤ (2 * s) ^ n * (1 - 2 * s)⁻¹ :=
+      norm_log_one_add_sub_logPartialSum_le_of_norm_le y n hy (by linarith only [hs4])
     _ ≤ (2 * s) ^ n * (2 : ℝ) := by
-      apply mul_le_mul (pow_le_pow_left₀ (norm_nonneg y) hy n) ?_
-        (by positivity) (by positivity)
+      apply mul_le_mul_of_nonneg_left _ (by positivity)
       simpa using inv_anti₀ (by norm_num : (0 : ℝ) < 1 / 2) hden
-    _ = _ := by rw [mul_pow, pow_succ]; ring
+    _ = _ := by rw [mul_pow, pow_succ, mul_right_comm]
 
 /-- `‖log (1 + x) - x‖ ≤ ‖x‖ ^ 2 * (1 - ‖x‖)⁻¹` for `‖x‖ < 1`. -/
 theorem norm_log_one_add_sub_le (x : 𝔸) (hx : ‖x‖ < 1) :
     ‖log (1 + x) - x‖ ≤ ‖x‖ ^ 2 * (1 - ‖x‖)⁻¹ := by
-  have h := norm_log_one_add_sub_logPartialSum_le (𝔸 := 𝔸) x 2 hx
-  rwa [logPartialSum_two] at h
+  simpa only [logPartialSum_two] using norm_log_one_add_sub_logPartialSum_le x 2 hx
 
 /-- `‖log (1 + x) - x + x²/2‖ ≤ ‖x‖ ^ 3 * (1 - ‖x‖)⁻¹` for `‖x‖ < 1`. -/
 theorem norm_log_one_add_sub_add_sq_le (x : 𝔸) (hx : ‖x‖ < 1) :
@@ -485,10 +478,9 @@ theorem logSeries_apply_one_const (v : 𝔸) :
 
 /-! #### The differential at `1`
 
-Completeness and `‖1‖ = 1` enter only in the identification of the differential with the linear
-coefficient, so they are introduced only for the following declarations. -/
+Completeness allows us to identify the differential with the linear coefficient. -/
 
-variable [CompleteSpace 𝔸] [NormOneClass 𝔸]
+variable [CompleteSpace 𝔸]
 
 /-- **`log` is strictly differentiable at `1`, with derivative the identity.** Counterpart of
 `hasStrictFDerivAt_exp_zero_of_radius_pos`. -/
@@ -512,7 +504,7 @@ We prove `exp (log (1 + x)) = 1 + x` for `‖x‖ < 1` by showing that
 `t ↦ exp (-log (1 + t • x)) * (1 + t • x)` is constant on `[0, 1]`.
 
 Term-by-term differentiation gives
-`Dₓ(t) = ∑' n, ((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)`
+`Dₓ(t) = ∑' n, (-t) ^ n • x ^ (n + 1)`
 as the derivative of `t ↦ log (1 + t • x)`. The geometric-series identity gives
 `Dₓ(t) * (1 + t • x) = x`, so the derivative of the product vanishes. Its value at `t = 0` is `1`.
 
@@ -529,45 +521,31 @@ variable [NormedRing 𝔸]
 
 /-- The dominating series for the term-wise derivatives is summable when `r ‖x‖ < 1`. -/
 private lemma summable_logTerm_deriv_bound (x : 𝔸) {r : ℝ} (hr : 0 < r) (hrx : r * ‖x‖ < 1) :
-    Summable fun n : ℕ => r ^ n * ‖x‖ ^ (n + 1) :=
-  ((summable_geometric_of_lt_one (mul_nonneg hr.le (norm_nonneg x)) hrx).mul_left
-    ‖x‖).congr fun n => by ring
+    Summable fun n : ℕ => r ^ n * ‖x‖ ^ (n + 1) := by
+  simpa only [mul_pow, pow_succ, mul_assoc] using
+    (summable_geometric_of_lt_one (mul_nonneg hr.le (norm_nonneg x)) hrx).mul_right ‖x‖
 
 section
 
 variable [NormedAlgebra ℝ 𝔸]
 
-/-- **The log series along the curve `s ↦ s • x` as an explicit `tsum`.**
-
-`log (1 + s • x) = ∑' n, ((-1)^(n+1)/n) • (s • x)^n`, which is `log_eq_tsum` with the center
-shifted. This is the form in which the term-by-term differentiation is stated; the `n = 0` term
-vanishes, its coefficient being `(-1)/0 = 0`, so no reindexing is needed. -/
+/-- The constant term vanishes, so we can start at degree one without assuming summability. -/
 private lemma log_one_add_smul_eq_tsum (x : 𝔸) (s : ℝ) :
-    log (1 + s • x) = ∑' n : ℕ, (((-1 : ℝ) ^ (n + 1) / n) • (s • x) ^ n) := by
-  rw [congrFun (log_eq_tsum ℝ) (1 + s • x), add_sub_cancel_left]
+    log (1 + s • x) = ∑' n : ℕ, ((-1 : ℝ) ^ n / (n + 1) * s ^ (n + 1)) • x ^ (n + 1) := by
+  rw [congrFun (log_eq_tsum ℝ) (1 + s • x), add_sub_cancel_left,
+    tsum_eq_tsum_succ_of_zero (by simp)]
+  refine tsum_congr fun n => ?_
+  rw [pow_add (-1 : ℝ) n 2, neg_one_pow_two, mul_one, Nat.cast_add, Nat.cast_one,
+    smul_pow, smul_smul]
 
 /-- Term-by-term derivative of the log series along `s ↦ s • x`. -/
 private lemma hasDerivAt_logTerm_smul (x : 𝔸) (n : ℕ) (t : ℝ) :
-    HasDerivAt (fun s : ℝ => ((-1 : ℝ) ^ n * ((n + 1 : ℝ)⁻¹)) • (s • x) ^ (n + 1))
-      (((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)) t := by
-  have heq : (fun s : ℝ => ((-1 : ℝ) ^ n * ((n + 1 : ℝ)⁻¹)) • (s • x) ^ (n + 1)) =
-      fun s : ℝ => (((-1 : ℝ) ^ n * ((n + 1 : ℝ)⁻¹)) * s ^ (n + 1)) • x ^ (n + 1) := by
-    ext s
-    rw [smul_pow, smul_smul]
-  rw [heq]
-  exact ((hasDerivAt_pow (n + 1) t).const_mul
-    ((-1 : ℝ) ^ n * ((n + 1 : ℝ)⁻¹))).smul_const (x ^ (n + 1)) |>.congr_deriv (by
-    congr 1
-    rw [show n + 1 - 1 = n from by lia]
-    field_simp
-    push_cast
-    ring)
-
-/-- The series of logarithm terms is summable at `t = 0`, where every term vanishes. -/
-private lemma summable_logTerm_smul_zero (x : 𝔸) :
-    Summable fun n : ℕ => ((-1 : ℝ) ^ n * ((n + 1 : ℝ)⁻¹)) • ((0 : ℝ) • x) ^ (n + 1) := by
-  simpa only [zero_smul, zero_pow (Nat.succ_ne_zero _), smul_zero] using
-    (summable_zero : Summable (fun _ : ℕ => (0 : 𝔸)))
+    HasDerivAt (fun s : ℝ => ((-1 : ℝ) ^ n / (n + 1) * s ^ (n + 1)) • x ^ (n + 1))
+      ((-t) ^ n • x ^ (n + 1)) t := by
+  refine (((hasDerivAt_pow (n + 1) t).const_mul ((-1 : ℝ) ^ n / (n + 1))).smul_const
+    (x ^ (n + 1))).congr_deriv ?_
+  rw [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, ← mul_assoc,
+    div_mul_cancel₀ _ (by positivity), neg_pow t]
 
 /-- **Two points of the curve `s ↦ log (1 + s • x)` commute**: both are limits of polynomials in
 `x`. -/
@@ -580,142 +558,87 @@ private lemma commute_log_one_add_smul (x : 𝔸) (t s : ℝ) :
 /-- Uniform bound for the term-wise derivative on `Ioo (-r) r`. -/
 private lemma norm_hasDerivAt_logTerm_le (x : 𝔸) (n : ℕ) {r : ℝ} {t : ℝ}
     (ht : t ∈ Set.Ioo (-r) r) :
-    ‖((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)‖ ≤ r ^ n * ‖x‖ ^ (n + 1) := by
-  have htabs : |t| < r := abs_lt.mpr ⟨by linarith [ht.1], ht.2⟩
-  calc ‖((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)‖
-      ≤ ‖(-1 : ℝ) ^ n * t ^ n‖ * ‖x ^ (n + 1)‖ := norm_smul_le _ _
-    _ = |t| ^ n * ‖x ^ (n + 1)‖ := by
-        congr 1
-        rw [Real.norm_eq_abs, abs_mul, abs_pow, abs_pow, abs_neg, abs_one, one_pow, one_mul]
-    _ ≤ |t| ^ n * ‖x‖ ^ (n + 1) :=
-        mul_le_mul_of_nonneg_left (norm_pow_le' x (Nat.succ_pos n))
-          (pow_nonneg (abs_nonneg t) n)
-    _ ≤ r ^ n * ‖x‖ ^ (n + 1) :=
-        mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (abs_nonneg t) htabs.le n)
-          (pow_nonneg (norm_nonneg x) (n + 1))
+    ‖(-t) ^ n • x ^ (n + 1)‖ ≤ r ^ n * ‖x‖ ^ (n + 1) := by
+  have htabs := abs_lt.mpr ht
+  rw [norm_smul, norm_pow, norm_neg, Real.norm_eq_abs]
+  exact mul_le_mul (pow_le_pow_left₀ (abs_nonneg t) htabs.le n)
+    (norm_pow_le' x (Nat.succ_pos n)) (norm_nonneg _) (pow_nonneg ((abs_nonneg t).trans htabs.le) n)
 
 end
 
 variable [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
 
-/-- **The derivative series cancels the factor `1 + t • x` on the right.** -/
+/-- Factoring out `x` on the left leaves a geometric series in `-(t • x)`. -/
 private lemma log_one_add_smul_deriv_mul (x : 𝔸) (t : ℝ) (ht : |t| * ‖x‖ < 1) :
-    (∑' n : ℕ, ((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)) * (1 + t • x) = x := by
+    (∑' n : ℕ, (-t) ^ n • x ^ (n + 1)) * (1 + t • x) = x := by
   have htx : ‖-(t • x)‖ < 1 := by rwa [norm_neg, norm_smul, Real.norm_eq_abs]
-  have hgeom := summable_geometric_of_norm_lt_one htx
-  have hseries : (∑' n : ℕ, ((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)) =
-      (∑' n : ℕ, (-(t • x)) ^ n) * x := by
-    calc _ = ∑' n : ℕ, (-(t • x)) ^ n * x := tsum_congr fun n => by
-          conv_rhs => rw [show -(t • x) = (-t) • x from (neg_smul t x).symm, smul_pow,
-            smul_mul_assoc, ← pow_succ, neg_pow]
-      _ = (∑' n : ℕ, (-(t • x)) ^ n) * x := hgeom.tsum_mul_right x
-  rw [hseries, mul_assoc,
-    ((Commute.one_right x).add_right ((Commute.refl x).smul_right t)).eq,
-    ← mul_assoc, show (1 : 𝔸) + t • x = 1 - -(t • x) from by simp,
-    geom_series_mul_neg _ htx, one_mul]
+  have hseries : (∑' n : ℕ, (-t) ^ n • x ^ (n + 1)) =
+      x * ∑' n : ℕ, (-(t • x)) ^ n := by
+    rw [← (summable_geometric_of_norm_lt_one htx).tsum_mul_left]
+    exact tsum_congr fun n => by rw [← neg_smul, smul_pow, mul_smul_comm, pow_succ']
+  rw [hseries, mul_assoc, ← sub_neg_eq_add, geom_series_mul_neg _ htx, mul_one]
 
-section ExpLogDerivative
-
-variable [NormOneClass 𝔸]
-
-/-- **The log series along the curve, reindexed to start at the linear term**,
-`log (1 + s • x) = ∑' n, ((-1)^n / (n+1)) • (s • x)^(n+1)`: the `0`-th term of the unshifted form
-vanishes, so this is `Summable.tsum_eq_zero_add`. -/
-private lemma log_one_add_smul_eq_tsum' (x : 𝔸) (s : ℝ) (hs : ‖s • x‖ < 1) :
-    log (1 + s • x) = ∑' n : ℕ, (((-1 : ℝ) ^ n * ((n + 1 : ℝ)⁻¹)) • (s • x) ^ (n + 1)) := by
-  have hsumm : Summable fun n : ℕ => ((-1 : ℝ) ^ (n + 1) / n) • (s • x) ^ n :=
-    logSeries_summable_of_mem_ball' _ (mem_eball_logSeries_radius_real hs)
-  have hzero : ((-1 : ℝ) ^ (0 + 1) / ((0 : ℕ) : ℝ)) • (s • x) ^ 0 = 0 := by simp
-  rw [log_one_add_smul_eq_tsum x s, hsumm.tsum_eq_zero_add, hzero, zero_add]
-  refine tsum_congr fun n => ?_
-  rw [show n + 1 + 1 = n + 2 from rfl, pow_add, show ((-1 : ℝ) ^ 2) = 1 by norm_num, mul_one,
-    div_eq_mul_inv, Nat.cast_add, Nat.cast_one]
-
-/-- **The derivative of `s ↦ log (1 + s • x)` at any point of the unit ball**, as the `tsum` of the
-term-wise derivatives. -/
+/-- Differentiate the log series on an open interval where its derivatives are uniformly
+bounded by a summable geometric series. -/
 private lemma hasDerivAt_log_one_add_smul_tsum (x : 𝔸) (t : ℝ) (ht : |t| * ‖x‖ < 1) :
     HasDerivAt (fun s : ℝ => log (1 + s • x))
-      (∑' n : ℕ, ((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)) t := by
+      (∑' n : ℕ, (-t) ^ n • x ^ (n + 1)) t := by
   obtain ⟨δ, hδ, hδx⟩ := exists_pos_mul_lt (sub_pos.mpr ht) ‖x‖
   obtain ⟨r, htr, hrx⟩ : ∃ r : ℝ, |t| < r ∧ r * ‖x‖ < 1 :=
-    ⟨|t| + δ, by linarith, by nlinarith⟩
-  have hr0 : (0 : ℝ) < r := lt_of_le_of_lt (abs_nonneg t) htr
-  have htsum : HasDerivAt (fun s : ℝ => ∑' n : ℕ,
-      ((-1 : ℝ) ^ n * ((n + 1 : ℝ)⁻¹)) • (s • x) ^ (n + 1))
-      (∑' n : ℕ, ((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1)) t :=
-    hasDerivAt_tsum_of_isPreconnected (summable_logTerm_deriv_bound x hr0 hrx) isOpen_Ioo
-      isPreconnected_Ioo (fun n s _ => hasDerivAt_logTerm_smul x n s)
-      (fun n s hs => norm_hasDerivAt_logTerm_le x n hs) ⟨by linarith, by linarith⟩
-      (summable_logTerm_smul_zero x)
-      ⟨by linarith [neg_abs_le t], by linarith [le_abs_self t]⟩
-  refine htsum.congr_of_eventuallyEq ?_
-  have hopen : IsOpen {s : ℝ | ‖s • x‖ < 1} := isOpen_lt (by fun_prop) continuous_const
-  filter_upwards [hopen.mem_nhds (by simpa only [Set.mem_ofPred_eq, norm_smul,
-    Real.norm_eq_abs] using ht)] with s hs
-  exact log_one_add_smul_eq_tsum' x s hs
+    ⟨|t| + δ, lt_add_of_pos_right _ hδ, by linarith only [hδx]⟩
+  have hr := (abs_nonneg t).trans_lt htr
+  simp_rw [log_one_add_smul_eq_tsum]
+  refine hasDerivAt_tsum_of_isPreconnected (summable_logTerm_deriv_bound x hr hrx)
+    isOpen_Ioo isPreconnected_Ioo (fun n s _ => hasDerivAt_logTerm_smul x n s)
+    (fun n s hs => norm_hasDerivAt_logTerm_le x n hs) ⟨neg_lt_zero.mpr hr, hr⟩ ?_ (abs_lt.mp htr)
+  simp
 
-end ExpLogDerivative
-
-/-- The chain rule for `exp` along a curve whose increment commutes with the value.
+/-- The chain rule for `exp` along a curve whose values commute with `f t`.
 
 Writing `exp (f s) = exp (f t) * exp (f s - f t)` reduces the derivative of `exp ∘ f` to the
 Fréchet derivative of `exp` at `0`, which is the identity map. -/
 private lemma hasDerivAt_exp_of_hasDerivAt_commute {f : ℝ → 𝔸} {f' : 𝔸} {t : ℝ}
-    (hf : HasDerivAt f f' t) (hcomm : ∀ s : ℝ, Commute (f t) (f s - f t)) :
+    (hf : HasDerivAt f f' t) (hcomm : ∀ s : ℝ, Commute (f t) (f s)) :
     HasDerivAt (fun s => exp (f s)) (exp (f t) * f') t := by
-  suffices h : HasDerivAt (fun s => exp (f s - f t)) f' t by
-    rw [show (fun s => exp (f s)) = fun s => exp (f t) * exp (f s - f t) from by
-      ext s
-      rw [← exp_add_of_commute (hcomm s)]
-      congr 1
-      abel]
-    exact h.const_mul (exp (f t))
-  have hinner : HasDerivAt (fun s => f s - f t) f' t :=
-    hf.sub_const (f t)
-  have := (hasFDerivAt_exp_zero (𝕂 := ℝ) (𝔸 := 𝔸)).comp_hasDerivAt_of_eq t hinner
-    (sub_self (f t)).symm
-  simpa only [Function.comp_def, one_apply_eq_self] using this
+  have h : HasDerivAt (fun s => exp (f s - f t)) f' t := by
+    simpa only [Function.comp_def, one_apply_eq_self] using
+      (hasFDerivAt_exp_zero (𝕂 := ℝ) (𝔸 := 𝔸)).comp_hasDerivAt_of_eq t
+        (hf.sub_const (f t)) (sub_self (f t)).symm
+  refine (h.const_mul (exp (f t))).congr_of_eventuallyEq (Eventually.of_forall fun s => ?_)
+  simpa only [add_sub_cancel] using exp_add_of_commute ((hcomm s).sub_right (Commute.refl (f t)))
 
 end ExpLog
 
 section ExpLogMain
 
-variable [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [NormOneClass 𝔸] [CompleteSpace 𝔸]
+variable [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
 
 /-- **`exp (log (1 + x)) = 1 + x` for `‖x‖ < 1`.**
 
-The ODE/constancy argument: `Q t = exp (-(log (1 + t • x))) * (1 + t • x)` has `Q 0 = 1` and
-`Q' = 0`, because the derivative of `log (1 + t • x)` is the `tsum` whose product with `1 + t • x`
-is `x` (`geom_series_mul_neg`). -/
+The function `Q t = exp (-(log (1 + t • x))) * (1 + t • x)` has `Q 0 = 1` and `Q' = 0`.
+The geometric series for the derivative of `log (1 + t • x)` gives the cancellation
+without requiring `‖1‖ = 1`. -/
 theorem exp_log_one_add (x : 𝔸) (hx : ‖x‖ < 1) : exp (log (1 + x)) = 1 + x := by
   suffices h : exp (-(log (1 + x))) * (1 + x) = 1 by
     apply (isUnit_exp (-log (1 + x))).mul_left_cancel
     rw [TrotterError.exp_neg_mul_self, h]
   let Q : ℝ → 𝔸 := fun t => exp (-(log (1 + t • x))) * (1 + t • x)
-  have hQ0 : Q 0 = 1 := by simp [Q]
-  have hQ1 : Q 1 = exp (-(log (1 + x))) * (1 + x) := by simp [Q]
-  rw [← hQ1, show Q 1 = Q 0 from ?_, hQ0]
-  have hQderiv : ∀ t : ℝ, |t| * ‖x‖ < 1 → HasDerivAt Q 0 t := by
-    intro t ht
+  suffices Q 1 = Q 0 by simpa [Q] using this
+  have hQderivOn (t : ℝ) (ht : t ∈ Set.Icc (0 : ℝ) 1) : HasDerivAt Q 0 t := by
+    have htx : |t| * ‖x‖ < 1 := by
+      rw [abs_of_nonneg ht.1]
+      exact (mul_le_of_le_one_left (norm_nonneg x) ht.2).trans_lt hx
     let L : ℝ → 𝔸 := fun s => log (1 + s • x)
-    have hL' := hasDerivAt_log_one_add_smul_tsum x t ht
-    have hcomm_exp : ∀ s : ℝ, Commute (-L t) (-L s - -L t) := by
-      intro s
-      simp only [neg_sub_neg]
-      exact (Commute.refl (L t)).neg_left.sub_right (commute_log_one_add_smul x t s).neg_left
-    have hexp' := hasDerivAt_exp_of_hasDerivAt_commute hL'.neg hcomm_exp
+    have hL' := hasDerivAt_log_one_add_smul_tsum x t htx
+    have hexp' := hasDerivAt_exp_of_hasDerivAt_commute hL'.neg fun s =>
+      (commute_log_one_add_smul x t s).neg_left.neg_right
     have hlin : HasDerivAt (fun s : ℝ => 1 + s • x) x t := by
       simpa using (hasDerivAt_id t).smul_const x |>.const_add 1
     refine (hexp'.mul hlin).congr_deriv ?_
-    change exp (-L t) * (-(∑' n : ℕ, ((-1 : ℝ) ^ n * t ^ n) • x ^ (n + 1))) *
-      (1 + t • x) + exp (-L t) * x = 0
-    rw [mul_assoc, neg_mul, ← mul_add, log_one_add_smul_deriv_mul x t ht,
+    change exp (-L t) * (-(∑' n : ℕ, (-t) ^ n • x ^ (n + 1))) * (1 + t • x) +
+      exp (-L t) * x = 0
+    rw [mul_assoc, neg_mul, ← mul_add, log_one_add_smul_deriv_mul x t htx,
       neg_add_cancel, mul_zero]
-  have hQderivOn : ∀ t ∈ Set.Icc (0 : ℝ) 1, HasDerivAt Q 0 t := by
-    intro t ht
-    apply hQderiv
-    rw [abs_of_nonneg ht.1]
-    exact (mul_le_of_le_one_left (norm_nonneg x) ht.2).trans_lt hx
   exact constant_of_has_deriv_right_zero
     (fun t ht => (hQderivOn t ht).continuousAt.continuousWithinAt)
     (fun t ht => (hQderivOn t (Set.mem_Icc_of_Ico ht)).hasDerivWithinAt)
@@ -723,150 +646,74 @@ theorem exp_log_one_add (x : 𝔸) (hx : ‖x‖ < 1) : exp (log (1 + x)) = 1 + 
 
 /-- **`exp (log y) = y` for `‖y - 1‖ < 1`.** The form of `exp_log_one_add` at center `1`. -/
 theorem exp_log {y : 𝔸} (hy : ‖y - 1‖ < 1) : exp (log y) = y := by
-  simpa only [← add_sub_assoc, add_sub_cancel_left] using exp_log_one_add (y - 1) hy
+  simpa only [add_sub_cancel] using exp_log_one_add (y - 1) hy
 
 /-! ### The quadratic remainder of `exp`
 
 `exp_eq_one_of_norm_lt` below needs the second-order remainder `‖exp z - 1 - z‖`, which is
 `norm_exp_sub_one_sub_id_le`. -/
 
-/-- **If `exp z = 1` and `‖z‖ < log 2` then `z = 0`.** This is what upgrades the
-connectedness argument for `log_exp_of_norm_lt` from `exp (h t) = 1` to `h t = 0`. -/
+/-- If `exp z = 1`, the quadratic remainder gives `‖z‖ ≤ ‖z‖ ^ 2` on the ball of radius
+`log 2`. Since this radius is less than one, `z` must vanish. -/
 theorem exp_eq_one_of_norm_lt (z : 𝔸) (hz : exp z = 1) (hn : ‖z‖ < Real.log 2) : z = 0 := by
-  have hkey : z = -(exp z - 1 - z) := by
-    rw [hz]
-    simp
-  have hbound : ‖z‖ ≤ Real.exp ‖z‖ - 1 - ‖z‖ := by
-    calc ‖z‖ = ‖-(exp z - 1 - z)‖ := by conv_lhs => rw [hkey]
-      _ = ‖exp z - 1 - z‖ := norm_neg _
-      _ ≤ Real.exp ‖z‖ - 1 - ‖z‖ := norm_exp_sub_one_sub_id_le z
-  by_contra h
-  have hzpos : 0 < ‖z‖ := norm_pos_iff.mpr h
-  have hexp_lt : Real.exp ‖z‖ < 2 := by
-    calc Real.exp ‖z‖ < Real.exp (Real.log 2) := Real.exp_strictMono hn
-      _ = 2 := Real.exp_log (by norm_num)
-  have h_half : ‖z‖ < 1 / 2 := by linarith
-  have h_exp_bound : Real.exp ‖z‖ * (1 - ‖z‖) ≤ 1 := by
-    have h_exp := hasSum_real_exp ‖z‖
-    have h_geom := hasSum_geometric_of_lt_one (norm_nonneg z) (by linarith)
-    have hle : Real.exp ‖z‖ ≤ (1 - ‖z‖)⁻¹ := by
-      calc Real.exp ‖z‖ = ∑' n : ℕ, (Nat.factorial n : ℝ)⁻¹ * ‖z‖ ^ n := h_exp.tsum_eq.symm
-        _ ≤ ∑' n : ℕ, ‖z‖ ^ n := by
-            refine h_exp.summable.tsum_le_tsum (fun n => ?_) h_geom.summable
-            have hfac : (Nat.factorial n : ℝ)⁻¹ ≤ 1 := by
-              rw [inv_le_one₀ (by positivity)]
-              exact_mod_cast Nat.one_le_iff_ne_zero.mpr (Nat.factorial_ne_zero n)
-            calc (Nat.factorial n : ℝ)⁻¹ * ‖z‖ ^ n ≤ 1 * ‖z‖ ^ n :=
-                  mul_le_mul_of_nonneg_right hfac (pow_nonneg (norm_nonneg z) n)
-              _ = ‖z‖ ^ n := one_mul _
-        _ = (1 - ‖z‖)⁻¹ := h_geom.tsum_eq
-    calc Real.exp ‖z‖ * (1 - ‖z‖) ≤ (1 - ‖z‖)⁻¹ * (1 - ‖z‖) :=
-          mul_le_mul_of_nonneg_right hle (by linarith)
-      _ = 1 := inv_mul_cancel₀ (by linarith)
-  nlinarith [norm_nonneg z, pow_nonneg (norm_nonneg z) 2]
+  have hsmall : ‖z‖ < 1 := hn.trans_le (by
+    linarith only [Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 2)])
+  have hbound := (norm_exp_sub_one_sub_id_le z).trans
+    (real_exp_sub_one_sub_id_le_sq (norm_nonneg z) hsmall.le)
+  rw [hz, sub_self, zero_sub, norm_neg] at hbound
+  by_contra hne
+  have hlt : ‖z‖ ^ 2 < ‖z‖ := by
+    rw [sq]
+    exact mul_lt_of_lt_one_right (norm_pos_iff.mpr hne) hsmall
+  exact hlt.not_ge hbound
 
 /-! ### Continuity of `log (1 + ·)` on a closed ball
 
-The source proved this by term-by-term continuity of the log series. Here it follows from
-`continuousOn_log`: `closedBall 0 r` with `r < 1` maps into the open unit ball around `1` under
-`y ↦ 1 + y`, and that ball is the open ball of convergence of `log`. -/
+Under `y ↦ 1 + y`, the closed ball of radius `r < 1` maps into the open unit ball around
+`1`, where `log_hasFPowerSeriesOnBall` gives continuity. -/
 
 /-- `log (1 + ·)` is continuous on `closedBall 0 r` for `r < 1`. -/
 theorem continuousOn_log_one_add {r : ℝ} (hr : r < 1) :
     ContinuousOn (fun y : 𝔸 => log (1 + y)) (Metric.closedBall (0 : 𝔸) r) := by
-  refine continuousOn_log.comp (continuousOn_const.add continuousOn_id) fun y hy => ?_
-  rw [Metric.mem_closedBall, dist_zero_right] at hy
-  have h1 : dist (1 + y) (1 : 𝔸) = ‖y‖ := by
-    rw [dist_eq_norm, show (1 : 𝔸) + y - 1 = y by abel]
-  rw [Metric.mem_eball, logSeries_radius_eq_one, edist_dist, h1, ENNReal.ofReal_lt_one]
-  exact lt_of_le_of_lt hy hr
+  refine log_hasFPowerSeriesOnBall.continuousOn.comp
+    (continuousOn_const.add continuousOn_id) fun y hy => ?_
+  rw [Metric.mem_eball, edist_dist, dist_eq_norm, add_sub_cancel_left, ENNReal.ofReal_lt_one]
+  exact (mem_closedBall_zero_iff.mp hy).trans_lt hr
 
 /-! ### The `log ∘ exp` identity
 
-`log (exp a) = a` for `‖a‖ < log 2`. The connectedness argument: put
-`h t = log (1 + (exp (t • a) - 1)) - t • a`; then `h 0 = 0`, `exp (h t) = 1` throughout, and `h`
-is continuous on the connected interval `[0, 1]`. Its zero set is closed by continuity and open
-because `0` is isolated in the exponential kernel; hence it contains the whole interval.
-Only two inputs are used: the
-`exp ∘ log` identity `exp_log`, and `exp_eq_one_of_norm_lt` to convert `exp (h t) = 1` into
-`h t = 0`. -/
+On the open ball of radius `log 2`, the continuous function `x ↦ log (exp x) - x` takes
+values in the kernel of the exponential. Its norm starts at zero and cannot take any value
+strictly between zero and `log 2`. The intermediate value theorem forces it to vanish. -/
 
-/-- **`log (exp a) = a` for `‖a‖ < log 2`**: the logarithm inverts the exponential on the ball
-where the BCH series converges. -/
+/-- The logarithm inverts the exponential on the ball where the BCH series converges. -/
 theorem log_exp_of_norm_lt (a : 𝔸) (ha : ‖a‖ < Real.log 2) : log (exp a) = a := by
-  set h : ℝ → 𝔸 := fun t => log (1 + (exp (t • a) - 1)) - t • a with hh_def
-  suffices h1 : h 1 = 0 by
-    simp only [hh_def] at h1
-    rw [one_smul, show (1 : 𝔸) + (exp a - 1) = exp a from by abel, sub_eq_zero] at h1
-    exact h1
-  have h0 : h 0 = 0 := by
-    rw [hh_def]
-    simp
-  have hexp_ht : ∀ t : ℝ, t * ‖a‖ < Real.log 2 → 0 ≤ t → exp (h t) = 1 := by
-    intro t ht ht_nn
-    have harg : (1 : 𝔸) + (exp (t • a) - 1) = exp (t • a) := by abel
-    have hnorm : ‖exp (t • a) - 1‖ < 1 := by
-      refine norm_exp_sub_one_lt_one (t • a) ?_
-      calc ‖t • a‖ ≤ |t| * ‖a‖ := norm_smul_le t a
-        _ = t * ‖a‖ := by rw [abs_of_nonneg ht_nn]
-        _ < Real.log 2 := ht
-    have hexp_log : exp (log (1 + (exp (t • a) - 1))) = exp (t • a) := by
-      rw [harg]
-      exact exp_log hnorm
-    -- `exp (t • a)` commutes with `t • a`, hence so does its logarithm
-    have hcomm : Commute (log (1 + (exp (t • a) - 1))) (t • a) := by
-      rw [harg]
-      exact (((Commute.refl a).smul_left t).exp_left).smul_right t |>.log_left
-    rw [hh_def]
-    simp only
-    rw [sub_eq_add_neg, exp_add_of_commute hcomm.neg_right, hexp_log,
-      TrotterError.exp_mul_neg_self]
-  have hcont : ContinuousOn h (Set.Icc 0 1) := by
-    have hρ_lt : Real.exp ‖a‖ - 1 < 1 := by
-      have h2 : Real.exp ‖a‖ < 2 := by
-        calc Real.exp ‖a‖ < Real.exp (Real.log 2) := Real.exp_strictMono ha
-          _ = 2 := Real.exp_log (by norm_num)
-      linarith
-    rw [hh_def]
-    refine ContinuousOn.sub ?_ (continuous_id.smul continuous_const).continuousOn
-    refine (continuousOn_log_one_add hρ_lt).comp ?_ ?_
-    · exact ContinuousOn.sub
-        (NormedSpace.exp_continuous.continuousOn.comp
-          ((continuous_id.smul continuous_const).continuousOn) (Set.mapsTo_univ _ _))
-        continuousOn_const
-    · intro t ht
-      rw [Metric.mem_closedBall, dist_zero_right]
-      calc ‖exp (t • a) - 1‖ ≤ Real.exp ‖t • a‖ - 1 := norm_exp_sub_one_le (t • a)
-        _ ≤ Real.exp (t * ‖a‖) - 1 := by
-            gcongr
-            calc ‖t • a‖ ≤ |t| * ‖a‖ := norm_smul_le t a
-              _ = t * ‖a‖ := by rw [abs_of_nonneg ht.1]
-        _ ≤ Real.exp (1 * ‖a‖) - 1 := by
-          gcongr
-          exact ht.2
-        _ = Real.exp ‖a‖ - 1 := by rw [one_mul]
-  let g : Set.Icc (0 : ℝ) 1 → 𝔸 := fun t ↦ h t
-  have hg : Continuous g := hcont.domRestrict
-  have hclosed : IsClosed {t | g t = 0} := isClosed_eq hg continuous_const
-  have hopen : IsOpen {t | g t = 0} := by
-    have heq : {t | g t = 0} = {t | ‖g t‖ < Real.log 2} := by
-      ext t
-      constructor
-      · intro ht
-        change g t = 0 at ht
-        change ‖g t‖ < Real.log 2
-        rw [ht, norm_zero]
-        exact Real.log_pos (by norm_num : (1 : ℝ) < 2)
-      · intro ht
-        apply exp_eq_one_of_norm_lt (g t) ?_ ht
-        apply hexp_ht _ _ t.property.1
-        exact (mul_le_of_le_one_left (norm_nonneg a) t.property.2).trans_lt ha
-    rw [heq]
-    exact isOpen_lt hg.norm continuous_const
-  have hz : ({t | g t = 0} : Set (Set.Icc (0 : ℝ) 1)) = Set.univ :=
-    (show IsClopen {t | g t = 0} from ⟨hclosed, hopen⟩).eq_univ
-      ⟨⟨0, by simp⟩, h0⟩
-  exact Set.eq_univ_iff_forall.mp hz ⟨1, by simp⟩
+  let B := Metric.ball (0 : 𝔸) (Real.log 2)
+  let f : 𝔸 → 𝔸 := fun x => log (exp x) - x
+  have hball (x : 𝔸) (hx : x ∈ B) : ‖exp x - 1‖ < 1 :=
+    norm_exp_sub_one_lt_one x (mem_ball_zero_iff.mp hx)
+  have hcont : ContinuousOn f B := by
+    refine (log_hasFPowerSeriesOnBall.continuousOn.comp
+      exp_continuous.continuousOn ?_).sub continuousOn_id
+    intro x hx
+    rw [Metric.mem_eball, edist_dist, dist_eq_norm, ENNReal.ofReal_lt_one]
+    exact hball x hx
+  have hker (x : 𝔸) (hx : x ∈ B) : exp (f x) = 1 := by
+    have hc : Commute (log (exp x)) x := (Commute.refl x).exp_left.log_left
+    rw [show f x = log (exp x) + -x from sub_eq_add_neg _ _, exp_add_of_commute hc.neg_right,
+      exp_log (hball x hx), TrotterError.exp_mul_neg_self]
+  suffices f a = 0 from sub_eq_zero.mp this
+  apply exp_eq_one_of_norm_lt _ (hker a (mem_ball_zero_iff.mpr ha))
+  refine lt_of_not_ge fun hlarge => ?_
+  have hpos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  obtain ⟨r, hr, hr'⟩ := exists_between hpos
+  have hmid : r ∈ Set.Icc ‖f 0‖ ‖f a‖ := by
+    refine ⟨?_, hr'.le.trans hlarge⟩
+    simpa [f] using hr.le
+  obtain ⟨x, hx, heq⟩ := (convex_ball (0 : 𝔸) (Real.log 2)).isPreconnected.intermediate_value
+    (Metric.mem_ball_self hpos) (mem_ball_zero_iff.mpr ha) hcont.norm hmid
+  have hx0 := exp_eq_one_of_norm_lt (f x) (hker x hx) (heq.trans_lt hr')
+  exact (norm_pos_iff.mp (hr.trans_eq heq.symm)) hx0
 
 end ExpLogMain
 

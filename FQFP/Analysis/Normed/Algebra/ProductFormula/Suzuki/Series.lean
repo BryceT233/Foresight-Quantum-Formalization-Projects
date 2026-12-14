@@ -12,6 +12,7 @@ public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Palindromic
 public import FQFP.Algebra.Lie.BCH.SuzukiTerms
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Parameter
 import FQFP.Algebra.Word.SuzukiCubicTable
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # Quintic Suzuki coefficient matching

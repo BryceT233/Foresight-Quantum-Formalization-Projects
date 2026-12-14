@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.Channel.RandomUnitary
 public import FQFP.CQM.Qudit.Error.DiamondNorm
+import FQFP.CQM.Qudit.Error.Channel
 
 /-!
 # Diamond-norm error of randomized unitary evolution
@@ -28,21 +29,6 @@ noncomputable section
 
 variable {H : Qudit} {ι : Type*} [Fintype ι]
 
-private lemma traceNorm_sandwich_le {R : Qudit} (A X B : Operator R) {a b : ℝ}
-    (ha : ‖A‖ ≤ a) (hb : ‖B‖ ≤ b) :
-    LinearMap.traceNorm (A * X * star B) ≤ a * b * LinearMap.traceNorm X := by
-  have hleft := LinearMap.traceNorm_mul_le_opNorm A X
-  have hright := LinearMap.traceNorm_mul_le_traceNorm (A * X) (star B)
-  rw [Operator.norm_toContinuousLinearMap] at hleft
-  rw [Operator.norm_toContinuousLinearMap, norm_star] at hright
-  calc
-    _ ≤ (‖A‖ * LinearMap.traceNorm X) * ‖B‖ :=
-      hright.trans (mul_le_mul_of_nonneg_right hleft (norm_nonneg _))
-    _ = ‖A‖ * ‖B‖ * LinearMap.traceNorm X := by ring
-    _ ≤ _ := mul_le_mul_of_nonneg_right
-      (mul_le_mul ha hb (norm_nonneg _) ((norm_nonneg _).trans ha))
-      (LinearMap.traceNorm_nonneg _)
-
 /-- With a reference system, a random unitary channel still acts by its weighted branches. -/
 lemma amplify_randomUnitary_apply (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs : ∑ i, p i = 1)
     (U : ι → unitary (Operator H)) (R : Qudit) (X : Operator (H ⊗ R)) :
@@ -55,10 +41,8 @@ lemma amplify_randomUnitary_apply (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs :
 /-- Every amplification of a unitary channel contracts the trace norm on all operators. -/
 lemma traceNorm_amplify_ofUnitary_le (V : unitary (Operator H)) (R : Qudit)
     (X : Operator (H ⊗ R)) :
-    LinearMap.traceNorm ((ofUnitary V).toSuperoperator.amplify R X) ≤ LinearMap.traceNorm X := by
-  have h := (Operator.norm_tensorOneHom_le R V.val).trans (Operator.norm_unitary_le_one V)
-  simpa only [ofUnitary, Superoperator.amplify_conjugate, mul_one, one_mul] using
-    traceNorm_sandwich_le _ X _ h h
+    LinearMap.traceNorm ((ofUnitary V).toSuperoperator.amplify R X) ≤ LinearMap.traceNorm X :=
+  (ofUnitary V).traceNorm_amplify_le R X
 
 /-- The diamond distance of unitary channels is at most twice the operator distance. -/
 theorem diamondNorm_ofUnitary_sub_le (U V : unitary (Operator H)) :
@@ -83,10 +67,8 @@ theorem diamondNorm_ofUnitary_sub_le (U V : unitary (Operator H)) :
 lemma traceNorm_amplify_randomUnitary_le (p : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs : ∑ i, p i = 1)
     (U : ι → unitary (Operator H)) (R : Qudit) (X : Operator (H ⊗ R)) :
     LinearMap.traceNorm ((randomUnitary p hp hs U).toSuperoperator.amplify R X) ≤
-      LinearMap.traceNorm X := by
-  rw [amplify_randomUnitary_apply]
-  exact LinearMap.traceNorm_weighted_sum_le p hp hs _ fun i =>
-    traceNorm_amplify_ofUnitary_le (U i) R X
+      LinearMap.traceNorm X :=
+  (randomUnitary p hp hs U).traceNorm_amplify_le R X
 
 private lemma sum_smul_one (p : ι → ℝ) (hs : ∑ i, p i = 1) (X : Operator H) :
     ∑ i, (p i : ℂ) • X = X := by
@@ -147,11 +129,12 @@ lemma traceNorm_amplify_randomUnitary_sub_le
     (M * X * star (T V.val) + T V.val * X * star M +
       ∑ i, (p i : ℂ) • (D i * X * star (D i))) ≤ _
   have hquad := LinearMap.traceNorm_weighted_sum_le p hp hs (fun i => D i * X * star (D i))
-    (fun i => traceNorm_sandwich_le _ X _ (hD i) (hD i))
+    (fun i => LinearMap.traceNorm_mul_mul_adjoint_le _ X _ (hD i) (hD i))
+  have hlin := (LinearMap.traceNorm_add_le _ _).trans (add_le_add
+    (LinearMap.traceNorm_mul_mul_adjoint_le _ X _ hM hV)
+    (LinearMap.traceNorm_mul_mul_adjoint_le _ X _ hV hM))
   calc
-    _ ≤ _ := (LinearMap.traceNorm_add_le _ _).trans (add_le_add
-      ((LinearMap.traceNorm_add_le _ _).trans (add_le_add
-        (traceNorm_sandwich_le _ X _ hM hV) (traceNorm_sandwich_le _ X _ hV hM))) hquad)
+    _ ≤ _ := (LinearMap.traceNorm_add_le _ _).trans (add_le_add hlin hquad)
     _ = _ := by ring
 
 /-- Mixing lemma for finite random unitary channels, with the full diamond norm. -/
@@ -175,8 +158,7 @@ theorem diamondNorm_randomUnitary_pow_sub_pow_le
     (((randomUnitary p hp hs U).toSuperoperator ^ r -
       (ofUnitary V).toSuperoperator ^ r) : Superoperator H H).diamondNorm ≤
       (r : ℝ) * (a ^ 2 + 2 * b) :=
-  (Superoperator.diamondNorm_pow_sub_pow_le _ _ r
-    (traceNorm_amplify_randomUnitary_le p hp hs U H) (traceNorm_amplify_ofUnitary_le V H)).trans
+  ((randomUnitary p hp hs U).diamondNorm_pow_sub_pow_le (ofUnitary V) r).trans
     (mul_le_mul_of_nonneg_left (diamondNorm_randomUnitary_sub_le p hp hs U V ha hb)
       (Nat.cast_nonneg _))
 

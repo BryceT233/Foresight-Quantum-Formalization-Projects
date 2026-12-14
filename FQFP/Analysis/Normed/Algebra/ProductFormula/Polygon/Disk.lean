@@ -5,11 +5,10 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.Analysis.Complex.VanishingOrder
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Polygon.Analytic
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.ComplexCell
 import FQFP.Analysis.Calculus.ListProd
 import Mathlib.Analysis.Calculus.Deriv.Star
-import Mathlib.Analysis.Complex.AbsMax
 
 /-!
 # A uniform disk estimate for the alternating polygon
@@ -103,7 +102,6 @@ theorem norm_polygonMap_sq_sub_one_le [NormOneClass A] {F : ℂ → A} (hF : Dif
   have hO : (fun t : ℝ ↦ P t) =O[𝓝 0] (fun t : ℝ ↦ t ^ (2 * q)) := by
     simp_rw [he]
     exact isBigO_polygonMap_sq_sub_one (hF.analyticAt _) h₀ hq
-  obtain ⟨g, hg, hPg⟩ := TrotterError.exists_differentiable_factor_of_isBigO_real hP _ hO
   have hvertex j (z : ℂ) (hz : ‖z‖ = R) : ‖a j z - 1‖ ≤ b := by
     have hv (w : ℂ) (hw : ‖w‖ = R) : ‖v j w - 1‖ ≤ b := by
       apply hbd
@@ -115,24 +113,16 @@ theorem norm_polygonMap_sq_sub_one_le [NormOneClass A] {F : ℂ → A} (hF : Dif
       rw [← star_one (R := A), ← star_sub, norm_star]
       exact hv _ (by simpa using hz)
     · exact hv _ hz
-  have hs z (hz : z ∈ sphere (0 : ℂ) R) : ‖g z‖ ≤ 3 ^ (2 * q) * b / R ^ (2 * q) := by
-    have hz' : ‖z‖ = R := by simpa [mem_sphere] using hz
-    have hp : ‖P z‖ ≤ 3 ^ (2 * q) * b := by
-      apply (norm_prod_sub_one_le (l.map fun j ↦ a j z) hb hb₁ ?_).trans
-      · simp only [List.length_map, l, List.length_range]
-        gcongr <;> norm_num
-      · intro x hx
-        obtain ⟨j, _, rfl⟩ := List.mem_map.mp hx
-        exact hvertex j z hz'
-    rw [hPg, norm_smul, norm_pow, hz'] at hp
-    exact (le_div_iff₀ (by positivity)).mpr (by linarith only [hp])
-  have hgδ : ‖g δ‖ ≤ 3 ^ (2 * q) * b / R ^ (2 * q) := by
-    apply Complex.norm_le_of_forall_mem_frontier_norm_le isBounded_ball hg.diffContOnCl
-      (fun z hz ↦ hs z (frontier_ball_subset_sphere hz)) (subset_closure ?_)
-    simpa [mem_ball, Real.norm_of_nonneg hδ] using (show δ < R by linarith)
-  rw [← he, hPg, norm_smul, norm_pow, Complex.norm_real, Real.norm_of_nonneg hδ]
-  apply (mul_le_mul_of_nonneg_left hgδ (pow_nonneg hδ _)).trans_eq
-  rw [div_div_eq_mul_div, div_pow, mul_pow]
+  have hs (z : ℂ) (hz : ‖z‖ = R) : ‖P z‖ ≤ 3 ^ (2 * q) * b := by
+    apply (norm_prod_sub_one_le (l.map fun j ↦ a j z) hb hb₁ ?_).trans
+    · simp only [List.length_map, l, List.length_range]
+      gcongr <;> norm_num
+    · intro x hx
+      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hx
+      exact hvertex j z hz
+  rw [← he]
+  apply (TrotterError.norm_le_mul_div_pow_of_isBigO_real hP hO hR hs hδ (by linarith)).trans_eq
+  rw [div_div_eq_mul_div, mul_div_right_comm δ, mul_pow]
   ring
 
 end FQFP

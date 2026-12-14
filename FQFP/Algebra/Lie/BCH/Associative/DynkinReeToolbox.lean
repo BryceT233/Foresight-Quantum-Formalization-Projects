@@ -8,6 +8,9 @@ module
 public import FQFP.Algebra.Lie.BCH.Associative.Terms
 public import FQFP.Algebra.Word.PositivePower
 public import FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients
+import Mathlib.Algebra.Module.Torsion.Field
+import Mathlib.Tactic.Module
+import Mathlib.Tactic.NoncommRing
 
 /-!
 # Homogeneous terms in the Dynkin/Ree formula
@@ -64,6 +67,14 @@ namespace FQFP.BCH
 open WordTable
 
 variable {𝔸 : Type*}
+
+/-- A zero certificate for a nonzero rational multiple of a BCH expression
+also certifies the original expression after clearing denominators. -/
+theorem eq_zero_of_eval_eq_smul [Ring 𝔸] [Algebra ℚ 𝔸] {letters : Fin 2 → 𝔸}
+    {t : Table (Fin 2)} {q : ℚ} {x : 𝔸}
+    (he : eval coefficientScale letters t = q • x)
+    (hz : eval coefficientScale letters t = 0) (hq : q ≠ 0) : x = 0 :=
+  (smul_eq_zero.mp (he.symm.trans hz)).resolve_left hq
 
 /-! ### The graded pieces of `y = exp a * exp b - 1`
 

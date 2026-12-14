@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Lie.BCH.Associative.QuinticTaylor
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # Mixed Taylor pieces of the quintic BCH polynomial

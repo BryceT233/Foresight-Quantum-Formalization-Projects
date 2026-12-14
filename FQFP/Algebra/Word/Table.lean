@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import Mathlib.Algebra.Algebra.Basic
-public import Mathlib.Tactic
+public import Mathlib.Algebra.BigOperators.Fin
 public import FQFP.Algebra.Word.Compatibility
 
 /-!

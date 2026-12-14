@@ -7,7 +7,6 @@ module
 
 public import FQFP.Algebra.Word.Basic
 public import Mathlib.Algebra.Algebra.Basic
-public import Mathlib.Tactic
 
 /-!
 # Ordered word tables with scalar coefficients

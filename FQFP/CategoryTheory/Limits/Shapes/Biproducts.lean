@@ -32,6 +32,13 @@ namespace CategoryTheory.Limits.Bicone
 variable {C : Type u} [Category.{v} C] [HasZeroMorphisms C]
 variable {ι : Type*} {F : ι → C} (b : Bicone F) (hb : b.IsBilimit)
 
+include hb in
+/-- The point of a bilimit bicone over an empty family is a zero object. -/
+theorem isZero_of_isEmpty [IsEmpty ι] : IsZero b.pt := by
+  apply (IsZero.iff_id_eq_zero _).2
+  apply hb.isLimit.hom_ext
+  exact fun i ↦ isEmptyElim i.as
+
 /-- The factorization into an explicit bilimit bicone. -/
 def lift {X : C} (x : ∀ i, X ⟶ F i) : X ⟶ b.pt :=
   hb.isLimit.lift (Fan.mk X x)

@@ -18,6 +18,9 @@ norms below are those of continuous linear maps on the given inner product space
 ## Main definitions and results
 
 * `LinearMap.traceNorm` defines the trace norm as the dual norm of the trace pairing.
+* `LinearMap.opNorm_le_traceNorm` bounds the operator norm by the trace norm.
+* `LinearMap.traceNorm_rankOne` computes the trace norm of a rank-one map.
+* `LinearMap.traceNorm_comp_le` bounds two-sided composition across different dimensions.
 * `LinearMap.sum_abs_re_inner_le_traceNorm` bounds the sum of absolute real diagonal entries in an
   orthonormal basis by the trace norm.
 * `LinearMap.IsSymmetric.traceNorm_eq_sum_abs_eigenvalues` computes the trace norm of a self-adjoint
@@ -75,11 +78,8 @@ lemma traceNorm_nonneg (A : E →ₗ[ℂ] E) : 0 ≤ traceNorm A :=
 
 /-- The zero operator has trace norm zero. -/
 lemma traceNorm_zero : traceNorm (0 : E →ₗ[ℂ] E) = 0 := by
-  have h : traceFunctional (0 : E →ₗ[ℂ] E) = 0 := by
-    ext B
-    simp [traceFunctional_apply]
-  rw [traceNorm, h]
-  exact ContinuousLinearMap.opNorm_zero
+  change ‖traceFunctionalLinear (0 : E →ₗ[ℂ] E)‖ = 0
+  rw [map_zero, ContinuousLinearMap.opNorm_zero]
 
 /-- The triangle inequality for the trace norm. -/
 lemma traceNorm_add_le (A B : E →ₗ[ℂ] E) :
@@ -87,15 +87,24 @@ lemma traceNorm_add_le (A B : E →ₗ[ℂ] E) :
   simpa only [traceNorm, traceFunctional_add] using norm_add_le (traceFunctional A)
     (traceFunctional B)
 
+/-- The trace norm of a difference is at most the sum of the trace norms. -/
+lemma traceNorm_sub_le (A B : E →ₗ[ℂ] E) :
+    traceNorm (A - B) ≤ traceNorm A + traceNorm B := by
+  change ‖traceFunctionalLinear (A - B)‖ ≤ _
+  rw [map_sub]
+  exact norm_sub_le (traceFunctional A) (traceFunctional B)
+
+/-- The triangle inequality through an intermediate operator. -/
+lemma traceNorm_sub_triangle (A B C : E →ₗ[ℂ] E) :
+    traceNorm (A - C) ≤ traceNorm (A - B) + traceNorm (B - C) := by
+  simpa only [sub_add_sub_cancel] using traceNorm_add_le (A - B) (B - C)
+
 /-- The trace norm of a finite sum is at most the sum of the trace norms. -/
 lemma traceNorm_sum_le {ι : Type*} (s : Finset ι) (A : ι → E →ₗ[ℂ] E) :
     traceNorm (∑ i ∈ s, A i) ≤ ∑ i ∈ s, traceNorm (A i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [traceNorm_zero]
-  | @insert i s hi ih =>
-    rw [Finset.sum_insert hi, Finset.sum_insert hi]
-    exact (traceNorm_add_le _ _).trans (add_le_add le_rfl ih)
+  change ‖traceFunctionalLinear (∑ i ∈ s, A i)‖ ≤ _
+  rw [map_sum]
+  exact norm_sum_le s (fun i => traceFunctional (A i))
 
 /-- Absolute homogeneity of the trace norm. -/
 lemma traceNorm_smul (c : ℂ) (A : E →ₗ[ℂ] E) :
@@ -138,43 +147,76 @@ lemma norm_trace_le_traceNorm (A : E →ₗ[ℂ] E) : ‖trace ℂ E A‖ ≤ tr
   simp only [traceFunctional_apply, ContinuousLinearMap.coe_id] at h
   exact h.trans (mul_le_of_le_one_right (traceNorm_nonneg A) ContinuousLinearMap.norm_id_le)
 
+open InnerProductSpace in
+/-- Pairing with a rank-one map extracts a matrix coefficient. -/
+lemma trace_mul_rankOne (A : E →ₗ[ℂ] E) (x y : E) :
+    trace ℂ E (A * (rankOne ℂ x y).toLinearMap) = inner ℂ y (A x) := by
+  change trace ℂ E (A.toContinuousLinearMap.comp (rankOne ℂ x y)).toLinearMap = _
+  rw [comp_rankOne, trace_rankOne]
+  rfl
+
+/-- The operator norm is bounded by the trace norm. -/
+lemma opNorm_le_traceNorm (A : E →ₗ[ℂ] E) : ‖A.toContinuousLinearMap‖ ≤ traceNorm A := by
+  apply ContinuousLinearMap.opNorm_le_bound _ (traceNorm_nonneg A)
+  intro x
+  change ‖A x‖ ≤ _
+  by_cases hx : A x = 0
+  · rw [hx, norm_zero]
+    exact mul_nonneg (traceNorm_nonneg A) (norm_nonneg _)
+  have h := (traceFunctional A).le_opNorm (InnerProductSpace.rankOne ℂ x (A x))
+  rw [traceFunctional_apply, trace_mul_comm, trace_mul_rankOne, inner_self_eq_norm_sq_to_K,
+    norm_pow, RCLike.norm_ofReal, abs_of_nonneg (norm_nonneg _), InnerProductSpace.norm_rankOne,
+    pow_two, ← mul_assoc] at h
+  exact (mul_le_mul_iff_left₀ (norm_pos_iff.mpr hx)).mp h
+
+/-- A rank-one map has trace norm equal to the product of the two vector norms. -/
+lemma traceNorm_rankOne (x y : E) :
+    traceNorm (InnerProductSpace.rankOne ℂ x y).toLinearMap = ‖x‖ * ‖y‖ := by
+  apply le_antisymm
+  · apply traceNorm_le (by positivity)
+    intro B
+    rw [trace_mul_rankOne]
+    exact (norm_inner_le_norm _ _).trans ((mul_le_mul_of_nonneg_left
+      (B.le_opNorm x) (norm_nonneg y)).trans_eq (by ac_rfl))
+  · rw [← InnerProductSpace.norm_rankOne (𝕜 := ℂ)]
+    exact opNorm_le_traceNorm _
+
+/-- Composing on either side costs at most the product of the two operator norm bounds.
+The input and output endomorphisms may act on spaces of different dimensions. -/
+lemma traceNorm_comp_le {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℂ F]
+    [FiniteDimensional ℂ F] (X : E →ₗ[ℂ] E) (f : E →ₗ[ℂ] F) (g : F →ₗ[ℂ] E) {a b : ℝ}
+    (hf : ‖f.toContinuousLinearMap‖ ≤ a) (hg : ‖g.toContinuousLinearMap‖ ≤ b) :
+    traceNorm (f ∘ₗ X ∘ₗ g) ≤ a * b * traceNorm X := by
+  have ha := (norm_nonneg _).trans hf
+  have hb := (norm_nonneg _).trans hg
+  have hX := traceNorm_nonneg X
+  apply traceNorm_le (by positivity)
+  intro B
+  change ‖trace ℂ F (((B.toLinearMap ∘ₗ f) ∘ₗ X) ∘ₗ g)‖ ≤ _
+  rw [trace_comp_comm']
+  have h : ‖g.toContinuousLinearMap.comp (B.comp f.toContinuousLinearMap)‖ ≤ b * (‖B‖ * a) :=
+    (ContinuousLinearMap.opNorm_comp_le _ _).trans (mul_le_mul hg
+      ((B.opNorm_comp_le _).trans (mul_le_mul_of_nonneg_left hf (norm_nonneg _)))
+      (norm_nonneg _) hb)
+  exact (norm_trace_mul_le X (g ∘ₗ B.toLinearMap ∘ₗ f)).trans
+    ((mul_le_mul_of_nonneg_right h hX).trans_eq (by ac_rfl))
+
 /-- Multiplication on the left costs at most the Hilbert-space operator norm. -/
 lemma traceNorm_mul_le_opNorm (A B : E →ₗ[ℂ] E) :
     traceNorm (A * B) ≤ ‖A.toContinuousLinearMap‖ * traceNorm B := by
-  apply traceNorm_le (mul_nonneg (norm_nonneg _) (traceNorm_nonneg _))
-  intro C
-  calc
-    ‖trace ℂ E (C.toLinearMap * (A * B))‖ =
-        ‖trace ℂ E ((C.toLinearMap * A) * B)‖ := by rw [mul_assoc]
-    _ ≤ ‖(C.toLinearMap * A).toContinuousLinearMap‖ * traceNorm B :=
-      norm_trace_mul_le B _
-    _ ≤ (‖C‖ * ‖A.toContinuousLinearMap‖) * traceNorm B := by
-      apply mul_le_mul_of_nonneg_right _ (traceNorm_nonneg B)
-      exact ContinuousLinearMap.opNorm_comp_le C A.toContinuousLinearMap
-    _ = _ := by ring
+  simpa only [comp_id, mul_one, Module.End.mul_eq_comp] using
+    traceNorm_comp_le B A LinearMap.id le_rfl ContinuousLinearMap.norm_id_le
 
 /-- Multiplication on the right costs at most the Hilbert-space operator norm. -/
 lemma traceNorm_mul_le_traceNorm (A B : E →ₗ[ℂ] E) :
     traceNorm (A * B) ≤ traceNorm A * ‖B.toContinuousLinearMap‖ := by
-  apply traceNorm_le (mul_nonneg (traceNorm_nonneg _) (norm_nonneg _))
-  intro C
-  calc
-    ‖trace ℂ E (C.toLinearMap * (A * B))‖ =
-        ‖trace ℂ E ((B * C.toLinearMap) * A)‖ := by
-      rw [← mul_assoc, trace_mul_comm ℂ _ B, mul_assoc]
-    _ ≤ ‖(B * C.toLinearMap).toContinuousLinearMap‖ * traceNorm A :=
-      norm_trace_mul_le A _
-    _ ≤ (‖B.toContinuousLinearMap‖ * ‖C‖) * traceNorm A := by
-      apply mul_le_mul_of_nonneg_right _ (traceNorm_nonneg A)
-      exact ContinuousLinearMap.opNorm_comp_le B.toContinuousLinearMap C
-    _ = _ := by ring
+  simpa only [id_comp, one_mul, Module.End.mul_eq_comp, mul_comm] using
+    traceNorm_comp_le A LinearMap.id B ContinuousLinearMap.norm_id_le le_rfl
 
 /-- The trace norm of a commutator is controlled by one operator norm and one trace norm. -/
 lemma traceNorm_commutator_le (A X : E →ₗ[ℂ] E) :
     traceNorm (A * X - X * A) ≤ 2 * ‖A.toContinuousLinearMap‖ * traceNorm X := by
-  rw [sub_eq_add_neg]
-  refine (traceNorm_add_le _ _).trans ?_
-  rw [traceNorm_neg]
+  refine (traceNorm_sub_le _ _).trans ?_
   exact (add_le_add (traceNorm_mul_le_opNorm A X) (traceNorm_mul_le_traceNorm X A)).trans_eq
     (by ring)
 
@@ -185,50 +227,33 @@ lemma opNorm_adjoint (A : E →ₗ[ℂ] E) :
   rw [adjoint_toContinuousLinearMap]
   exact norm_star A.toContinuousLinearMap
 
+/-- Two-sided multiplication with an adjoint costs the product of the operator bounds. -/
+lemma traceNorm_mul_mul_adjoint_le (A X B : E →ₗ[ℂ] E) {a b : ℝ}
+    (ha : ‖A.toContinuousLinearMap‖ ≤ a) (hb : ‖B.toContinuousLinearMap‖ ≤ b) :
+    traceNorm (A * X * B.adjoint) ≤ a * b * traceNorm X :=
+  traceNorm_comp_le X A B.adjoint ha ((opNorm_adjoint B).trans_le hb)
+
 /-- Conjugation by nearby contractions has trace-norm error at most twice their distance. -/
 lemma traceNorm_conjugate_sub_le (A U V : E →ₗ[ℂ] E)
     (hU : ‖U.toContinuousLinearMap‖ ≤ 1) (hV : ‖V.toContinuousLinearMap‖ ≤ 1) :
     traceNorm (U * A * U.adjoint - V * A * V.adjoint) ≤
       2 * ‖(U - V).toContinuousLinearMap‖ * traceNorm A := by
   have hsplit : U * A * U.adjoint - V * A * V.adjoint =
-      (U - V) * A * U.adjoint + V * (A * (U - V).adjoint) := by
+      (U - V) * A * U.adjoint + V * A * (U - V).adjoint := by
     rw [map_sub]
     noncomm_ring
-  have hleft : traceNorm ((U - V) * A * U.adjoint) ≤
-      ‖(U - V).toContinuousLinearMap‖ * traceNorm A := calc
-    _ ≤ traceNorm ((U - V) * A) * ‖U.adjoint.toContinuousLinearMap‖ :=
-      traceNorm_mul_le_traceNorm _ _
-    _ ≤ traceNorm ((U - V) * A) :=
-      mul_le_of_le_one_right (traceNorm_nonneg _) (by rwa [opNorm_adjoint])
-    _ ≤ _ := traceNorm_mul_le_opNorm _ _
-  have hright : traceNorm (V * (A * (U - V).adjoint)) ≤
-      ‖(U - V).toContinuousLinearMap‖ * traceNorm A := calc
-    _ ≤ ‖V.toContinuousLinearMap‖ * traceNorm (A * (U - V).adjoint) :=
-      traceNorm_mul_le_opNorm _ _
-    _ ≤ traceNorm (A * (U - V).adjoint) :=
-      mul_le_of_le_one_left (traceNorm_nonneg _) hV
-    _ ≤ traceNorm A * ‖(U - V).adjoint.toContinuousLinearMap‖ :=
-      traceNorm_mul_le_traceNorm _ _
-    _ = _ := by rw [opNorm_adjoint, mul_comm]
   rw [hsplit]
-  exact (traceNorm_add_le _ _).trans ((add_le_add hleft hright).trans_eq (by ring))
+  refine (traceNorm_add_le _ _).trans ((add_le_add
+    (traceNorm_mul_mul_adjoint_le (U - V) A U le_rfl hU)
+    (traceNorm_mul_mul_adjoint_le V A (U - V) hV le_rfl)).trans_eq ?_)
+  rw [one_mul, mul_one, ← two_mul, mul_assoc]
 
 /-- A trace norm vanishes only at the zero operator. -/
 lemma traceNorm_eq_zero_iff (A : E →ₗ[ℂ] E) : traceNorm A = 0 ↔ A = 0 := by
   constructor
   · intro h
-    let : NormedAddCommGroup ((E →L[ℂ] E) →L[ℂ] ℂ) := inferInstance
-    have hf : traceFunctional A = 0 := (norm_eq_zero (a := traceFunctional A)).mp h
-    ext x
-    apply (inner_self_eq_zero (𝕜 := ℂ)).mp
-    have hx := congrArg (fun f => f (InnerProductSpace.rankOne ℂ x (A x))) hf
-    rw [traceFunctional_apply, trace_mul_comm] at hx
-    have hr : A * (InnerProductSpace.rankOne ℂ x (A x)).toLinearMap =
-        (InnerProductSpace.rankOne ℂ (A x) (A x)).toLinearMap := by
-      ext y
-      simp [InnerProductSpace.rankOne_apply]
-    rw [hr, InnerProductSpace.trace_rankOne] at hx
-    exact hx
+    have hA := norm_le_zero_iff.mp ((opNorm_le_traceNorm A).trans_eq h)
+    exact congrArg ContinuousLinearMap.toLinearMap hA
   · rintro rfl
     exact traceNorm_zero
 
@@ -270,8 +295,7 @@ lemma opNorm_le_of_diagonal {ι : Type*} [Fintype ι]
   rw [← b.sum_sq_norm_inner_right (A x), mul_pow, ← b.sum_sq_norm_inner_right x, Finset.mul_sum]
   apply Finset.sum_le_sum
   intro i _
-  rw [hcoord, norm_mul]
-  rw [← mul_pow]
+  rw [hcoord, norm_mul, ← mul_pow]
   exact pow_le_pow_left₀ (by positivity)
     (mul_le_mul_of_nonneg_right (hc i) (norm_nonneg _)) 2
 
