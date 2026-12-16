@@ -56,8 +56,8 @@ lake env lean --run tools/shor/CheckDoubling.lean tools/shor/doubling-15.json
 The two-round preparation example maps one to four when enabled. The separate
 doubling example checks 82 gates on 30 inputs. `CycleSlice.checkDoubling_superposition`
 lifts the accepted doubling slice to the unitary on the clean input subspace.
-The [regressions](../../FQFPTest/Optimization.lean) check reordered gates, incorrect
-operands, dirty scratch and mismatched measurement corrections.
+For local [regression tests](../../README.md#checks), useful negative cases include
+reordered gates, incorrect operands, dirty scratch and mismatched measurement corrections.
 
 [export_first_round.py](export_first_round.py) can export compatible reversible
 cycle witnesses from a validated compiler object. Use the evaluator's isolated

@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.StraightLine.Pass
-import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.Finite
+import FQFP.Analysis.CStarAlgebra.UnitaryError
 
 /-!
 # Operator-norm budgets for straight-line optimization

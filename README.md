@@ -110,12 +110,15 @@ import FQFP.CQM.Qudit.Channel.QDrift
 
 ## Checks
 
-To run the same checks as CI, use `python scripts/check.py`. It builds the
-library, runs both linters, checks that `FQFP` publicly imports every module
-under `FQFP/` directly or transitively, audits transitive axiom dependencies with
-[`Integrity.lean`](FQFPTest/Integrity.lean), and runs the tracked regression
-tests in [`FQFPTest/`](FQFPTest). Only scripts used by CI are tracked in
-`scripts/`.
+Run `python scripts/check.py` to reproduce CI. It verifies the Shor baseline,
+builds the library, runs both linters and invokes
+[`Integrity.lean`](scripts/Integrity.lean) to check public module coverage and
+audit transitive axiom dependencies.
 
-Keep local Lean probes in `scratch/` and local regressions in `FQFPTest/`. Run an
-individual regression with `lake env lean FQFPTest/<file>.lean`.
+Keep one-off Lean probes in `scratch/` and local regression tests in `FQFPTest/`.
+Git ignores both directories. A fresh clone can run all CI checks without them.
+
+Run `python scripts/check.py --local` to run the CI checks followed by every
+`.lean` file under `FQFPTest/`, including subdirectories. This option requires
+at least one local test and reports all failing files. To run one test after
+building the library, use `lake env lean FQFPTest/<file>.lean`.

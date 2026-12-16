@@ -58,6 +58,15 @@ lemma length_productFormulaPath (P : ProductFormulaData K L) (A : Fin L → Oper
   simp [productFormulaPath, length_productFormulaFactorPath, ProductFormulaData.labeledFactors,
     evalIndexList_length]
 
+/-- A slice bound with multiplier `m` gives a path bound with one factor of `K * L`
+per slice, independently of the chosen permutations. -/
+lemma length_productFormulaPath_le_of_slices_le (P : ProductFormulaData K L)
+    (A : Fin L → Operator H) (σ : Fin r → Equiv.Perm (Fin L)) {C T m : ℝ}
+    (h : (r : ℝ) ≤ C * (T * L * m)) :
+    ((productFormulaPath P A σ).length : ℝ) ≤ C * K * (T * (L : ℝ) ^ 2 * m) := by
+  rw [length_productFormulaPath, Nat.cast_mul, Nat.cast_mul]
+  exact (mul_le_mul_of_nonneg_right h (by positivity : 0 ≤ (K : ℝ) * L)).trans_eq (by ring)
+
 /-- Evaluating the staged path is the product of the evaluations of its selected slices. -/
 lemma expListProduct_productFormulaPath (P : ProductFormulaData K L) (A : Fin L → Operator H)
     (σ : Fin r → Equiv.Perm (Fin L)) (τ : ℝ) :
@@ -122,13 +131,9 @@ lemma expListProduct_lieTrotterPath (A : Fin L → Operator H) (hA : ∀ i, star
     FQFP.expListProduct (lieTrotterPath A branch) τ =
       (List.ofFn fun i => (lieTrotterBranch A hA τ (branch i)).val).prod := by
   rw [lieTrotterPath, expListProduct_productFormulaPath]
-  congr 1
-  congr 1
+  congr 2
   funext i
-  by_cases h : branch i = 0
-  · simp only [h, ite_true, lieTrotterBranch, productFormulaEvolution]
-  · simp only [h, ite_false, lieTrotterBranch, productFormulaEvolution, Equiv.coe_refl,
-      Function.comp_id]
+  by_cases h : branch i = 0 <;> simp [h, lieTrotterBranch, productFormulaEvolution]
 
 /-- An arbitrary permutation path evaluates to the selected Suzuki unitary branches. -/
 lemma expListProduct_suzukiPath (k : ℕ+) (A : Fin L → Operator H)
@@ -146,8 +151,8 @@ theorem randomizedLieTrotter_precision_and_cost (A : Fin L → Operator H)
     (((QuantumChannel.ofUnitary (exactEvolution A hA t)).toSuperoperator -
       (randomizedLieTrotterStep A hA (t / r)).toSuperoperator ^ r) :
         Superoperator H H).diamondNorm ≤ ε ∧
-    ∀ branch : Fin r → Fin 2, (lieTrotterPath A branch).length = r * L := by
-  exact ⟨(diamondNorm_randomizedLieTrotter_le A hA t Λ hΛ hbound
+    ∀ branch : Fin r → Fin 2, (lieTrotterPath A branch).length = r * L :=
+  ⟨(diamondNorm_randomizedLieTrotter_le A hA t Λ hΛ hbound
     (randomizedLieTrotterSlices_pos L |t| Λ ε)).trans
       (randomizedLieTrotterSlices_spec L (abs_nonneg t) hΛ hε), length_lieTrotterPath A⟩
 
@@ -224,8 +229,8 @@ theorem lieTrotterPath_length_le_rate (Λ : ℝ) (hΛ : 0 ≤ Λ) :
   obtain ⟨C, hC, h⟩ := randomizedLieTrotterSlices_le_rate Λ hΛ
   refine ⟨C, hC, ?_⟩
   intro T ε L hx hε hε₁ A branch
-  rw [length_lieTrotterPath, Nat.cast_mul]
-  exact (mul_le_mul_of_nonneg_right (h L T ε hx hε hε₁) (Nat.cast_nonneg L)).trans_eq (by ring)
+  rw [lieTrotterPath, show C = C * ((1 : ℕ) : ℝ) by simp]
+  exact length_productFormulaPath_le_of_slices_le _ A _ (h L T ε hx hε hε₁)
 
 /-- Every randomized Suzuki path satisfies the native exponential gate rate at fixed `k, Λ`. -/
 theorem randomizedSuzukiPath_length_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 ≤ Λ) :
@@ -236,11 +241,9 @@ theorem randomizedSuzukiPath_length_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 ≤ �
         ((productFormulaPath (suzukiData k L) A σ).length : ℝ) ≤ C * (T * (L : ℝ) ^ 2 *
           max ((T * L / ε) ^ (((2 * n + 1 : ℕ) : ℝ)⁻¹)) ((T / ε) ^ ((n : ℝ)⁻¹))) := by
   obtain ⟨C, hC, h⟩ := randomizedSuzukiSlices_le_rate k Λ hΛ
-  have hK : 0 < suzukiStages k := by unfold suzukiStages; positivity
-  refine ⟨C * (suzukiStages k : ℝ), mul_pos hC (Nat.cast_pos.mpr hK), ?_⟩
+  refine ⟨_, mul_pos hC (zero_lt_one.trans_le (one_le_suzukiStages k)), ?_⟩
   intro T ε L hT hx hε hε₁ A σ
-  rw [length_productFormulaPath, Nat.cast_mul, Nat.cast_mul]
-  exact (mul_le_mul_of_nonneg_right (h L T ε hT hx hε hε₁) (by positivity)).trans_eq (by ring)
+  exact length_productFormulaPath_le_of_slices_le _ A _ (h L T ε hT hx hε hε₁)
 
 /-- The deterministic Suzuki path satisfies the fixed-order baseline native gate rate. -/
 theorem deterministicSuzukiPath_length_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 ≤ Λ) :
@@ -251,10 +254,8 @@ theorem deterministicSuzukiPath_length_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 �
           (fun _ : Fin (deterministicSuzukiSlices k L T Λ ε) => Equiv.refl _)).length : ℝ) ≤
           C * (T * (L : ℝ) ^ 2 * (T * L / ε) ^ ((n : ℝ)⁻¹)) := by
   obtain ⟨C, hC, h⟩ := deterministicSuzukiSlices_le_rate k Λ hΛ
-  have hK : 0 < suzukiStages k := by unfold suzukiStages; positivity
-  refine ⟨C * (suzukiStages k : ℝ), mul_pos hC (Nat.cast_pos.mpr hK), ?_⟩
+  refine ⟨_, mul_pos hC (zero_lt_one.trans_le (one_le_suzukiStages k)), ?_⟩
   intro T ε L hx hε hε₁ A
-  rw [length_productFormulaPath, Nat.cast_mul, Nat.cast_mul]
-  exact (mul_le_mul_of_nonneg_right (h L T ε hx hε hε₁) (by positivity)).trans_eq (by ring)
+  exact length_productFormulaPath_le_of_slices_le _ A _ (h L T ε hx hε hε₁)
 
 end Qudit

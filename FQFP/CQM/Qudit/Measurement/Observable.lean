@@ -1,0 +1,236 @@
+/-
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Postulates/Observable.lean: observables, eigenbases and state expectations.
+AxQM/Postulates/API/Variance.lean: second moments, variance and standard deviation.
+
+Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
+Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
+Authors: FQFP authors
+-/
+module
+
+public import FQFP.CQM.Qudit.Measurement.CoarseGrain
+public import FQFP.CQM.Qudit.Measurement.Luders
+public import FQFP.CQM.Qudit.State.Composite.Basic
+
+/-! # Observables and spectral measurements
+
+The outcome type contains each distinct eigenvalue once. Grouping effects before
+forming the Lüders instrument preserves coherence within degenerate eigenspaces.
+-/
+
+@[expose] public noncomputable section
+
+open CategoryTheory MonoidalCategory
+
+namespace Qudit
+
+/-- A real-valued quantum observable on a finite system. -/
+abbrev Observable (H : Qudit) : Type := ↥(selfAdjoint (Operator H))
+
+namespace Observable
+
+variable {H K : Qudit} (A : Observable H)
+
+/-- Mean in a possibly mixed state. -/
+def expectation (ρ : Density H) : ℝ := ρ.expectation A.val
+
+lemma expectation_pure (v : UnitState H) :
+    A.expectation (.pure v) = (inner ℂ v.val (A.val v.val)).re :=
+  Density.expectation_pure v A.val
+
+/-- Second moment minus the square of the mean. -/
+def variance (ρ : Density H) : ℝ := ρ.expectation (A.val ^ 2) - A.expectation ρ ^ 2
+
+/-- Standard deviation in a possibly mixed state. -/
+def stdDev (ρ : Density H) : ℝ := Real.sqrt (A.variance ρ)
+
+/-- Joint observable on separate systems. -/
+def tensor (B : Observable K) : Observable (H ⊗ K) :=
+  ⟨Operator.tensor A.val B.val, by
+    change (Operator.tensor A.val B.val).adjoint = _
+    rw [Operator.adjoint_tensor, show A.val.adjoint = A.val from A.prop,
+      show B.val.adjoint = B.val from B.prop]⟩
+
+theorem expectation_tensor (B : Observable K) (ρ : Density H) (σ : Density K) :
+    (A.tensor B).expectation (ρ.tensor σ) = A.expectation ρ * B.expectation σ := by
+  change (Operator.tensor A.val B.val * Operator.tensor ρ.op σ.op).trace.re = _
+  rw [Operator.tensor_mul_tensor, Operator.trace_tensor, Complex.mul_re]
+  change _ - (ρ.expectationComplex A.val).im * _ = _
+  rw [ρ.expectationComplex_im_eq_zero A.prop, zero_mul, sub_zero]
+  rfl
+
+lemma isSymmetric : A.val.IsSymmetric :=
+  (LinearMap.isSymmetric_iff_isSelfAdjoint _).mpr A.prop
+
+/-- Eigenvalues indexed with multiplicities. -/
+def eigenvalue : Fin (Module.finrank ℂ H.state) → ℝ := A.isSymmetric.eigenvalues rfl
+
+/-- An orthonormal basis diagonalizing the observable. -/
+def eigenbasis : OrthonormalBasis (Fin (Module.finrank ℂ H.state)) ℂ H.state :=
+  A.isSymmetric.eigenvectorBasis rfl
+
+lemma apply_eigenbasis (i : Fin (Module.finrank ℂ H.state)) :
+    A.val (A.eigenbasis i) = (A.eigenvalue i : ℂ) • A.eigenbasis i :=
+  A.isSymmetric.apply_eigenvectorBasis rfl i
+
+/-- Distinct measurable values, without multiplicities. -/
+def spectralValues : Finset ℝ := Finset.univ.image A.eigenvalue
+
+theorem mem_spectralValues_iff (a : ℝ) :
+    a ∈ A.spectralValues ↔ A.val.HasEigenvalue (a : ℂ) := by
+  constructor
+  · intro ha
+    obtain ⟨i, _, rfl⟩ := Finset.mem_image.mp ha
+    exact A.isSymmetric.hasEigenvalue_eigenvalues rfl i
+  · intro ha
+    obtain ⟨i, hi⟩ := A.isSymmetric.exists_eigenvalues_eq rfl ha
+    exact Finset.mem_image.mpr ⟨i, Finset.mem_univ _, Complex.ofReal_injective hi⟩
+
+/-- Label of the eigenspace containing a basis vector. -/
+def spectralLabel (i : Fin (Module.finrank ℂ H.state)) : A.spectralValues :=
+  ⟨A.eigenvalue i, Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩⟩
+
+/-- The projective measurement reporting the eigenvalue alone. -/
+def spectralMeasurement : POVM H A.spectralValues :=
+  (POVM.ofBasis A.eigenbasis).coarseGrain A.spectralLabel
+
+lemma spectralMeasurement_apply_basis (a : A.spectralValues)
+    (i : Fin (Module.finrank ℂ H.state)) :
+    A.spectralMeasurement.op a (A.eigenbasis i) =
+      if A.spectralLabel i = a then A.eigenbasis i else 0 := by
+  simp [spectralMeasurement, POVM.coarseGrain, POVM.ofBasis, Operator.outer_apply,
+    A.eigenbasis.inner_eq_ite]
+
+/-- Every vector in the eigenspace survives the corresponding projection intact. -/
+theorem spectralMeasurement_apply_of_eigenvector (a : A.spectralValues) {x : H.state}
+    {b : ℝ} (hx : A.val x = (b : ℂ) • x) :
+    A.spectralMeasurement.op a x = if b = a.val then x else 0 := by
+  have hb (i : Fin (Module.finrank ℂ H.state)) :
+      A.spectralMeasurement.op a (A.eigenbasis i) =
+        (if A.eigenvalue i = a.val then (1 : ℂ) else 0) • A.eigenbasis i := by
+    simp [spectralMeasurement_apply_basis, ← Subtype.val_inj, spectralLabel, ite_smul]
+  simpa [ite_smul] using Operator.apply_of_eigenvector_of_eigenbasis A.eigenbasis
+    A.isSymmetric (fun t => if t = a.val then 1 else 0) A.apply_eigenbasis hb hx
+
+/-- Orthogonality and idempotence of the spectral effects. -/
+theorem spectralMeasurement_mul (a b : A.spectralValues) :
+    A.spectralMeasurement.op a * A.spectralMeasurement.op b =
+      if a = b then A.spectralMeasurement.op a else 0 := by
+  apply A.eigenbasis.toBasis.ext
+  intro i
+  change A.spectralMeasurement.op a (A.spectralMeasurement.op b (A.eigenbasis i)) =
+    (if a = b then A.spectralMeasurement.op a else 0) (A.eigenbasis i)
+  by_cases hb : A.spectralLabel i = b
+  · rw [spectralMeasurement_apply_basis, ite_eq_left hb, spectralMeasurement_apply_basis, hb]
+    split <;> simp_all [eq_comm, spectralMeasurement_apply_basis]
+  by_cases h : a = b
+  · subst a
+    simp [spectralMeasurement_apply_basis, hb]
+  simp [spectralMeasurement_apply_basis, hb, h]
+
+/-- Orthogonal resolution for use with projective measurement and repeatability laws. -/
+def spectralResolution : OrthogonalResolution H A.spectralValues where
+  op a := .of (ofHom (A.spectralMeasurement.op a))
+  isStarProjection a := by
+    apply (isStarProjection_iff_hom _).mpr
+    change IsStarProjection (A.spectralMeasurement.op a)
+    exact ⟨by rw [IsIdempotentElem, spectralMeasurement_mul, ite_eq_left rfl],
+      (A.spectralMeasurement.positive a).adjoint_eq⟩
+  orthogonal := by
+    intro a b hab
+    apply hom_ext
+    change A.spectralMeasurement.op b * A.spectralMeasurement.op a = 0
+    rw [spectralMeasurement_mul, ite_eq_right (Ne.symm hab)]
+  sum_proj := by
+    apply hom_ext
+    rw [hom_sum]
+    exact A.spectralMeasurement.sum_op
+
+theorem ofOrthogonalResolution_spectralResolution :
+    POVM.ofOrthogonalResolution A.spectralResolution = A.spectralMeasurement := by
+  apply POVM.ext
+  rfl
+
+/-- Spectral decomposition by distinct values. -/
+theorem sum_smul_spectralMeasurement :
+    ∑ a : A.spectralValues, a.val • A.spectralMeasurement.op a = A.val := by
+  apply A.eigenbasis.toBasis.ext
+  intro i
+  change (∑ a : A.spectralValues, a.val • A.spectralMeasurement.op a) (A.eigenbasis i) = _
+  rw [LinearMap.sum_apply, Finset.sum_eq_single (A.spectralLabel i)]
+  · change (A.eigenvalue i) • A.spectralMeasurement.op (A.spectralLabel i) (A.eigenbasis i) =
+      A.val (A.eigenbasis i)
+    rw [spectralMeasurement_apply_basis, ite_eq_left rfl, apply_eigenbasis, Complex.coe_smul]
+  · intro a _ ha
+    rw [LinearMap.smul_apply, spectralMeasurement_apply_basis, ite_eq_right (Ne.symm ha), smul_zero]
+  · simp
+
+/-- The measured first moment equals the operator expectation. -/
+theorem expectation_eq_sum (ρ : Density H) :
+    A.expectation ρ = ∑ a : A.spectralValues, a.val * A.spectralMeasurement.probability ρ a := by
+  unfold expectation
+  conv_lhs => rw [← A.sum_smul_spectralMeasurement]
+  rw [Density.expectation_sum]
+  exact Finset.sum_congr rfl fun _ _ => ρ.expectation_smul ..
+
+/-- The same spectral measurement recovers the second moment. -/
+theorem secondMoment_eq_sum (ρ : Density H) :
+    ρ.expectation (A.val ^ 2) =
+      ∑ a : A.spectralValues, a.val ^ 2 * A.spectralMeasurement.probability ρ a := by
+  have he : A.val ^ 2 = ∑ a : A.spectralValues, a.val ^ 2 • A.spectralMeasurement.op a := by
+    conv_lhs => rw [sq, ← A.sum_smul_spectralMeasurement]
+    rw [Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro a _
+    rw [Finset.mul_sum, Finset.sum_eq_single a]
+    · rw [smul_mul_assoc, mul_smul_comm, spectralMeasurement_mul, ite_eq_left rfl,
+        smul_smul, sq]
+    · intro b _ h
+      rw [smul_mul_assoc, mul_smul_comm, spectralMeasurement_mul, ite_eq_right (Ne.symm h),
+        smul_zero, smul_zero]
+    · simp
+  rw [he, Density.expectation_sum]
+  exact Finset.sum_congr rfl fun _ _ => ρ.expectation_smul ..
+
+/-- Variance is the mean squared deviation of the spectral outcomes. -/
+theorem variance_eq_sum (ρ : Density H) :
+    A.variance ρ = ∑ a : A.spectralValues,
+      (a.val - A.expectation ρ) ^ 2 * A.spectralMeasurement.probability ρ a := by
+  rw [variance, secondMoment_eq_sum]
+  have h (x p : ℝ) : (x - A.expectation ρ) ^ 2 * p =
+      x ^ 2 * p - 2 * A.expectation ρ * (x * p) + A.expectation ρ ^ 2 * p := by ring
+  simp only [h, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum,
+    ← A.expectation_eq_sum, POVM.sum_probability]
+  ring
+
+theorem variance_nonneg (ρ : Density H) : 0 ≤ A.variance ρ := by
+  rw [variance_eq_sum]
+  exact Finset.sum_nonneg fun _ _ => mul_nonneg (sq_nonneg _) (POVM.probability_nonneg ..)
+
+theorem stdDev_sq (ρ : Density H) : A.stdDev ρ ^ 2 = A.variance ρ :=
+  Real.sq_sqrt (A.variance_nonneg ρ)
+
+/-- A pure eigenstate yields its eigenvalue with certainty. -/
+theorem probability_eq_one_of_eigenstate (v : UnitState H) (a : A.spectralValues)
+    (hv : A.val v.val = (a.val : ℂ) • v.val) :
+    A.spectralMeasurement.probability (.pure v) a = 1 := by
+  rw [POVM.probability_pure, A.spectralMeasurement_apply_of_eigenvector a hv, ite_eq_left rfl,
+    v.inner_self, Complex.one_re]
+
+theorem variance_eq_zero_of_eigenstate (v : UnitState H) {a : ℝ}
+    (hv : A.val v.val = (a : ℂ) • v.val) : A.variance (.pure v) = 0 := by
+  rw [variance, expectation_pure, Density.expectation_pure, sq, mul_apply_eq_comp,
+    hv, map_smul, hv]
+  simp only [inner_smul_right, v.inner_self, mul_one, ← Complex.ofReal_mul, Complex.ofReal_re,
+    sq, sub_self]
+
+end Observable
+
+end Qudit

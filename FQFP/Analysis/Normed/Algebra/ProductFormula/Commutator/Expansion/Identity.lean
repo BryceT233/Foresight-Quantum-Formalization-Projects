@@ -116,25 +116,10 @@ lemma conjCoeff_succ {𝔸 : Type*} [Ring 𝔸] [Algebra ℝ 𝔸] {s : ℕ}
     conjCoeff A B m = ∑ j ∈ range (m + 1),
       ((Nat.factorial j : ℝ)⁻¹ : ℝ) •
         adPow (A (Fin.last s)) j (conjCoeff (fun i : Fin s => A i.castSucc) B (m - j)) := by
-  rw [conjCoeff, sum_finAntidiagonal_snoc s m
-    (fun q' => ((∏ i : Fin (s + 1), (Nat.factorial (q' i) : ℝ))⁻¹ : ℝ) • adSequence A q' B)]
-  apply sum_congr rfl
-  intro j _; rw [conjCoeff]; symm
-  have hsum : adPow (A (Fin.last s)) j (∑ q ∈ finAntidiagonal s (m - j),
-      (∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ •
-        adSequence (fun i : Fin s => A i.castSucc) q B) =
-      ∑ q ∈ finAntidiagonal s (m - j),
-        adPow (A (Fin.last s)) j
-          ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ •
-            adSequence (fun i : Fin s => A i.castSucc) q B) :=
-    map_sum (adPow (A (Fin.last s)) j).toAddMonoidHom
-      (fun q => (∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ •
-        adSequence (fun i : Fin s => A i.castSucc) q B)
-      (finAntidiagonal s (m - j))
-  rw [hsum, smul_sum]
-  apply sum_congr rfl
-  intro q _
-  exact conjCoeff_snoc_summand A B q j
+  rw [conjCoeff, sum_finAntidiagonal_snoc]
+  refine sum_congr rfl fun j _ => ?_
+  rw [conjCoeff, map_sum, smul_sum]
+  exact sum_congr rfl fun q _ => (conjCoeff_snoc_summand A B q j).symm
 
 /-! ### Auxiliary algebra and reindexing lemmas for `commutatorExpansion_conj` -/
 
@@ -261,41 +246,15 @@ lemma conjCoeff_sum_of_taylor {s} {𝔸 : Type*} [Ring 𝔸] [Algebra ℝ 𝔸]
           (adPow (A (Fin.last s)) i (conjCoeff (fun i : Fin s => A i.castSucc) B j)) * (τ ^ i : 𝔸))
           * (τ ^ j : 𝔸))
       = ∑ m ∈ range p, conjCoeff A B m * (τ ^ m : 𝔸) := by
-  calc
-    (∑ j ∈ range p, (∑ i ∈ range (p - j), (Nat.factorial i : ℝ)⁻¹ •
-        (adPow (A (Fin.last s)) i (conjCoeff (fun i : Fin s => A i.castSucc) B j)) * (τ ^ i : 𝔸))
-          * (τ ^ j : 𝔸))
-        = ∑ j ∈ range p, ∑ i ∈ range (p - j),
-            ((Nat.factorial i : ℝ)⁻¹ •
-              (adPow (A (Fin.last s)) i (conjCoeff (fun i : Fin s => A i.castSucc) B j))) *
-              (τ ^ (i + j) : 𝔸) := by
-              apply Finset.sum_congr rfl
-              intro j _
-              rw [Finset.sum_mul]
-              apply Finset.sum_congr rfl
-              intro i _
-              rw [mul_assoc, ← pow_add]
-    _ = ∑ m ∈ range p, ∑ i ∈ range (m + 1),
-            ((Nat.factorial i : ℝ)⁻¹ •
-              (adPow (A (Fin.last s)) i (conjCoeff (fun i : Fin s => A i.castSucc) B (m - i)))) *
-              (τ ^ m : 𝔸) := by
-              rw [sum_range_add_antidiagonal p
-                (fun i j => ((Nat.factorial i : ℝ)⁻¹ •
-                  (adPow (A (Fin.last s)) i (conjCoeff (fun i : Fin s => A i.castSucc) B j))) *
-                    (τ ^ (i + j) : 𝔸))]
-              apply Finset.sum_congr rfl
-              intro m hm
-              apply Finset.sum_congr rfl
-              intro i hi
-              have hi' : i ≤ m := Nat.le_of_lt_succ (mem_range.mp hi)
-              congr 1
-              rw [show i + (m - i) = m by lia]
-    _ = ∑ m ∈ range p, conjCoeff A B m * (τ ^ m : 𝔸) := by
-              apply Finset.sum_congr rfl
-              intro m _
-              rw [← Finset.sum_mul]
-              congr 1
-              rw [conjCoeff_succ A B m]
+  simp_rw [sum_mul, mul_assoc, ← pow_add]
+  rw [sum_range_add_antidiagonal p (fun i j =>
+    (Nat.factorial i : ℝ)⁻¹ •
+      adPow (A (Fin.last s)) i (conjCoeff (fun i : Fin s => A i.castSucc) B j) *
+        (τ ^ (i + j) : 𝔸))]
+  refine sum_congr rfl fun m _ => ?_
+  rw [conjCoeff_succ A B m, sum_mul]
+  refine sum_congr rfl fun i hi => ?_
+  rw [Nat.add_sub_of_le (Nat.le_of_lt_succ (mem_range.mp hi))]
 
 /-- The outermost-layer (`j = Fin.last s`) remainder term, written as the smul-integral of the
 conjugated `adPow A' (k + 1)` applied to the inner `adSequence`. -/
@@ -306,16 +265,9 @@ lemma commutatorRemainderTerm_last {s} {𝔸 : Type*} [NormedRing 𝔸] [NormedA
           ((Nat.factorial (m - 1) : ℝ) * ∏ i : Fin s, (Nat.factorial (q i) : ℝ)))) •
         expSMulConj (A (Fin.last s))
           (adPow (A (Fin.last s)) m (adSequence (fun i : Fin s => A i.castSucc) q B)) u := by
-  unfold commutatorRemainderTerm
-  have hL : ((List.ofFn (fun i : Fin (s + 1) => exp (τ • A i))).drop
-      ((Fin.last s : ℕ) + 1)) = [] := by
-    rw [Fin.val_last]
-    exact List.drop_eq_nil_of_le (by simp)
-  have hR : ((List.ofFn (fun i : Fin (s + 1) => exp (-τ • A i))).drop
-      ((Fin.last s : ℕ) + 1)) = [] := by
-    rw [Fin.val_last]
-    exact List.drop_eq_nil_of_le (by simp)
-  rw [hL, hR]
+  have drop_all (f : Fin (s + 1) → 𝔸) : (List.ofFn f).drop (Fin.last s + 1) = [] :=
+    List.drop_eq_nil_of_le (by simp)
+  rw [commutatorRemainderTerm, drop_all, drop_all]
   simp [commutatorRemainderWeight, adSequence_snoc]
 
 /-- The single `j`-th Taylor remainder of the outermost conjugation, expanded over the
@@ -327,79 +279,17 @@ lemma expSMulConj_taylor_remainder_conjCoeff {s} {𝔸 : Type*} [NormedRing 𝔸
         ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸)) * (τ ^ j : 𝔸)
       = ∑ q ∈ finAntidiagonal s j,
           commutatorRemainderTerm A B τ (Fin.last s) (Fin.snoc q (p - j)) := by
-  let A' : 𝔸 := A (Fin.last s)
-  let A_inner : Fin s → 𝔸 := fun i => A i.castSucc
-  calc
-    (∫ u in 0..τ, expSMulConj A' (adPow A' (p - j) (conjCoeff A_inner B j)) (τ - u) *
-        ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸)) * (τ ^ j : 𝔸)
-        = (∑ q ∈ finAntidiagonal s j, ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) •
-            (∫ u in 0..τ, expSMulConj A' (adPow A' (p - j) (adSequence A_inner q B)) (τ - u) *
-              ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸))) * (τ ^ j : 𝔸) := by
-              congr 1
-              have had : adPow A' (p - j) (conjCoeff A_inner B j) =
-                  ∑ q ∈ finAntidiagonal s j, ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) •
-                    adPow A' (p - j) (adSequence A_inner q B) := by
-                rw [conjCoeff]
-                have h : adPow A' (p - j) (∑ q ∈ finAntidiagonal s j,
-                    ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) • adSequence A_inner q B) =
-                    ∑ q ∈ finAntidiagonal s j, adPow A' (p - j)
-                      (((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) • adSequence A_inner q B) :=
-                  map_sum (adPow A' (p - j)).toAddMonoidHom
-                    (fun q =>
-                      ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) • adSequence A_inner q B)
-                    (finAntidiagonal s j)
-                rw [h]
-                apply Finset.sum_congr rfl
-                intro q _
-                exact (adPow A' (p - j)).map_smul' ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹)
-                  (adSequence A_inner q B)
-              rw [had]
-              have hpoint : ∀ u : ℝ, expSMulConj A' (∑ q ∈ finAntidiagonal s j,
-                  ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) •
-                    adPow A' (p - j) (adSequence A_inner q B)) (τ - u) *
-                  ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸)
-                  = ∑ q ∈ finAntidiagonal s j, ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) •
-                    (expSMulConj A' (adPow A' (p - j) (adSequence A_inner q B)) (τ - u) *
-                      ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸)) := by
-                intro u
-                simp only [expSMulConj_map_sum, expSMulConj_map_smul, Finset.sum_mul,
-                  smul_mul_assoc]
-              rw [intervalIntegral.integral_congr_uIoo (fun u _ => hpoint u)]
-              have hint : ∀ q ∈ finAntidiagonal s j, IntervalIntegrable
-                  (fun u : ℝ => ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) •
-                    (expSMulConj A' (adPow A' (p - j) (adSequence A_inner q B)) (τ - u) *
-                      ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸))) volume 0 τ := by
-                intro q _
-                have hc : Continuous
-                  (fun u : ℝ => ((∏ i : Fin s, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) •
-                    (expSMulConj A' (adPow A' (p - j) (adSequence A_inner q B)) (τ - u) *
-                      ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸))) := by
-                  refine Continuous.smul continuous_const ?_
-                  rw [show (fun u : ℝ =>
-                      expSMulConj A' (adPow A' (p - j) (adSequence A_inner q B)) (τ - u) *
-                        ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸))
-                        = fun u : ℝ => (u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) •
-                          expSMulConj A' (adPow A' (p - j) (adSequence A_inner q B)) (τ - u) by
-                    funext u
-                    rw [← smul_eq_mul_right]]
-                  refine Continuous.smul (by fun_prop) ?_
-                  exact (continuous_expSMulConj A' (adPow A' (p - j) (adSequence A_inner q B))).comp
-                    (continuous_const.sub continuous_id)
-                exact hc.intervalIntegrable 0 τ
-              rw [intervalIntegral.integral_finsetSum hint]
-              apply Finset.sum_congr rfl
-              intro q _
-              rw [intervalIntegral.integral_smul]
-    _ = ∑ q ∈ finAntidiagonal s j,
-          commutatorRemainderTerm A B τ (Fin.last s) (Fin.snoc q (p - j)) := by
-              rw [Finset.sum_mul]
-              apply Finset.sum_congr rfl
-              intro q hq
-              have hsum : (∑ i : Fin s, q i) = j := mem_finAntidiagonal.mp hq
-              rw [expSMulConj_taylor_remainder_smul (A := A')
-                (X := adPow A' (p - j) (adSequence A_inner q B))
-                (k := p - j - 1) (j := j) (d := ∏ i : Fin s, (Nat.factorial (q i) : ℝ)) (τ := τ)]
-              rw [commutatorRemainderTerm_last A B τ q (p - j), hsum]
+  simp only [conjCoeff, map_sum, map_smul, expSMulConj_map_sum, expSMulConj_map_smul,
+    sum_mul, smul_mul_assoc]
+  rw [intervalIntegral.integral_finsetSum, sum_mul]
+  · refine sum_congr rfl fun q hq => ?_
+    rw [intervalIntegral.integral_smul, expSMulConj_taylor_remainder_smul,
+      commutatorRemainderTerm_last, mem_finAntidiagonal.mp hq]
+  · intro q _
+    apply Continuous.intervalIntegrable
+    simp only [← smul_eq_mul_right]
+    refine continuous_const.smul (Continuous.smul (by fun_prop) ?_)
+    exact (continuous_expSMulConj _ _).comp (continuous_const.sub continuous_id)
 
 /-- Summing the single-layer Taylor remainders over `j < p` and reindexing by the antidiagonal
 fiber gives the outermost-layer part of `commutatorRemainder`. -/
@@ -411,24 +301,8 @@ lemma taylor_remainder_sum {s} {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra �
           ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸)) * (τ ^ j : 𝔸))
       = ∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0),
           commutatorRemainderTerm A B τ (Fin.last s) q := by
-  calc
-    (∑ j ∈ range p,
-        (∫ u in 0..τ, expSMulConj (A (Fin.last s))
-          (adPow (A (Fin.last s)) (p - j) (conjCoeff (fun i : Fin s => A i.castSucc) B j)) (τ - u) *
-          ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸)) * (τ ^ j : 𝔸))
-        = ∑ j ∈ range p, ∑ q ∈ finAntidiagonal s j,
-            commutatorRemainderTerm A B τ (Fin.last s) (Fin.snoc q (p - j)) := by
-              apply Finset.sum_congr rfl
-              intro j hj
-              exact expSMulConj_taylor_remainder_conjCoeff A B p j τ
-    _ = ∑ k ∈ range p, ∑ q ∈ finAntidiagonal s (p - (k + 1)),
-            commutatorRemainderTerm A B τ (Fin.last s) (Fin.snoc q (k + 1)) := by
-              exact sum_range_finAntidiagonal_reflect
-                (fun q' => commutatorRemainderTerm A B τ (Fin.last s) q')
-    _ = ∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0),
-          commutatorRemainderTerm A B τ (Fin.last s) q := by
-              exact (sum_finAntidiagonal_filter_last_ne_zero s p
-                (fun q => commutatorRemainderTerm A B τ (Fin.last s) q)).symm
+  rw [sum_finAntidiagonal_filter_last_ne_zero, ← sum_range_finAntidiagonal_reflect]
+  exact sum_congr rfl fun j _ => expSMulConj_taylor_remainder_conjCoeff A B p j τ
 
 /-- The single-layer Taylor expansion of `expSMulConj A' (Σ_{j<p} C_j · τ^j) τ`, split into the
 reassembled polynomial `Σ_{m<p} conjCoeff A B m · τ^m` plus the outermost-layer remainder. -/
@@ -439,36 +313,12 @@ lemma expSMulConj_taylor_poly {s} {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebr
       = (∑ m ∈ range p, conjCoeff A B m * (τ ^ m : 𝔸))
         + ∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0),
             commutatorRemainderTerm A B τ (Fin.last s) q := by
-  calc
-    expSMulConj (A (Fin.last s))
-      (∑ j ∈ range p, conjCoeff (fun i : Fin s => A i.castSucc) B j * (τ ^ j : 𝔸)) τ
-        = ∑ j ∈ range p, expSMulConj (A (Fin.last s))
-            (conjCoeff (fun i : Fin s => A i.castSucc) B j) τ * (τ ^ j : 𝔸) := by
-              rw [expSMulConj_map_sum]
-              apply Finset.sum_congr rfl
-              intro j _
-              rw [← map_pow (algebraMap ℝ 𝔸) τ j]
-              exact expSMulConj_mul_cast (A (Fin.last s))
-                (conjCoeff (fun i : Fin s => A i.castSucc) B j) (τ ^ j) τ
-    _ = ∑ j ∈ range p, ((∑ i ∈ range (p - j), (Nat.factorial i : ℝ)⁻¹ •
-              (adPow (A (Fin.last s)) i (conjCoeff (fun i : Fin s => A i.castSucc) B j)) *
-              (τ ^ i : 𝔸))
-            + ∫ u in 0..τ, expSMulConj (A (Fin.last s))
-                (adPow (A (Fin.last s)) (p - j) (conjCoeff (fun i : Fin s => A i.castSucc) B j))
-                  (τ - u) *
-                ((u ^ (p - j - 1) / (Nat.factorial (p - j - 1) : ℝ)) : 𝔸)) * (τ ^ j : 𝔸) := by
-              apply Finset.sum_congr rfl
-              intro j hj
-              have hpj : 1 ≤ p - j := Nat.succ_le_iff.mpr (Nat.sub_pos_of_lt (mem_range.mp hj))
-              rw [expSMulConj_taylor (A (Fin.last s))
-                (conjCoeff (fun i : Fin s => A i.castSucc) B j) (p - j) τ hpj]
-    _ = (∑ m ∈ range p, conjCoeff A B m * (τ ^ m : 𝔸))
-        + ∑ q ∈ (finAntidiagonal (s + 1) p).filter (fun q => q (Fin.last s) ≠ 0),
-            commutatorRemainderTerm A B τ (Fin.last s) q := by
-              simp_rw [add_mul, Finset.sum_add_distrib]
-              congr 1
-              · exact conjCoeff_sum_of_taylor A B p τ
-              · exact taylor_remainder_sum A B p τ
+  rw [expSMulConj_map_sum, ← conjCoeff_sum_of_taylor, ← taylor_remainder_sum,
+    ← sum_add_distrib]
+  refine sum_congr rfl fun j hj => ?_
+  have hpj : 1 ≤ p - j := Nat.sub_pos_of_lt (mem_range.mp hj)
+  rw [← map_pow (algebraMap ℝ 𝔸) τ j, expSMulConj_mul_cast,
+    expSMulConj_taylor _ _ (p - j) τ hpj, add_mul]
 
 /-- `thm:comm_exp_conj` (theory.tex:222-236): the multi-layer conjugation expands as
 `multiConj A B τ = Σ_{j < p} conjCoeff A B j · τ^j + commutatorRemainder A B p τ`,
@@ -480,38 +330,10 @@ theorem commutatorExpansion_conj {𝔸 : Type*} [NormedRing 𝔸]
       (∑ j ∈ Finset.range p, conjCoeff A B j * (τ ^ j : 𝔸)) + commutatorRemainder A B p τ := by
   induction s with
   | zero =>
-      have hmulti : multiConj A B τ = B := by simp [multiConj]
-      have hc0 : conjCoeff A B 0 = B := by
-        rw [conjCoeff, Finset.sum_eq_single_of_mem (s := finAntidiagonal 0 0) (a := 0)
-          (f := fun q => ((∏ i : Fin 0, (Nat.factorial (q i) : ℝ))⁻¹ : ℝ) • adSequence A q B)]
-        · simp [adSequence]
-        · rw [mem_finAntidiagonal]
-          simp
-        · intro b _ hb
-          exfalso
-          apply hb
-          exact Subsingleton.elim _ _
-      have hcj : ∀ j, 0 < j → conjCoeff A B j = 0 := by
-        intro j hj
-        rw [conjCoeff]
-        have hempty : finAntidiagonal 0 j = ∅ := by
-          ext q
-          rw [mem_finAntidiagonal, show (∑ i : Fin 0, q i) = 0 by simp]
-          constructor
-          · intro h
-            exact False.elim ((ne_of_gt hj) h.symm)
-          · intro h
-            simp at h
-        rw [hempty]
-        simp
-      have hrem : commutatorRemainder A B p τ = 0 := by simp [commutatorRemainder]
-      rw [hmulti, hrem, add_zero, Finset.sum_eq_single_of_mem (a := 0) (s := Finset.range p)
-        (f := fun j => conjCoeff A B j * (τ ^ j : 𝔸))]
-      · simp [hc0]
-      · rw [Finset.mem_range]
-        exact lt_of_lt_of_le zero_lt_one hp
-      · intro j _ hj0
-        rw [hcj j (Nat.pos_of_ne_zero hj0), zero_mul]
+      rw [sum_eq_single_of_mem 0 (mem_range.mpr hp)]
+      · simp [multiConj, commutatorRemainder, conjCoeff, finAntidiagonal_zero, adSequence]
+      · intro j _ hj
+        simp [conjCoeff, finAntidiagonal_zero, hj]
   | succ s ih =>
       rw [multiConj_succ A B τ, ih (fun i : Fin s => A i.castSucc), expSMulConj_map_add,
         expSMulConj_taylor_poly A B p τ, commutatorRemainder_succ A B p τ]

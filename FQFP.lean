@@ -1,7 +1,7 @@
 module
 
 -- Import the modules that no other project module publicly imports.
--- FQFPTest/Integrity.lean checks the resulting public closure against the source tree.
+-- scripts/Integrity.lean checks the resulting public closure against the source tree.
 
 public import FQFP.Algebra.Lie.BCH.Associative.Truncation
 public import FQFP.Algebra.Lie.BCH.Compatibility.LowDegree
@@ -32,7 +32,7 @@ public import FQFP.Analysis.PDE.Carleman.SpatialDerivative
 public import FQFP.Analysis.PDE.Carleman.Truncation
 
 public import FQFP.CQM.Qudit.Channel.Capacity.Direct
-public import FQFP.CQM.Qudit.Channel.Capacity.ProductState
+public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateConverse
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound
 public import FQFP.CQM.Qudit.Channel.Degradation.Distinguishability
 public import FQFP.CQM.Qudit.Channel.EntanglementBreaking.RankOneKraus
@@ -51,7 +51,9 @@ public import FQFP.CQM.Qudit.Entropy.VonNeumann.StrongSubadditivity
 public import FQFP.CQM.Qudit.Error.SimulationCost
 public import FQFP.CQM.Qudit.HilbCat
 public import FQFP.CQM.Qudit.Kernels
+public import FQFP.CQM.Qudit.Measurement.Adaptive
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Continuity
+public import FQFP.CQM.Qudit.Measurement.Transport
 public import FQFP.CQM.Qudit.ResourceTheory.SteinsLemma
 public import FQFP.CQM.Qudit.State.BlochBall
 public import FQFP.CQM.Qudit.State.Composite.SchmidtSpectrum
@@ -74,10 +76,10 @@ public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 
 public import FQFP.QuantumProgram.Circuit.CliffordT.Objective
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
-public import FQFP.QuantumProgram.Circuit.Fourier.Semiclassical
+public import FQFP.QuantumProgram.Circuit.Fourier.Dynamic
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.Parametric.Objective
-public import FQFP.QuantumProgram.Circuit.PauliString
+public import FQFP.QuantumProgram.Circuit.PauliString.Simulation
 public import FQFP.QuantumProgram.Circuit.StraightLine.ErrorWitness
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter.Approximation

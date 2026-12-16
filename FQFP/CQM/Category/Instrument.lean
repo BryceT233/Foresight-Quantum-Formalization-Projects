@@ -1,6 +1,15 @@
 /-
-Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Postulates/API/AdaptiveMeasurement.lean: generalize adaptiveCascade to causal families.
+
+Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
+Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Authors: FQFP authors
 -/
 module
@@ -53,6 +62,15 @@ lemma IsInstrument.postprocess {f : ι → (X ⟶ Y)} (hf : D.IsInstrument f)
     D.IsInstrument (fun i => f i ≫ g i) := by
   rw [D.isInstrument_iff_sum_effect] at hf ⊢
   simpa only [fun i => (hg i).comp_discard_eq (f i)] using hf
+
+/-- Both the second experiment and its outcome type may depend on the first outcome. -/
+lemma IsInstrument.bindSigma {β : ι → Type*} [∀ i, Fintype (β i)]
+    {f : ι → (X ⟶ Y)} (hf : D.IsInstrument f)
+    {g : (i : ι) → β i → (Y ⟶ Z)} (hg : ∀ i, D.IsInstrument (g i)) :
+    D.IsInstrument (fun p : Σ i, β i => f p.1 ≫ g p.1 p.2) := by
+  rw [IsInstrument, Fintype.sum_sigma]
+  simp_rw [← Semiadditive.comp_sum]
+  exact hf.postprocess hg
 
 /-- Sequential instruments may choose the second experiment from the first outcome. -/
 lemma IsInstrument.bind {f : ι → (X ⟶ Y)} (hf : D.IsInstrument f)

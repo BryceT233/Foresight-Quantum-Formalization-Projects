@@ -27,7 +27,7 @@ quadratic coefficient, the ordered pair-bracket sum of the half-generators.
 
 @[expose] public noncomputable section
 
-open FQFP TrotterError Finset PowerSeries
+open FQFP TrotterError Finset
 
 namespace FQFP.BCH
 
@@ -67,23 +67,23 @@ theorem suzukiHalfQuadraticTerm_eq (a b : A) (p : ℝ) :
     smul_mul_smul_comm, smul_mul_assoc, mul_smul_comm, smul_add, smul_sub, smul_smul]
   module
 
-section Conjugation
-
-variable {A : Type*} [Ring A] [Algebra ℝ A]
+private theorem conjCoeff_suzukiCentered (a b B : A) (p : ℝ) {n : ℕ}
+    (hn : 0 < n) (hn' : n ≤ 3) :
+    letI : Algebra ℚ A := .restrictScalars ℚ ℝ A
+    conjCoeff (centeredConjugationList
+      (List.ofFn (fiveStageStrangHalfGenerator a b p)) (a + b)).get B n =
+        ⁅expListTerm (-(1 / 2 : ℝ) • (a + b) ::
+          List.ofFn (fiveStageStrangHalfGenerator a b p)) n, B⁆ := by
+  let : Algebra ℚ A := .restrictScalars ℚ ℝ A
+  rw [centeredConjugationList, ← List.reverse_cons]
+  exact conjCoeff_reverse_get_of_one_eq_zero _ B (expListTerm_suzukiCenteredHalf_one a b p) hn hn'
 
 /-- Centering cancels the linear half-transport coefficient. -/
 theorem conjCoeff_suzukiCentered_one (a b B : A) (p : ℝ) :
     conjCoeff (centeredConjugationList
       (List.ofFn (fiveStageStrangHalfGenerator a b p)) (a + b)).get B 1 = 0 := by
-  rw [conjCoeff_one]
-  have hs : ∑ i, (centeredConjugationList
-      (List.ofFn (fiveStageStrangHalfGenerator a b p)) (a + b)).get i = 0 := by
-    change (∑ i : Fin 7, ![((1 - 4 * p) / 2) • b, ((1 - 3 * p) / 2) • a,
-      p • b, p • a, p • b, (p / 2) • a, -(1 / 2 : ℝ) • (a + b)] i) = 0
-    simp only [Fin.sum_univ_succ, Fin.sum_univ_zero]
-    norm_num
-    module
-  rw [hs]
+  rw [conjCoeff_suzukiCentered a b B p (by decide) (by decide),
+    expListTerm_suzukiCenteredHalf_one]
   simp [Ring.lie_def]
 
 /-- The quadratic centered transport is the bracket with the complete `Ω₂`. -/
@@ -91,41 +91,15 @@ theorem conjCoeff_suzukiCentered_two (a b B : A) (p : ℝ) :
     conjCoeff (centeredConjugationList
       (List.ofFn (fiveStageStrangHalfGenerator a b p)) (a + b)).get B 2 =
       ⁅suzukiHalfQuadraticTerm a b p, B⁆ := by
-  let : Algebra ℚ A := .restrictScalars ℚ ℝ A
-  let H := -(1 / 2 : ℝ) • (a + b) :: List.ofFn (fiveStageStrangHalfGenerator a b p)
-  rw [← coeff_expListSeries_conjugate, List.ofFn_get]
-  have h := coeff_conjugate_two_of_one_eq_zero
-    (expListSeries H) (expListSeries (H.reverse.map Neg.neg)) B
-    (expListSeries_mul_reverse_neg H) (by simp [expListSeries])
-    (by simp [expListSeries])
-    (by simpa only [coeff_expListSeries] using expListTerm_suzukiCenteredHalf_one a b p)
-  have h2 : coeff 2 (expListSeries H) = suzukiHalfQuadraticTerm a b p := by
-    simpa only [H, coeff_expListSeries, suzukiHalfQuadraticTerm_eq] using
-      expListTerm_suzukiCenteredHalf_two a b p
-  rw [h2] at h
-  convert h using 1
-  simp only [H, centeredConjugationList, List.reverse_append,
-    List.reverse_reverse, List.reverse_cons, List.reverse_nil, List.nil_append,
-    List.map_append, List.map_cons, List.map_nil, List.singleton_append]
+  rw [conjCoeff_suzukiCentered a b B p (by decide) (by decide),
+    expListTerm_suzukiCenteredHalf_two, suzukiHalfQuadraticTerm_eq]
 
 /-- Fourth-order accuracy removes the cubic centered transport coefficient. -/
 theorem conjCoeff_suzukiCentered_three (a b B : A) (p : ℝ) (hp : IsSuzukiCubic p) :
     conjCoeff (centeredConjugationList
       (List.ofFn (fiveStageStrangHalfGenerator a b p)) (a + b)).get B 3 = 0 := by
-  let : Algebra ℚ A := .restrictScalars ℚ ℝ A
-  let H := -(1 / 2 : ℝ) • (a + b) :: List.ofFn (fiveStageStrangHalfGenerator a b p)
-  rw [← coeff_expListSeries_conjugate, List.ofFn_get]
-  have h := coeff_conjugate_three_of_one_eq_zero_of_three_eq_zero
-    (expListSeries H) (expListSeries (H.reverse.map Neg.neg)) B
-    (expListSeries_mul_reverse_neg H) (by simp [expListSeries])
-    (by simp [expListSeries])
-    (by simpa only [coeff_expListSeries] using expListTerm_suzukiCenteredHalf_one a b p)
-    (by simpa only [coeff_expListSeries] using expListTerm_suzukiCenteredHalf_three a b p hp)
-  convert h using 1
-  simp only [H, centeredConjugationList, List.reverse_append,
-    List.reverse_reverse, List.reverse_cons, List.reverse_nil, List.nil_append,
-    List.map_append, List.map_cons, List.map_nil, List.singleton_append]
-
-end Conjugation
+  rw [conjCoeff_suzukiCentered a b B p (by decide) (by decide),
+    expListTerm_suzukiCenteredHalf_three a b p hp]
+  simp [Ring.lie_def]
 
 end FQFP.BCH

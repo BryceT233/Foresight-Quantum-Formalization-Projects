@@ -26,34 +26,43 @@ def sliceCount (x w : ℝ) : ℕ := ⌈max 1 (x * max 1 w)⌉₊
 private lemma sliceCount_pos (x w : ℝ) : 0 < sliceCount x w :=
   Nat.ceil_pos.mpr (zero_lt_one.trans_le (le_max_left ..))
 
-private lemma mul_le_sliceCount {x y w : ℝ} (hx : 0 ≤ x) (hy : y ≤ max 1 w) :
-    x * y ≤ sliceCount x w :=
-  (mul_le_mul_of_nonneg_left hy hx).trans ((le_max_right ..).trans (Nat.le_ceil _))
+/-- The selected count is the least positive integer above both thresholds. -/
+lemma sliceCount_le_iff {x w : ℝ} {r : ℕ} (hx : 0 ≤ x) :
+    sliceCount x w ≤ r ↔ 0 < r ∧ x ≤ r ∧ x * w ≤ r := by
+  rw [sliceCount, Nat.ceil_le, max_le_iff, Nat.one_le_cast, mul_max_of_nonneg _ _ hx,
+    mul_one, max_le_iff, Nat.lt_iff_add_one_le]
+
+/-- The least count enforcing the exponential cap and one power-law error bound. -/
+lemma sliceCount_rootRate_le_iff {x u ε : ℝ} {p r : ℕ} (hx : 0 ≤ x) (hu : 0 ≤ u)
+    (hε : 0 < ε) (hp : 0 < p) :
+    sliceCount x (rootRate u ε p) ≤ r ↔
+      0 < r ∧ x ≤ r ∧ x ^ p * u / (r : ℝ) ^ p ≤ ε := by
+  rw [sliceCount_le_iff hx]
+  exact and_congr_right fun hr ↦ and_congr_right' (mul_rootRate_le_iff hx hu hε
+    (Nat.cast_pos.mpr hr) hp)
+
+/-- With two error terms, both must meet their individual tolerances at the same count. -/
+lemma sliceCount_max_rootRate_le_iff {x a b ε : ℝ} {p q r : ℕ}
+    (hx : 0 ≤ x) (ha : 0 ≤ a) (hb : 0 ≤ b) (hε : 0 < ε) (hp : 0 < p) (hq : 0 < q) :
+    sliceCount x (max (rootRate a ε p) (rootRate b ε q)) ≤ r ↔
+      0 < r ∧ x ≤ r ∧ x ^ p * a / (r : ℝ) ^ p ≤ ε ∧ x ^ q * b / (r : ℝ) ^ q ≤ ε := by
+  rw [sliceCount_le_iff hx, mul_max_of_nonneg _ _ hx, max_le_iff]
+  refine and_congr_right fun hr ↦ and_congr_right' ?_
+  have hR : 0 < (r : ℝ) := Nat.cast_pos.mpr hr
+  rw [mul_rootRate_le_iff hx ha hε hR hp, mul_rootRate_le_iff hx hb hε hR hq]
 
 private lemma mul_div_sliceCount_le {x g w : ℝ} (hx : 0 ≤ x) (hg : 0 ≤ g) :
     g * x / (sliceCount x w : ℝ) ≤ g := by
-  have hR : 0 < (sliceCount x w : ℝ) := Nat.cast_pos.mpr (sliceCount_pos x w)
-  have hscale : x ≤ sliceCount x w := by
-    simpa only [mul_one] using mul_le_sliceCount hx (le_max_left 1 w)
-  exact (div_le_iff₀ hR).mpr (mul_le_mul_of_nonneg_left hscale hg)
-
-private lemma powerError_le_of_rootRate_le {x u ε w : ℝ} (hx : 0 ≤ x) (hu : 0 ≤ u)
-    (hε : 0 < ε) {p : ℕ} (hp : 0 < p) (hw : rootRate u ε p ≤ w) :
-    x ^ p * u / (sliceCount x w : ℝ) ^ p ≤ ε :=
-  (mul_rootRate_le_iff hx hu hε (Nat.cast_pos.mpr (sliceCount_pos x w)) hp).mp
-    (mul_le_sliceCount hx (hw.trans (le_max_right ..)))
+  obtain ⟨hr, hscale, _⟩ := (sliceCount_le_iff (w := w) hx).mp le_rfl
+  exact (div_le_iff₀ (Nat.cast_pos.mpr hr)).mpr (mul_le_mul_of_nonneg_left hscale hg)
 
 /-- Selecting the larger threshold bounds the sum of two half-weighted power errors. -/
 private lemma add_powerErrors_div_two_le {x a b ε : ℝ} (hx : 0 ≤ x) (ha : 0 ≤ a) (hb : 0 ≤ b)
     (hε : 0 < ε) {p q : ℕ} (hp : 0 < p) (hq : 0 < q) :
     let R : ℝ := sliceCount x (max (rootRate a ε p) (rootRate b ε q))
     (x ^ p * a / R ^ p + x ^ q * b / R ^ q) / 2 ≤ ε := by
-  let w := max (rootRate a ε p) (rootRate b ε q)
-  have hleft : rootRate a ε p ≤ w := le_max_left ..
-  have hright : rootRate b ε q ≤ w := le_max_right ..
-  exact (div_le_div_of_nonneg_right
-    (add_le_add (powerError_le_of_rootRate_le hx ha hε hp hleft)
-      (powerError_le_of_rootRate_le hx hb hε hq hright)) zero_le_two).trans_eq (add_self_div_two ε)
+  obtain ⟨_, _, h₁, h₂⟩ := (sliceCount_max_rootRate_le_iff hx ha hb hε hp hq).mp le_rfl
+  exact (div_le_div_of_nonneg_right (add_le_add h₁ h₂) zero_le_two).trans_eq (add_self_div_two ε)
 
 private lemma sliceCount_le_of_rate_le {x w m c : ℝ} (hx : 1 ≤ x) (hm : 1 ≤ m)
     (hc : 1 ≤ c) (hw : w ≤ c * m) : (sliceCount x w : ℝ) ≤ (c + 1) * (x * m) := by
@@ -68,13 +77,28 @@ private lemma sliceCount_le_of_rate_le {x w m c : ℝ} (hx : 1 ≤ x) (hm : 1 �
   rw [add_mul, one_mul]
   exact hceil.trans (add_le_add (max_le (one_le_mul_of_one_le_of_one_le hc hxm) hxw) hxm)
 
-private lemma rootRate_mul (a u ε : ℝ) (p : ℕ) (ha : 0 ≤ a) (hu : 0 ≤ u)
-    (hε : 0 < ε) : rootRate (a * u) ε p = a ^ ((p : ℝ)⁻¹) * rootRate u ε p := by
-  simp only [rootRate, mul_div_assoc, Real.mul_rpow ha (div_nonneg hu hε.le)]
-
-private lemma rootRate_one_le {u ε : ℝ} (hu : ε ≤ u) (hε : 0 < ε) (p : ℕ) :
-    1 ≤ rootRate u ε p :=
-  Real.one_le_rpow ((one_le_div hε).mpr hu) (by positivity)
+/-- Fixed coefficients affect only the constant in a two-term slice bound. -/
+private lemma exists_sliceCount_max_le_rate {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (p q : ℕ) :
+    ∃ C : ℝ, 0 < C ∧ ∀ {x y ε : ℝ}, 1 ≤ x → 0 ≤ y → 0 < ε → ε ≤ 1 →
+      (sliceCount x (max (rootRate (a * x) ε p) (rootRate (b * y) ε q)) : ℝ) ≤
+        C * (x * max (rootRate x ε p) (rootRate y ε q)) := by
+  let c := max 1 (max (a ^ ((p : ℝ)⁻¹)) (b ^ ((q : ℝ)⁻¹)))
+  have hc : 1 ≤ c := le_max_left ..
+  refine ⟨c + 1, by linarith, ?_⟩
+  intro x y ε hx hy hε hε₁
+  let m := max (rootRate x ε p) (rootRate y ε q)
+  have hm : 1 ≤ m :=
+    (Real.one_le_rpow ((one_le_div hε).mpr (hε₁.trans hx))
+      (by positivity : 0 ≤ (p : ℝ)⁻¹)).trans (le_max_left ..)
+  have bound {u v : ℝ} {n : ℕ} (hu : 0 ≤ u) (hv : 0 ≤ v)
+      (hu' : u ^ ((n : ℝ)⁻¹) ≤ c) (hv' : rootRate v ε n ≤ m) :
+      rootRate (u * v) ε n ≤ c * m := by
+    rw [rootRate, mul_div_assoc, Real.mul_rpow hu (div_nonneg hv hε.le)]
+    exact mul_le_mul hu' hv' (Real.rpow_nonneg (div_nonneg hv hε.le) _) (zero_le_one.trans hc)
+  apply sliceCount_le_of_rate_le hx hm hc
+  exact max_le
+    (bound ha (zero_le_one.trans hx) ((le_max_left ..).trans (le_max_right ..)) (le_max_left ..))
+    (bound hb hy ((le_max_right ..).trans (le_max_right ..)) (le_max_right ..))
 
 /-- Positive slices sufficient for the two terms of the randomized Lie–Trotter bound. -/
 def randomizedLieTrotterSlices (L : ℕ) (T Λ ε : ℝ) : ℕ :=
@@ -93,6 +117,21 @@ def suzukiMeanCoeff (n : ℕ) (g : ℝ) : ℝ :=
 /-- Capped coefficient of the deterministic Suzuki unitary-channel error. -/
 def suzukiUnitaryCoeff (n : ℕ) (g : ℝ) : ℝ :=
   4 * g ^ (n + 1) / (n + 1).factorial * Real.exp g
+
+private lemma suzukiSquareCoeff_nonneg (n : ℕ) {g : ℝ} (hg : 0 ≤ g) :
+    0 ≤ suzukiSquareCoeff n g := by
+  unfold suzukiSquareCoeff
+  positivity
+
+private lemma suzukiMeanCoeff_nonneg (n : ℕ) {g : ℝ} (hg : 0 ≤ g) :
+    0 ≤ suzukiMeanCoeff n g := by
+  unfold suzukiMeanCoeff
+  positivity
+
+private lemma suzukiUnitaryCoeff_nonneg (n : ℕ) {g : ℝ} (hg : 0 ≤ g) :
+    0 ≤ suzukiUnitaryCoeff n g := by
+  unfold suzukiUnitaryCoeff
+  positivity
 
 /-- Positive slices sufficient for the two terms of the randomized Suzuki bound. -/
 def randomizedSuzukiSlices (k : ℕ+) (L : ℕ) (T Λ ε : ℝ) : ℕ :=
@@ -177,8 +216,8 @@ theorem randomizedSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
         pow_succ T, show x ^ n = T ^ n * (L : ℝ) ^ n from mul_pow ..]
       ring
     _ ≤ ε := add_powerErrors_div_two_le (a := a) (b := b) hx
-      (by unfold a suzukiSquareCoeff; positivity) (by unfold b suzukiMeanCoeff; positivity)
-      hε (by lia) hn
+      (mul_nonneg (suzukiSquareCoeff_nonneg n hg) hx)
+      (mul_nonneg (suzukiMeanCoeff_nonneg n hg) hT) hε (by lia) hn
 
 /-- The deterministic count bounds the linear unitary-channel error after repetition. -/
 theorem deterministicSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
@@ -195,11 +234,10 @@ theorem deterministicSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
   have hx : 0 ≤ x := by positivity
   have hg : 0 ≤ g := by positivity
   have hn : 0 < n := Nat.mul_pos (by decide) k.pos
-  have hR : 0 < R := Nat.cast_pos.mpr (deterministicSuzukiSlices_pos k L T Λ ε)
-  have hscale : g * x / R ≤ g := mul_div_sliceCount_le hx hg
-  have ha : x ^ n * a / R ^ n ≤ ε :=
-    powerError_le_of_rootRate_le (u := a) hx (by unfold a suzukiUnitaryCoeff; positivity)
-      hε hn le_rfl
+  obtain ⟨hr, hxR, ha⟩ := (sliceCount_rootRate_le_iff hx
+    (mul_nonneg (suzukiUnitaryCoeff_nonneg n hg) hx) hε hn).mp le_rfl
+  have hR : 0 < R := Nat.cast_pos.mpr hr
+  have hscale : g * x / R ≤ g := (div_le_iff₀ hR).mpr (mul_le_mul_of_nonneg_left hxR hg)
   change R * (2 * (2 * (((g * T * L) / R) ^ (n + 1) / _ * _))) ≤ ε
   rw [mul_assoc g T]
   calc
@@ -211,40 +249,22 @@ theorem deterministicSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
       ring
     _ ≤ ε := ha
 
-private lemma rateBound_of_le {a u ε m c : ℝ} {p : ℕ} (ha : 0 ≤ a) (hu : 0 ≤ u) (hε : 0 < ε)
-    (hrate : rootRate u ε p ≤ m) (hc : a ^ ((p : ℝ)⁻¹) ≤ c) :
-    rootRate (a * u) ε p ≤ c * m := by
-  rw [rootRate_mul a u ε p ha hu hε]
-  exact mul_le_mul hc hrate (Real.rpow_nonneg (div_nonneg hu hε.le) _)
-    ((Real.rpow_nonneg ha _).trans hc)
-
 /-- At fixed `Λ`, the first-order count grows at most as `(T L)^(3/2) / sqrt ε`
 when `T * L ≥ 1` and `0 < ε ≤ 1`. -/
 theorem randomizedLieTrotterSlices_le_rate (Λ : ℝ) (hΛ : 0 ≤ Λ) :
     ∃ C : ℝ, 0 < C ∧ ∀ (L : ℕ) (T ε : ℝ), 1 ≤ T * L → 0 < ε → ε ≤ 1 →
       (randomizedLieTrotterSlices L T Λ ε : ℝ) ≤
         C * (T * L * ((T * L) / ε) ^ ((2 : ℝ)⁻¹)) := by
-  let a := 2 * Λ ^ 4 * Real.exp (2 * Λ)
-  let b := 4 * Λ ^ 3 / 3 * Real.exp Λ
-  let c := max 1 (max (a ^ ((3 : ℝ)⁻¹)) (b ^ ((2 : ℝ)⁻¹)))
-  have hc : 1 ≤ c := le_max_left ..
-  refine ⟨c + 1, by linarith, ?_⟩
+  obtain ⟨C, hC, h⟩ := exists_sliceCount_max_le_rate
+    (by positivity : 0 ≤ 2 * Λ ^ 4 * Real.exp (2 * Λ))
+    (by positivity : 0 ≤ 4 * Λ ^ 3 / 3 * Real.exp Λ) 3 2
+  refine ⟨C, hC, ?_⟩
   intro L T ε hx hε hε₁
-  let x := T * (L : ℝ)
-  let m := rootRate x ε 2
-  have hm : 1 ≤ m := rootRate_one_le (hε₁.trans hx) hε 2
-  have hroot : rootRate x ε 3 ≤ m := by
-    unfold m rootRate
-    norm_num only [Nat.cast_ofNat]
-    exact Real.rpow_le_rpow_of_exponent_le ((one_le_div hε).mpr (hε₁.trans hx)) (by norm_num)
-  change (sliceCount x (max (rootRate (a * x) ε 3) (rootRate (b * x) ε 2)) : ℝ) ≤
-    (c + 1) * (x * m)
-  apply sliceCount_le_of_rate_le hx hm hc
-  apply max_le
-  · exact rateBound_of_le (by positivity) (zero_le_one.trans hx) hε hroot
-      ((le_max_left ..).trans (le_max_right ..))
-  · exact rateBound_of_le (by positivity) (zero_le_one.trans hx) hε le_rfl
-      ((le_max_right ..).trans (le_max_right ..))
+  have hroot : rootRate (T * L) ε 3 ≤ rootRate (T * L) ε 2 :=
+    Real.rpow_le_rpow_of_exponent_le ((one_le_div hε).mpr (hε₁.trans hx)) (by norm_num)
+  specialize h hx (zero_le_one.trans hx) hε hε₁
+  rw [max_eq_right hroot] at h
+  exact h
 
 /-- At fixed `k, Λ`, the randomized Suzuki count has the two rates of the complexity bound. -/
 theorem randomizedSuzukiSlices_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 ≤ Λ) :
@@ -254,25 +274,10 @@ theorem randomizedSuzukiSlices_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 ≤ Λ) :
         max (((T * L) / ε) ^ (((2 * n + 1 : ℕ) : ℝ)⁻¹)) ((T / ε) ^ ((n : ℝ)⁻¹))) := by
   let n := 2 * (k : ℕ)
   let g := (suzukiStages k : ℝ) * Λ
-  let p := 2 * n + 1
-  let a := suzukiSquareCoeff n g
-  let b := suzukiMeanCoeff n g
-  let c := max 1 (max (a ^ ((p : ℝ)⁻¹)) (b ^ ((n : ℝ)⁻¹)))
-  have hc : 1 ≤ c := le_max_left ..
   have hg : 0 ≤ g := by positivity
-  refine ⟨c + 1, by linarith, ?_⟩
-  intro L T ε hT hx hε hε₁
-  let x := T * (L : ℝ)
-  let m := max (rootRate x ε p) (rootRate T ε n)
-  have hm : 1 ≤ m := (rootRate_one_le (hε₁.trans hx) hε p).trans (le_max_left ..)
-  change (sliceCount x (max (rootRate (a * x) ε p) (rootRate (b * T) ε n)) : ℝ) ≤
-    (c + 1) * (x * m)
-  apply sliceCount_le_of_rate_le hx hm hc
-  apply max_le
-  · exact rateBound_of_le (by unfold a suzukiSquareCoeff; positivity) (zero_le_one.trans hx) hε
-      (le_max_left ..) ((le_max_left ..).trans (le_max_right ..))
-  · exact rateBound_of_le (by unfold b suzukiMeanCoeff; positivity) hT hε
-      (le_max_right ..) ((le_max_right ..).trans (le_max_right ..))
+  obtain ⟨C, hC, h⟩ := exists_sliceCount_max_le_rate
+    (suzukiSquareCoeff_nonneg n hg) (suzukiMeanCoeff_nonneg n hg) (2 * n + 1) n
+  exact ⟨C, hC, fun _ _ _ hT hx hε hε₁ ↦ h hx hT hε hε₁⟩
 
 /-- At fixed `k, Λ`, the deterministic Suzuki count has the usual `1 / (2k)` rate. -/
 theorem deterministicSuzukiSlices_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 ≤ Λ) :
@@ -282,18 +287,12 @@ theorem deterministicSuzukiSlices_le_rate (k : ℕ+) (Λ : ℝ) (hΛ : 0 ≤ Λ)
         C * (T * L * ((T * L) / ε) ^ ((n : ℝ)⁻¹)) := by
   let n := 2 * (k : ℕ)
   let g := (suzukiStages k : ℝ) * Λ
-  let a := suzukiUnitaryCoeff n g
-  let c := max 1 (a ^ ((n : ℝ)⁻¹))
-  have hc : 1 ≤ c := le_max_left ..
-  have hg : 0 ≤ g := by positivity
-  refine ⟨c + 1, by linarith, ?_⟩
+  have ha := suzukiUnitaryCoeff_nonneg n (by positivity : 0 ≤ g)
+  obtain ⟨C, hC, h⟩ := exists_sliceCount_max_le_rate ha ha n n
+  refine ⟨C, hC, ?_⟩
   intro L T ε hx hε hε₁
-  let x := T * (L : ℝ)
-  let m := rootRate x ε n
-  have hm : 1 ≤ m := rootRate_one_le (hε₁.trans hx) hε n
-  change (sliceCount x (rootRate (a * x) ε n) : ℝ) ≤ (c + 1) * (x * m)
-  apply sliceCount_le_of_rate_le hx hm hc
-  exact rateBound_of_le (by unfold a suzukiUnitaryCoeff; positivity) (zero_le_one.trans hx) hε
-    le_rfl (le_max_right ..)
+  specialize h hx (zero_le_one.trans hx) hε hε₁
+  rw [max_self, max_self] at h
+  exact h
 
 end TrotterError

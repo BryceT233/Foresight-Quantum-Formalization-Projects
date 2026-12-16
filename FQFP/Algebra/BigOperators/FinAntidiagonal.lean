@@ -19,7 +19,8 @@ This module has no dependency on the TrotterError analysis modules.
 
 ## Main results
 
-* `sum_finAntidiagonal_succ`, `sum_finAntidiagonal_snoc`: split an antidiagonal by an endpoint.
+* `sum_finAntidiagonal_insertNth`: split an antidiagonal at any coordinate.
+* `sum_finAntidiagonal_succ`, `sum_finAntidiagonal_snoc`: specialize to the two endpoints.
 * `sum_piAntidiag_univ_equiv`, `multinomial_univ_equiv`: reindex by an equivalence.
 * `sum_range_add_antidiagonal`: reindex the triangular sum in the conjugation expansion.
 -/
@@ -41,63 +42,30 @@ lemma multinomial_image {α β : Type*} [DecidableEq β] (s : Finset α) (e : α
 lemma multinomial_fin_succ {m : ℕ} (k : ℕ) (q : Fin m → ℕ) :
     Nat.multinomial (Finset.univ : Finset (Fin (m + 1))) (Fin.cons k q) =
       (k + ∑ i : Fin m, q i).choose k * Nat.multinomial (Finset.univ : Finset (Fin m)) q := by
-  have huniv : (Finset.univ : Finset (Fin (m + 1))) =
-      insert (0 : Fin (m + 1)) (Finset.univ.image (Fin.succ : Fin m → Fin (m + 1))) := by
-    ext i
-    simp [Fin.image_succ_univ]
-  rw [huniv, Nat.multinomial_insert (show (0 : Fin (m + 1)) ∉
-      Finset.univ.image (Fin.succ : Fin m → Fin (m + 1)) by
-    simp [Fin.image_succ_univ])]
-  simp only [Fin.cons_zero]
-  have hinj : Set.InjOn (Fin.succ : Fin m → Fin (m + 1))
-      (↑(Finset.univ : Finset (Fin m)) : Set (Fin m)) := by
-    intro a _ b _ h
-    exact Fin.succ_injective m h
-  rw [Finset.sum_image hinj, multinomial_image (Finset.univ : Finset (Fin m))
-    (Fin.succ : Fin m → Fin (m + 1)) hinj (Fin.cons k q)]
-  have hsum :
-      (∑ x : Fin m, ((Fin.cons k q : Fin (m + 1) → ℕ) (Fin.succ x))) = ∑ x : Fin m, q x := rfl
-  have hcomp : ((Fin.cons k q : Fin (m + 1) → ℕ) ∘ Fin.succ) = q := rfl
-  rw [hsum, hcomp]
+  rw [Fin.univ_succ, Nat.multinomial_cons, sum_map, map_eq_image,
+    multinomial_image _ _ (Function.Embedding.injective _).injOn]
+  rfl
+
+/-- Split an antidiagonal sum by the value at any chosen coordinate. -/
+lemma sum_finAntidiagonal_insertNth {𝔸 : Type*} [AddCommMonoid 𝔸] {m : ℕ}
+    (i : Fin (m + 1)) (n : ℕ) (G : (Fin (m + 1) → ℕ) → 𝔸) :
+    (∑ q ∈ finAntidiagonal (m + 1) n, G q) =
+      ∑ k ∈ range (n + 1), ∑ q ∈ finAntidiagonal m (n - k), G (i.insertNth k q) := by
+  rw [sum_sigma']
+  symm
+  refine sum_equiv ((Equiv.sigmaEquivProd _ _).trans (Fin.insertNthEquiv (fun _ => ℕ) i))
+    ?_ (fun _ _ => rfl)
+  rintro ⟨k, q⟩
+  change _ ↔ i.insertNth k q ∈ finAntidiagonal (m + 1) n
+  rw [mem_sigma, mem_range, mem_finAntidiagonal, mem_finAntidiagonal, Fin.sum_insertNth]
+  lia
 
 /-- The antidiagonal of `Fin (m + 1)` fibers over that of `Fin m` by the value at `0`. -/
 lemma sum_finAntidiagonal_succ {𝔸 : Type*} [AddCommMonoid 𝔸] (m n : ℕ)
     (G : (Fin (m + 1) → ℕ) → 𝔸) :
     (∑ q' ∈ Finset.finAntidiagonal (m + 1) n, G q') =
       ∑ k ∈ Finset.range (n + 1), ∑ q ∈ Finset.finAntidiagonal m (n - k), G (Fin.cons k q) := by
-  rw [Finset.sum_sigma']
-  refine (Finset.sum_bij (fun x _ => Fin.cons x.1 x.2) ?_ ?_ ?_ ?_).symm
-  · intro x hx
-    rw [Finset.mem_finAntidiagonal, Fin.sum_univ_succ]
-    simp only [Fin.cons_zero, Fin.cons_succ]
-    have hx' : x.1 ∈ Finset.range (n + 1) ∧ x.2 ∈ Finset.finAntidiagonal m (n - x.1) :=
-      Finset.mem_sigma.mp hx
-    have hle : x.1 ≤ n := by simpa using Finset.mem_range.mp hx'.1
-    have hsum : (∑ i : Fin m, x.2 i) = n - x.1 := by
-      simpa using Finset.mem_finAntidiagonal.mp hx'.2
-    rw [hsum, Nat.add_sub_of_le hle]
-  · intro x₁ _ x₂ _ h
-    obtain ⟨h1, h2⟩ := Fin.cons_inj.mp h
-    exact Sigma.ext h1 (heq_of_eq h2)
-  · intro q' hq'
-    have hsum : (∑ i : Fin (m + 1), q' i) = n := Finset.mem_finAntidiagonal.mp hq'
-    have hsplit : q' 0 + (∑ i : Fin m, q' (Fin.succ i)) = n := by
-      simpa [Fin.sum_univ_succ] using hsum
-    refine ⟨⟨q' 0, Fin.tail q'⟩, ?_, ?_⟩
-    · rw [Finset.mem_sigma]
-      constructor
-      · rw [Finset.mem_range]
-        have hle : q' 0 ≤ n := by
-          rw [← hsplit]
-          exact Nat.le_add_right _ _
-        exact Nat.lt_succ_of_le hle
-      · rw [Finset.mem_finAntidiagonal]
-        have htail : (∑ i : Fin m, q' (Fin.succ i)) = n - q' 0 := by
-          rw [← hsplit, Nat.add_sub_cancel_left]
-        simpa [Fin.tail] using htail
-    · exact Fin.cons_self_tail q'
-  · intro x _
-    rfl
+  simpa only [Fin.insertNth_zero'] using sum_finAntidiagonal_insertNth 0 n G
 
 /-- The `Fin m` antidiagonal coincides with `piAntidiag` on `univ`. -/
 lemma finAntidiagonal_eq_piAntidiag_univ (m n : ℕ) :
@@ -108,50 +76,26 @@ lemma finAntidiagonal_eq_piAntidiag_univ (m n : ℕ) :
 /-- The antidiagonal over the empty index type. -/
 lemma finAntidiagonal_zero (n : ℕ) : Finset.finAntidiagonal 0 n = if n = 0 then {0} else ∅ := by
   ext f
-  rw [Finset.mem_finAntidiagonal]
-  by_cases h : n = 0
-  · subst n
-    simp [funext_iff]
-  · simp only [ite_eq_right h, Finset.notMem_empty, iff_false, Fin.sum_univ_zero]
-    intro hsum
-    exact h hsum.symm
+  by_cases h : n = 0 <;> simp [h, funext_iff, eq_comm (a := 0) (b := n)]
 
 /-- Reindexing a sum over `Finset.piAntidiag univ` by an equivalence of the index type. -/
 lemma sum_piAntidiag_univ_equiv {α β : Type*} [Fintype α] [Fintype β] [DecidableEq α]
     [DecidableEq β] (e : α ≃ β) (n : ℕ) {𝕄 : Type*} [AddCommMonoid 𝕄] (G : (α → ℕ) → 𝕄) :
     (∑ q ∈ Finset.piAntidiag (Finset.univ : Finset α) n, G q) =
       ∑ q' ∈ Finset.piAntidiag (Finset.univ : Finset β) n, G (q' ∘ e) := by
-  refine Finset.sum_bij (fun q _ => q ∘ e.symm) ?_ ?_ ?_ ?_
-  · intro q hq
-    rw [Finset.mem_piAntidiag] at hq ⊢
-    constructor
-    · exact (Equiv.sum_comp e.symm q).trans hq.1
-    · intro b hb
-      simp
-  · intro q₁ hq₁ q₂ hq₂ h
-    funext x
-    have hx : x = e.symm (e x) := (e.symm_apply_apply x).symm
-    rw [hx]
-    exact congr_fun h (e x)
-  · intro q' hq'
-    refine ⟨q' ∘ e, ?_, ?_⟩
-    · rw [Finset.mem_piAntidiag] at hq' ⊢
-      constructor
-      · exact (Equiv.sum_comp e q').trans hq'.1
-      · intro a ha; simp
-    · ext b; simp
-  · intro q hq
-    apply congrArg G
-    funext x
-    simp
+  symm
+  refine sum_equiv (e.symm.arrowCongr (Equiv.refl ℕ)) ?_ (fun _ _ => rfl)
+  intro q
+  change q ∈ piAntidiag univ n ↔ q ∘ e ∈ piAntidiag univ n
+  simp [mem_piAntidiag, Function.comp_def, e.sum_comp]
 
 /-- The multinomial coefficient over `univ` is invariant under reindexing by an equivalence. -/
 lemma multinomial_univ_equiv {α β : Type*} [Fintype α] [Fintype β] (e : α ≃ β) (q : β → ℕ) :
     Nat.multinomial (Finset.univ : Finset β) q =
       Nat.multinomial (Finset.univ : Finset α) (q ∘ e) := by
   classical
-  rw [← Finset.image_univ_equiv e]
-  exact multinomial_image (Finset.univ : Finset α) e (fun a _ b _ h ↦ e.injective h) q
+  rw [← image_univ_equiv e]
+  exact multinomial_image univ e e.injective.injOn q
 
 /-! ### Finset / `finAntidiagonal` / multinomial reindexing -/
 
@@ -161,35 +105,7 @@ lemma sum_finAntidiagonal_snoc {𝔸 : Type*} [AddCommMonoid 𝔸] (m n : ℕ)
     (G : (Fin (m + 1) → ℕ) → 𝔸) :
     (∑ q' ∈ finAntidiagonal (m + 1) n, G q') =
       ∑ k ∈ range (n + 1), ∑ q ∈ finAntidiagonal m (n - k), G (Fin.snoc q k) := by
-  rw [sum_sigma']
-  refine (sum_bij (fun x _ => Fin.snoc x.2 x.1) ?_ ?_ ?_ ?_).symm
-  · intro x hx
-    rw [mem_finAntidiagonal, Fin.sum_snoc]
-    have hx' : x.1 ∈ range (n + 1) ∧ x.2 ∈ finAntidiagonal m (n - x.1) :=
-      mem_sigma.mp hx
-    have hle : x.1 ≤ n := by simpa using mem_range.mp hx'.1
-    have hsum : (∑ i : Fin m, x.2 i) = n - x.1 := by
-      simpa using mem_finAntidiagonal.mp hx'.2
-    rw [hsum, Nat.sub_add_cancel hle]
-  · intro x₁ _ x₂ _ h
-    obtain ⟨hq, hk⟩ := Fin.snoc_inj.mp h
-    exact Sigma.ext hk (heq_of_eq hq)
-  · intro q' hq'
-    have hsum : (∑ i : Fin (m + 1), q' i) = n := mem_finAntidiagonal.mp hq'
-    have hsplit : (∑ i : Fin m, q' i.castSucc) + q' (Fin.last m) = n := by
-      simpa [Fin.sum_univ_castSucc] using hsum
-    refine ⟨⟨q' (Fin.last m), Fin.init q'⟩, ?_, Fin.snoc_init_self q'⟩
-    rw [mem_sigma]; constructor
-    · rw [mem_range]
-      have hle : q' (Fin.last m) ≤ n := by
-        rw [← hsplit]
-        exact Nat.le_add_left _ _
-      exact Nat.lt_succ_of_le hle
-    · rw [mem_finAntidiagonal]
-      have hinit : (∑ i : Fin m, q' i.castSucc) = n - q' (Fin.last m) := by
-        rw [← hsplit, Nat.add_sub_cancel_right]
-      simpa [Fin.init] using hinit
-  · tauto
+  simpa only [Fin.insertNth_last'] using sum_finAntidiagonal_insertNth (Fin.last m) n G
 
 /-- Appending a zero multiplicity does not change the multinomial coefficient. -/
 lemma multinomial_snoc_zero {m : ℕ} (q : Fin m → ℕ) :
@@ -203,18 +119,8 @@ lemma multinomial_snoc_zero {m : ℕ} (q : Fin m → ℕ) :
 lemma sum_range_filter_ne_zero {𝔸 : Type*} [AddCommMonoid 𝔸] (n : ℕ) (f : ℕ → 𝔸) :
     (∑ k ∈ (range (n + 1)).filter (fun k => k ≠ 0), f k) =
       ∑ k ∈ range n, f (k + 1) := by
-  refine (sum_bij (fun k _ => k + 1) ?_ ?_ ?_ ?_).symm
-  · intro k hk
-    rw [mem_filter, mem_range]
-    exact ⟨Nat.add_lt_add_right (mem_range.mp hk) 1, Nat.succ_ne_zero k⟩
-  · intros; lia
-  · intro b hb
-    rw [mem_filter, mem_range] at hb
-    have hbpos : 0 < b := Nat.pos_of_ne_zero hb.2
-    refine ⟨b - 1, ?_, ?_⟩
-    · rw [mem_range]; lia
-    · lia
-  · tauto
+  rw [sum_filter, sum_range_succ']
+  simp
 
 /-- The sum over `finAntidiagonal (s + 1) p` filtered by nonzero last entry equals the sum over the
 `k ≥ 1` slices of the `Fin.snoc` fibration. -/
@@ -259,18 +165,9 @@ lemma sum_range_finAntidiagonal_reflect {s p : ℕ} {𝔸 : Type*} [AddCommMonoi
     (G : (Fin (s + 1) → ℕ) → 𝔸) :
     (∑ j ∈ range p, ∑ q ∈ finAntidiagonal s j, G (Fin.snoc q (p - j))) =
       ∑ k ∈ range p, ∑ q ∈ finAntidiagonal s (p - (k + 1)), G (Fin.snoc q (k + 1)) := by
-  calc
-    (∑ j ∈ range p, ∑ q ∈ finAntidiagonal s j, G (Fin.snoc q (p - j)))
-        = ∑ j ∈ range p, ∑ q ∈ finAntidiagonal s (p - ((p - 1 - j) + 1)),
-            G (Fin.snoc q ((p - 1 - j) + 1)) := by
-              apply Finset.sum_congr rfl
-              intro j hj
-              have hj' : j < p := mem_range.mp hj
-              have h1 : p - ((p - 1 - j) + 1) = j := by lia
-              have h2 : (p - 1 - j) + 1 = p - j := by lia
-              rw [h1, h2]
-    _ = ∑ k ∈ range p, ∑ q ∈ finAntidiagonal s (p - (k + 1)), G (Fin.snoc q (k + 1)) := by
-              simpa using (Finset.sum_range_reflect
-                (fun k => ∑ q ∈ finAntidiagonal s (p - (k + 1)), G (Fin.snoc q (k + 1))) p)
+  refine Eq.trans ?_ (sum_range_reflect _ p)
+  refine sum_congr rfl fun j hj => ?_
+  have hj' := mem_range.mp hj
+  rw [show p - 1 - j + 1 = p - j by lia, Nat.sub_sub_self hj'.le]
 
 end TrotterError

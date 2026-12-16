@@ -82,6 +82,12 @@ def trotterSteps (t ε : ℝ) : ℕ :=
 theorem trotterSteps_pos (t ε : ℝ) : 0 < trotterSteps h t ε :=
   lt_of_lt_of_le Nat.zero_lt_one (le_max_left ..)
 
+/-- The selected count is the least positive count certified by the commutator bound. -/
+theorem trotterSteps_le_iff (t : ℝ) {ε : ℝ} (hε : 0 < ε) {n : ℕ} :
+    trotterSteps h t ε ≤ n ↔ 0 < n ∧ trotterErrorConstant h t / n ≤ ε := by
+  rw [trotterSteps, max_le_iff, Nat.ceil_le]
+  exact and_congr_right fun hn ↦ div_le_comm₀ hε (Nat.cast_pos.mpr hn)
+
 /-- The Lie–Trotter program with its number of slices selected from the requested tolerance. -/
 def trotterSimulation (t ε : ℝ) : UnitaryProgram S :=
   trotterProgram h t (trotterSteps h t ε)
@@ -91,10 +97,6 @@ divided by the number of slices. -/
 theorem trotterProgram_error_le (t : ℝ) {n : ℕ} (hn : 0 < n) :
     ‖(trotterProgram h t n).toOperator -
       exp (((-Complex.I) * (t : ℂ)) • ∑ j, (h j).val)‖ ≤ trotterErrorConstant h t / n := by
-  rcases subsingleton_or_nontrivial S.state with hS | hS
-  · rw [Subsingleton.elim (trotterProgram h t n).toOperator (exp _), sub_self, norm_zero]
-    unfold trotterErrorConstant
-    positivity
   let : NormedAlgebra ℚ (Operator S) := .restrictScalars ℚ ℂ _
   let : NormedAlgebra ℝ (Operator S) := .restrictScalars ℝ ℂ _
   have bound := norm_ordered_exp_pow_sub_exp_le (fun i => schrodingerGenerator (h i))
@@ -108,11 +110,8 @@ theorem trotterProgram_error_le (t : ℝ) {n : ℕ} (hn : 0 < n) :
 theorem trotterSimulation_error_le (t : ℝ) {ε : ℝ} (hε : 0 < ε) :
     ‖(trotterSimulation h t ε).toOperator -
       exp (((-Complex.I) * (t : ℂ)) • ∑ j, (h j).val)‖ ≤ ε := by
-  apply (trotterProgram_error_le h t (trotterSteps_pos h t ε)).trans
-  have hceil : trotterErrorConstant h t / ε ≤ (trotterSteps h t ε : ℝ) :=
-    (Nat.le_ceil _).trans (Nat.cast_le.mpr (le_max_right ..))
-  exact (div_le_iff₀ (Nat.cast_pos.mpr (trotterSteps_pos h t ε))).mpr
-    ((div_le_iff₀ hε).mp hceil |>.trans_eq (mul_comm _ _))
+  obtain ⟨hn, hbound⟩ := (trotterSteps_le_iff h t hε).mp le_rfl
+  exact (trotterProgram_error_le h t hn).trans hbound
 
 end
 

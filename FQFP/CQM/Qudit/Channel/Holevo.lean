@@ -99,6 +99,11 @@ theorem exists_pure_ensemble_card_le (e : Ensemble H ι) :
 def holevoChi : ℝ :=
   sSup {x : ℝ | ∃ (α : Type) (_ : Fintype α) (e : Ensemble H α), (e.map Φ).holevoChi = x}
 
+lemma holevoChi_nonneg : 0 ≤ Φ.holevoChi := by
+  apply Real.sSup_nonneg
+  rintro _ ⟨α, _, e, rfl⟩
+  exact (e.map Φ).holevoChi_nonneg
+
 lemma le_holevoChi {α : Type} [Fintype α] (e : Ensemble H α) :
     (e.map Φ).holevoChi ≤ Φ.holevoChi := by
   unfold holevoChi

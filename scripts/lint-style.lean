@@ -71,11 +71,8 @@ def lintStyleCli (args : Cli.Parsed) : IO UInt32 := do
     catch _ =>
       IO.eprintln s!"warning: nolints file could not be read; treating as empty: {filename}"
       pure #[]
-  -- Allow the lowercase examples directory while checking the names of its modules.
-  let namesForCasing := mods.map fun name =>
-    name.replacePrefix `FQFPTest.example `FQFPTest.Example
   let numberErrors := (← lintModules opts nolints mods style fix)
-    + (← modulesNotUpperCamelCase opts namesForCasing).toUInt32
+    + (← modulesNotUpperCamelCase opts mods).toUInt32
     + (← modulesOSForbidden opts mods).toUInt32
   if fix then return 0 else return min numberErrors 125
 

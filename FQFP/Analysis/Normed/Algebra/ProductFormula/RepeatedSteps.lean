@@ -40,7 +40,7 @@ theorem isBigO_suzuki2_pow_sub_exp [NormOneClass A] (H : Fin Γ → A) (t : ℝ)
       (fun r : ℕ ↦ ((r : ℝ)⁻¹) ^ 2) := by
   simpa only [suzuki2_eq_eval] using (isOrderOf_suzuki2Data H).isBigO_eval_pow_sub_exp t
 
-variable [StarRing A] [CStarRing A] [Nontrivial A] [StarModule ℝ A]
+variable [StarRing A] [CStarRing A] [StarModule ℝ A]
 
 /-- The first-order commutator bound after any positive number of equal Lie–Trotter steps. -/
 theorem norm_lieTrotter_pow_sub_exp_le (K : Fin Γ → A)
@@ -48,16 +48,12 @@ theorem norm_lieTrotter_pow_sub_exp_le (K : Fin Γ → A)
     {t : ℝ} (ht : 0 ≤ t) {r : ℕ} (hr : 0 < r) :
     ‖lieTrotter K (t / r) ^ r - exp (t • ∑ i, K i)‖ ≤
       (t ^ 2 / 2) * (∑ i, ‖⁅upperSum K i, K i⁆‖) / r := by
-  let C := (∑ i, ‖⁅upperSum K i, K i⁆‖) / 2
   rw [lieTrotter_eq_eval]
   refine (norm_eval_pow_sub_exp_le_of_step_bound (lieTrotterData Γ) K hK t hr
-    (p := 1) (C := C) ?_).trans_eq ?_
-  · rw [← lieTrotter_eq_eval]
-    exact (firstOrder_bound Γ K hK _ (div_nonneg ht (Nat.cast_nonneg r))).trans_eq (by
-      dsimp only [C]
-      ring)
-  · simp only [C, pow_one]
-    ring
+    (p := 1) (C := (∑ i, ‖⁅upperSum K i, K i⁆‖) / 2) ?_).trans_eq ?_
+  · rw [← lieTrotter_eq_eval, div_mul_comm]
+    exact firstOrder_bound Γ K hK _ (div_nonneg ht (Nat.cast_nonneg r))
+  · rw [pow_one, div_mul_comm]
 
 /-- The ordered exponential product satisfies the first-order bound for either sign of time. -/
 theorem norm_ordered_exp_pow_sub_exp_le (K : Fin Γ → A)
@@ -78,16 +74,9 @@ theorem norm_suzuki2_pow_sub_exp_le (K : Fin Γ → A) (hK : ∀ i, star (K i) =
     ‖suzuki2 K (t / r) ^ r - exp (t • ∑ i, K i)‖ ≤
       ((t ^ 3 / 12) * (∑ i, ‖adPow (upperSum K i) 2 (K i)‖) +
         (t ^ 3 / 24) * (∑ i, ‖adPow (K i) 2 (upperSum K i)‖)) / (r : ℝ) ^ 2 := by
-  let C := (∑ i, ‖adPow (upperSum K i) 2 (K i)‖) / 12 +
-    (∑ i, ‖adPow (K i) 2 (upperSum K i)‖) / 24
-  rw [suzuki2_eq_eval]
-  refine (norm_eval_pow_sub_exp_le_of_step_bound (suzuki2Data Γ) K hK t hr
-    (p := 2) (C := C) ?_).trans_eq ?_
-  · rw [← suzuki2_eq_eval]
-    exact (secondOrder_bound Γ K hK _ (div_nonneg ht (Nat.cast_nonneg r))).trans_eq (by
-      dsimp only [C]
-      ring)
-  · dsimp only [C]
-    ring
+  rw [suzuki2_eq_eval, ← strangErrorConstant_mul_cube]
+  refine norm_eval_pow_sub_exp_le_of_step_bound (suzuki2Data Γ) K hK t hr (p := 2) ?_
+  rw [← suzuki2_eq_eval]
+  exact norm_suzuki2_sub_exp_le K hK (div_nonneg ht (Nat.cast_nonneg r))
 
 end TrotterError

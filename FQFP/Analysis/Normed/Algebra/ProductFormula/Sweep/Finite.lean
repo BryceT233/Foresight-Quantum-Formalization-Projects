@@ -5,6 +5,7 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.Analysis.CStarAlgebra.UnitaryError
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Polygon.Schedule
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Prefactor
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Estimates
@@ -28,20 +29,7 @@ open scoped Topology
 
 noncomputable section
 
-attribute [local instance] LieRing.ofAssociativeRing
-
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] {m : ℕ}
-
-/-- The coefficient of the cubic one-step Strang error. -/
-def strangErrorConstant (K : Fin m → A) : ℝ :=
-  (∑ i, ‖adPow (upperSum K i) 2 (K i)‖) / 12 +
-    (∑ i, ‖adPow (K i) 2 (upperSum K i)‖) / 24
-
-/-- The cubic coefficient is nonnegative. -/
-theorem strangErrorConstant_nonneg (K : Fin m → A) : 0 ≤ strangErrorConstant K := by
-  unfold strangErrorConstant
-  positivity
-
 variable [CompleteSpace A] [StarRing A] [CStarRing A] [StarModule ℝ A]
 variable (K : Fin m → A) (hK : ∀ i, star (K i) = -K i)
 
@@ -55,13 +43,6 @@ def suzuki2Unitary (t : ℝ) : unitary A := by
 /-- The underlying operator of a unitary Strang step. -/
 @[simp] theorem coe_suzuki2Unitary (t : ℝ) :
     (suzuki2Unitary K hK t : A) = suzuki2 K t := rfl
-
-/-- One step has error at most its double commutator coefficient times the cube of its width. -/
-theorem norm_suzuki2_sub_exp_le (hK : ∀ i, star (K i) = -K i) {t : ℝ} (ht : 0 ≤ t) :
-    ‖suzuki2 K t - exp (t • ∑ i, K i)‖ ≤ strangErrorConstant K * t ^ 3 := by
-  refine (secondOrder_bound m K hK t ht).trans_eq ?_
-  unfold strangErrorConstant
-  ring
 
 /-- The product of the first `r` Strang cells. Later cells multiply on the left. -/
 def sweepPrefix (δ : ℝ) : ℕ → unitary A
@@ -84,18 +65,6 @@ private theorem sweepExact_add (x y : ℝ) :
     sweepExact K hK (x + y) = sweepExact K hK x * sweepExact K hK y := by
   apply Subtype.ext
   exact (exp_smul_mul_exp_smul (∑ i, K i) x y).symm
-
-omit [NormedAlgebra ℝ A] [CompleteSpace A] [StarModule ℝ A] in
-/-- The errors of two successive unitary factors add in operator norm. -/
-theorem unitary_mul_error (a b c d : unitary A) :
-    ‖((a * b : unitary A) : A) - (c * d : unitary A)‖ ≤ ‖(a : A) - c‖ + ‖(b : A) - d‖ := by
-  change ‖(a : A) * b - (c : A) * d‖ ≤ _
-  calc
-    _ ≤ ‖(a : A) * b - (a : A) * d‖ + ‖(a : A) * d - (c : A) * d‖ :=
-      norm_sub_le_norm_sub_add_norm_sub _ _ _
-    _ = _ := by
-      rw [← mul_sub, ← sub_mul, CStarRing.norm_coe_unitary_mul, CStarRing.norm_mul_coe_unitary,
-        add_comm]
 
 private theorem cube_add_bound {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
     x ^ 3 + y ^ 3 ≤ (x + y) ^ 3 := by

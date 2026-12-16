@@ -42,9 +42,10 @@ def suzukiMeanTerm (k : ℕ+) (H : Fin Γ → A) (s : ℕ) : A :=
   (Γ.factorial : ℝ)⁻¹ • ∑ σ : Equiv.Perm (Fin Γ),
     expListTerm ((suzukiData k Γ).generatorList (H ∘ σ)) s
 
-private lemma suzukiStages_one_le (k : ℕ+) : (1 : ℝ) ≤ suzukiStages k := by
-  have h : 0 < suzukiStages k := by unfold suzukiStages; positivity
-  exact_mod_cast h
+/-- At every order the Suzuki stage count is at least one. -/
+lemma one_le_suzukiStages (k : ℕ+) : (1 : ℝ) ≤ suzukiStages k := by
+  rw [Nat.one_le_cast, suzukiStages]
+  exact Nat.mul_pos (by decide) (by positivity)
 
 omit [NormedAlgebra ℚ A] in
 private lemma norm_sum_generators_le (P : ProductFormulaData Υ Γ) (hP : P.CoeffAbsLeOne)
@@ -66,7 +67,7 @@ private lemma norm_exactSumExpTerm_le (k : ℕ+) (H : Fin Γ → A) (s : ℕ) {b
     _ ≤ ∑ _ : Fin Γ, b := (norm_sum_le _ _).trans (sum_le_sum fun j _ => hH j)
     _ = b * Γ := by simp [mul_comm]
     _ ≤ _ := mul_le_mul_of_nonneg_right
-      (le_mul_of_one_le_left hb (suzukiStages_one_le k)) (Nat.cast_nonneg _)
+      (le_mul_of_one_le_left hb (one_le_suzukiStages k)) (Nat.cast_nonneg _)
   exact (norm_exp_term_le (∑ j, H j) s).trans
     (div_le_div_of_nonneg_right (pow_le_pow_left₀ (norm_nonneg _) hsum s) (by positivity))
 
@@ -133,7 +134,7 @@ theorem norm_suzukiMeanTerm_sub_le (k : ℕ+) (H : Fin Γ → A) (s : ℕ) (hs :
     _ ≤ b ^ s / s.factorial * D := by
       simpa only [Fintype.card_fin] using norm_repeatedEval_uniformTerm_le H hb hH s
     _ ≤ _ := mul_le_mul_of_nonneg_right (div_le_div_of_nonneg_right
-      (pow_le_pow_left₀ hb (le_mul_of_one_le_left hb (suzukiStages_one_le k)) _) (by positivity)) hD
+      (pow_le_pow_left₀ hb (le_mul_of_one_le_left hb (one_le_suzukiStages k)) _) (by positivity)) hD
   have hcount : D ≤ (s.choose 2 : ℝ) * (Γ : ℝ) ^ (s - 1) := by
     have hc := card_repeatedWords_le (Fin Γ) s
     simp only [card_repeatedWords, Fintype.card_fin] at hc

@@ -11,16 +11,12 @@ __pycache__/
 # Local audit notes, sources, and evidence are not part of the repository.
 /artifacts/
 
-# Keep exploratory tests local and run the public interface checks in CI.
-/FQFPTest/*
-!/FQFPTest/Interfaces.lean
-!/FQFPTest/Integrity.lean
-!/FQFPTest/QuantumInformation.lean
-!/FQFPTest/Optimization.lean
-!/FQFPTest/SuzukiPrefactor.lean
+# Local Lean regressions run only with scripts/check.py --local.
+/FQFPTest/
 
 # Keep only scripts used by CI, including the Lake style linter.
 /scripts/*
 !/scripts/check.py
+!/scripts/Integrity.lean
 !/scripts/lint-style.lean
 !/scripts/nolints-style.txt

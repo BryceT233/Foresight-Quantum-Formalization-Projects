@@ -10,6 +10,7 @@ public import FQFP.Analysis.Normed.Algebra.Exponential
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Basic
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.OrderCondition
 public import FQFP.Analysis.Normed.Algebra.RealScalar
+import FQFP.Analysis.CStarAlgebra.UnitaryError
 import FQFP.Analysis.Normed.Algebra.Power
 
 /-!
@@ -45,6 +46,34 @@ variable {𝔸 : Type*} [NormedRing 𝔸]
 variable (P : ProductFormulaData Υ Γ)
 
 /-! ### Norm bounds for the derivatives -/
+
+/-- Per-factor norm bound in the anti-Hermitian case: the exponential factor is unitary. -/
+lemma norm_factor_le_skew
+    [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
+    [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (i : Fin Υ × Fin Γ) (q : ℕ) (u t : ℝ) :
+    ‖(P.generator H i) ^ q *
+        exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
+      ≤ ‖H (P.perm i.1 i.2)‖ ^ q := by
+  rw [mul_smul, ← ProductFormulaData.generator, ← ProductFormulaData.evalFactor,
+    CStarRing.norm_mul_mem_unitary _ (P.evalFactor_mem_unitary_of_skewAdjoint H h_skew i (u * t))]
+  exact (norm_pow_le _ q).trans
+    (pow_le_pow_left₀ (norm_nonneg _) (P.norm_generator_le hCoeff H i) q)
+
+/-- The norm of the product in `𝔸` of the derivative factors is bounded by the product of the
+per-factor norms, in the anti-Hermitian case (no exponential factor). -/
+lemma norm_derivProd_le_skew
+    [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
+    [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
+    (q : Fin Υ × Fin Γ → ℕ) (u t : ℝ) :
+    ‖P.derivProd H q (u * t)‖ ≤
+      ∏ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖ ^ q i := by
+  apply P.norm_derivProd_le_of_factor_le
+  intro i
+  simpa only [evalFactor, generator, mul_smul] using
+    norm_factor_le_skew P hCoeff H h_skew i (q i) u t
 
 section
 
@@ -222,40 +251,6 @@ theorem trotter_error_one_norm_scaling
   exact (isBigO_eval_sub_exp_scaled_pow P H p h_order).trans
     (h.symm.isBigO.congr_right fun _ => mul_comm _ _)
 
-end
-
-/-- Per-factor norm bound in the anti-Hermitian case: the exponential factor is unitary. -/
-lemma norm_factor_le_skew
-    [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
-    [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
-    (i : Fin Υ × Fin Γ) (q : ℕ) (u t : ℝ) :
-    ‖(P.generator H i) ^ q *
-        exp ((u * t * P.coeff i) • H (P.perm i.1 i.2))‖
-      ≤ ‖H (P.perm i.1 i.2)‖ ^ q := by
-  rw [mul_smul, ← ProductFormulaData.generator, ← ProductFormulaData.evalFactor,
-    CStarRing.norm_mul_mem_unitary _ (P.evalFactor_mem_unitary_of_skewAdjoint H h_skew i (u * t))]
-  exact (norm_pow_le _ q).trans
-    (pow_le_pow_left₀ (norm_nonneg _) (P.norm_generator_le hCoeff H i) q)
-
-/-- The norm of the product in `𝔸` of the derivative factors is bounded by the product of the
-per-factor norms, in the anti-Hermitian case (no exponential factor). -/
-lemma norm_derivProd_le_skew
-    [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
-    [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
-    (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (h_skew : ∀ γ : Fin Γ, star (H γ) = -(H γ))
-    (q : Fin Υ × Fin Γ → ℕ) (u t : ℝ) :
-    ‖P.derivProd H q (u * t)‖ ≤
-      ∏ i : Fin Υ × Fin Γ, ‖H (P.perm i.1 i.2)‖ ^ q i := by
-  apply P.norm_derivProd_le_of_factor_le
-  intro i
-  simpa only [evalFactor, generator, mul_smul] using
-    norm_factor_le_skew P hCoeff H h_skew i (q i) u t
-
-section
-
-open scoped RealScalar
-
 /-- The `(p+1)`-st derivative of `eval` is bounded by `(Υ·Σ_γ ‖H_γ‖)^{p+1}` in the
 anti-Hermitian case. -/
 lemma eval_iteratedDeriv_norm_le_skew
@@ -354,39 +349,34 @@ lemma norm_pow_sub_pow_le_of_norm_le_one
 `r` times the single-step error. No order condition or restriction on `t` is needed. -/
 lemma norm_eval_pow_sub_exp_le_of_skewAdjoint
     [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
-    [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    [CStarRing 𝔸] [StarModule ℝ 𝔸]
     (H : Fin Γ → 𝔸) (h_skew : ∀ γ, star (H γ) = -(H γ)) (t : ℝ)
     {r : ℕ} (hr : 0 < r) :
     ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ, H γ)‖ ≤
       (r : ℝ) * ‖P.eval H (t / (r : ℝ)) - exp ((t / (r : ℝ)) • ∑ γ, H γ)‖ := by
   let : NormedAlgebra ℚ 𝔸 := .restrictScalars ℚ ℝ 𝔸
   rw [exp_smul_eq_pow_of_div (∑ γ, H γ) t hr]
-  exact norm_pow_sub_pow_le_of_norm_le_one _ _ r
-    (P.norm_eval_eq_one_of_skewAdjoint H h_skew _).le
-    (norm_exp_smul_of_skewAdjoint (sum_skewAdjoint H h_skew) _).le
+  exact CStarRing.norm_pow_sub_pow_le
+    ⟨_, P.eval_mem_unitary_of_skewAdjoint H h_skew _⟩
+    ⟨_, exp_smul_mem_unitary_of_skewAdjoint (sum_skewAdjoint H h_skew) _⟩ r
 
 /-- The real identity `r · (a / r)^(p+1) = a^(p+1) · (r^p)⁻¹`, for `r ≠ 0`. -/
 lemma natCast_mul_pow_div_pow_succ (a : ℝ) (r p : ℕ) (hr : (r : ℝ) ≠ 0) :
     (r : ℝ) * (a / (r : ℝ)) ^ (p + 1) = a ^ (p + 1) * ((r : ℝ) ^ p)⁻¹ := by
-  rw [div_pow]
-  field_simp [hr, pow_ne_zero p hr]
-  ring
+  rw [div_pow, pow_succ (r : ℝ), ← div_div, mul_div_cancel₀ _ hr, div_eq_mul_inv]
 
 /-- A single-step bound with exponent `p + 1` yields a repeated-step bound proportional to `r⁻ᵖ`. -/
 lemma norm_eval_pow_sub_exp_le_of_step_bound
     [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸]
-    [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    [CStarRing 𝔸] [StarModule ℝ 𝔸]
     (H : Fin Γ → 𝔸) (h_skew : ∀ γ, star (H γ) = -(H γ)) (t : ℝ)
     {r : ℕ} (hr : 0 < r) {p : ℕ} {C : ℝ}
     (hstep : ‖P.eval H (t / r) - exp ((t / r) • ∑ γ, H γ)‖ ≤ C * (t / r) ^ (p + 1)) :
     ‖P.eval H (t / r) ^ r - exp (t • ∑ γ, H γ)‖ ≤ C * t ^ (p + 1) / (r : ℝ) ^ p := by
-  calc
-    _ ≤ (r : ℝ) * ‖P.eval H (t / r) - exp ((t / r) • ∑ γ, H γ)‖ :=
-      norm_eval_pow_sub_exp_le_of_skewAdjoint P H h_skew t hr
-    _ ≤ (r : ℝ) * (C * (t / r) ^ (p + 1)) := mul_le_mul_of_nonneg_left hstep (Nat.cast_nonneg r)
-    _ = _ := by
-      rw [mul_left_comm (r : ℝ) C, natCast_mul_pow_div_pow_succ t r p (by positivity),
-        ← mul_assoc, ← div_eq_mul_inv]
+  refine (norm_eval_pow_sub_exp_le_of_skewAdjoint P H h_skew t hr).trans
+    ((mul_le_mul_of_nonneg_left hstep (Nat.cast_nonneg r)).trans_eq ?_)
+  rw [mul_left_comm (r : ℝ) C, natCast_mul_pow_div_pow_succ t r p (by positivity),
+    ← mul_assoc, ← div_eq_mul_inv]
 
 /-- For fixed anti-Hermitian summands `H` and fixed `t ≥ 0`, the `r`-step Trotter error
 is `O(r^{-p})` as `r → ∞`. This is the fixed-parameter version of

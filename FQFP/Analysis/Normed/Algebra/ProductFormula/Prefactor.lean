@@ -454,4 +454,33 @@ theorem secondOrder_bound {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ �
     (fun a b ha hb ↦ secondOrder_twoTerm a b ha hb t ht) K h
   simpa only [sum_add_distrib, ← mul_sum] using hb
 
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] {m : ℕ}
+
+/-- The coefficient of the cubic one-step Strang error. -/
+noncomputable def strangErrorConstant (K : Fin m → A) : ℝ :=
+  (∑ i, ‖adPow (upperSum K i) 2 (K i)‖) / 12 +
+    (∑ i, ‖adPow (K i) 2 (upperSum K i)‖) / 24
+
+/-- The cubic coefficient is nonnegative. -/
+theorem strangErrorConstant_nonneg (K : Fin m → A) : 0 ≤ strangErrorConstant K := by
+  unfold strangErrorConstant
+  positivity
+
+/-- Expanding the cubic Strang bound recovers the two commutator weights. -/
+theorem strangErrorConstant_mul_cube (K : Fin m → A) (t : ℝ) :
+    strangErrorConstant K * t ^ 3 =
+      (t ^ 3 / 12) * (∑ i, ‖adPow (upperSum K i) 2 (K i)‖) +
+      (t ^ 3 / 24) * (∑ i, ‖adPow (K i) 2 (upperSum K i)‖) := by
+  unfold strangErrorConstant
+  ring
+
+variable [CompleteSpace A] [StarRing A] [CStarRing A] [StarModule ℝ A]
+
+/-- One step has error at most its double commutator coefficient times the cube of its width. -/
+theorem norm_suzuki2_sub_exp_le (K : Fin m → A)
+    (hK : ∀ i, star (K i) = -K i) {t : ℝ} (ht : 0 ≤ t) :
+    ‖suzuki2 K t - exp (t • ∑ i, K i)‖ ≤ strangErrorConstant K * t ^ 3 := by
+  rw [strangErrorConstant_mul_cube]
+  exact secondOrder_bound m K hK t ht
+
 end TrotterError
