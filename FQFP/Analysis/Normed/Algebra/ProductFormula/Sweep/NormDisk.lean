@@ -24,21 +24,20 @@ namespace TrotterError
 open FQFP NormedSpace Finset Set Filter Asymptotics
 open scoped Topology
 attribute [local instance] LieRing.ofAssociativeRing
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [CompleteSpace A]
 attribute [local instance] clockRealAlgebra
 variable {m : ℕ}
 
 /-- The Strang product at complex physical time, implemented by scaling its generators. -/
 def complexStrang (X : Fin m → A) (z : ℂ) : A := suzuki2 (z • X) 1
 
-omit [NormedAlgebra ℚ A] [CompleteSpace A] in
+omit [CompleteSpace A] in
 /-- At real physical time the complex Strang product recovers the original splitting. -/
 theorem complexStrang_real (X : Fin m → A) (t : ℝ) : complexStrang X t = suzuki2 X t := by
   simp only [complexStrang, suzuki2_eq_prod, Pi.smul_apply, clockReal_smul, smul_smul,
     Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat]
   congr 1 <;> congr 2 <;> funext i <;> ring_nf
 
-omit [NormedAlgebra ℚ A] in
 /-- Entire dependence of the complex Strang product on the physical time. -/
 theorem differentiable_complexStrang (X : Fin m → A) : Differentiable ℂ (complexStrang X) := by
   change Differentiable ℂ (fun z ↦ suzuki2 (z • X) 1)
@@ -59,14 +58,14 @@ private theorem hasDerivAt_clockSegment (s z t : ℂ) :
 def sweepComplexStrang (X : Fin m → A) (s z : ℂ) : A :=
   complexStrang X (complexSweepTime (s + z) - complexSweepTime s)
 
-omit [NormedAlgebra ℚ A] [CompleteSpace A] in
+omit [CompleteSpace A] in
 /-- On real steps the complex sweep Strang step agrees with the real splitting. -/
 theorem sweepComplexStrang_real (X : Fin m → A) (s t : ℝ) :
     sweepComplexStrang X s t = suzuki2 X (sweepTime (s + t) - sweepTime s) := by
   simp only [sweepComplexStrang, ← Complex.ofReal_add, complexSweepTime_real,
     ← Complex.ofReal_sub, complexStrang_real]
 
-omit [NormedAlgebra ℚ A] [CompleteSpace A] in
+omit [CompleteSpace A] in
 /-- The real restriction of a complex Strang step is independent of the chosen real algebra. -/
 theorem sweepComplexStrang_eq_suzuki2 [R : NormedAlgebra ℝ A] (X : Fin m → A) (s t : ℝ) :
     sweepComplexStrang X s t = suzuki2 X (sweepTime (s + t) - sweepTime s) := by
@@ -74,14 +73,13 @@ theorem sweepComplexStrang_eq_suzuki2 [R : NormedAlgebra ℝ A] (X : Fin m → A
   exact sweepComplexStrang_real X s t
 
 /-- On the real axis the complex steps inherit the matching order of the real steps. -/
-theorem sweepComplexStrang_sub_sweepComplexCell_isBigO [NormOneClass A]
+theorem sweepComplexStrang_sub_sweepComplexCell_isBigO [NormedAlgebra ℚ A] [NormOneClass A]
     (X : Fin m → A) (q : ℕ) (s : ℝ) :
     (fun t : ℝ ↦ sweepComplexStrang X s t - sweepComplexCell (List.ofFn X) q s t) =O[𝓝 0]
       (fun t : ℝ ↦ t ^ (2 * q + 1)) := by
   simp_rw [sweepComplexStrang_real, sweepComplexCell_real]
   exact suzuki2_sub_sweepComparisonCell_isBigO X q s
 
-omit [NormedAlgebra ℚ A] in
 /-- The clock speed scales the derivative of the Strang step in the complex sweep coordinate. -/
 theorem hasDerivAt_sweepComplexStrang (X : Fin m → A) (s z : ℂ) :
     HasDerivAt (sweepComplexStrang X s)
@@ -92,13 +90,12 @@ theorem hasDerivAt_sweepComplexStrang (X : Fin m → A) (s z : ℂ) :
     simpa only [mul_one] using (hasDerivAt_clockSegment s 1 z).sub_const (complexSweepTime s)
   exact ((differentiable_complexStrang X _).hasDerivAt).scomp z ht
 
-omit [NormedAlgebra ℚ A] in
 /-- The Strang step is entire in the complex sweep displacement. -/
 theorem differentiable_sweepComplexStrang (X : Fin m → A) (s : ℂ) :
     Differentiable ℂ (sweepComplexStrang X s) :=
   fun z ↦ (hasDerivAt_sweepComplexStrang X s z).differentiableAt
 
-omit [NormedAlgebra ℚ A] [CompleteSpace A] in
+omit [CompleteSpace A] in
 private theorem alpha_two_le (X : Fin m → A) :
     αComm 2 X ≤ m ^ 3 * (4 * pairCommutatorNormSum X * commutatorGrowth X) := by
   unfold αComm
@@ -116,7 +113,6 @@ private theorem alpha_two_le (X : Fin m → A) :
       linarith only [hh]
     _ = _ := by simp
 
-omit [NormedAlgebra ℚ A] in
 /-- At normalized physical size at most `L`, the complex Strang defect retains
 the cubic commutator factor. -/
 theorem norm_complexStrang_sub_exp_le [NormOneClass A] (X : Fin m → A) (z : ℂ) {L : ℝ}
@@ -176,11 +172,10 @@ theorem timeOrderedExp_segment_sweepDensity (X : A) (s z : ℂ) :
     simpa [G, U, h, Function.comp_def, smul_mul_assoc, mul_comm z] using!
       (he.hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t Complex.ofRealCLM.hasDerivAt
   have hd' := timeOrderedExp_hasDerivAt G hc 0
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at hd'
   have hu := ode_solution_unique G hc hd' hd 0 (by simp [U, timeOrderedExp_initial])
   simpa [U, G] using congrFun hu 1
 
-omit [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A] in
+omit [NormedAlgebra ℂ A] [CompleteSpace A] in
 /-- Submultiplicativity bounds the pairwise commutator sum by the square of the norm sum. -/
 theorem pairCommutatorNormSum_le_two_mul_sq (X : Fin m → A) :
     pairCommutatorNormSum X ≤ 2 * generatorNormSum X ^ 2 := by
@@ -194,7 +189,8 @@ theorem pairCommutatorNormSum_le_two_mul_sq (X : Fin m → A) :
 /-- On a disk where the total physical size is bounded, the complex discrepancy has a
 uniform cubic bound with a single clock envelope. Here `C` and `G` depend only on the arity
 and the sweep clock respectively. -/
-theorem norm_complexStrang_sub_sweepComplexCell_le [NormOneClass A] (X : Fin m → A)
+theorem norm_complexStrang_sub_sweepComplexCell_le [NormedAlgebra ℚ A] [NormOneClass A]
+    (X : Fin m → A)
     (q : ℕ) {r : ℝ} (hr : 0 ≤ r) (hr₁ : r ≤ 1 / 8)
     (hqr : (2 * sweepCoefficientBase m) * (4 * q) * r ≤ 1 / 2)
     (hsizeq : generatorNormSum X ≤ q) (hsize : r * generatorNormSum X ≤ 1)
@@ -280,7 +276,6 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormOneClass A] (X : Fin m �
     rw [sub_add_cancel] at hadd
     linarith only [hh, hadd, hbn t ht, mul_le_mul_of_nonneg_left har hC]
   have hdu := timeOrderedExp_dist_le F B hcF hcB 0 1
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at hdu
   have hInt {f : ℝ → ℝ} {M : ℝ} (hf : ∀ t ∈ Icc (0 : ℝ) 1, |f t| ≤ M) :
       |∫ t in (0 : ℝ)..1, f t| ≤ M := by
     simpa [Real.norm_eq_abs] using intervalIntegral.norm_integral_le_of_norm_le_const

@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.OneNormScaling
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Scaling
+import FQFP.Analysis.Normed.Algebra.ProductFormula.RootRate
 import FQFP.Analysis.Calculus.ListProd
 public import FQFP.Analysis.Normed.Algebra.RealScalar
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -47,6 +48,8 @@ open scoped RealScalar
 
 variable {Υ Γ : ℕ}
 variable {𝔸 : Type*} [NormedRing 𝔸]
+section
+
 variable (P : ProductFormulaData Υ Γ)
 
 /-! ### R3: the skew-adjoint norm bound -/
@@ -100,30 +103,16 @@ theorem norm_additiveKernel_le_of_skewAdjoint
     ‖additiveKernel P H τ‖ ≤
       2 * (Υ : ℝ) * (∑ γ, αCommConj (orderedSummandsEval P H) (H γ) p) *
         |τ| ^ p / (Nat.factorial p : ℝ) := by
-  have h_skew_suffix : ∀ i k, star (suffixGenerators P H i k) = -(suffixGenerators P H i k) := by
-    intro i k
-    exact star_generator_of_skew P H h_skew
-      (((evalIndexList Υ Γ).drop ((evalIndexList Υ Γ).idxOf i + 1)).get k)
-  have h_skew_ordered : ∀ k, star (orderedGenerators P H k) = -(orderedGenerators P H k) := by
-    intro k
-    exact star_generator_of_skew P H h_skew ((evalIndexList Υ Γ).get k)
-  have hrem_i : ∀ i : Fin Υ × Fin Γ,
-      ‖commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖ ≤
-        αCommConj (suffixGenerators P H i) (P.generator H i) p *
-          (|τ| ^ p / (Nat.factorial p : ℝ)) := by
-    intro i
-    simpa [abs_neg, div_eq_mul_inv, mul_assoc] using
+  rw [mul_div_assoc]
+  refine norm_additiveKernel_le_of_rem_bound P H p hp h_order τ _ (by positivity) ?_ ?_
+    (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
+  · intro i
+    simpa only [abs_neg, mul_div_assoc] using
       norm_commutatorRemainder_le_of_skewAdjoint (suffixGenerators P H i) (P.generator H i) p
-        (-τ) (h_skew_suffix i)
-  have hrem_all : ‖commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖ ≤
-      αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p *
-        (|τ| ^ p / (Nat.factorial p : ℝ)) := by
-    simpa [abs_neg, div_eq_mul_inv, mul_assoc] using
-      norm_commutatorRemainder_le_of_skewAdjoint (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p
-        (-τ) h_skew_ordered
-  simpa [div_eq_mul_inv, mul_assoc] using
-    norm_additiveKernel_le_of_rem_bound P H p hp h_order τ (|τ| ^ p / (Nat.factorial p : ℝ))
-      (by positivity) hrem_i hrem_all (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
+        (-τ) (fun _ ↦ star_generator_of_skew P H h_skew _)
+  · simpa only [abs_neg, mul_div_assoc] using
+      norm_commutatorRemainder_le_of_skewAdjoint (orderedGenerators P H) (∑ γ, H γ) p
+        (-τ) (fun _ ↦ star_generator_of_skew P H h_skew _)
 
 /-! ### R3g: the general-operator norm bound -/
 
@@ -146,24 +135,16 @@ theorem norm_additiveKernel_le
       2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) *
         |τ| ^ p / (Nat.factorial p : ℝ) *
           Real.exp (2 * |τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-  let N : ℝ := (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖
-  let C : ℝ := |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * N)
-  have hrem_i : ∀ i : Fin Υ × Fin Γ,
-      ‖commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖ ≤
-        αCommConj (suffixGenerators P H i) (P.generator H i) p * C := by
-    intro i
-    simpa only [C, N, abs_neg, div_eq_mul_inv, mul_assoc] using
+  rw [mul_div_assoc, mul_assoc _ (_ / _), mul_assoc (2 * |τ|)]
+  refine norm_additiveKernel_le_of_rem_bound P H p hp h_order τ _ (by positivity) ?_ ?_
+    (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
+  · intro i
+    simpa only [abs_neg, mul_div_assoc, mul_assoc] using
       norm_commutatorRemainder_le_of_sum_norm_le (suffixGenerators P H i) (P.generator H i)
         p (-τ) (sum_norm_suffixGenerators_le P hCoeff H i)
-  have hrem_all : ‖commutatorRemainder (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p (-τ)‖ ≤
-      αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * C := by
-    simpa only [C, N, abs_neg, div_eq_mul_inv, mul_assoc] using
-      norm_commutatorRemainder_le_of_sum_norm_le (orderedGenerators P H) (∑ γ : Fin Γ, H γ)
+  · simpa only [abs_neg, mul_div_assoc, mul_assoc] using
+      norm_commutatorRemainder_le_of_sum_norm_le (orderedGenerators P H) (∑ γ, H γ)
         p (-τ) (sum_norm_orderedGenerators_le P hCoeff H)
-  have hC : 0 ≤ C := by positivity
-  simpa [C, N, div_eq_mul_inv, mul_assoc] using
-    norm_additiveKernel_le_of_rem_bound P H p hp h_order τ C hC hrem_i hrem_all
-      (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
 
 /-! ### R3g-residual: the telescoped residual bound -/
 
@@ -237,35 +218,18 @@ theorem norm_additiveResidual_le
     ‖additiveResidual P H τ‖ ≤
       2 * (Υ : ℝ) * (∑ γ : Fin Γ, αCommConj (orderedSummandsEval P H) (H γ) p) *
         |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (|τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-  let N : ℝ := (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖
-  let C : ℝ := |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (|τ| * N)
-  have hC : 0 ≤ C := by positivity
-  have hrem_i : ∀ i : Fin Υ × Fin Γ,
-      ‖P.eval H τ * commutatorRemainder (suffixGenerators P H i) (P.generator H i) p (-τ)‖ ≤
-        αCommConj (suffixGenerators P H i) (P.generator H i) p * C := by
-    intro i
-    have hbound := norm_mul_commutatorRemainder_le_of_term_bound (M := P.eval H τ)
-      (A := suffixGenerators P H i) (B := P.generator H i) (p := p) (τ := -τ)
-      (F := Real.exp (|τ| * N)) (by positivity) ?_
-    · simpa [C, N, abs_neg, div_eq_mul_inv, mul_assoc] using hbound
-    · intro j q hq
-      have hqf := mem_filter.mp hq
-      simpa [abs_neg, N, mul_assoc] using
-        norm_eval_mul_commutatorRemainderTerm_le P hCoeff H i p j q τ hτ hqf.1 hqf.2
-  have hrem_all : ‖P.eval H τ * commutatorRemainder (orderedGenerators P H)
-      (∑ γ : Fin Γ, H γ) p (-τ)‖ ≤
-      αCommConj (orderedGenerators P H) (∑ γ : Fin Γ, H γ) p * C := by
-    have hbound := norm_mul_commutatorRemainder_le_of_term_bound (M := P.eval H τ)
-      (A := orderedGenerators P H) (B := ∑ γ : Fin Γ, H γ) (p := p) (τ := -τ)
-      (F := Real.exp (|τ| * N)) (by positivity) ?_
-    · simpa [C, N, abs_neg, div_eq_mul_inv, mul_assoc] using hbound
-    · intro j q hq
-      have hqf := mem_filter.mp hq
-      simpa [abs_neg, N, mul_assoc] using
-        norm_eval_mul_commutatorRemainderTerm_ordered_le P hCoeff H p j q τ hτ hqf.1 hqf.2
-  simpa [C, N, div_eq_mul_inv, mul_assoc] using
-    norm_additiveResidual_le_of_rem_bound P H p hp h_order τ C hC hrem_i hrem_all
-      (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
+  rw [mul_div_assoc, mul_assoc _ (_ / _)]
+  refine norm_additiveResidual_le_of_rem_bound P H p hp h_order τ _ (by positivity)
+    (fun i ↦ ?_) ?_ (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
+  all_goals
+    rw [← mul_assoc, ← mul_div_assoc, ← abs_neg τ]
+    refine norm_mul_commutatorRemainder_le_of_term_bound (P.eval H τ) _ _ p (-τ) _
+      (by positivity) ?_
+    intro j q hq
+    obtain ⟨hq, hlast⟩ := mem_filter.mp hq
+    rw [abs_neg]
+  · exact norm_eval_mul_commutatorRemainderTerm_le P hCoeff H i p j q τ hτ hq hlast
+  · exact norm_eval_mul_commutatorRemainderTerm_ordered_le P hCoeff H p j q τ hτ hq hlast
 
 /-! ### R3g-final: pointwise and asymptotic commuting-scaling bounds -/
 
@@ -491,16 +455,10 @@ theorem multiplicative_error_comm_scaling_of_skewAdjoint
   (trotter_error_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp h_order hΥ).congr_left
     (fun t ↦ (norm_multiplicativeError_eq_norm_sub_of_skewAdjoint P H h_skew t).symm)
 
-end TrotterError
+end
 
 /-! ### Repeated steps and sufficient step counts -/
 
-namespace TrotterError
-
-open NormedSpace ProductFormulaData
-open scoped RealScalar
-
-variable {Υ Γ : ℕ} {𝔸 : Type*} [NormedRing 𝔸]
 variable [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]
 variable [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
 variable (P : ProductFormulaData Υ Γ)
@@ -512,8 +470,8 @@ theorem trotter_error_bound_comm_scaling_pow
     (t : ℝ) (ht : 0 ≤ t) {r : ℕ} (hr : 0 < r) :
     ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ, H γ)‖ ≤
       (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) *
-        αComm p H * t ^ (p + 1) / (r : ℝ) ^ p := by
-  exact norm_eval_pow_sub_exp_le_of_step_bound P H h_skew t hr
+        αComm p H * t ^ (p + 1) / (r : ℝ) ^ p :=
+  norm_eval_pow_sub_exp_le_of_step_bound P H h_skew t hr
     (trotter_error_bound_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp
       h_order hΥ (t / r) (div_nonneg ht (Nat.cast_nonneg r)))
 
@@ -526,18 +484,10 @@ theorem trotter_error_le_of_comm_scaling_rpow_le
     (hsteps : ((2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) *
       αComm p H * t ^ (p + 1) / ε) ^ (1 / (p : ℝ)) ≤ (r : ℝ)) :
     ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ, H γ)‖ ≤ ε := by
-  let D := (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) * αComm p H * t ^ (p + 1)
-  have hD : 0 ≤ D := mul_nonneg
-    (mul_nonneg (by positivity) (αComm_nonneg p H)) (pow_nonneg ht _)
-  have hp' : 0 < (p : ℝ) := by exact_mod_cast (show 0 < p by lia)
-  have hpow : D / ε ≤ (r : ℝ) ^ p := by
-    rw [← Real.rpow_natCast]
-    exact (Real.rpow_inv_le_iff_of_pos (div_nonneg hD hε.le) (Nat.cast_nonneg r) hp').mp
-      (by simpa only [one_div] using hsteps)
   refine (trotter_error_bound_comm_scaling_pow P hCoeff H h_skew p hp h_order hΥ t ht hr).trans ?_
-  change D / (r : ℝ) ^ p ≤ ε
-  apply (div_le_iff₀ (by positivity : 0 < (r : ℝ) ^ p)).mpr
-  simpa only [mul_comm] using (div_le_iff₀ hε).mp hpow
+  have hα := αComm_nonneg p H
+  apply (rootRate_le_iff (by positivity) hε (Nat.cast_pos.mpr hr) hp).mp
+  simpa only [rootRate, one_div] using hsteps
 
 /-- Rounding the real threshold up and taking at least one step ensures accuracy `ε`.
 Every larger integer step count also works, including when `t = 0` or `αComm p H = 0`. -/
@@ -548,8 +498,8 @@ theorem trotter_error_le_of_comm_scaling_ceil_le
     (hsteps : max 1 ⌈((2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) *
       αComm p H * t ^ (p + 1) / ε) ^ (1 / (p : ℝ))⌉₊ ≤ r) :
     ‖(P.eval H (t / (r : ℝ))) ^ r - exp (t • ∑ γ, H γ)‖ ≤ ε := by
-  have hr : 0 < r := lt_of_lt_of_le Nat.zero_lt_one ((le_max_left _ _).trans hsteps)
-  apply trotter_error_le_of_comm_scaling_rpow_le P hCoeff H h_skew p hp h_order hΥ t ht ε hε hr
-  exact (Nat.le_ceil _).trans (by exact_mod_cast (le_max_right _ _).trans hsteps)
+  obtain ⟨hr, hceil⟩ := max_le_iff.mp hsteps
+  exact trotter_error_le_of_comm_scaling_rpow_le P hCoeff H h_skew p hp h_order hΥ t ht ε hε hr
+    (Nat.le_of_ceil_le hceil)
 
 end TrotterError

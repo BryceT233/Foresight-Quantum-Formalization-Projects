@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     commands = [
+        [sys.executable, "tools/shor/baseline.py", "--check-only"],
         ["lake", "build", "FQFP"],
         ["lake", "exe", "runLinter"],
         ["lake", "exe", "lint-style"],

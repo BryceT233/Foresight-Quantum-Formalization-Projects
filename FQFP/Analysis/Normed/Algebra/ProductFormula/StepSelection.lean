@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Basic
-public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.RootRate
 
 /-!
 # Slice selection for product-formula simulation
@@ -19,9 +19,6 @@ positive natural number. Here `T` is the magnitude of the evolution time.
 @[expose] public noncomputable section
 
 namespace TrotterError
-
-/-- Threshold on the positive denominator of a term `u / R ^ p` at tolerance `ε`. -/
-def rootRate (u ε : ℝ) (p : ℕ) : ℝ := (u / ε) ^ ((p : ℝ)⁻¹)
 
 /-- Round up the slice threshold, taking `x` as the base scale and `w` as its multiplier. -/
 def sliceCount (x w : ℝ) : ℕ := ⌈max 1 (x * max 1 w)⌉₊
@@ -42,15 +39,9 @@ private lemma mul_div_sliceCount_le {x g w : ℝ} (hx : 0 ≤ x) (hg : 0 ≤ g) 
 
 private lemma powerError_le_of_rootRate_le {x u ε w : ℝ} (hx : 0 ≤ x) (hu : 0 ≤ u)
     (hε : 0 < ε) {p : ℕ} (hp : 0 < p) (hw : rootRate u ε p ≤ w) :
-    x ^ p * u / (sliceCount x w : ℝ) ^ p ≤ ε := by
-  have hr : 0 < (sliceCount x w : ℝ) := by exact_mod_cast sliceCount_pos x w
-  have h := mul_le_sliceCount hx (hw.trans (le_max_right 1 w))
-  have hpow := pow_le_pow_left₀ (mul_nonneg hx (Real.rpow_nonneg (div_nonneg hu hε.le) _)) h p
-  change (x * ((u / ε) ^ ((p : ℝ)⁻¹))) ^ p ≤ _ at hpow
-  rw [mul_pow, Real.rpow_inv_natCast_pow (div_nonneg hu hε.le) hp.ne'] at hpow
-  rw [div_le_iff₀ (pow_pos hr p)]
-  rw [← mul_div_assoc, div_le_iff₀ hε] at hpow
-  exact hpow.trans_eq (mul_comm ..)
+    x ^ p * u / (sliceCount x w : ℝ) ^ p ≤ ε :=
+  (mul_rootRate_le_iff hx hu hε (Nat.cast_pos.mpr (sliceCount_pos x w)) hp).mp
+    (mul_le_sliceCount hx (hw.trans (le_max_right ..)))
 
 /-- Selecting the larger threshold bounds the sum of two half-weighted power errors. -/
 private lemma add_powerErrors_div_two_le {x a b ε : ℝ} (hx : 0 ≤ x) (ha : 0 ≤ a) (hb : 0 ≤ b)
@@ -171,7 +162,7 @@ theorem randomizedSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
   let b := suzukiMeanCoeff n g * T
   have hx : 0 ≤ x := by positivity
   have hg : 0 ≤ g := by positivity
-  have hn : 0 < n := by dsimp [n]; have := k.pos; lia
+  have hn : 0 < n := Nat.mul_pos (by decide) k.pos
   have hscale : g * x / R ≤ g := mul_div_sliceCount_le hx hg
   change _ ≤ ε
   rw [mul_assoc g T]
@@ -203,7 +194,7 @@ theorem deterministicSuzukiSlices_spec (k : ℕ+) (L : ℕ) {T Λ ε : ℝ}
   let a := suzukiUnitaryCoeff n g * x
   have hx : 0 ≤ x := by positivity
   have hg : 0 ≤ g := by positivity
-  have hn : 0 < n := by dsimp [n]; have := k.pos; lia
+  have hn : 0 < n := Nat.mul_pos (by decide) k.pos
   have hR : 0 < R := Nat.cast_pos.mpr (deterministicSuzukiSlices_pos k L T Λ ε)
   have hscale : g * x / R ≤ g := mul_div_sliceCount_le hx hg
   have ha : x ^ n * a / R ^ n ≤ ε :=

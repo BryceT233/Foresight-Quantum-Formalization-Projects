@@ -144,6 +144,19 @@ lemma trace_mul_outer (A : Operator H) (v w : H.state) :
     (A * outer v w).trace = inner ℂ w (A v) := by
   rw [mul_outer, trace_outer]
 
+/-- The trace pairing separates operators, including on the zero-dimensional space. -/
+lemma ext_trace {A B : Operator H}
+    (h : ∀ C, (A * C).trace = (B * C).trace) : A = B := by
+  ext x
+  apply ext_inner_left ℂ
+  intro y
+  simpa only [trace_mul_outer] using h (outer x y)
+
+/-- Equality of operators can be tested by pairing with arbitrary operators on the right. -/
+lemma ext_iff_trace_mul_right {A B : Operator H} :
+    A = B ↔ ∀ C, (A * C).trace = (B * C).trace :=
+  ⟨fun h _ => h ▸ rfl, ext_trace⟩
+
 /-- Scaling both vectors of an outer square scales it by the squared modulus. -/
 lemma outer_smul_self (c : ℂ) (v : H.state) :
     outer (c • v) (c • v) = (‖c‖ ^ 2 : ℂ) • outer v v := by

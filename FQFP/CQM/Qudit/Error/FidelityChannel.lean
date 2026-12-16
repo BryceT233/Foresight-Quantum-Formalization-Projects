@@ -53,16 +53,8 @@ theorem fidelity_le_map (Φ : QuantumChannel H K) (ρ σ : Density H) :
     ρ.fidelity σ ≤ (Φ.map ρ).fidelity (Φ.map σ) := by
   obtain ⟨ψ, φ, hψ, hφ, he⟩ := (ρ.isGreatest_purification_overlaps σ).1
   obtain ⟨n, W, hW, hΦ⟩ := Φ.exists_purification_map H
-  have hρ := hΦ ψ
-  rw [hψ] at hρ
-  have hσ := hΦ φ
-  rw [hφ] at hσ
-  calc
-    ρ.fidelity σ = ‖inner ℂ ψ.val φ.val‖ := he.symm
-    _ = ‖inner ℂ (ψ.map W).val (φ.map W).val‖ := by
-      rw [UnitState.coe_map, UnitState.coe_map, inner_map_map_of_isIsometry]
-    _ ≤ (Φ.map ρ).fidelity (Φ.map σ) :=
-      Density.norm_inner_le_fidelity _ _ _ _ hρ hσ
+  simpa only [hΦ, hψ, hφ, UnitState.coe_map, inner_map_map_of_isIsometry, he] using
+    Density.norm_inner_le_fidelity_partialTraceRight (ψ.map W) (φ.map W)
 
 /-- The squared-fidelity convention also cannot decrease under a quantum channel. -/
 theorem fidelity_sq_le_map (Φ : QuantumChannel H K) (ρ σ : Density H) :

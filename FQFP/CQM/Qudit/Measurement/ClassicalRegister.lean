@@ -59,19 +59,31 @@ lemma partialTraceRight_flaggedMixture (b : OrthonormalBasis ι ℂ C.state)
   apply Density.ext
   simp [flaggedMixture, Operator.partialTraceRight_tensor]
 
+/-- Discarding the quantum subsystem leaves just the distribution of labels. -/
+lemma partialTraceLeft_flaggedMixture (b : OrthonormalBasis ι ℂ C.state)
+    (w : ι → ℝ) (hw : ∀ i, 0 ≤ w i) (hs : ∑ i, w i = 1) (ρ : ι → Density H) :
+    (flaggedMixture b w hw hs ρ).partialTraceLeft =
+      mixture w hw hs (fun i => pure (UnitState.ofBasis b i)) := by
+  apply Density.ext
+  simp [flaggedMixture, Operator.partialTraceLeft_tensor]
+
+/-- A state independent of its label forms a product with the label distribution. -/
+lemma flaggedMixture_const (b : OrthonormalBasis ι ℂ C.state)
+    (w : ι → ℝ) (hw : ∀ i, 0 ≤ w i) (hs : ∑ i, w i = 1) (ρ : Density H) :
+    flaggedMixture b w hw hs (fun _ => ρ) =
+      ρ.tensor (mixture w hw hs fun i => pure (UnitState.ofBasis b i)) := by
+  apply Density.ext
+  simp only [flaggedMixture, op_tensor, op_mixture, Operator.tensor_sum_right,
+    Operator.tensor_smul_right]
+
 /-- On label `i` the flagged density acts as its weighted quantum block `w i • (ρ i).op`. -/
 lemma flaggedMixture_apply_tmul (b : OrthonormalBasis ι ℂ C.state)
     (w : ι → ℝ) (hw : ∀ i, 0 ≤ w i) (hs : ∑ i, w i = 1) (ρ : ι → Density H)
     (i : ι) (x : H.state) :
     (flaggedMixture b w hw hs ρ).op (x ⊗ₜ[ℂ] b i) = (w i : ℂ) • ((ρ i).op x ⊗ₜ[ℂ] b i) := by
   classical
-  simp only [flaggedMixture, op_mixture, LinearMap.sum_apply, LinearMap.smul_apply, op_tensor,
-    Operator.tensor_apply, pure_apply, UnitState.coe_ofBasis, b.inner_eq_ite]
-  rw [Finset.sum_eq_single i]
-  · simp
-  · intro j _ hji
-    simp [hji]
-  · simp
+  simp [flaggedMixture, LinearMap.sum_apply, Operator.tensor_apply, b.inner_eq_ite,
+    TensorProduct.tmul_ite]
 
 end Density
 
@@ -132,9 +144,8 @@ lemma partialTraceRight_comp_record (I : Instrument H K ι) (b : OrthonormalBasi
 
 /-- Discarding the classical register gives the unread instrument channel. -/
 lemma partialTraceRight_record (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)
-    (ρ : Density H) : ((I.record b).map ρ).partialTraceRight = I.toChannel.map ρ := by
-  rw [← I.partialTraceRight_comp_record b, QuantumChannel.map_comp,
-    QuantumChannel.map_partialTraceRight]
+    (ρ : Density H) : ((I.record b).map ρ).partialTraceRight = I.toChannel.map ρ :=
+  congrArg (·.map ρ) (I.partialTraceRight_comp_record b)
 
 /-- The classical outcome distribution as a diagonal density operator in the chosen basis. -/
 def outcomeState (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)
@@ -147,12 +158,19 @@ lemma op_outcomeState (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.sta
     (ρ : Density H) :
     (I.outcomeState b ρ).op = ∑ i, (I.probability ρ i : ℂ) • Operator.outer (b i) (b i) := rfl
 
+/-- The classical marginal on arbitrary inputs records the trace of each branch. -/
+lemma partialTraceLeft_record_apply (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)
+    (A : Operator H) :
+    Operator.partialTraceLeft ((I.record b).toSuperoperator A) =
+      ∑ i, (I.branch i A).trace • Operator.outer (b i) (b i) := by
+  simp only [record_apply, map_sum, Operator.partialTraceLeft_tensor]
+
 /-- Discarding the quantum output leaves precisely the classical distribution. -/
 lemma partialTraceLeft_record (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)
     (ρ : Density H) : ((I.record b).map ρ).partialTraceLeft = I.outcomeState b ρ := by
   apply Density.ext
-  simp only [Density.op_partialTraceLeft, QuantumChannel.op_map, record_apply, map_sum,
-    Operator.partialTraceLeft_tensor, op_outcomeState, probability_eq_trace]
+  simp only [Density.op_partialTraceLeft, QuantumChannel.op_map, partialTraceLeft_record_apply,
+    op_outcomeState, probability_eq_trace]
 
 /-- Reading the recorded classical distribution reproduces the instrument probabilities. -/
 lemma probability_outcomeState (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)
@@ -192,9 +210,16 @@ lemma read_record (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)
     (A : Operator H) (i : ι) :
     (read K b).branch i ((I.record b).toSuperoperator A) = I.branch i A := by
   classical
-  rw [record_apply, map_sum]
-  simp only [read_branch_tensor]
-  simp
+  simp [record_apply, read_branch_tensor]
+
+/-- The joint channel determines every operation of the instrument. -/
+lemma record_injective (b : OrthonormalBasis ι ℂ C.state) :
+    Function.Injective (fun I : Instrument H K ι => I.record b) := by
+  intro I J h
+  change I.record b = J.record b at h
+  refine Instrument.ext (funext fun i => CPMap.ext (LinearMap.ext fun A => ?_))
+  change I.branch i A = J.branch i A
+  rw [← I.read_record b, h, read_record]
 
 /-- Reading the register of a recorded measurement recovers the original outcome probability. -/
 lemma probability_read_record (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)

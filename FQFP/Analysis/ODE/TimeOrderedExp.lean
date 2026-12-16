@@ -50,20 +50,12 @@ Linear ODE uniqueness is provided by `FQFP.Analysis.ODE.Algebra`.
 
 @[expose] public section
 
-open scoped RealScalar
-
-namespace TrotterError
-
-variable {𝔸 : Type*} [NormedRing 𝔸] [NormedSpace ℝ 𝔸]
-
-end TrotterError
-
 namespace TrotterError
 
 open NormedSpace
 open scoped Topology BigOperators Interval
 
-variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]
 
 /-! ### The Dyson series -/
 
@@ -97,10 +89,10 @@ lemma continuous_dysonTerm (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ) (
 
 /-! ### Norm bound of the Dyson terms -/
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+omit [CompleteSpace 𝔸] in
 /-- The `n`-th Dyson term is bounded by `‖1‖ · |∫_{t₁}^{t} ‖H‖|^n / n!` for all `t` (both
 orientations), valid without `NormOneClass`. -/
-lemma norm_dysonTerm_le_abs [NormedAlgebra ℝ 𝔸] (H : ℝ → 𝔸) (hH : Continuous H)
+lemma norm_dysonTerm_le_abs (H : ℝ → 𝔸) (hH : Continuous H)
     (t₁ : ℝ) (n : ℕ) (t : ℝ) :
     ‖dysonTerm H t₁ n t‖ ≤ ‖(1 : 𝔸)‖ * |∫ u in t₁..t, ‖H u‖| ^ n / Nat.factorial n := by
   induction n generalizing t with
@@ -131,10 +123,10 @@ lemma summable_dysonTerm_abs (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ :
 
 /-! ### The norm bound -/
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+omit [CompleteSpace 𝔸] in
 /-- `lem:time_ordered_norm_bound`: `‖exp_T H t₁ t₂‖ ≤ Real.exp |∫ τ in t₁..t₂, ‖H τ‖|`
 (the two-sided form, valid for both time orderings). -/
-lemma timeOrderedExp_norm_le [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸]
+lemma timeOrderedExp_norm_le [NormOneClass 𝔸]
     (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
     ‖timeOrderedExp H t₁ t₂‖ ≤ Real.exp |∫ τ in t₁..t₂, ‖H τ‖| := by
   rw [timeOrderedExp]
@@ -148,10 +140,10 @@ lemma timeOrderedExp_norm_le [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸]
 
 /-! ### The initial condition -/
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+omit [CompleteSpace 𝔸] in
 /-- `exp_T H t₁ t₁ = 1`: the `D₀` term is `1` and all higher terms vanish because the
 interval `[t₁, t₁]` has integral `0`. -/
-lemma timeOrderedExp_initial [NormedAlgebra ℝ 𝔸] (H : ℝ → 𝔸) (t₁ : ℝ) :
+lemma timeOrderedExp_initial (H : ℝ → 𝔸) (t₁ : ℝ) :
     timeOrderedExp H t₁ t₁ = 1 := by
   rw [timeOrderedExp, tsum_eq_single (0 : ℕ)]
   · simp [dysonTerm]
@@ -162,6 +154,7 @@ lemma timeOrderedExp_initial [NormedAlgebra ℝ 𝔸] (H : ℝ → 𝔸) (t₁ :
 
 /-! ### Continuity of the solution -/
 
+omit [CompleteSpace 𝔸] in
 /-- On a compact set of final times, a single summable sequence bounds the Dyson terms. -/
 private lemma exists_summable_bound_dysonTerm (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ)
     {K : Set ℝ} (hK : IsCompact K) :
@@ -403,9 +396,9 @@ lemma timeOrderedExp_duhamel_hasDerivAt (H R : ℝ → 𝔸) (hH : Continuous H)
     abel
   exact hderiv_eq ▸ hsum
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+omit [CompleteSpace 𝔸] in
 /-- The closed-form solution of `U' = H · U + R` has initial value `U₀`. -/
-lemma timeOrderedExp_duhamel_initial [NormedAlgebra ℝ 𝔸] (H R : ℝ → 𝔸) (U₀ : 𝔸) :
+lemma timeOrderedExp_duhamel_initial (H R : ℝ → 𝔸) (U₀ : 𝔸) :
     timeOrderedExp H 0 0 * U₀ + ∫ τ in 0..0, timeOrderedExp H τ 0 * R τ = U₀ := by
   rw [timeOrderedExp_initial H 0, one_mul, intervalIntegral.integral_same, add_zero]
 
@@ -613,11 +606,11 @@ lemma timeOrderedExp_sub (H G : ℝ → 𝔸) (hH : Continuous H) (hG : Continuo
 
 /-! ### Distance bounds -/
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+omit [CompleteSpace 𝔸] in
 /-- Pointwise bound for the integrand of the general distance bound: for `τ` in the unordered
 interval between `t₁` and `t₂`,
 `‖exp_T(G,τ,t₂) · (H τ − G τ) · exp_T(H,t₁,τ)‖ ≤ Real.exp |∫ ‖H‖+‖G‖| · ‖H τ − G τ‖`. -/
-lemma norm_timeOrderedExp_sub_integrand_le [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸]
+lemma norm_timeOrderedExp_sub_integrand_le [NormOneClass 𝔸]
     (H G : ℝ → 𝔸) (hH : Continuous H)
     (hG : Continuous G) (t₁ t₂ τ : ℝ) (hτ : τ ∈ Set.uIcc t₁ t₂) :
     ‖timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ‖ ≤

@@ -1,7 +1,7 @@
 """Export a Shor cycle witness from the evaluator's validated circuit object.
 
 Run with the RSA_Shor_autooptimization environment (macOS or Linux):
-    python export_first_round.py --compiler workspace/compiler.py --N 1159 --a 2 --out round.json
+    python export_first_round.py --compiler workspace/compiler.py --N 15 --a 2 --out round.json
 
 The evaluator owns candidate execution and isolation. The Lean checker consumes only JSON.
 """

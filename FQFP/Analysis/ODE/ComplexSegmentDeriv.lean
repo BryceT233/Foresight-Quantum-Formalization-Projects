@@ -24,7 +24,7 @@ namespace TrotterError
 open MeasureTheory
 attribute [local instance] parameterRealAlgebra
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A]
   [CompleteSpace A] [NormOneClass A]
 
 /-- Right logarithmic derivative of the propagator from a fixed clock to a moving endpoint. -/

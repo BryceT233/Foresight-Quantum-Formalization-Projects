@@ -335,4 +335,36 @@ theorem denote_cnot_reverse_eq_swap_cnot (r : Fin 2 ↪ Fin n) :
   simp only [denote, StraightLine.denote_append]
   exact congrArg (_ * ·) (denote_three_cnot_eq_wireSwap r).symm
 
+/-- Reversing the operand order of a crossing does not change its operator. -/
+theorem wireSwapOperator_reverse (r : Fin 2 ↪ Fin n) :
+    wireSwapOperator (reverseWires r) = wireSwapOperator r := by
+  change pairLift (reverseWires r) swapOp = pairLift r swapOp
+  rw [pairLift_reverse]
+  apply congrArg (pairLift r)
+  apply TensorProduct.ext'
+  intros
+  rfl
+
+/-- Controlled Z is symmetric, including the phase on the doubly occupied basis vector. -/
+theorem denote_cz_reverse (r : Fin 2 ↪ Fin n) :
+    denote [.h (targetWire r), .cnot r, .h (targetWire r)] =
+      denote [.h (controlWire r), .cnot (reverseWires r), .h (controlWire r)] := by
+  have ht : controlWire r = targetWire (reverseWires r) := by
+    ext i
+    fin_cases i
+    rfl
+  rw [ht]
+  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul,
+    pairLift_target_h, pairLift_cnot, ← map_mul]
+  rw [pairLift_reverse]
+  apply congrArg (pairLift r)
+  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
+  rintro ⟨i, j⟩
+  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
+  rw [hadamard_cnot_hadamard_basis i j]
+  let t := Operator.tensor (1 : Operator Qubit) Qubit.H.asHom.hom
+  change _ = swapOp ((t * Qubit.CNOT.hom * t) (ZBasis 2 j ⊗ₜ[ℂ] ZBasis 2 i))
+  rw [hadamard_cnot_hadamard_basis j i, map_smul]
+  fin_cases i <;> fin_cases j <;> rfl
+
 end QuantumProgram.Parametric

@@ -17,6 +17,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
+public import FQFP.QuantumProgram.Command.For
 public import FQFP.QuantumProgram.Logic.Soundness
 public import FQFP.QuantumProgram.Logic.Source.Consequence
 public import FQFP.QuantumProgram.Logic.Source.Convex
@@ -42,6 +43,13 @@ variable {Store Cell : Type*} {H : Qudit}
 /-- Restrict the classical support to a branch of a conditional, retaining its quantum effect. -/
 def CQAssertion.onBranch (A : CQAssertion Store H) (b : Store → Bool) (v : Bool) :
     CQAssertion Store H := { A with cls := fun σ => A.cls σ ∧ b σ = v }
+
+/-- A mask on the effect can instead restrict the classical support after evaluation. -/
+theorem CQAssertion.toAssn_ofEffect_mask (A : Assertion Store H) (φ χ : Store → Prop) :
+    (ofEffect (A.mask χ) φ).toAssn = (ofEffect A fun σ => φ σ ∧ χ σ).toAssn := by
+  change (A.mask χ).mask φ = A.mask fun σ => φ σ ∧ χ σ
+  rw [Assertion.mask_mask]
+  simp only [and_comm]
 
 private theorem guard_onBranch (A : CQAssertion Store H) (b : Store → Bool) :
     Assertion.guard b (A.onBranch b true).toAssn (A.onBranch b false).toAssn = A.toAssn := by
@@ -142,6 +150,30 @@ theorem SourceDerivTot.conseq {A A' B B' : CQAssertion Store H} {p : Command Sto
     ((B'.toSourceAssertion_entails_iff B).mpr hB)
   simpa only [CQAssertion.toCQAssertion_toSourceAssertion] using h
 
+/-- Combine two branch preconditions with a common classical support by selecting their
+effects according to the guard. -/
+theorem SourceDerivTot.cond_guard {A₁ A₀ : Assertion Store H} {φ : Store → Prop}
+    {B : CQAssertion Store H} {p q : Command Store Cell H} (b : Store → Bool)
+    (hy : SourceDerivTot (.ofEffect A₁ φ) p B) (hn : SourceDerivTot (.ofEffect A₀ φ) q B) :
+    SourceDerivTot (.ofEffect (Assertion.guard b A₁ A₀) φ) (.ite b p q) B := by
+  have hB : B.Entails B := fun _ h => ⟨h, le_rfl⟩
+  apply SourceDerivTot.cond
+  · refine .conseq ?_ hy hB
+    intro σ hs
+    exact ⟨hs.1, le_of_eq (congrArg Subtype.val (ite_eq_left hs.2))⟩
+  · refine .conseq ?_ hn hB
+    intro σ hs
+    exact ⟨hs.1, le_of_eq (congrArg Subtype.val (ite_eq_right (Bool.eq_false_iff.mp hs.2)))⟩
+
+/-- Pull back a source assertion through a finite sequence. The index can retain domain
+information or just the varying quantum effect when the classical support is fixed. -/
+theorem SourceDerivTot.forList {ι β : Type*} {body : ι → Command Store Cell H}
+    (post : β → CQAssertion Store H) {pre : ι → β → β}
+    (h : ∀ i B, SourceDerivTot (post (pre i B)) (body i) (post B)) (l : List ι) (A : β) :
+    SourceDerivTot (post (l.foldr pre A)) (.forList l body) (post A) :=
+  Command.forList_foldr_rel (r := fun p B => SourceDerivTot (post B) p (post A)) l (.skip _)
+    (fun i _ _ _ hrest => .seq (h i _) hrest)
+
 /-- Interpret a source proof tree in the local total-correctness calculus. -/
 theorem SourceDerivTot.toDerivTot {P Q : CQAssertion Store H} {p : Command Store Cell H}
     (h : SourceDerivTot P p Q) : DerivTot P.toAssn p Q.toAssn := by
@@ -168,10 +200,7 @@ theorem SourceDerivTot.toDerivTot {P Q : CQAssertion Store H} {p : Command Store
     simp only [Assertion.measurePre, hr, dite_true]
     exact le_of_eq (congrArg (instrumentEffect (I σ hr))
       (funext fun i => (A.mask_of_pos (hc i)).symm))
-  | @mask _ _ A φ χ _ ih =>
-    change DerivTot _ _ (A.mask fun σ => φ σ ∧ χ σ)
-    change DerivTot _ _ ((A.mask χ).mask φ) at ih
-    simpa only [Assertion.mask_mask, and_comm] using ih
+  | mask _ ih => rwa [CQAssertion.toAssn_ofEffect_mask] at ih
   | seq _ _ ih₁ ih₂ => exact .seq ih₁ ih₂
   | @whileLoop b p A φ t hb _ _ ihInv ihRank =>
     have hi : DerivTot ((A.mask φ).mand b) p (A.mask φ) := by
@@ -342,10 +371,7 @@ theorem SourceDerivPar.sound {P Q : CQAssertion Store H} {p : Command Store Cell
   | channel f A φ => exact (SourceDerivTot.channel f A φ).sound.validPar
   | unitary r U A φ hr => exact (SourceDerivTot.unitary r U A φ hr).sound.validPar
   | measureAll r I upd A φ => exact (SourceDerivTot.measureAll r I upd A φ).sound.validPar
-  | @mask _ _ A φ χ _ ih =>
-    change validPar _ _ (A.mask fun σ => φ σ ∧ χ σ)
-    change validPar _ _ ((A.mask χ).mask φ) at ih
-    simpa only [Assertion.mask_mask, and_comm] using ih
+  | mask _ ih => rwa [CQAssertion.toAssn_ofEffect_mask] at ih
   | seq _ _ ih₁ ih₂ => exact validPar_seq ih₁ ih₂
   | @whileLoop b p A φ _ ih =>
     have hi : validPar ((A.mask φ).mand b) p (A.mask φ) := by

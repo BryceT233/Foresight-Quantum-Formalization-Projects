@@ -190,7 +190,8 @@ lemma inner_partialTraceLeft {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι 
     (b i ⊗ₜ[𝕜] x) (A (b i ⊗ₜ y)))
 
 omit [FiniteDimensional 𝕜 E] [FiniteDimensional 𝕜 F] in
-private lemma comm_conj_map (A : Module.End 𝕜 E) (B : Module.End 𝕜 F) :
+/-- Conjugation by the tensor swap exchanges the factors of a product operator. -/
+lemma comm_conj_map (A : Module.End 𝕜 E) (B : Module.End 𝕜 F) :
     (TensorProduct.comm 𝕜 E F).conj (TensorProduct.map A B) = TensorProduct.map B A := by
   apply LinearMap.ext
   intro x

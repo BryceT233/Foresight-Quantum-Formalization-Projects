@@ -60,6 +60,27 @@ instance homAddCommMonoid : AddCommMonoid (X ⟶ Y) where
 /-- The relation underlying a sum is the union of the underlying relations. -/
 @[simp] lemma rel_add (f g : X ⟶ Y) : (f + g).rel = f.rel ∪ g.rel := rfl
 
+/-- A relation is zero precisely when it contains no pair. -/
+lemma Hom.eq_zero_iff (f : X ⟶ Y) : f = 0 ↔ ∀ (x : X) (y : Y), (x, y) ∉ f.rel := by
+  have h : f = 0 ↔ f.rel = ∅ := ⟨fun h ↦ congrArg Hom.rel h, Hom.ext _ _⟩
+  rw [h, Set.eq_empty_iff_forall_notMem]
+  exact ⟨fun h x y ↦ h (x, y), fun h ⟨x, y⟩ ↦ h x y⟩
+
+/-- Two relations compose to zero exactly when no output of the first is an input of the second. -/
+lemma Hom.comp_eq_zero_iff (f : X ⟶ Y) (g : Y ⟶ Z) :
+    f ≫ g = 0 ↔ ∀ {x : X} {y : Y} {z : Z}, (x, y) ∈ f.rel → (y, z) ∉ g.rel := by
+  rw [Hom.eq_zero_iff]
+  exact ⟨fun h x y z hxy hyz ↦ h x z ⟨y, hxy, hyz⟩,
+    fun h _ _ ⟨_, hxy, hyz⟩ ↦ h hxy hyz⟩
+
+/-- Membership in a finite union of relational morphisms. -/
+theorem mem_rel_sum {ι : Type*} (s : Finset ι) (f : ι → (X ⟶ Y)) (x : X) (y : Y) :
+    (x, y) ∈ (∑ i ∈ s, f i).rel ↔ ∃ i ∈ s, (x, y) ∈ (f i).rel := by
+  classical
+  induction s using Finset.induction with
+  | empty => simp [rel_zero]
+  | @insert i s hi ih => simp [Finset.sum_insert hi, rel_add, ih, Finset.mem_insert]
+
 /-- Union is a superposition rule on `RelCat`, with no additive-inverse assumption. -/
 instance semiadditive : Semiadditive RelCat.{u} where
   add_comp _ _ _ f g h := Hom.ext _ _ (SetRel.union_comp f.rel g.rel h.rel)

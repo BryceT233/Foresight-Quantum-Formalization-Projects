@@ -81,8 +81,7 @@ lemma measurePrepareInstrument_branch (M : POVM H ι) (σ : ι → Density K)
     (i : ι) (A : Operator H) :
     (M.measurePrepareInstrument σ).branch i A = (M.op i * A).trace • (σ i).op := by
   change Superoperator.prepare (σ i).op ((M.effect i).toSuperoperator A) = _
-  rw [Superoperator.prepare_apply, M.effect_apply, Operator.trace_scalar]
-  simp only [LinearMap.smul_apply, one_apply_eq_self, smul_eq_mul, mul_one]
+  rw [Superoperator.prepare_apply, trace_effect]
 
 /-- The instrument branch is the categorical effect followed by preparation. -/
 lemma branchCPMap_measurePrepareInstrument (M : POVM H ι) (σ : ι → Density K) (i : ι) :
@@ -124,12 +123,9 @@ lemma map_measurePrepare (M : POVM H ι) (σ : ι → Density K) (ρ : Density H
 /-- The POVM induced by this instrument is the original measurement. -/
 lemma toPOVM_measurePrepareInstrument (M : POVM H ι) (σ : ι → Density K) :
     (M.measurePrepareInstrument σ).toPOVM = M := by
-  apply ext_effect
-  intro i
-  rw [Instrument.effect_toPOVM, branchCPMap_measurePrepareInstrument, Category.assoc]
-  have hs : (σ i).toCPState ≫ CPQudit.discard ⟨K⟩ = 𝟙 _ :=
-    (CPQudit.discarding.isCausal_state_iff _).mp (σ i).isCausal_toCPState
-  rw [hs, Category.comp_id]
+  apply (Instrument.toPOVM_eq_iff _ _).mpr
+  intro i A
+  rw [measurePrepareInstrument_branch, Density.trace_smul_op]
 
 /-- Preparing a new state does not change the probability of the preceding measurement. -/
 lemma probability_measurePrepareInstrument (M : POVM H ι) (σ : ι → Density K)
@@ -140,7 +136,7 @@ lemma probability_measurePrepareInstrument (M : POVM H ι) (σ : ι → Density 
 /-- If every outcome prepares the same state, the channel is replacement. -/
 lemma measurePrepare_const (M : POVM H ι) (σ : Density K) :
     M.measurePrepare (fun _ => σ) = QuantumChannel.replacement H σ := by
-  apply CausalQudit.inclusion.map_injective (X := ⟨H⟩) (Y := ⟨K⟩)
+  apply QuantumChannel.asCPHom_injective
   change (M.measurePrepare _).toCPMap = CPQudit.discard ⟨H⟩ ≫ σ.toCPState
   rw [toCPMap_measurePrepare, ← Semiadditive.sum_comp, M.sum_effect_eq_discard]
 

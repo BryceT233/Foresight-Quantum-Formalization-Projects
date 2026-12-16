@@ -3,25 +3,30 @@ Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserv
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
+module
+
 import FQFP.Algebra.Word.Compatibility
 import FQFP.Analysis.Normed.Algebra.BCH.Commutator
 import FQFP.Analysis.Normed.Algebra.ExponentialListSeries
-import FQFP.Analysis.Normed.Algebra.ProductFormula.Data
+import FQFP.Analysis.Normed.Algebra.ProductFormula.ErrorTypes
+import FQFP.Analysis.Normed.Algebra.ProductFormula.StepSelection
 import FQFP.CategoryTheory.Category.RelCat.Biproducts
 import FQFP.CategoryTheory.Monoidal.Measurement
 import FQFP.CQM.Qudit.Biproducts
 import FQFP.CQM.Qudit.Channel.RandomUnitary
 import FQFP.CQM.Qudit.HilbCat
+import FQFP.CQM.RelCat.Teleportation
 import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
 import FQFP.QuantumProgram.Circuit.Parametric.Optimize
+import FQFP.QuantumProgram.Logic.Source.Initialization
 import FQFP.QuantumProgram.Semantics.Cost.Oracle
 import FQFP.QuantumProgram.Semantics.Output.Terminal
 
 /-!
 # Public interface regressions
 
-These examples cover exponential and logarithmic series, circuit rewrites, observations,
-queries and word collection.
+These examples cover exponential and logarithmic series, product formulas, circuit rewrites,
+source derivations, observations, queries and word collection.
 -/
 
 section ExponentialAndLogarithm
@@ -83,125 +88,18 @@ example (a b : A) (h : ‖a‖ + ‖b‖ < Real.log 2) :
 
 end ExponentialAndLogarithm
 
-section CircuitRewrite
+namespace QuantumProgram.CliffordT
 
--- Expand X in the window [X, H] as H-Z-H, then cancel across both decomposition boundaries.
-open QuantumProgram QuantumProgram.CliffordT
+example {n : ℕ} (gs : List (Instruction n)) : optimize (optimize gs) = optimize gs :=
+  optimize_idempotent gs
 
-private abbrev H := Instruction.onWire .h (0 : Fin 1)
-private abbrev X := Instruction.onWire .x (0 : Fin 1)
-private abbrev Z := Instruction.onWire .z (0 : Fin 1)
+example {n : ℕ} (gs : List (Instruction n)) :
+    StraightLine.RefinesCost Instruction.program (Instruction.isGate .t) (optimize gs) gs :=
+  optimize_spec gs
 
-private def expandX : StraightLine.ExactPairRule (Instruction.program (n := 1)) := fun g h =>
-  if hit : g = X ∧ h = H then
-    some ⟨[H, Z, H, H], by
-      obtain ⟨rfl, rfl⟩ := hit
-      have hx : denote [H, Z, H] = denote [X] := (denote_optimize [H, Z, H]).symm
-      exact StraightLine.denote_replace Instruction.program hx [] [H]⟩
-  else none
+end QuantumProgram.CliffordT
 
-private def fuseSquares : StraightLine.ExactPairRule (Instruction.program (n := 1)) := fun g h =>
-  if same : g = h then
-    some ⟨g.squareReduction.val, by simpa only [← same] using g.squareReduction.property⟩
-  else none
-
-private def run (rule : StraightLine.ExactPairRule (Instruction.program (n := 1))) :=
-  StraightLine.rewritePairs [rule] (fun _ _ => false)
-
-private theorem denote_run (rule : StraightLine.ExactPairRule (Instruction.program (n := 1)))
-    (xs : List (Instruction 1)) : denote (run rule xs) = denote xs :=
-  StraightLine.denote_rewritePairs [rule] (by simp) xs
-
-example (xs : List (Instruction 1)) : denote (run fuseSquares (run expandX xs)) = denote xs :=
-  (denote_run _ _).trans (denote_run _ _)
-
-example :
-    let xs := [H, X, H]
-    let expanded := run expandX xs
-    let fused := run fuseSquares expanded
-    expanded = [H, H, Z, H, H] ∧ fused = [Z] ∧
-      (xs.length, expanded.length, fused.length) = (3, 5, 1) := ⟨rfl, rfl, rfl⟩
-
-private abbrev cx : Instruction 2 := ⟨.cnot, Function.Embedding.refl _⟩
-private abbrev controlGate (g : Gate 1) := Instruction.onWire g (0 : Fin 2)
-private abbrev targetGate (g : Gate 1) := Instruction.onWire g (1 : Fin 2)
-
--- All three diagonal gates commute on the control.
-example (g : Gate 1) (hg : g ∈ [.z, .s, .t]) :
-    optimize [cx, controlGate g, cx] = [controlGate g] := by
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-  rcases hg with rfl | rfl | rfl <;> rfl
-
--- On the target, Z spreads to the control, while S and T block the CNOT search.
-private theorem pair_eq_onWire {n : ℕ} (p : Gate 1) (r : Fin 2 ↪ Fin n) :
-    [Instruction.mk p (Parametric.controlWire r), Instruction.mk p (Parametric.targetWire r)] =
-      [Instruction.onWire p (r 0), Instruction.onWire p (r 1)] := by
-  have place (w : Fin 1 ↪ Fin n) : Instruction.mk p w = Instruction.onWire p (w 0) := by
-    apply congrArg (Instruction.mk p)
-    ext i
-    fin_cases i
-    rfl
-  rw [place (Parametric.controlWire r), place (Parametric.targetWire r)]
-  rfl
-
-example : optimize [cx, targetGate .z, cx] = [controlGate .z, targetGate .z] :=
-  pair_eq_onWire .z cx.wires
-
-example (g : Gate 1) (hg : g ∈ [.s, .t]) :
-    optimize [cx, targetGate g, cx] = [cx, targetGate g, cx] := by
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-  rcases hg with rfl | rfl <;> rfl
-
-example :
-    let rev : Instruction 2 := ⟨.cnot, (Equiv.swap 0 1).toEmbedding⟩
-    optimize [rev, controlGate .z, rev] = [targetGate .z, controlGate .z] ∧
-      optimize [cx, targetGate .z, rev] = [cx, targetGate .z, rev] := by
-  refine ⟨?_, rfl⟩
-  exact pair_eq_onWire .z (Equiv.swap 0 1).toEmbedding
-
--- Square fusion exposes a triple for the next round within the same call.
-example : optimize [cx, targetGate .s, targetGate .s, cx] =
-    [controlGate .z, targetGate .z] :=
-  pair_eq_onWire .z cx.wires
-
-example :
-    let y := Instruction.onWire .y (0 : Fin 1)
-    optimize [H, X, y, y, H] = [Z] := rfl
-
-example : optimize [cx, controlGate .x, cx] = [controlGate .x, targetGate .x] :=
-  pair_eq_onWire .x cx.wires
-
-example :
-    let reversed : Instruction 2 := ⟨.cnot, (Equiv.swap 0 1).toEmbedding⟩
-    let t₀ := controlGate .t
-    let t₁ := targetGate .t
-    optimize [t₀, reversed, t₀] = [t₀, reversed, t₀] ∧
-      optimize [t₁, reversed, t₁] = [reversed, targetGate .s] := ⟨rfl, rfl⟩
-
--- The four T gates fuse across the CNOT, and the two resulting S gates fuse to Z.
-example :
-    let t := controlGate .t
-    let s := controlGate .s
-    let source := [t, cx] ++ [s] ++ [t]
-    let expanded := [t, cx] ++ [t, t] ++ [t]
-    let result := optimize expanded
-    denote result = denote source ∧ result = [cx, controlGate .z] ∧
-      (source.countP (Instruction.isGate .t), result.countP (Instruction.isGate .t)) = (2, 0) := by
-  dsimp only
-  refine ⟨(denote_optimize _).trans (denote_replace ?_ _ _), rfl, rfl⟩
-  exact (controlGate .t).squareReduction.property.symm
-
--- A semantic family product and a cost-certified backend rule share the same matcher.
 namespace QuantumProgram.Parametric
-
-example :
-    let r := Function.Embedding.refl (Fin 1)
-    let rules : List (StraightLine.ExactPairRule (Instruction.program (n := 1))) :=
-      [Instruction.phaseFamily.pairRule Instruction.exactPhaseProduct,
-       StraightLine.PairRule.toExact
-         (Instruction.hadamardFamily.pairRule Instruction.hadamardProduct)]
-    StraightLine.rewritePairs rules Instruction.canPass
-      [.h r, .phaseGate .halfPi r, .phaseGate .negHalfPi r, .h r] = [] := rfl
 
 -- A full Hamiltonian turn retains its minus sign even after optimization.
 example (r : Fin 1 ↪ Fin n) : denote (optimize (rotationZ r (2 * Real.pi))) = -1 := by
@@ -214,237 +112,45 @@ example (r : Fin 1 ↪ Fin n) : denote (optimize (rotationZ r (2 * Real.pi))) = 
   simp [rotationZ, denote, StraightLine.denote_pair, hp, toOperator_globalPhase,
     show 2 * Real.pi / 2 = Real.pi by ring, neg_mul, Complex.exp_neg]
 
--- Seven instructions reduce to six, including the scalar phase, for every real parameter.
-private abbrev leftWire : Fin 1 ↪ Fin 2 := Fin.castSuccEmb
-private abbrev rightWire : Fin 1 ↪ Fin 2 := Fin.succEmb 1
+example {n : ℕ} (rules : PairRules n) (xs : List (Instruction n)) :
+    optimize (optimize xs rules) rules = optimize xs rules := optimize_idempotent xs rules
 
-private def eulerInput (r : Fin 1 ↪ Fin 2) (θ : ℝ) : List (Instruction 2) :=
-  [.h r, .phase θ r, .h r, .phaseGate .halfPi r, .h r, .phaseGate .negHalfPi r]
+example {n : ℕ} (rules : PairRules n) (xs : List (Instruction n)) :
+    StraightLine.RefinesCost Instruction.program Instruction.isCnot (optimize xs rules) xs :=
+  optimize_spec xs
 
-example (φ θ : ℝ) :
-    let start := (EulerWord.nil.scalar (.radians φ)).hadamard.phase (.radians θ)
-    let w := (start.hadamard.phase .halfPi).hadamard.phase .negHalfPi
-    optimize (.globalPhase φ :: eulerInput leftWire θ) = w.synthesize leftWire := rfl
-
--- The three zero-angle phases are ordinary real parameters. The Euler output still acts as −I.
-example :
-    let h := Instruction.h leftWire
-    let p := Instruction.phase 0 leftWire
-    let xs := [Instruction.globalPhase Real.pi, h, p, h, p, h, p, h]
-    (optimize xs).length = 6 ∧ denote (optimize xs) = -1 := by
-  refine ⟨rfl, ?_⟩
-  rw [denote_optimize]
-  have zero : (Instruction.phase 0 leftWire).program.toOperator = 1 := by
-    change StraightLine.singleSiteLift (fun _ => Qudit.Qubit) leftWire
-      (Qudit.Qubit.phaseShift 0) = 1
-    rw [Qudit.Qubit.phaseShift_zero, map_one]
-  simp only [StraightLine.denote_cons, StraightLine.denote_nil, one_mul, mul_one, zero,
-    hadamard_mul_self, toOperator_globalPhase, Complex.exp_pi_mul_I, neg_one_smul]
-
--- Even inside a longer circuit, a six-gate tie keeps its original angles and instruction order.
-example (θ : ℝ) :
-    let xs := eulerInput leftWire θ ++ [.h rightWire]
-    resynthesizeEuler xs = xs := rfl
-
--- A CNOT closes the pending run. Both neighboring runs are reduced independently.
-example (φ θ : ℝ) :
-    let xs := .globalPhase φ :: eulerInput leftWire θ
-    let ys := .globalPhase φ :: eulerInput rightWire θ
-    let cx := Instruction.cnot (Function.Embedding.refl (Fin 2))
-    resynthesizeEuler (xs ++ cx :: ys) = resynthesizeEuler xs ++ cx :: resynthesizeEuler ys := rfl
-
-end QuantumProgram.Parametric
-
-end CircuitRewrite
-
-namespace QuantumProgram.Parametric
-
-private abbrev edge : Fin 2 ↪ Fin 3 := Fin.castSuccEmb
-private abbrev spare : Fin 1 ↪ Fin 3 := ⟨fun _ => 2, Function.injective_of_subsingleton _⟩
-
--- Real angles retain the same representation through a parameterized circuit builder.
-private def realPhase (a : ℝ) : Instruction 3 := .phase a spare
-
--- A single symbolic full turn disappears and exposes the two surrounding Hadamards.
-example :
-    let zero := Instruction.phaseGate (.sum .halfPi .negHalfPi) spare
-    optimize [zero] = [] ∧ optimize [.h spare, zero, .h spare] = [] := ⟨rfl, rfl⟩
-
--- Two target quarter turns first fuse into Z, exposing the conjugation in the same scan.
-example :
-    let s := Instruction.phaseGate .halfPi (targetWire edge)
-    let z := Instruction.phaseGate (.sum .halfPi .halfPi)
-    optimize [.cnot edge, s, s, .cnot edge] = [z (controlWire edge), z (targetWire edge)] := rfl
-
--- A negative half turn also gives Z; reversed CNOT operands block the contraction.
-example :
-    let z := Instruction.phaseGate (.sum .negHalfPi .negHalfPi)
-    let t := z (targetWire edge)
-    optimize [.cnot edge, t, .cnot edge] = [z (controlWire edge), t] ∧
-      optimize [.cnot edge, t, .cnot (reverseWires edge)] =
-        [.cnot edge, t, .cnot (reverseWires edge)] := ⟨rfl, rfl⟩
-
-example : optimize [.phase (Real.pi / 2) spare, .phase (-Real.pi / 2) spare] =
-    optimize [realPhase (Real.pi / 2), realPhase (-Real.pi / 2)] := rfl
-
-example : (optimize [realPhase (Real.pi / 2), realPhase (-Real.pi / 2)]).length = 1 := rfl
-
--- Both signed orders cancel even with a commuting CNOT between them.
-example :
-    let p := Instruction.phaseGate .halfPi (controlWire edge)
-    let q := Instruction.phaseGate .negHalfPi (controlWire edge)
-    optimize [p, .cnot edge, q] = [.cnot edge] ∧ optimize [q, p] = [] := ⟨rfl, rfl⟩
-
--- Four quarter turns cancel. Nested signed sums normalize to the same representative.
-example :
-    let p := Instruction.phaseGate .halfPi spare
-    let q := Instruction.phaseGate .negHalfPi spare
-    let half := Instruction.phaseGate (.sum .halfPi .halfPi) spare
-    optimize [p, p, p, p] = [] ∧ optimize [q, q, q] = [p] ∧
-      optimize [half, half] = [] ∧ optimize [q, q] = [half] := ⟨rfl, rfl, rfl, rfl⟩
-
--- A real-valued leaf keeps the mixed expression exact, even inside a nested sum.
-example (θ : ℝ) :
-    let a := PhaseAngle.sum .halfPi (.radians θ)
-    optimize [.phaseGate a spare, .phaseGate .negHalfPi spare] =
-      [.phaseGate (.sum a .negHalfPi) spare] := rfl
-
--- The same angles on distinct wires do not cancel.
-example :
-    let xs := [Instruction.phaseGate .halfPi spare, .phaseGate .negHalfPi (controlWire edge)]
-    optimize xs = xs := rfl
-
--- Commuting pairs cancel; elimination also shortens conjugations along a three-wire chain.
-example :
-    let a := Instruction.cnot edge
-    let b := Instruction.cnot (cnotWires (0 : Fin 3) 2 (by decide))
-    let c := Instruction.cnot (cnotWires (2 : Fin 3) 1 (by decide))
-    let d := Instruction.cnot (cnotWires (1 : Fin 3) 2 (by decide))
-    optimize [a, b, a] = [b] ∧ optimize [a, c, a] = [c] ∧
-      optimize [a, d, a] = [d, b] ∧ optimize [d, a, d] = [b, a] := by
-  have he : edge = cnotWires 0 1 (by decide) := by ext i; fin_cases i <;> rfl
-  rw [he]
-  exact ⟨rfl, rfl, rfl, rfl⟩
-
--- Opposite CNOT directions compute the same input parity on different wires.
-private def parityPair (a b : PhaseAngle) : List (Instruction 3) :=
-  let forward := Instruction.cnot edge
-  let backward := Instruction.cnot (reverseWires edge)
-  [forward, .phaseGate a (targetWire edge), forward,
-    backward, .phaseGate b (controlWire edge), backward]
-
-example (a b : ℝ) :
-    let xs := parityPair (.radians a) (.radians b)
-    let backward := Instruction.cnot (cnotWires (1 : Fin 3) 0 (by decide))
-    let pivot : Fin 1 ↪ Fin 3 := ⟨fun _ => 0, Function.injective_of_subsingleton _⟩
-    optimize xs = [backward, .phase (a + b) pivot, backward] ∧
-      (xs.length, cnotCount xs) = (6, 4) ∧
-      ((optimize xs).length, cnotCount (optimize xs)) = (3, 2) := by
-  dsimp only
-  exact ⟨by rfl', rfl, by rfl'⟩
-
--- A zero coefficient erases its entire gadget, leaving the nonidentity output map.
-example :
-    let cx := Instruction.cnot (cnotWires (2 : Fin 3) 1 (by decide))
-    optimize (parityPair .halfPi .negHalfPi ++ [cx]) = [cx] := rfl
-
--- Both mixed blocks disappear independently around a Hadamard and a scalar.
-example (a : ℝ) :
-    let xs := parityPair .halfPi .negHalfPi
-    let middle := [Instruction.h spare, .globalPhase a]
-    PhasePolynomial.resynthesizeBlocks (xs ++ middle ++ xs) = middle := rfl
-
--- A shorter synthesis that would spend three CNOTs in place of one is rejected.
-example (a : ℝ) :
-    let p := Instruction.phase a (targetWire edge)
-    let xs := [Instruction.cnot edge, p, p, p, p]
-    (PhasePolynomial.candidate xs).map (fun ys => (ys.length, cnotCount ys)) = some (4, 3) ∧
-      PhasePolynomial.resynthesizeBlock xs = xs := ⟨by rfl', by rfl'⟩
-
--- A noncommuting commutator on a three-wire chain is a single remote CNOT.
-example :
-    let a := Instruction.cnot (cnotWires (0 : Fin 3) 1 (by decide))
-    let b := Instruction.cnot (cnotWires (1 : Fin 3) 2 (by decide))
-    let c := Instruction.cnot (cnotWires (0 : Fin 3) 2 (by decide))
-    optimize [a, b, a, b] = [c] := rfl
-
-section
-
--- A local width-three law takes precedence only at that width and within this section.
-@[local gate_family_law high] private def keepCnotPair :
-    (Instruction.cnotFamily (n := 3)).Product Instruction.program Instruction.isCnot :=
-  fun _ _ _ => ⟨_, .refl _⟩
-
-example : optimize [.cnot edge, .cnot edge] = [.cnot edge, .cnot edge] := rfl
-
-example (xs : List (Instruction 3)) : denote (optimize xs) = denote xs := denote_optimize xs
-
-example : let r := Function.Embedding.refl (Fin 2)
-    optimize [.cnot r, .cnot r] = [] := rfl
-
-end
-
-example : optimize [.cnot edge, .cnot edge] = [] := rfl
-
--- On overlapping rules, the first success decides whether this CNOT pair is kept or cancelled.
-example :
-    let keep : StraightLine.PairRule Instruction.program (Instruction.isCnot (n := 3)) :=
-      fun g h => some ⟨[g, h], .refl _⟩
-    let xs := [Instruction.cnot edge, .cnot edge]
-    optimizeWith (keep :: Instruction.pairRules) xs = xs ∧
-      optimizeWith (Instruction.pairRules ++ [keep]) xs = [] := ⟨rfl, rfl⟩
-
--- The scalar family also fuses on an empty register.
-example (a b : ℝ) : optimize [Instruction.globalPhase (n := 0) a, .globalPhase b] =
-    [.globalPhase (a + b)] := rfl
-
--- The CZ circuit shrinks from five gates to three and saves exactly one CNOT.
-example :
-    let xs : List (Instruction 3) :=
-      [.phaseGate .halfPi (controlWire edge), .phaseGate .halfPi (targetWire edge),
-        .cnot edge, .phaseGate .negHalfPi (targetWire edge), .cnot edge]
-    optimize xs = [.h (targetWire edge), .cnot edge, .h (targetWire edge)] ∧
-      (xs.length, cnotCount xs) = (5, 2) ∧
-      ((optimize xs).length, cnotCount (optimize xs)) = (3, 1) :=
-  ⟨rfl, rfl, rfl⟩
-
--- An arbitrary middle angle does not qualify as a negative quarter turn.
-example (a : ℝ) :
-    let xs := [Instruction.phaseGate .halfPi (controlWire edge),
-      .phaseGate .halfPi (targetWire edge), .cnot edge, .phase a (targetWire edge), .cnot edge]
-    optimize xs = xs := rfl
-
--- All three pair rules fire across a spectator wire. The two CNOTs keep their operand order.
-example (a b c : ℝ) :
-    optimize [.h (controlWire edge), .phase a spare, .h (controlWire edge), .cnot edge,
-      .phase b spare, .cnot edge, .phase c spare] = [.phase (a + (b + c)) spare] := by
-  rfl
-
--- The phase scan can also pass the CNOT in order to fuse two control phases.
-example (a b : ℝ) :
-    optimize [.phase a (controlWire edge), .cnot edge, .phase b (controlWire edge)] =
-      [.cnot edge, .phase (a + b) (controlWire edge)] := by
-  rfl
-
--- The shared target blocks the search, even though another identical CNOT follows it.
-example (a : ℝ) :
-    let xs := [Instruction.cnot edge, .phase a (targetWire edge), .cnot edge]
-    optimize xs = xs := by
-  rfl
-
-example (a b : ℝ) :
-    let xs := [Instruction.phase a (targetWire edge), .cnot edge, .phase b (targetWire edge)]
-    optimize xs = xs := by
-  rfl
-
-example : optimize [.cnot edge, .cnot (reverseWires edge)] =
-    [.cnot edge, .cnot (reverseWires edge)] := by
-  rfl
+-- A module client can use the optimizer without unfolding its search or sorting procedure.
+example {n : ℕ} (xs : List (Instruction n)) :
+    denote (optimize xs) = denote xs ∧ (optimize xs).length ≤ xs.length ∧
+      cnotCount (optimize xs) ≤ cnotCount xs :=
+  ⟨denote_optimize xs, length_optimize_le xs, cnotCount_optimize_le xs⟩
 
 end QuantumProgram.Parametric
 
 open CategoryTheory MonoidalCategory Qudit QuantumProgram
 open scoped ENNReal
+
+section SourceInitialization
+
+variable {S Cell : Type*} {H : Qudit} {n : ℕ} {D : Fin n → Qudit}
+
+-- Only the visited branch needs to preserve the parameter, even when visited twice.
+example (body : Bool → Command S Cell H) (read : S → ℕ) :
+    (Command.forList [true, true] body).PreservesParameters read ↔
+      (body true).PreservesParameters read := by
+  rw [Command.forList_preservesParameters_iff]
+  simp
+
+-- A repeated visit resets a selected site just once in the block precondition.
+example (τ : (j : Fin n) → Density (D j)) (A : SourceAssertion S (tensorMemory D))
+    (s : S → Finset (Fin n)) (i : Fin n) :
+    let B := A.initializePre τ (fun σ => s σ ∩ {i})
+    let p := Command.initializeSelected τ s [i, i]
+    validPar B.toAssn p A.toAssn ∧ validTot B.toAssn p A.toAssn := by
+  obtain ⟨hp, ht⟩ := initializeSelected_derivations τ A s [i, i]
+  simpa [SourceAssertion.toAssn] using And.intro hp.sound ht.sound
+
+end SourceInitialization
 
 section Dagger
 
@@ -461,6 +167,23 @@ example [Preadditive C] {ι : Type*} [Fintype ι] (x : ι → Effect H)
   Effect.sum_probability_eq_one_of_complete_disjoint x hc hd a
 
 end Dagger
+
+section RelationalMeasurement
+
+open CategoryTheory.RelCat
+
+-- Each input enables exactly one Bell outcome.
+example (a b : bit) : ∃! i, (a, b) ∈ effectSet (bitBellEffects i) := by
+  simp only [mem_bitBellEffects_iff]
+  exact ⟨_, rfl, fun _ h ↦ h.symm⟩
+
+-- Even two identical full effects normalize in the Boolean scalar model.
+example {X : Type*} (a : State (C := RelCat) X) [DaggerCategory.IsIsometry a] :
+    ∑ _ : Fin 2, probability a (effectEquivSet.symm Set.univ) = 1 := by
+  refine sum_probability_eq_one_of_cover (fun _ : Fin 2 ↦ effectEquivSet.symm Set.univ) ?_ a
+  exact (complete_iff_cover _).mpr fun _ ↦ ⟨0, Set.mem_univ _⟩
+
+end RelationalMeasurement
 
 section HilbertSpaces
 
@@ -503,9 +226,24 @@ example (p : Convexity.StdSimplex ℝ ι) (U : ι → unitary (Operator H)) :
 
 end Processes
 
-section Order
+section ProductFormula
 
 open TrotterError
+
+-- A real Banach algebra does not need an additional rational algebra instance.
+example {A : Type*} [NormedRing A] [NormedAlgebra ℝ A] [CompleteSpace A]
+    {s n : ℕ} (P : ProductFormulaData s n) (H : Fin n → A) :
+    Continuous (fun t => P.eval H t) := TrotterError.continuous_eval P H
+
+example {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [CompleteSpace A]
+    (H : ℝ → A) (hc : Continuous H) (a b : ℝ) :
+    HasDerivAt (timeOrderedExp H a) (H b * timeOrderedExp H a b) b :=
+  timeOrderedExp_hasDerivAt H hc a b
+
+open scoped RealScalar in
+example {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
+    {s n : ℕ} (P : ProductFormulaData s n) (H : Fin n → A) (t : ℝ) :
+    HasDerivAt (P.eval H) (evalDeriv P H t) t := eval_hasDerivAt P H t
 
 -- Both the reversed stages and the within-stage permutation matter for these distinct weights.
 private def schedule : ProductFormulaData 2 2 where
@@ -516,7 +254,13 @@ example : schedule.labeledFactors = [(0, 3), (1, 2), (1, 1), (0, 0)] := by
   norm_num [ProductFormulaData.labeledFactors, ProductFormulaData.evalIndexList,
     List.finRange_succ, List.product, schedule, Fin.revPerm]
 
-end Order
+-- Rounding gives the least positive step count even when the time or coefficient is zero.
+example {x u ε : ℝ} {p r : ℕ} (hx : 0 ≤ x) (hu : 0 ≤ u) (hε : 0 < ε) (hp : 0 < p) :
+    max 1 ⌈x * rootRate u ε p⌉₊ ≤ r ↔ 0 < r ∧ x ^ p * u / (r : ℝ) ^ p ≤ ε := by
+  rw [max_le_iff, Nat.ceil_le]
+  exact and_congr_right fun hr ↦ mul_rootRate_le_iff hx hu hε (Nat.cast_pos.mpr hr) hp
+
+end ProductFormula
 
 section Observation
 

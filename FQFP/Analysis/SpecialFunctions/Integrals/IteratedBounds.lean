@@ -28,8 +28,6 @@ error estimates. The interval integral carries the orientation of its endpoints.
 
 @[expose] public section
 
-open scoped RealScalar
-
 namespace TrotterError
 
 open NormedSpace
@@ -48,7 +46,7 @@ lemma _root_.intervalIntegral.integral_sum_smul_mul_sum_smul
     ((h p.1 p.2).const_smul (c p.1 * d p.2)).intervalIntegrable a b]
   simp only [intervalIntegral.integral_smul]
 
-variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]
 
 /-! ### The fundamental-theorem identity behind the norm bound -/
 

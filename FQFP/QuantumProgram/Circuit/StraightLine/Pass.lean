@@ -39,19 +39,26 @@ def andThen (p : Pass α R) (q : Pass α S)
 def weaken (p : Pass α R) (h : ∀ {x y}, R y x → S y x) : Pass α S :=
   ⟨p.run, fun x => h (p.sound x)⟩
 
-/-- Accept the candidate if its complete unit-duration schedule fits the original depth. -/
-def withDepth {G : Type*} {n : ℕ} {R : List G → List G → Prop}
-    (p : Pass (List G) R) (operands : G → (k : ℕ) × (Fin k ↪ Fin n))
-    (fallback : ∀ xs, R xs xs) : Pass (List G) (fun ys xs =>
-      R ys xs ∧ StraightLine.depth operands ys ≤ StraightLine.depth operands xs) where
+/-- Check any natural-valued cost on the complete output. For example, using
+`StraightLine.weightedCost price` protects a caller with direction-dependent CNOT prices
+without requiring a rule-by-rule proof. -/
+def withCost (p : Pass α R) (cost : α → ℕ) (fallback : ∀ xs, R xs xs) :
+    Pass α (fun ys xs => R ys xs ∧ cost ys ≤ cost xs) where
   run xs :=
     let ys := p.run xs
-    if StraightLine.depth operands ys ≤ StraightLine.depth operands xs then ys else xs
+    if cost ys ≤ cost xs then ys else xs
   sound xs := by
     dsimp only
     split
     · exact ⟨p.sound xs, ‹_›⟩
     · exact ⟨fallback xs, le_rfl⟩
+
+/-- Accept the candidate if its complete unit-duration schedule fits the original depth. -/
+def withDepth {G : Type*} {n : ℕ} {R : List G → List G → Prop}
+    (p : Pass (List G) R) (operands : G → (k : ℕ) × (Fin k ↪ Fin n))
+    (fallback : ∀ xs, R xs xs) : Pass (List G) (fun ys xs =>
+      R ys xs ∧ StraightLine.depth operands ys ≤ StraightLine.depth operands xs) :=
+  p.withCost (StraightLine.depth operands) fallback
 
 end Pass
 end QuantumProgram

@@ -30,6 +30,7 @@ mutual
   /-- Exact phase syntax, including angles obtained by single-wire resynthesis. -/
   inductive PhaseAngle where
     | radians (a : ℝ)
+    | piMul (q : ℚ)
     | halfPi
     | negHalfPi
     | sum (a b : PhaseAngle)
@@ -80,6 +81,7 @@ mutual
   /-- Interpret an exact phase expression in radians. -/
   noncomputable def PhaseAngle.value : PhaseAngle → ℝ
     | .radians a => a
+    | .piMul q => q * Real.pi
     | .halfPi => Real.pi / 2
     | .negHalfPi => -Real.pi / 2
     | .sum a b => a.value + b.value

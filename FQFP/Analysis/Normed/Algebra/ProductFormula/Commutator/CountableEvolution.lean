@@ -21,7 +21,7 @@ integrable majorant. This preserves the cubic insertion estimate.
 namespace TrotterError
 
 open Finset Filter MeasureTheory Set NormedSpace
-open scoped Topology Interval RealScalar
+open scoped Topology Interval
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [CompleteSpace A] [NormOneClass A]
 
@@ -31,7 +31,6 @@ private theorem tendsto_timeOrderedExp_of_dominated {ι : Type*} {l : Filter ι}
     (hbd : ∀ i t, t ∈ Ι a b → ‖F i t‖ ≤ g t)
     (hl : ∀ t ∈ Ι a b, Tendsto (fun i ↦ F i t) l (𝓝 (G t))) :
     Tendsto (fun i ↦ timeOrderedExp (F i) a b) l (𝓝 (timeOrderedExp G a b)) := by
-  let : NormedAlgebra ℚ A := .restrictScalars ℚ ℂ A
   have hi (k : ℝ → ℝ)
       (D : ι → ℝ → ℝ) (hD : ∀ i, Continuous (D i))
       (hb : ∀ i t, t ∈ Ι a b → ‖D i t‖ ≤ g t + ‖G t‖)
@@ -53,7 +52,6 @@ private theorem tendsto_timeOrderedExp_of_dominated {ι : Type*} {l : Filter ι}
       gcongr; exact hbd i t ht)
     (fun t ht ↦ (hl t ht).norm.add_const _)
   rw [tendsto_iff_norm_sub_tendsto_zero]
-  rw [NormedAlgebra.ext_real (NormedAlgebra.complexToReal (A := A)) (normedAlgebraReal A)]
   apply squeeze_zero' (.of_forall fun _ ↦ norm_nonneg _)
     (.of_forall fun i ↦ timeOrderedExp_dist_le _ _ (hF i) hG a b)
   simpa using he.abs.mul ((Real.continuous_exp.tendsto _).comp hs.abs)

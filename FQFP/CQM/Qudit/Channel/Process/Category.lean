@@ -146,13 +146,11 @@ instance : MonoidalCategory CPQudit := MonoidalCategory.ofTensorHom
   (leftUnitor_naturality := left_natural)
   (rightUnitor_naturality := right_natural)
   (pentagon := fun W X Y Z => by
-    have e := congrArg pure.map (pentagon W.toQudit X.toQudit Y.toQudit Z.toQudit)
-    simp only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] at e
-    convert e using 1 <;> rfl)
+    simpa only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] using!
+      congrArg pure.map (pentagon W.toQudit X.toQudit Y.toQudit Z.toQudit))
   (triangle := fun X Y => by
-    have e := congrArg pure.map (triangle X.toQudit Y.toQudit)
-    simp only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] at e
-    convert e using 1; rfl)
+    simpa only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] using!
+      congrArg pure.map (triangle X.toQudit Y.toQudit))
 
 /-- Swapping systems is natural for arbitrary CP processes. -/
 lemma swap_natural {H K L M : CPQudit} (f : H ⟶ K) (g : L ⟶ M) :
@@ -173,54 +171,34 @@ instance : BraidedCategory CPQudit where
   braiding_naturality_left f H := swap_natural f (𝟙 H)
   braiding_naturality_right H _ _ f := swap_natural (𝟙 H) f
   hexagon_forward H K L := by
-    have e := congrArg pure.map (BraidedCategory.hexagon_forward H.toQudit K.toQudit L.toQudit)
-    simp only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] at e
-    convert e using 1 <;> rfl
+    simpa only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] using!
+      congrArg pure.map (BraidedCategory.hexagon_forward H.toQudit K.toQudit L.toQudit)
   hexagon_reverse H K L := by
-    have e := congrArg pure.map (BraidedCategory.hexagon_reverse H.toQudit K.toQudit L.toQudit)
-    simp only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] at e
-    convert e using 1 <;> rfl
+    simpa only [← tensorHom_id, ← id_tensorHom, pure.map_comp, pure_tensor, pure.map_id] using!
+      congrArg pure.map (BraidedCategory.hexagon_reverse H.toQudit K.toQudit L.toQudit)
 
 instance : SymmetricCategory CPQudit where
   symmetry H K := by
-    have e := congrArg pure.map (SymmetricCategory.symmetry H.toQudit K.toQudit)
-    simp only [pure.map_comp, pure.map_id] at e
-    exact e
+    simpa only [pure.map_comp, pure.map_id] using!
+      congrArg pure.map (SymmetricCategory.symmetry H.toQudit K.toQudit)
 
 instance : pure.Monoidal := Functor.CoreMonoidal.toMonoidal
   { εIso := Iso.refl _
     μIso := fun _ _ => Iso.refl _
     μIso_hom_natural_left := fun f Y => by
-      dsimp only [pure]
-      dsimp only [Iso.refl_hom]
-      rw [Category.comp_id, Category.id_comp]
-      apply hom_ext
-      change Superoperator.tensor (Superoperator.conjugate f.hom) LinearMap.id =
-        Superoperator.conjugate (TensorProduct.map f.hom (LinearMap.id : Operator Y))
-      rw [Superoperator.conjugate_tensor, Superoperator.conjugate_id]
+      simpa only [Iso.refl_hom, Category.comp_id, Category.id_comp, tensorHom_id, pure.map_id]
+        using! (pure_tensor f (𝟙 Y)).symm
     μIso_hom_natural_right := fun X f => by
-      dsimp only [pure]
-      dsimp only [Iso.refl_hom]
-      rw [Category.comp_id, Category.id_comp]
-      apply hom_ext
-      change Superoperator.tensor LinearMap.id (Superoperator.conjugate f.hom) =
-        Superoperator.conjugate (TensorProduct.map (LinearMap.id : Operator X) f.hom)
-      rw [Superoperator.conjugate_tensor, Superoperator.conjugate_id]
+      simpa only [Iso.refl_hom, Category.comp_id, Category.id_comp, id_tensorHom, pure.map_id]
+        using! (pure_tensor (𝟙 X) f).symm
     associativity := fun _ _ _ => by
-      dsimp only [pure]
-      dsimp only [Iso.refl_hom]
-      rw [id_whiskerRight, whiskerLeft_id, Category.id_comp, Category.id_comp,
-        Category.comp_id, Category.comp_id]
+      simp [pure]
       rfl
     left_unitality := fun _ => by
-      dsimp only [pure]
-      dsimp only [Iso.refl_hom]
-      rw [id_whiskerRight, Category.id_comp, Category.id_comp]
+      simp [pure]
       rfl
     right_unitality := fun _ => by
-      dsimp only [pure]
-      dsimp only [Iso.refl_hom]
-      rw [whiskerLeft_id, Category.id_comp, Category.id_comp]
+      simp [pure]
       rfl }
 end
 

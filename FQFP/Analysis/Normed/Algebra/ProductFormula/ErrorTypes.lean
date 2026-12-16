@@ -39,8 +39,6 @@ at `List.idxOf i`.
 
 @[expose] public section
 
-open scoped RealScalar
-
 namespace TrotterError
 
 open NormedSpace
@@ -48,7 +46,7 @@ open TrotterError.List
 open ProductFormulaData
 open scoped Topology ContDiff
 
-variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
+variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]
 variable {Υ Γ : ℕ}
 variable (P : ProductFormulaData Υ Γ)
 
@@ -143,8 +141,7 @@ lemma contDiff_factorProdOver (H : Fin Γ → 𝔸) (l : List (Fin Υ × Fin Γ)
   contDiff_list_prod l (fun i t => P.evalFactor H i t) (fun i _ => contDiff_evalFactor P H i)
 
 /-- The product formula `t ↦ P.eval H t` is smooth. -/
-lemma contDiff_eval {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
-    (H : Fin Γ → 𝔸) : ContDiff ℝ ∞ (fun t : ℝ => P.eval H t) :=
+lemma contDiff_eval (H : Fin Γ → 𝔸) : ContDiff ℝ ∞ (fun t : ℝ => P.eval H t) :=
   contDiff_factorProdOver P H (evalIndexList Υ Γ)
 
 /-- A prefix product is smooth in time. -/
@@ -171,6 +168,11 @@ lemma contDiff_invStrictSuffixFactorProd (H : Fin Γ → 𝔸) (i : Fin Υ × Fi
 
 /-! ### Elementary `exp` identities (need `ℚ`-algebra) -/
 
+section
+
+omit [NormedAlgebra ℝ 𝔸]
+variable [NormedAlgebra ℚ 𝔸]
+
 /-- `∏_{j} e^{A_j} · ∏_{j}^{←} e^{-A_j} = 1` (a telescoping product of unit factors). -/
 lemma List.prod_exp_mul_rev_neg {ι : Type*} (l : List ι) (A : ι → 𝔸) :
     (l.map (fun i => exp (A i))).prod * ((l.reverse).map (fun i => exp (-A i))).prod = 1 :=
@@ -183,9 +185,11 @@ lemma List.prod_map_neg_exp_mul_prod {ι : Type*} (l : List ι) (A : ι → 𝔸
   rev_mul_prod_eq_one_of_mul_eq_one l (fun i => exp (A i)) (fun i => exp (-A i))
     (fun i => exp_neg_mul_self (A i))
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+end
+
+omit [CompleteSpace 𝔸] in
 /-- The factor `e^{t a_i H_i}` commutes with its generator `a_i H_i`. -/
-lemma evalFactor_commute_coeffOp [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (t : ℝ) :
+lemma evalFactor_commute_coeffOp (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (t : ℝ) :
     P.evalFactor H i t * (P.generator H i) = (P.generator H i) * P.evalFactor H i t :=
   ((Commute.refl (P.generator H i)).smul_left t).exp_left
 
@@ -214,9 +218,9 @@ noncomputable def evalDeriv {𝔸 : Type*} [NormedRing 𝔸] [NormedSpace ℝ �
   ∑ i : Fin Υ × Fin Γ,
     prefixFactorProd P H i t * (P.generator H i) * suffixFactorProd P H i t
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+omit [CompleteSpace 𝔸] in
 /-- The position-indexed derivative sum equals the factor-indexed derivative sum. -/
-lemma posDerivSum_eq_evalDeriv [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (t : ℝ) :
+lemma posDerivSum_eq_evalDeriv (H : Fin Γ → 𝔸) (t : ℝ) :
     posDerivSum P H t = evalDeriv P H t := by
   let l := evalIndexList Υ Γ
   simpa only [posDerivSum, evalDeriv, prefixFactorProd, suffixFactorProd, strictSuffixFactorProd,
@@ -254,15 +258,16 @@ noncomputable def exponentiatedGenerator {𝔸 : Type*} [NormedRing 𝔸] [Norme
     (H : Fin Γ → 𝔸) (t : ℝ) : 𝔸 :=
   ∑ i : Fin Υ × Fin Γ, prefixFactorProd P H i t * P.generator H i * invPrefixFactorProd P H i t
 
-omit [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] in
+omit [CompleteSpace 𝔸] in
 /-- `e^{-t A_j} = exp (-(t · a_j • H_j))`. -/
-lemma evalFactor_neg_eq_exp_neg [NormedAlgebra ℝ 𝔸] (H : Fin Γ → 𝔸) (j : Fin Υ × Fin Γ) (t : ℝ) :
+lemma evalFactor_neg_eq_exp_neg (H : Fin Γ → 𝔸) (j : Fin Υ × Fin Γ) (t : ℝ) :
     P.evalFactor H j (-t) = exp (-((t * P.coeff j) • H (P.perm j.1 j.2))) := by
   rw [ProductFormulaData.evalFactor, ProductFormulaData.generator, mul_smul, neg_smul]
 
 /-- Reversing the list and negating time gives a right inverse for any product of factors. -/
 lemma factorProdOver_mul_reverse_neg (H : Fin Γ → 𝔸) (t : ℝ) (l : List (Fin Υ × Fin Γ)) :
     factorProdOver P H t l * factorProdOver P H (-t) l.reverse = 1 := by
+  let : NormedAlgebra ℚ 𝔸 := .restrictScalars ℚ ℝ 𝔸
   simpa only [factorProdOver, ProductFormulaData.evalFactor, neg_smul] using
     List.prod_exp_mul_rev_neg l (fun i => t • P.generator H i)
 
@@ -305,12 +310,14 @@ lemma exponentiatedGenerator_mul_eval_eq_evalDeriv (H : Fin Γ → 𝔸) (t : �
 
 /-! ### Norm bounds for the prefix / point / suffix factors -/
 
+omit [CompleteSpace 𝔸] in
 /-- The norm of `factorProdOver P H τ l` is bounded by `exp (|τ| · Σ_{j ∈ l} ‖H_π(j)‖)`. -/
-lemma norm_factorProdOver_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [NormedAlgebra ℝ 𝔸]
+lemma norm_factorProdOver_le
     [NormOneClass 𝔸] (hCoeff : P.CoeffAbsLeOne)
     (H : Fin Γ → 𝔸) (τ : ℝ) (l : List (Fin Υ × Fin Γ)) :
     ‖factorProdOver P H τ l‖ ≤
       Real.exp (|τ| * (l.map (fun j => ‖H (P.perm j.1 j.2)‖)).sum) := by
+  let : NormedAlgebra ℚ 𝔸 := .restrictScalars ℚ ℝ 𝔸
   unfold factorProdOver
   calc
     ‖(l.map (fun j => P.evalFactor H j τ)).prod‖
@@ -330,10 +337,11 @@ lemma norm_factorProdOver_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ
     _ = Real.exp (|τ| * (l.map (fun j => ‖H (P.perm j.1 j.2)‖)).sum) := by
             rw [List.sum_map_mul_left]
 
+omit [CompleteSpace 𝔸] in
 /-- The norm of `prefixFactorProd · evalFactor` is bounded by
 `exp (|τ| · (prefix + point norms))`. -/
-lemma norm_prefixFactorProd_mul_evalFactor_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
-    [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] (hCoeff : P.CoeffAbsLeOne)
+lemma norm_prefixFactorProd_mul_evalFactor_le
+    [NormOneClass 𝔸] (hCoeff : P.CoeffAbsLeOne)
     (H : Fin Γ → 𝔸) (i : Fin Υ × Fin Γ) (τ : ℝ) :
     ‖prefixFactorProd P H i τ * P.evalFactor H i τ‖ ≤
       Real.exp (|τ| * ((((evalIndexList Υ Γ).take ((evalIndexList Υ Γ).idxOf i)).map

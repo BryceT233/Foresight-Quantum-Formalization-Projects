@@ -31,6 +31,7 @@ with maps of classical algebras, or construct the general `CP[C]` category.
 * `Qudit.QuantumChannel.broadcasts_basisCopy_iff_isDiag`: basis copying broadcasts exactly
   the density matrices diagonal in that basis (§§7.3.2 and 7.5).
 * `Qudit.POVM.outcomeChannel`: the classical register of measurement outcomes.
+* `Qudit.Instrument.partialTraceLeft_comp_record`: the classical marginal depends only on the POVM.
 -/
 
 @[expose] public section
@@ -56,12 +57,7 @@ lemma basisCopy_eq_krausDilation (b : OrthonormalBasis ι ℂ H.state) :
   intro j
   change basisCopy b (b j) = _
   rw [basisCopy_basis, Superoperator.krausDilation_apply]
-  simp only [Operator.outer_apply]
-  rw [Finset.sum_eq_single j]
-  · simp
-  · intro i _ hij
-    simp [hij]
-  · simp
+  simp [Operator.outer_apply, b.inner_eq_ite, TensorProduct.ite_tmul]
 
 namespace QuantumChannel
 
@@ -107,13 +103,9 @@ lemma dephase_eq_luders (b : OrthonormalBasis ι ℂ H.state) :
     dephase b = (POVM.ofBasis b).luders.toChannel := by
   apply QuantumChannel.ext
   rw [dephase_eq_kraus]
-  apply LinearMap.ext
-  intro A
-  rw [Superoperator.kraus_apply]
-  change _ = (∑ i, (POVM.ofBasis b).luders.branch i) A
-  rw [LinearMap.sum_apply]
-  apply Finset.sum_congr rfl
-  intro i _
+  change ∑ i, Superoperator.conjugate (Operator.outer (b i) (b i)) =
+    ∑ i, (POVM.ofBasis b).luders.branch i
+  refine Finset.sum_congr rfl fun i _ => LinearMap.ext fun A => ?_
   rw [POVM.luders_ofBasis_branch]
   exact Superoperator.conjugate_ket_comp_bra_apply (b i) (b i) A
 
@@ -124,6 +116,18 @@ lemma dephase_apply (b : OrthonormalBasis ι ℂ H.state) (A : Operator H) :
   rw [dephase_eq_luders]
   change (∑ i, (POVM.ofBasis b).luders.branch i) A = _
   simp only [LinearMap.sum_apply, POVM.luders_ofBasis_branch]
+
+/-- Every basis vector is an eigenvector of the dephased operator. -/
+lemma dephase_apply_basis (b : OrthonormalBasis ι ℂ H.state) (A : Operator H) (i : ι) :
+    (dephase b).toSuperoperator A (b i) = inner ℂ (b i) (A (b i)) • b i := by
+  classical
+  simp [dephase_apply, LinearMap.sum_apply, Operator.outer_apply, b.inner_eq_ite]
+
+/-- The eigenvalues of a dephased state are the probabilities of the basis measurement. -/
+lemma map_dephase_apply_basis (b : OrthonormalBasis ι ℂ H.state) (ρ : Density H) (i : ι) :
+    ((dephase b).map ρ).op (b i) = ((POVM.ofBasis b).probability ρ i : ℂ) • b i := by
+  rw [op_map, dephase_apply_basis, POVM.probability_ofBasis]
+  exact congrArg (· • b i) (ρ.positive.isSymmetric.coe_re_inner_self_apply (b i)).symm
 
 /-- Dephasing keeps the diagonal matrix units of its basis and kills the others. -/
 lemma dephase_basis_outer [DecidableEq ι] (b : OrthonormalBasis ι ℂ H.state) (i j : ι) :
@@ -156,8 +160,7 @@ lemma toMatrix_map_dephase [DecidableEq ι] (b : OrthonormalBasis ι ℂ H.state
     ((dephase b).map ρ).toMatrix b = Matrix.diagonal (ρ.toMatrix b).diag := by
   ext i j
   simp only [Matrix.diagonal_apply, Matrix.diag_apply, Density.toMatrix,
-    LinearMap.toMatrixOrthonormal_apply_apply, op_map, dephase_apply, LinearMap.sum_apply,
-    LinearMap.smul_apply, Operator.outer_apply]
+    LinearMap.toMatrixOrthonormal_apply_apply, op_map, dephase_apply_basis]
   by_cases h : i = j <;> simp [h, b.inner_eq_ite, inner_smul_right]
 
 /-- A density preparation is broadcast by this copier exactly when its matrix is diagonal. -/
@@ -215,26 +218,21 @@ lemma outcomeChannel_apply (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state)
     (M.outcomeChannel b).toSuperoperator A =
       ∑ i, (M.op i * A).trace • Operator.outer (b i) (b i) := by
   change Operator.partialTraceLeft ((M.luders.record b).toSuperoperator A) = _
-  rw [Instrument.record_apply, map_sum]
-  simp only [Operator.partialTraceLeft_tensor, trace_luders_branch]
+  simp only [Instrument.partialTraceLeft_record_apply, trace_luders_branch]
 
 /-- Coherent copying in the register basis broadcasts the outcome of any POVM. -/
 lemma broadcasts_outcomeChannel (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state) :
     CQM.Broadcasts (QuantumChannel.ofIsometry (basisCopy b)).asHom (M.outcomeChannel b).asHom := by
   apply (QuantumChannel.broadcasts_basisCopy_iff b _).mpr
-  apply QuantumChannel.ext
-  apply LinearMap.ext
-  intro A
-  change (QuantumChannel.dephase b).toSuperoperator ((M.outcomeChannel b).toSuperoperator A) = _
-  simp only [outcomeChannel_apply, map_sum, map_smul, QuantumChannel.dephase_outer]
+  rw [outcomeChannel, ← QuantumChannel.comp_assoc,
+    ← QuantumChannel.partialTraceLeft_comp_tensor (QuantumChannel.id H),
+    QuantumChannel.comp_assoc, Instrument.record_dephase]
 
 /-- Encoding a POVM outcome in a basis is measurement followed by pure-state preparation. -/
 lemma measurePrepare_basis (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state) :
-    M.measurePrepare (fun i => Density.pure (UnitState.ofBasis b i)) = M.outcomeChannel b := by
-  apply QuantumChannel.ext
-  apply LinearMap.ext
-  intro A
-  simp only [measurePrepare_apply, outcomeChannel_apply, Density.op_pure, UnitState.ofBasis]
+    M.measurePrepare (fun i => Density.pure (UnitState.ofBasis b i)) = M.outcomeChannel b :=
+  QuantumChannel.ext (LinearMap.ext fun A =>
+    (M.measurePrepare_apply _ A).trans (M.outcomeChannel_apply b A).symm)
 
 /-- Reading a classical outcome after the measurement channel recovers the original effect. -/
 lemma outcomeChannel_comp_effect (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state) (i : ι) :
@@ -245,20 +243,25 @@ lemma outcomeChannel_comp_effect (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.
   rw [asCPHom_measurePrepare]
   exact CQM.measurePrepare_comp_readout _ _ i _ (fun j => toCPState_ofBasis_comp_effect b j i)
 
+/-- Reading the basis of the outcome register pulls back to the entire original measurement. -/
+lemma pullback_ofBasis_outcomeChannel (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state) :
+    (ofBasis b).pullback (M.outcomeChannel b) = M :=
+  ext_effect fun i => (effect_pullback ..).trans (M.outcomeChannel_comp_effect b i)
+
+/-- A fixed basis encoding distinguishes POVMs by their outcome channels. -/
+lemma outcomeChannel_injective (b : OrthonormalBasis ι ℂ C.state) :
+    Function.Injective (fun M : POVM H ι => M.outcomeChannel b) :=
+  Function.LeftInverse.injective (g := (ofBasis b).pullback)
+    (fun M => M.pullback_ofBasis_outcomeChannel b)
+
 /-- In the Heisenberg picture a classical outcome projection pulls back to its POVM
 effect. This is the classical-to-quantum bridge, with the direction explicit. -/
 lemma dual_outcomeChannel_projection (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state)
     (i : ι) :
     (M.outcomeChannel b).toCPMap.dual.toSuperoperator
-        (Operator.outer (b i) (b i)) = M.op i := by
-  have h := M.outcomeChannel_comp_effect b i
-  rw [effect, CPQudit.comp_effectOfPositive] at h
-  exact CPQudit.eq_of_effectOfPositive_eq h
-
-/-- Reading the basis of the outcome register pulls back to the entire original measurement. -/
-lemma pullback_ofBasis_outcomeChannel (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state) :
-    (ofBasis b).pullback (M.outcomeChannel b) = M :=
-  ext_effect fun i => (effect_pullback ..).trans (M.outcomeChannel_comp_effect b i)
+        (Operator.outer (b i) (b i)) = M.op i :=
+  ((ofBasis b).op_pullback (M.outcomeChannel b) i).symm.trans
+    (congrArg (fun N => N.op i) (M.pullback_ofBasis_outcomeChannel b))
 
 /-- Reading the registered label and preparing its state realizes the measure-and-prepare map. -/
 lemma measurePrepare_comp_outcomeChannel {K : Qudit} (M : POVM H ι)
@@ -281,6 +284,36 @@ theorem isDegradableTo_iff_exists_measurePrepare {K : Qudit} (M : POVM H ι)
     exact ⟨((ofBasis b).measurePrepare σ).asHom, M.measurePrepare_comp_outcomeChannel b σ⟩
 
 end POVM
+
+namespace Instrument
+
+variable {K L : Qudit}
+
+/-- Discarding the quantum output of a recorded instrument gives its POVM outcome channel. -/
+lemma partialTraceLeft_comp_record (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state) :
+    (QuantumChannel.partialTraceLeft K C).comp (I.record b) = I.toPOVM.outcomeChannel b := by
+  apply QuantumChannel.ext
+  apply LinearMap.ext
+  intro A
+  change Operator.partialTraceLeft ((I.record b).toSuperoperator A) = _
+  simp only [partialTraceLeft_record_apply, POVM.outcomeChannel_apply, trace_toPOVM_mul]
+
+/-- Instruments with different output systems have the same classical marginal exactly
+when they realize the same POVM. -/
+lemma partialTraceLeft_comp_record_eq_iff (I : Instrument H K ι) (J : Instrument H L ι)
+    (b : OrthonormalBasis ι ℂ C.state) :
+    (QuantumChannel.partialTraceLeft K C).comp (I.record b) =
+      (QuantumChannel.partialTraceLeft L C).comp (J.record b) ↔ I.toPOVM = J.toPOVM := by
+  rw [partialTraceLeft_comp_record, partialTraceLeft_comp_record]
+  exact (POVM.outcomeChannel_injective b).eq_iff
+
+/-- The outcome channel prepares the instrument's classical distribution. -/
+lemma map_outcomeChannel_toPOVM (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state)
+    (ρ : Density H) : (I.toPOVM.outcomeChannel b).map ρ = I.outcomeState b ρ := by
+  rw [← partialTraceLeft_comp_record, QuantumChannel.map_comp, QuantumChannel.map_partialTraceLeft,
+    partialTraceLeft_record]
+
+end Instrument
 
 end
 

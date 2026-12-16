@@ -5,8 +5,8 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
-public import FQFP.QuantumProgram.Circuit.Parametric.Optimize
+public import FQFP.QuantumProgram.Circuit.CliffordT.Relations
+public import FQFP.QuantumProgram.Circuit.StraightLine.GateAlgebra
 
 /-!
 # Cancellation across commuting CNOTs

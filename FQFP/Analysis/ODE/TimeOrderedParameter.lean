@@ -23,7 +23,7 @@ namespace TrotterError
 open Filter Set MeasureTheory
 open scoped Topology
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A]
   [CompleteSpace A] [NormOneClass A]
 
 /-- Real scalar structure for the parameter-dependent interval integral. -/
@@ -39,7 +39,6 @@ theorem continuous_timeOrderedExp_parameter {X : Type*} [TopologicalSpace X]
   let U (p : X × ℝ) := timeOrderedExp (G p.1) a p.2
   let V (p : X × ℝ) := timeOrderedExp (G x) a p.2
   have hV := continuous_timeOrderedExp (G x) (hG x) a
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) parameterRealAlgebra] at hV
   have hd : Continuous (fun p : X × ℝ ↦ ∫ t in a..p.2, ‖G p.1 t - G x t‖) :=
     intervalIntegral.continuous_parametric_primitive_of_continuous (μ := volume)
       (f := fun y t ↦ ‖G y t - G x t‖) (hc.sub ((hG x).comp continuous_snd)).norm
@@ -53,9 +52,7 @@ theorem continuous_timeOrderedExp_parameter {X : Type*} [TopologicalSpace X]
     apply squeeze_zero_norm' _ hlim
     apply Eventually.of_forall
     intro p
-    have hh := timeOrderedExp_dist_le (G p.1) (G x) (hG _) (hG _) a p.2
-    rw [NormedAlgebra.ext_real (normedAlgebraReal A) parameterRealAlgebra] at hh
-    exact hh
+    exact timeOrderedExp_dist_le (G p.1) (G x) (hG _) (hG _) a p.2
   have hv : Tendsto V (𝓝 (x, b)) (𝓝 (V (x, b))) := (hV.comp continuous_snd).tendsto _
   change Tendsto U (𝓝 (x, b)) (𝓝 (V (x, b)))
   simpa only [sub_add_cancel, zero_add] using hdiff.add hv
@@ -90,7 +87,6 @@ theorem hasDerivAt_timeOrderedExp_parameter (G D : ℂ → ℝ → A)
       ((hcont.const_smul _).intervalIntegrable 0 1)
   have hcG w : Continuous (G w) := hc.comp (continuous_const.prodMk continuous_id)
   have hlo := continuous_timeOrderedExp_lower (G z) (hcG z) b
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) parameterRealAlgebra] at hlo
   let I (w : ℂ) := ∫ t in a..b, timeOrderedExp (G z) t b * Q w t * timeOrderedExp (G w) a t
   have hcI : Continuous I :=
     intervalIntegral.continuous_parametric_intervalIntegral_of_continuous'
@@ -104,7 +100,6 @@ theorem hasDerivAt_timeOrderedExp_parameter (G D : ℂ → ℝ → A)
   filter_upwards [self_mem_nhdsWithin] with w hw
   change w ≠ z at hw
   have hh := timeOrderedExp_sub (G w) (G z) (hcG w) (hcG z) a b
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) parameterRealAlgebra] at hh
   rw [slope_def_module, hh]
   simp_rw [← he w, mul_smul_comm, smul_mul_assoc]
   rw [intervalIntegral.integral_smul, inv_smul_smul₀ (sub_ne_zero.mpr hw)]
@@ -127,7 +122,6 @@ theorem deriv_timeOrderedExp_mul_reverse (G D : ℂ → ℝ → A)
   have hdl := timeOrderedExp_hasDerivAt_lower (G z) hcG
   have hdu := timeOrderedExp_hasDerivAt (G z) hcG
   have hm := timeOrderedExp_mul (G z) hcG
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) parameterRealAlgebra] at hl hu hdl hdu hm
   let T (f : ℝ → A) (t : ℝ) := U t b * f t * U b t
   have hT {f : ℝ → A} (hf : Continuous f) : Continuous (T f) := (hl.mul hf).mul (hu b)
   have hder t : HasDerivAt (T V) (T (fun v ↦ D z v - B v) t) t := by

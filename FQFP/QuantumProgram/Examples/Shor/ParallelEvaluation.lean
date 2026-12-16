@@ -81,18 +81,20 @@ theorem MatchesLane.step {v : Vector (BitVec k) n} {j : Fin k} {w : BitVec n}
       Vector.getElem_set_ne _ _ (Fin.val_ne_of_ne hl.symm), h,
       Equiv.swap_apply_of_ne_of_ne hl hr, ite_self]
 
+/-- A lane follows the corresponding physical word through an entire circuit. -/
+theorem MatchesLane.run {v : Vector (BitVec k) n} {j : Fin k} {w : BitVec n}
+    (h : MatchesLane v j w) (gs : List (NativeGate n)) :
+    MatchesLane (gs.foldl (fun cols g => evalColumns g cols) v) j (NativeGate.run gs w) := by
+  induction gs generalizing v w with
+  | nil => exact h
+  | cons g gs ih => exact ih (h.step g)
+
 /-- Equality of evaluated columns certifies every scalar execution. -/
 theorem mapsWords_of_columns (gs : List (NativeGate n)) (u v : Fin k → BitVec n)
     (h : gs.foldl (fun cols g => evalColumns g cols) (columns u) = columns v) :
     MapsWords gs u v := by
-  have lane (j : Fin k) (xs : List (NativeGate n)) (s : Vector (BitVec k) n) (w : BitVec n)
-      (hs : MatchesLane s j w) :
-      MatchesLane (xs.foldl (fun cols g => evalColumns g cols) s) j (run xs w) := by
-    induction xs generalizing s w with
-    | nil => exact hs
-    | cons g xs ih => exact ih _ _ (hs.step g)
   intro j
-  have hv := lane j gs _ _ (columns_matchesLane u j)
+  have hv := (columns_matchesLane u j).run gs
   rw [h] at hv
   apply BitVec.eq_of_getLsbD_eq
   intro i hi

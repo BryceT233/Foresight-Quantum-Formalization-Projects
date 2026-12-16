@@ -1,4 +1,16 @@
 /-
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Core/ProductStateCode.lean: independent channel action on product inputs.
+-/
+
+/-
+Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
@@ -36,14 +48,19 @@ lemma tensorCopies_id (H : Qudit) (n : ℕ) :
     change (id H).tensor ((id H).tensorCopies n) = _
     exact (congrArg ((id H).tensor ·) ih).trans (tensor_id_id H _)
 
-/-- A channel on exactly `n` independent input sites gives `n` independent outputs. -/
-theorem map_tensorCopies (Φ : QuantumChannel H K) (ρ : Density H) (n : ℕ) :
-    (Φ.tensorCopies n).map (ρ.tensorCopies n) = (Φ.map ρ).tensorCopies n := by
+/-- Independent uses act pointwise on a product of possibly different states. -/
+lemma map_product {n : ℕ} (Φ : QuantumChannel H K) (ρ : Fin n → Density H) :
+    (Φ.tensorCopies n).map (Density.product ρ) = Density.product (fun i => Φ.map (ρ i)) := by
   induction n with
   | zero => exact QuantumChannel.map_id _
   | succ n ih =>
-    change (Φ.tensor (Φ.tensorCopies n)).map (ρ.tensor (ρ.tensorCopies n)) = _
+    change (Φ.tensor (Φ.tensorCopies n)).map ((ρ 0).tensor (Density.product (Fin.tail ρ))) = _
     rw [QuantumChannel.map_tensor, ih]
     rfl
+
+/-- A channel on exactly `n` independent input sites gives `n` independent outputs. -/
+theorem map_tensorCopies (Φ : QuantumChannel H K) (ρ : Density H) (n : ℕ) :
+    (Φ.tensorCopies n).map (ρ.tensorCopies n) = (Φ.map ρ).tensorCopies n := by
+  simpa only [Density.product_const] using Φ.map_product (fun _ : Fin n => ρ)
 
 end Qudit.QuantumChannel

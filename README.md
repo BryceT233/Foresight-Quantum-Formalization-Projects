@@ -111,6 +111,7 @@ results compose. The links below point to the defining modules.
 | [QuantumChannel.exists_holevoChi_eq](FQFP/CQM/Qudit/Channel/Holevo/Attainment.lean) | For positive input dimension d, at most d² pure inputs attain the single-use optimum. |
 | [ProductStateCode.information_le_mul_holevoChi](FQFP/CQM/Qudit/Channel/Capacity/ProductState.lean) | A joint decoder extracts at most n times the single-use Holevo information from n product inputs, in nats. |
 | [Shor.card_factors_orderOf_ge](FQFP/QuantumProgram/Examples/Shor/Factor.lean) | For an odd modulus greater than one with k distinct prime factors, at least a fraction $1 - 2^{1-k}$ of units yield a factor given the exact order. |
+| [Shor.Baseline.verified](FQFP/QuantumProgram/Examples/Shor/Baseline.lean) | The [current 12-round baseline](tools/shor/README.md#current-baseline) for N = 1537 and a = 2 passes the packed modular arithmetic and measurement correction checks. Its worst-case cost is 3419 CX gates. |
 | [PauliString.exists_simulation](FQFP/QuantumProgram/Circuit/PauliString.lean) | A real Pauli expansion gives a Trotter error bound and a count of Pauli exponentials, including the identity term. |
 | [StraightLine.not_within_of_input](FQFP/QuantumProgram/Circuit/StraightLine/ErrorWitness.lean) | An input exceeding the tolerance refutes a proposed operator-norm certificate. |
 

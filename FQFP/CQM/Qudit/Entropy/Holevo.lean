@@ -85,11 +85,9 @@ theorem mutualInfo_flaggedMixture (e : Ensemble H ι) (b : OrthonormalBasis ι �
   let joint := Density.flaggedMixture b e.weight e.weight_nonneg e.sum_weight e.state
   have hprod : joint.partialTraceRight.tensor joint.partialTraceLeft =
       Density.flaggedMixture b e.weight e.weight_nonneg e.sum_weight (fun _ => e.mix) := by
-    apply Density.ext
-    rw [show joint.partialTraceRight = e.mix from Density.partialTraceRight_flaggedMixture ..]
-    simp only [joint, Density.op_tensor, Density.op_partialTraceLeft, Density.flaggedMixture,
-      Density.op_mixture, map_sum, map_smul, Operator.partialTraceLeft_tensor, Density.trace_one,
-      one_smul, Operator.tensor_sum_right, Operator.tensor_smul_right]
+    simp only [joint, Density.partialTraceRight_flaggedMixture,
+      Density.partialTraceLeft_flaggedMixture, Density.flaggedMixture_const]
+    rfl
   apply (ENNReal.ofReal_eq_ofReal_iff (Density.mutualInfo_nonneg joint) e.holevoChi_nonneg).mp
   rw [← Density.relativeEntropy_tensor_marginals joint, hprod, ofReal_holevoChi]
   exact Density.relativeEntropy_flaggedMixture ..

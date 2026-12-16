@@ -26,6 +26,7 @@ module
 public import FQFP.CQM.Qudit.State.Spectral.OperatorSqrt
 public import FQFP.CQM.Qudit.State.Support
 public import FQFP.CQM.Qudit.State.Purification.Minimal
+import FQFP.CQM.Qudit.State.Purification.Mixture
 public import FQFP.CQM.Qudit.Channel.Choi
 public import FQFP.Analysis.InnerProductSpace.Gram
 public import FQFP.Analysis.InnerProductSpace.TraceNorm
@@ -48,6 +49,7 @@ replaces it. See `artifacts/cqm-category/qudit-fidelity-2026-11-13.md` for the i
 ## Main definitions and results
 
 * `Qudit.Density.fidelity`: the unsquared trace norm of the product of positive square roots.
+* `Qudit.Density.fidelity_partialTraceRight_pure`: a cross Gram formula for reduced states.
 * `Qudit.Density.norm_inner_le_fidelity`: purification overlaps are bounded by fidelity.
 * `Qudit.Density.exists_purification_norm_inner_eq_fidelity`: Uhlmann attainment with one vector
   fixed.
@@ -81,57 +83,12 @@ lemma opNorm_linearIsometry_le_one (V : H.state →ₗᵢ[ℂ] K.state) :
 lemma exists_polar_isometryEquiv (A : Operator H) :
     ∃ U : H.state ≃ₗᵢ[ℂ] H.state,
       A = U.toLinearMap * sqrt (H := H) (A.adjoint * A) := by
-  let P := sqrt (H := H) (A.adjoint * A)
-  have hp : P.adjoint * P = A.adjoint * A := by
-    change (sqrt (H := H) (A.adjoint * A)).adjoint * sqrt (H := H) (A.adjoint * A) = _
-    rw [adjoint_sqrt]
-    exact sqrt_mul_sqrt (H := H) _ A.isPositive_adjoint_comp_self
-  obtain ⟨V, hV⟩ := P.exists_linearIsometry_comp_eq A (by
-    intro x y
-    rw [← LinearMap.adjoint_inner_right, ← LinearMap.adjoint_inner_right]
-    exact congrArg (inner ℂ x) (LinearMap.congr_fun hp y)) le_rfl
+  obtain ⟨V, hV⟩ := LinearMap.exists_linearIsometry_comp_eq_of_adjoint_comp_eq
+    (sqrt (H := H) (A.adjoint * A)) A (by
+      rw [adjoint_sqrt]
+      exact sqrt_mul_sqrt (H := H) _ A.isPositive_adjoint_comp_self) le_rfl
   exact ⟨LinearIsometryEquiv.ofSurjective V
     (LinearMap.surjective_of_injective V.injective), hV.symm⟩
-
-/-- The trace norm is unchanged by a unitary factor on the left. -/
-lemma traceNorm_isometryEquiv_mul (U : H.state ≃ₗᵢ[ℂ] H.state) (A : Operator H) :
-    LinearMap.traceNorm (U.toLinearMap * A) = LinearMap.traceNorm A := by
-  have hb (V : H.state ≃ₗᵢ[ℂ] H.state) (B : Operator H) :
-      LinearMap.traceNorm (V.toLinearMap * B) ≤ LinearMap.traceNorm B :=
-    (LinearMap.traceNorm_mul_le_opNorm _ _).trans
-      (mul_le_of_le_one_left (LinearMap.traceNorm_nonneg B)
-        (opNorm_linearIsometry_le_one V.toLinearIsometry))
-  apply le_antisymm (hb U A)
-  have h := hb U.symm (U.toLinearMap * A)
-  have he : U.symm.toLinearMap * (U.toLinearMap * A) = A := by
-    ext x
-    exact U.symm_apply_apply _
-  rwa [he] at h
-
-/-- The dual trace norm agrees with the trace of the positive absolute value.
-The modulus makes the formula independent of a real-trace coercion. -/
-lemma traceNorm_eq_norm_trace_sqrt_adjoint_mul (A : Operator H) :
-    LinearMap.traceNorm A = ‖trace (sqrt (H := H) (A.adjoint * A))‖ := by
-  obtain ⟨U, hU⟩ := exists_polar_isometryEquiv A
-  calc
-    LinearMap.traceNorm A = LinearMap.traceNorm (sqrt (H := H) (A.adjoint * A)) :=
-      (congrArg LinearMap.traceNorm hU).trans (traceNorm_isometryEquiv_mul U _)
-    _ = _ := by
-      apply le_antisymm _ (LinearMap.norm_trace_le_traceNorm _)
-      rw [(sqrt_positive (H := H) (A.adjoint * A)).traceNorm_eq_re_trace]
-      exact Complex.re_le_norm _
-
-/-- The trace norm is attained by pairing with a unitary operator. -/
-lemma exists_isometryEquiv_norm_trace_eq (A : Operator H) :
-    ∃ U : H.state ≃ₗᵢ[ℂ] H.state,
-      ‖Operator.trace (H := H) (U.toLinearMap * A)‖ = LinearMap.traceNorm A := by
-  obtain ⟨V, hV⟩ := exists_polar_isometryEquiv A
-  refine ⟨V.symm, ?_⟩
-  rw [traceNorm_eq_norm_trace_sqrt_adjoint_mul]
-  congr 2
-  conv_lhs => rw [hV]
-  ext x
-  exact V.symm_apply_apply _
 
 /-- Contractive maps on either side cannot increase the trace norm, even across dimensions. -/
 lemma traceNorm_sandwich_le (A : Operator H) (f : H.state →ₗ[ℂ] K.state)
@@ -157,13 +114,41 @@ lemma traceNorm_isometry_sandwich (A : Operator H) (V W : H.state →ₗᵢ[ℂ]
   · have h := traceNorm_sandwich_le (H := K) (K := H)
       (V.toLinearMap ∘ₗ A ∘ₗ W.toLinearMap.adjoint) V.toLinearMap.adjoint W.toLinearMap
       (opNorm_adjoint_linearIsometry_le_one V) (opNorm_linearIsometry_le_one W)
-    have he : V.toLinearMap.adjoint ∘ₗ
-        (V.toLinearMap ∘ₗ A ∘ₗ W.toLinearMap.adjoint) ∘ₗ W.toLinearMap = A := by
-      ext x
-      change V.toLinearMap.adjoint (V (A (W.toLinearMap.adjoint (W x)))) = A x
-      rw [show W.toLinearMap.adjoint (W x) = x from LinearMap.congr_fun W.adjoint_comp_self' x]
-      exact LinearMap.congr_fun V.adjoint_comp_self' (A x)
-    rwa [he] at h
+    simp only [LinearMap.comp_assoc] at h
+    rwa [← LinearMap.comp_assoc _ _ V.toLinearMap.adjoint, V.adjoint_comp_self',
+      LinearMap.id_comp, W.adjoint_comp_self', LinearMap.comp_id] at h
+
+/-- The trace norm is unchanged by a unitary factor on the left. -/
+lemma traceNorm_isometryEquiv_mul (U : H.state ≃ₗᵢ[ℂ] H.state) (A : Operator H) :
+    LinearMap.traceNorm (U.toLinearMap * A) = LinearMap.traceNorm A := by
+  have h := traceNorm_isometry_sandwich A U.toLinearIsometry LinearIsometry.id
+  rw [LinearIsometry.id_toLinearMap, LinearMap.adjoint_id, LinearMap.comp_id] at h
+  exact h
+
+/-- The dual trace norm agrees with the trace of the positive absolute value.
+The modulus makes the formula independent of a real-trace coercion. -/
+lemma traceNorm_eq_norm_trace_sqrt_adjoint_mul (A : Operator H) :
+    LinearMap.traceNorm A = ‖trace (sqrt (H := H) (A.adjoint * A))‖ := by
+  obtain ⟨U, hU⟩ := exists_polar_isometryEquiv A
+  calc
+    LinearMap.traceNorm A = LinearMap.traceNorm (sqrt (H := H) (A.adjoint * A)) :=
+      (congrArg LinearMap.traceNorm hU).trans (traceNorm_isometryEquiv_mul U _)
+    _ = _ := by
+      apply le_antisymm _ (LinearMap.norm_trace_le_traceNorm _)
+      rw [(sqrt_positive (H := H) (A.adjoint * A)).traceNorm_eq_re_trace]
+      exact Complex.re_le_norm _
+
+/-- The trace norm is attained by pairing with a unitary operator. -/
+lemma exists_isometryEquiv_norm_trace_eq (A : Operator H) :
+    ∃ U : H.state ≃ₗᵢ[ℂ] H.state,
+      ‖Operator.trace (H := H) (U.toLinearMap * A)‖ = LinearMap.traceNorm A := by
+  obtain ⟨V, hV⟩ := exists_polar_isometryEquiv A
+  refine ⟨V.symm, ?_⟩
+  rw [traceNorm_eq_norm_trace_sqrt_adjoint_mul]
+  congr 2
+  conv_lhs => rw [hV]
+  ext x
+  exact V.symm_apply_apply _
 
 end Operator
 
@@ -223,18 +208,12 @@ lemma exists_isometry_sqrt_factor (ρ : Density H) (A : K.state →ₗ[ℂ] H.st
     (hdim : Module.finrank ℂ H.state ≤ Module.finrank ℂ K.state) :
     ∃ V : H.state →ₗᵢ[ℂ] K.state,
       A = ρ.op.sqrt ∘ₗ V.toLinearMap.adjoint := by
-  have hg : ρ.op.sqrt.adjoint ∘ₗ ρ.op.sqrt = A ∘ₗ A.adjoint := by
-    rw [Operator.adjoint_sqrt, hA]
-    exact ρ.op.sqrt_mul_sqrt ρ.positive
-  obtain ⟨V, hV⟩ := ρ.op.sqrt.exists_linearIsometry_comp_eq A.adjoint (by
-    intro x y
-    rw [← LinearMap.adjoint_inner_right, ← LinearMap.adjoint_inner_right,
-      LinearMap.adjoint_adjoint]
-    exact congrArg (inner ℂ x) (LinearMap.congr_fun hg y)) hdim
+  obtain ⟨V, hV⟩ := ρ.op.sqrt.exists_linearIsometry_comp_eq_of_adjoint_comp_eq A.adjoint (by
+    rw [Operator.adjoint_sqrt, LinearMap.adjoint_adjoint, hA]
+    exact ρ.op.sqrt_mul_sqrt ρ.positive) hdim
   refine ⟨V, ?_⟩
-  have h := congrArg LinearMap.adjoint hV
   simpa only [LinearMap.adjoint_comp, LinearMap.adjoint_adjoint, Operator.adjoint_sqrt]
-    using h.symm
+    using congrArg LinearMap.adjoint hV.symm
 
 /-- Fidelity equals the trace norm of the cross Gram operator of any two amplitude factors. -/
 lemma fidelity_eq_traceNorm_cross (ρ σ : Density H) (A B : K.state →ₗ[ℂ] H.state)
@@ -254,41 +233,46 @@ lemma fidelity_eq_traceNorm_cross (ρ σ : Density H) (A B : K.state →ₗ[ℂ]
     have hf (C : K.state →ₗ[ℂ] H.state) :
         (C ∘ₗ J.toLinearMap.adjoint) ∘ₗ (C ∘ₗ J.toLinearMap.adjoint).adjoint =
           C ∘ₗ C.adjoint := by
-      rw [LinearMap.adjoint_comp, LinearMap.adjoint_adjoint]
-      ext x
-      change C (J.toLinearMap.adjoint (J (C.adjoint x))) = C (C.adjoint x)
-      rw [show J.toLinearMap.adjoint (J (C.adjoint x)) = C.adjoint x
-        from LinearMap.congr_fun J.adjoint_comp_self' _]
+      rw [LinearMap.adjoint_comp, LinearMap.adjoint_adjoint, LinearMap.comp_assoc,
+        ← LinearMap.comp_assoc C.adjoint, J.adjoint_comp_self', LinearMap.id_comp]
     have h := large (A ∘ₗ J.toLinearMap.adjoint) (B ∘ₗ J.toLinearMap.adjoint)
       ((hf A).trans hA) ((hf B).trans hB) le_rfl
     rw [LinearMap.adjoint_comp, LinearMap.adjoint_adjoint] at h
     exact h.trans (Operator.traceNorm_isometry_sandwich (H := K) (A.adjoint ∘ₗ B) J J)
+
+/-- The fidelity of two retained marginals is the trace norm of the cross Gram operator
+in any orthonormal basis of the auxiliary space. -/
+lemma fidelity_partialTraceRight_pure {ι : Type*} [Fintype ι]
+    (b : OrthonormalBasis ι ℂ K.state) (ψ φ : UnitState (H ⊗ K)) :
+    (pure ψ).partialTraceRight.fidelity (pure φ).partialTraceRight =
+      LinearMap.traceNorm ((Superoperator.unvectorize b ψ.val).adjoint ∘ₗ
+        Superoperator.unvectorize b φ.val) :=
+  fidelity_eq_traceNorm_cross _ _ _ _ (Superoperator.unvectorize_comp_adjoint b ψ)
+    (Superoperator.unvectorize_comp_adjoint b φ)
+
+/-- Discarding the auxiliary system bounds the overlap by the fidelity of the marginals. -/
+lemma norm_inner_le_fidelity_partialTraceRight (ψ φ : UnitState (H ⊗ K)) :
+    ‖inner ℂ ψ.val φ.val‖ ≤ (pure ψ).partialTraceRight.fidelity (pure φ).partialTraceRight := by
+  let b := stdOrthonormalBasis ℂ K.state
+  rw [fidelity_partialTraceRight_pure b]
+  simpa only [← Superoperator.inner_vectorize_vectorize b, Superoperator.vectorize_unvectorize]
+    using LinearMap.norm_trace_le_traceNorm
+      ((Superoperator.unvectorize b ψ.val).adjoint ∘ₗ Superoperator.unvectorize b φ.val)
 
 /-- Any two purifications on a common auxiliary space have overlap bounded by fidelity.
 There is no dimension hypothesis on that space. -/
 theorem norm_inner_le_fidelity (ρ σ : Density H) (ψ φ : UnitState (H ⊗ K))
     (hψ : (pure ψ).partialTraceRight = ρ) (hφ : (pure φ).partialTraceRight = σ) :
     ‖inner ℂ ψ.val φ.val‖ ≤ ρ.fidelity σ := by
-  let b := stdOrthonormalBasis ℂ K.state
-  let A := Superoperator.unvectorize b ψ.val
-  let B := Superoperator.unvectorize b φ.val
-  rw [ρ.fidelity_eq_traceNorm_cross σ A B
-    ((Superoperator.unvectorize_comp_adjoint b ψ).trans (congrArg Density.op hψ))
-    ((Superoperator.unvectorize_comp_adjoint b φ).trans (congrArg Density.op hφ))]
-  have hi : inner ℂ ψ.val φ.val = LinearMap.trace ℂ K.state (A.adjoint ∘ₗ B) := by
-    rw [← Superoperator.inner_vectorize_vectorize b, Superoperator.vectorize_unvectorize,
-      Superoperator.vectorize_unvectorize]
-  rw [hi]
-  exact LinearMap.norm_trace_le_traceNorm _
+  simpa only [hψ, hφ] using norm_inner_le_fidelity_partialTraceRight ψ φ
 
 /-- An amplitude factor of a density defines a normalized purification in any auxiliary basis. -/
 def purifyOfFactor (ρ : Density H) {ι : Type*} [Fintype ι]
     (b : OrthonormalBasis ι ℂ K.state) (A : K.state →ₗ[ℂ] H.state)
     (hA : A ∘ₗ A.adjoint = ρ.op) : UnitState (H ⊗ K) :=
   ⟨Superoperator.vectorize b A, by
-    have ht := (LinearMap.trace_partialTraceRight _).symm.trans
-      (congrArg Operator.trace ((Superoperator.partialTraceRight_outer_vectorize b A).trans hA))
-    exact (Operator.trace_outer _ _).symm.trans (ht.trans ρ.trace_one)⟩
+    rw [state.Normalized, ← Operator.trace_partialTraceRight_outer,
+      Superoperator.partialTraceRight_outer_vectorize, hA, ρ.trace_one]⟩
 
 /-- A vectorized amplitude factor has the prescribed retained marginal. -/
 lemma partialTraceRight_pure_purifyOfFactor (ρ : Density H) {ι : Type*} [Fintype ι]
@@ -309,27 +293,19 @@ theorem exists_purification_norm_inner_eq_fidelity (ρ σ : Density H)
   let b := stdOrthonormalBasis ℂ K.state
   let A := Superoperator.unvectorize b ψ.val
   let B := Superoperator.unvectorize b φ₀.val
-  have hA := (Superoperator.unvectorize_comp_adjoint b ψ).trans (congrArg Density.op hψ)
-  have hB := (Superoperator.unvectorize_comp_adjoint b φ₀).trans (congrArg Density.op hφ₀)
   obtain ⟨U, hU⟩ := Operator.exists_isometryEquiv_norm_trace_eq (H := K) (A.adjoint ∘ₗ B)
+  rw [Operator.trace, Module.End.mul_eq_comp, LinearMap.trace_comp_comm', LinearMap.comp_assoc,
+    ← Superoperator.inner_vectorize_vectorize b] at hU
   let C := B ∘ₗ U.toLinearMap
   have hC : C ∘ₗ C.adjoint = σ.op := by
+    rw [← hφ₀, ← Superoperator.unvectorize_comp_adjoint b]
     dsimp only [C]
     rw [LinearMap.adjoint_comp, LinearIsometryEquiv.adjoint_toLinearMap_eq_symm]
-    calc
-      _ = B ∘ₗ B.adjoint := by
-        ext x
-        change B (U (U.symm (B.adjoint x))) = B (B.adjoint x)
-        rw [U.apply_symm_apply]
-      _ = σ.op := hB
+    exact LinearMap.ext fun x ↦ congrArg B (U.apply_symm_apply (B.adjoint x))
   refine ⟨σ.purifyOfFactor b C hC, σ.partialTraceRight_pure_purifyOfFactor b C hC, ?_⟩
   change ‖inner ℂ ψ.val (Superoperator.vectorize b C)‖ = _
-  have hi : inner ℂ ψ.val (Superoperator.vectorize b C) =
-      LinearMap.trace ℂ K.state (A.adjoint ∘ₗ C) := by
-    rw [← Superoperator.inner_vectorize_vectorize b, Superoperator.vectorize_unvectorize]
-  rw [hi, ρ.fidelity_eq_traceNorm_cross σ A B hA hB]
-  change ‖LinearMap.trace ℂ K.state (A.adjoint ∘ₗ B ∘ₗ U.toLinearMap)‖ = _
-  rwa [← LinearMap.comp_assoc, LinearMap.trace_comp_comm']
+  rw [← hψ, ← hφ₀, fidelity_partialTraceRight_pure b]
+  simpa only [A, Superoperator.vectorize_unvectorize] using hU
 
 /-- Uhlmann's theorem with the phase chosen so that the overlap equals the nonnegative
 real fidelity. -/
@@ -362,8 +338,7 @@ theorem isGreatest_purification_overlap (ρ σ : Density H) (ψ : UnitState (H �
     (hdim : Module.finrank ℂ (LinearMap.range σ.op) ≤ Module.finrank ℂ K.state) :
     IsGreatest ((fun φ : UnitState (H ⊗ K) => ‖inner ℂ ψ.val φ.val‖) ''
       {φ | (pure φ).partialTraceRight = σ}) (ρ.fidelity σ) := by
-  obtain ⟨φ, hφ, he⟩ := ρ.exists_purification_norm_inner_eq_fidelity σ ψ hψ hdim
-  refine ⟨⟨φ, hφ, he⟩, ?_⟩
+  refine ⟨ρ.exists_purification_norm_inner_eq_fidelity σ ψ hψ hdim, ?_⟩
   rintro r ⟨χ, hχ, rfl⟩
   exact ρ.norm_inner_le_fidelity σ ψ χ hψ hχ
 
@@ -383,10 +358,10 @@ theorem isGreatest_purification_overlap_sq (ρ σ : Density H) (ψ : UnitState (
     (hdim : Module.finrank ℂ (LinearMap.range σ.op) ≤ Module.finrank ℂ K.state) :
     IsGreatest ((fun φ : UnitState (H ⊗ K) => ‖inner ℂ ψ.val φ.val‖ ^ 2) ''
       {φ | (pure φ).partialTraceRight = σ}) (ρ.fidelity σ ^ 2) := by
-  obtain ⟨φ, hφ, he⟩ := ρ.exists_purification_norm_inner_eq_fidelity σ ψ hψ hdim
-  refine ⟨⟨φ, hφ, congrArg (fun r : ℝ => r ^ 2) he⟩, ?_⟩
-  rintro r ⟨χ, hχ, rfl⟩
-  exact pow_le_pow_left₀ (norm_nonneg _) (ρ.norm_inner_le_fidelity σ ψ χ hψ hχ) 2
+  rw [← Set.image_image (fun r : ℝ ↦ r ^ 2) (fun φ : UnitState (H ⊗ K) ↦ ‖inner ℂ ψ.val φ.val‖)]
+  refine MonotoneOn.map_isGreatest ?_ (ρ.isGreatest_purification_overlap σ ψ hψ hdim)
+  rintro _ ⟨φ, _, rfl⟩ _ _ hle
+  exact pow_le_pow_left₀ (norm_nonneg _) hle 2
 
 /-- Starting from any two purifications on a common auxiliary space, a unitary on that
 space attains fidelity while leaving both retained densities unchanged. -/

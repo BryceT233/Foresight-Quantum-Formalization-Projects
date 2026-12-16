@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Local.LowEnergySeries
+import FQFP.Analysis.Normed.Algebra.ProductFormula.RootRate
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Analysis.Complex.ExponentialBounds
 
@@ -35,6 +36,11 @@ def stepLog (z : ℝ) : ℝ := 16 * log z
 def stepMultiplicity (general : Bool) (p : ℕ) (z : ℝ) : ℝ :=
   if general then p + 3 + stepLog z else 1
 
+private lemma stepMultiplicity_nonneg (general : Bool) (p : ℕ) {z : ℝ} (hl : 0 ≤ stepLog z) :
+    0 ≤ stepMultiplicity general p z := by
+  unfold stepMultiplicity
+  split <;> positivity
+
 /-- Rounded positive count for a dimensionless rate `a` and energy budget `b`. -/
 def lowEnergyStepCount (p : ℕ) (a b : ℝ) : ℕ := max 1 ⌈a * (4 + b ^ (p : ℝ)⁻¹)⌉₊
 
@@ -56,18 +62,15 @@ theorem lowEnergyStepCount_spec {p : ℕ} (hp : 0 < p) {a b : ℝ} (ha : 0 ≤ a
     let r : ℝ := lowEnergyStepCount p a b
     a / r ≤ 1 / 4 ∧ (a / r) ^ p * b ≤ 1 := by
   intro r
-  have hr : 0 < r := by dsimp [r]; exact_mod_cast lowEnergyStepCount_pos p a b
+  have hr : 0 < r := Nat.cast_pos.mpr (lowEnergyStepCount_pos p a b)
   have h : a * (4 + b ^ (p : ℝ)⁻¹) ≤ r :=
-    (Nat.le_ceil _).trans (Nat.cast_le.mpr (le_max_right ..))
-  have hroot := Real.rpow_nonneg hb (p : ℝ)⁻¹
+    Nat.le_of_ceil_le (le_max_right ..)
   constructor
-  · apply (div_le_iff₀ hr).mpr
-    nlinarith only [h, mul_nonneg ha hroot]
-  · have h' : a / r * b ^ (p : ℝ)⁻¹ ≤ 1 := by
-      rw [div_mul_eq_mul_div, div_le_one hr]
-      linarith only [h, ha, mul_add a 4 (b ^ (p : ℝ)⁻¹)]
-    have hpow := pow_le_pow_left₀ (mul_nonneg (div_nonneg ha hr.le) hroot) h' p
-    simpa only [mul_pow, Real.rpow_inv_natCast_pow hb hp.ne', one_pow] using hpow
+  · rw [div_le_div_iff₀ hr (by norm_num : (0 : ℝ) < 4), one_mul]
+    exact (mul_le_mul_of_nonneg_left (le_add_of_nonneg_right (Real.rpow_nonneg hb _)) ha).trans h
+  · rw [div_pow, div_mul_eq_mul_div, ← mul_rootRate_le_iff ha hb zero_lt_one hr hp,
+      rootRate, div_one]
+    exact (mul_le_mul_of_nonneg_left (le_add_of_nonneg_left (by norm_num)) ha).trans h
 
 /-- Count computed solely from physical parameters and the chosen envelope. -/
 def simulationSteps (general : Bool) (p : ℕ) (c k s u ε z : ℝ) : ℕ :=
@@ -91,11 +94,7 @@ theorem simulationSteps_le_pow {p : ℕ} {c k N s u ε z : ℝ} (general : Bool)
     have := Real.log_le_sub_one_of_pos (by linarith : 0 < z)
     dsimp [stepLog]
     nlinarith [mul_nonneg (show 0 ≤ z - 16 by linarith) (show 0 ≤ z by linarith)]
-  have hm : 0 ≤ stepMultiplicity general p z := by
-    cases general
-    · exact zero_le_one
-    · change 0 ≤ (p : ℝ) + 3 + stepLog z
-      positivity
+  have hm := stepMultiplicity_nonneg general p hl
   have hmz : stepMultiplicity general p z ≤ z ^ 3 := by
     have h2 := pow_le_pow_right₀ hz1 (show 1 ≤ 2 by decide)
     have h3 : 2 * z ^ 2 ≤ z ^ 3 := by
@@ -139,7 +138,8 @@ theorem step_windows_le {p : ℕ} {E k g N ε r z : ℝ} (hk : 1 ≤ k) (hg : 0 
   intro δ F
   have hz1 : 1 ≤ z := by linarith
   have hδ : 0 < δ := by dsimp [δ]; positivity
-  have hlog : log (1 + 20 * (N / ε) * r) ≤ stepLog z := by
+  have hlog {x : ℝ} (hx : 0 < x) (h : x ≤ 1 + 20 * (N / ε) * r) : log x ≤ stepLog z := by
+    refine (Real.log_le_log hx h).trans ?_
     apply le_trans _ (show log (z ^ 16) ≤ stepLog z by rw [Real.log_pow]; norm_num [stepLog])
     apply Real.log_le_log (by positivity)
     have h := mul_le_mul hNz hrz hr.le (by linarith : 0 ≤ z)
@@ -164,26 +164,24 @@ theorem step_windows_le {p : ℕ} {E k g N ε r z : ℝ} (hk : 1 ≤ k) (hg : 0 
       _ = _ := by field_simp
   have h2 : exp 2 ≤ 9 := by
     rw [show (2 : ℝ) = 1 + 1 by norm_num, exp_add]
-    nlinarith [Real.exp_one_lt_three, sq_nonneg (3 - exp 1),
-      mul_nonneg (sub_nonneg.mpr Real.exp_one_lt_three.le) (show 0 ≤ 3 + exp 1 by positivity)]
+    exact (mul_self_le_mul_self (exp_pos _).le Real.exp_one_lt_three.le).trans_eq (by norm_num)
   have harg : 2 * N / (k * δ) ≤ 2 * (N / δ) := by
     rw [div_le_iff₀ (mul_pos (by linarith) hδ)]
     calc
       2 * N ≤ 2 * N * k := le_mul_of_one_le_right (by positivity) hk
       _ = _ := by field_simp
-  refine ⟨?_, ?_, ?_⟩
-  · apply add_le_add_right (mul_le_mul_of_nonneg_left _ (by positivity : 0 ≤ 4 * k * g)) E
-    apply (Real.log_le_log (by positivity) _).trans hlog
-    rw [hid] at hdiv
+  have hcutoff {x : ℝ} (hx : 0 < x) (h : x ≤ 1 + 20 * (N / ε) * r) :
+      E + 4 * k * g * log x ≤ F :=
+    add_le_add_right (mul_le_mul_of_nonneg_left (hlog hx h) (by positivity)) E
+  refine ⟨hcutoff (by positivity) ?_, hcutoff (by positivity) ?_, ?_⟩
+  · rw [hid] at hdiv
     linarith
-  · apply add_le_add_right (mul_le_mul_of_nonneg_left _ (by positivity : 0 ≤ 4 * k * g)) E
-    apply (Real.log_le_log (by positivity) _).trans hlog
-    rw [mul_div_assoc, hid]
+  · rw [mul_div_assoc, hid]
     nlinarith only [mul_le_mul_of_nonneg_right h2 (show 0 ≤ 2 * (N / ε) * r by positivity),
       show 0 ≤ N / ε * r by positivity]
   · have hl := Real.log_nonneg hz1
     have harg' : log (2 * N / (k * δ)) ≤ stepLog z := by
-      apply (Real.log_le_log (by positivity) _).trans hlog
+      apply hlog (by positivity)
       rw [hid] at harg
       linarith [show 0 ≤ N / ε * r by positivity]
     rw [lowEnergyTruncation, Nat.cast_max, max_le_iff]
@@ -214,47 +212,36 @@ theorem stepEnvelope_le_polynomial {p d : ℕ} {c k N s u ε A : ℝ} (hc : 0 �
   have hqlo : q ≤ q ^ (d + 2) := by
     simpa using pow_le_pow_right₀ hq (show 1 ≤ d + 2 by lia)
   have hqt := pow_le_pow_right₀ hq (show d ≤ d + 2 by lia)
+  have hscale {x : ℝ} (hx : 0 ≤ x) (hxq : x ≤ q) : s * x ≤ A * q ^ (d + 2) := by
+    refine (mul_le_mul ht hxq hx (by positivity)).trans ?_
+    rw [mul_assoc, ← pow_succ]
+    exact mul_le_mul_of_nonneg_left (pow_le_pow_right₀ hq (by lia)) hA
   have hqs : s / ε ≤ A * q ^ (d + 2) := by
-    calc
-      s / ε = s * (1 / ε) := by ring
-      _ ≤ (A * q ^ d) * q := mul_le_mul ht hi (by positivity) (by positivity)
-      _ ≤ A * q ^ (d + 2) := by
-        rw [mul_assoc, ← pow_succ]
-        gcongr; lia
+    simpa only [mul_one_div] using hscale (by positivity) hi
   have hqu : u / ε ≤ A * q ^ (d + 2) := by
-    calc
-      u / ε ≤ N * s / ε := div_le_div_of_nonneg_right hu hε.le
-      _ = s * q := by dsimp [q]; ring
-      _ ≤ (A * q ^ d) * q := mul_le_mul_of_nonneg_right ht hq'
-      _ ≤ A * q ^ (d + 2) := by
-        rw [mul_assoc, ← pow_succ]
-        gcongr; lia
+    refine (div_le_div_of_nonneg_right hu hε.le).trans ?_
+    rw [mul_comm N, mul_div_assoc]
+    exact hscale hq' le_rfl
   have hC (x : ℝ) (hx : x ≤ C) (hx' : 0 ≤ x) : x ≤ C * q ^ (d + 2) :=
     (le_mul_of_one_le_right hx' hqpow).trans (mul_le_mul_of_nonneg_right hx (by positivity))
-  have hparts : 0 ≤ 2 * c * k * A ∧ 0 ≤ 8 * c * A ∧ 0 ≤ 32 * c * k * A := by
-    exact ⟨by positivity, by positivity, by positivity⟩
-  rcases hparts with ⟨h₁, h₂, h₃⟩
+  have h₁ : 0 ≤ 2 * c * k * A := by positivity
+  have h₂ : 0 ≤ 8 * c * A := by positivity
+  have h₃ : 0 ≤ 32 * c * k * A := by positivity
+  have hterm {b y : ℝ} (hb : 0 ≤ b) (hy : y ≤ A * q ^ (d + 2)) (hbA : b * A ≤ C) :
+      b * y ≤ C * q ^ (d + 2) := by
+    refine (mul_le_mul_of_nonneg_left hy hb).trans ?_
+    rw [← mul_assoc]
+    exact mul_le_mul_of_nonneg_right hbA (by positivity)
+  have hp := Nat.cast_nonneg (α := ℝ) p
+  have hs := ht.trans (mul_le_mul_of_nonneg_left hqt hA)
   apply stepEnvelope_le_iff.mpr
-  refine ⟨hC _ (by dsimp [C]; linarith [Nat.cast_nonneg (α := ℝ) p]) (by norm_num),
-    hC _ (by dsimp [C]; linarith) (by positivity), ?_, ?_, ?_, ?_⟩
-  · apply hqlo.trans
-    apply le_mul_of_one_le_left (by positivity)
-    dsimp [C]
-    linarith [Nat.cast_nonneg (α := ℝ) p]
-  · calc
-      _ ≤ 2 * c * k * (A * q ^ (d + 2)) := by gcongr; exact ht.trans (by gcongr)
-      _ = (2 * c * k * A) * q ^ (d + 2) := by ring
-      _ ≤ _ := by gcongr; dsimp [C]; linarith [Nat.cast_nonneg (α := ℝ) p]
-  · rw [mul_div_assoc]
-    calc
-      _ ≤ 8 * c * (A * q ^ (d + 2)) := by gcongr
-      _ = (8 * c * A) * q ^ (d + 2) := by ring
-      _ ≤ _ := by gcongr; dsimp [C]; linarith [Nat.cast_nonneg (α := ℝ) p]
-  · rw [mul_div_assoc]
-    calc
-      _ ≤ 32 * c * k * (A * q ^ (d + 2)) := by gcongr
-      _ = (32 * c * k * A) * q ^ (d + 2) := by ring
-      _ ≤ _ := by gcongr; dsimp [C]; linarith [Nat.cast_nonneg (α := ℝ) p]
+  rw [mul_div_assoc (8 * c), mul_div_assoc (32 * c * k)]
+  refine ⟨hC _ ?_ (by norm_num), hC _ ?_ (by positivity),
+    hqlo.trans (le_mul_of_one_le_left (by positivity) ?_),
+    hterm (by positivity) hs ?_, hterm (by positivity) hqu ?_, hterm (by positivity) hqs ?_⟩
+  all_goals
+    dsimp only [C]
+    linarith
 
 /-- On a polynomial envelope, the logarithmic allowance grows at most linearly in
 `1 + log (N / ε)`, with a constant depending only on the polynomial. -/
@@ -285,11 +272,7 @@ theorem simulationSteps_le_scaled (general : Bool) {p : ℕ} {c k s u ε z L H :
   have hVL : V ≤ L := by cases general <;> dsimp [V] <;> linarith
   have hC : 0 ≤ C := by dsimp [C]; positivity
   have hJ : 0 ≤ J := by dsimp [J]; positivity
-  have hM : 0 ≤ stepMultiplicity general p z := by
-    cases general
-    · exact zero_le_one
-    · change 0 ≤ (p : ℝ) + 3 + stepLog z
-      positivity
+  have hM := stepMultiplicity_nonneg general p hl
   have hMV : stepMultiplicity general p z ≤ (p + 3 + H) * V := by
     cases general
     · change 1 ≤ _ * 1

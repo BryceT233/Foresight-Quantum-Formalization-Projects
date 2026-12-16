@@ -77,17 +77,6 @@ private lemma probability_eq_eigenvalue (b : OrthonormalBasis ι ℂ H.state) (�
     (POVM.ofBasis b).probability ρ i = p i := by
   rw [POVM.probability_ofBasis, hp, inner_smul_right, b.inner_eq_one, mul_one, Complex.ofReal_re]
 
-private lemma map_dephase_apply_basis (b : OrthonormalBasis ι ℂ H.state) (ρ : Density H)
-    (i : ι) :
-    ((QuantumChannel.dephase b).map ρ).op (b i) =
-      ((POVM.ofBasis b).probability ρ i : ℂ) • b i := by
-  classical
-  rw [QuantumChannel.op_map, QuantumChannel.dephase_apply, POVM.probability_ofBasis]
-  simp only [LinearMap.sum_apply, LinearMap.smul_apply, Operator.outer_apply, b.inner_eq_ite,
-    ite_smul, one_smul, zero_smul, smul_ite, smul_zero, Finset.sum_ite_eq', Finset.mem_univ,
-    ite_true]
-  exact congrArg (· • b i) (ρ.positive.isSymmetric.coe_re_inner_self_apply (b i)).symm
-
 private lemma basis_projection_commute (b : OrthonormalBasis ι ℂ H.state) (σ : Density H)
     {q : ι → ℝ} (hq : ∀ i, σ.op (b i) = (q i : ℂ) • b i) (j : ι) :
     Commute (Operator.outer (b j) (b j)) σ.op := by
@@ -163,8 +152,9 @@ private lemma sum_likelihood_le (p L : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs :
       · simp [← hz]
       · have hn : L i ≤ lo := le_of_not_ge fun hge => h (Finset.mem_filter.mpr
           ⟨Finset.mem_univ i, hpos, hge⟩)
+        rw [mul_comm lo]
         exact (mul_le_mul_of_nonneg_left hn (hp i)).trans
-          (by rw [mul_comm (p i) lo]; exact le_add_of_nonneg_right (mul_nonneg (hp i) (hη i)))
+          (le_add_of_nonneg_right (mul_nonneg (hp i) (hη i)))
   calc
     _ ≤ ∑ i, (lo * p i + (if i ∈ S then (hi - lo) * p i else 0) + p i * η i) :=
       Finset.sum_le_sum fun i _ => hpoint i
@@ -191,14 +181,14 @@ private lemma sum_comparison_moment_le (ρ τ σ : Density H) (b : OrthonormalBa
   have hrd (i) : r i ≤ C * q i := by
     rw [← hqb i]
     exact basis_probability_le_smul b hdom i
-  have hzp (i) (hr : r i = 0) : p i = 0 := by
-    have hd := (absolutelyContinuous_iff_of_eigenbasis (Φ.map ρ) (Φ.map σ) b p r
-      (fun i => (hpb i) ▸ map_dephase_apply_basis b ρ i)
-      (map_dephase_apply_basis b σ)).mp (Φ.absolutelyContinuous_map hac)
-    exact hd i hr
+  have hpEig (i) : (Φ.map ρ).op (b i) = (p i : ℂ) • b i := by
+    rw [← hpb i]
+    exact QuantumChannel.map_dephase_apply_basis b ρ i
+  have hrEig := QuantumChannel.map_dephase_apply_basis b σ
+  have hzp := (absolutelyContinuous_iff_of_eigenbasis (Φ.map ρ) (Φ.map σ) b p r
+    hpEig hrEig).mp (Φ.absolutelyContinuous_map hac)
   have htrace := Φ.sandwichedTraceFunctional_map_le ρ σ hα hac
-  rw [sandwichedTraceFunctional_eq_rpow_sum_of_common_eigenbasis _ _ hα b p r
-    (fun i => (hpb i) ▸ map_dephase_apply_basis b ρ i) (map_dephase_apply_basis b σ)
+  rw [sandwichedTraceFunctional_eq_rpow_sum_of_common_eigenbasis _ _ hα b p r hpEig hrEig
     hp ((POVM.ofBasis b).probability_nonneg σ)] at htrace
   have hpoint (i) :
       p i * Real.exp ((α.val - 1) * (Real.log (p i) - Real.log (q i) - hi)) ≤

@@ -3,6 +3,8 @@ Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserv
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
+module
+
 import FQFP
 
 /-! # Cross-module regressions for measurement, optimization and order finding -/
@@ -26,10 +28,45 @@ example (Φ : QuantumChannel H K) (ρ : Density H) :
 example : (QuantumChannel.id (std 0)).toSuperoperator.diamondNorm = 0 :=
   (QuantumChannel.id (std 0)).diamondNorm_eq_zero_of_subsingleton
 
+-- The general product law includes the empty register and specializes to repeated inputs.
+example (Φ : QuantumChannel H K) (ρ : Density H) (n : ℕ) :
+    (Φ.tensorCopies n).map (Density.product (fun _ : Fin n => ρ)) = (Φ.map ρ).tensorCopies n :=
+  (Φ.map_product (fun _ : Fin n => ρ)).trans ((Φ.map ρ).product_const n)
+
+example {Φ : QuantumChannel H K} {R : ℝ} (h : Φ.AchievesProductStateRate R) :
+    R ≤ Real.log (Module.finrank ℂ K.state) :=
+  h.le_productStateCapacity.trans (Φ.productStateCapacity_le_min_log_finrank.trans
+    (min_le_right ..))
+
+-- No input state exists here. The real supremum convention still gives zero capacity.
+example (Φ : QuantumChannel (std 0) K) : Φ.productStateCapacity = 0 := by
+  refine le_antisymm ?_ Φ.zero_le_productStateCapacity
+  simpa only [finrank_std, Nat.cast_zero, Real.log_zero] using
+    Φ.productStateCapacity_le_min_log_finrank.trans (min_le_left ..)
+
 -- A concrete Schmidt witness determines the rank, including repeated coefficients.
 example [Nonempty ι] (b : OrthonormalBasis ι ℂ H.state) :
     (UnitState.maximallyEntangled b).schmidtRank = Fintype.card ι :=
   (UnitState.isSchmidtDecomposition_maximallyEntangled b).schmidtRank_eq
+
+-- Changing the auxiliary basis preserves the trace norm of the cross Gram operator.
+example {κ : Type*} [Fintype κ] (b : OrthonormalBasis ι ℂ K.state)
+    (c : OrthonormalBasis κ ℂ K.state) (ψ φ : UnitState (H ⊗ K)) :
+    LinearMap.traceNorm ((Superoperator.unvectorize b ψ.val).adjoint ∘ₗ
+      Superoperator.unvectorize b φ.val) =
+    LinearMap.traceNorm ((Superoperator.unvectorize c ψ.val).adjoint ∘ₗ
+      Superoperator.unvectorize c φ.val) :=
+  (Density.fidelity_partialTraceRight_pure b ψ φ).symm.trans
+    (Density.fidelity_partialTraceRight_pure c ψ φ)
+
+-- A minimal purification suffices for Uhlmann attainment when the target rank fits.
+example (ρ σ : Density H) (h : Module.finrank ℂ (LinearMap.range σ.op) ≤
+    Module.finrank ℂ (LinearMap.range ρ.op)) :
+    ∃ φ : UnitState (H ⊗ std (Module.finrank ℂ (LinearMap.range ρ.op))),
+      (Density.pure φ).partialTraceRight = σ ∧
+      inner ℂ ρ.purifyMinimal.val φ.val = (ρ.fidelity σ : ℂ) :=
+  ρ.exists_purification_inner_eq_fidelity σ ρ.purifyMinimal
+    ρ.partialTraceRight_pure_purifyMinimal (by simpa using h)
 
 -- The minimum over decompositions detects entanglement even for mixed states.
 example (ρ : Density (H ⊗ K)) (h : ρ.IsEntangled) : 0 < ρ.entanglementOfFormation :=

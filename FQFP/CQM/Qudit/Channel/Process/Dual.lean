@@ -92,6 +92,11 @@ lemma trace_dual (f : CPMap H K) (A : Operator H) (B : Operator K) :
     (f.dual.toSuperoperator B * A).trace = (B * f.toSuperoperator A).trace :=
   f.exists_dual.choose_spec A B
 
+/-- Pairing with the dual at one computes the trace of the output. -/
+lemma trace_dual_one (f : CPMap H K) (A : Operator H) :
+    (f.dual.toSuperoperator 1 * A).trace = (f.toSuperoperator A).trace := by
+  rw [trace_dual, one_mul]
+
 /-- The trace pairing characterizes the dual among all linear maps on operators. -/
 lemma dual_toSuperoperator_eq_iff (f : CPMap H K) (g : Superoperator K H) :
     f.dual.toSuperoperator = g ↔ ∀ A B, (g B * A).trace = (B * f.toSuperoperator A).trace := by
@@ -125,17 +130,38 @@ lemma dual_dual (f : CPMap H K) : f.dual.dual = f := by
   rw [Operator.trace, LinearMap.trace_mul_comm]
   exact (f.trace_dual A B).symm.trans (LinearMap.trace_mul_comm ℂ _ _)
 
+/-- The identity process is self-dual. -/
+lemma dual_id (H : Qudit) : (id H).dual = id H :=
+  (dual_eq_iff _ _).mpr fun _ _ => rfl
+
+/-- Duality reverses the order of composition. -/
+lemma dual_comp {L : Qudit} (g : CPMap K L) (f : CPMap H K) :
+    (g.comp f).dual = f.dual.comp g.dual := by
+  apply (dual_eq_iff _ _).mpr
+  intro A B
+  exact (f.trace_dual A (g.dual.toSuperoperator B)).trans (g.trace_dual (f.toSuperoperator A) B)
+
+/-- The trace pairing factors on product operators, so duality preserves tensor products. -/
+lemma dual_tensor {L M : Qudit} (f : CPMap H K) (g : CPMap L M) :
+    (f.tensor g).dual = f.dual.tensor g.dual := by
+  apply (dual_eq_iff _ _).mpr
+  intro A B
+  induction A using Operator.tensor_induction_on with
+  | hadd X Y hX hY =>
+    simpa only [Operator.trace, map_add, mul_add] using congrArg₂ (· + ·) hX hY
+  | htensor X Y =>
+    induction B using Operator.tensor_induction_on with
+    | hadd U V hU hV =>
+      simpa only [Operator.trace, map_add, add_mul] using congrArg₂ (· + ·) hU hV
+    | htensor U V =>
+      simp only [CPMap.tensor, Superoperator.tensor_apply, Operator.tensor_mul_tensor,
+        Operator.trace_tensor, f.trace_dual, g.trace_dual]
+
 /-- Trace preservation is equivalent to unitality of the Heisenberg dual. -/
 lemma isTracePreserving_iff_dual_one (f : CPMap H K) :
     f.toSuperoperator.IsTracePreserving ↔ f.dual.toSuperoperator 1 = 1 := by
-  constructor
-  · intro h
-    apply Operator.ext_trace
-    intro A
-    rw [f.trace_dual, one_mul, one_mul, h A]
-  · intro h A
-    have e := f.trace_dual A 1
-    simpa only [h, one_mul] using e.symm
+  simp only [Operator.ext_iff_trace_mul_right, f.trace_dual_one, one_mul,
+    Superoperator.IsTracePreserving]
 
 end CPMap
 
@@ -154,16 +180,8 @@ namespace CPQudit
 
 instance : DaggerCategory CPQudit where
   dagger f := f.dual
-  dagger_comp f g := by
-    apply (CPMap.dual_eq_iff _ _).mpr
-    intro A B
-    change (f.dual.toSuperoperator (g.dual.toSuperoperator B) * A).trace =
-      (B * g.toSuperoperator (f.toSuperoperator A)).trace
-    rw [f.trace_dual, g.trace_dual]
-  dagger_id H := by
-    apply (CPMap.dual_eq_iff _ _).mpr
-    intro A B
-    rfl
+  dagger_comp f g := g.dual_comp f
+  dagger_id H := CPMap.dual_id H.toQudit
   involutive_dagger f := f.dual_dual
 
 /-- The CP dagger extends the pure adjoint. -/
@@ -186,20 +204,8 @@ lemma dagger_discard_apply (H : CPQudit) (B : Operator (of ℂ)) :
 
 /-- The Heisenberg dual respects independent tensor products. -/
 lemma dagger_tensor {H K L M : CPQudit} (f : H ⟶ K) (g : L ⟶ M) :
-    (f ⊗ₘ g)† = f† ⊗ₘ g† := by
-  obtain ⟨n, a, ha⟩ := f.completelyPositive.exists_kraus
-  obtain ⟨m, b, hb⟩ := g.completelyPositive.exists_kraus
-  have hfg : (CPMap.tensor f g).toSuperoperator =
-      Superoperator.kraus (fun p : Fin n × Fin m => TensorProduct.map (a p.1) (b p.2)) := by
-    change Superoperator.tensor f.toSuperoperator g.toSuperoperator = _
-    rw [ha, hb, Superoperator.tensor_kraus]
-  apply CPMap.ext
-  change (CPMap.tensor f g).dual.toSuperoperator =
-    Superoperator.tensor f.dual.toSuperoperator g.dual.toSuperoperator
-  rw [(CPMap.tensor f g).dual_toSuperoperator_eq_kraus hfg,
-    f.dual_toSuperoperator_eq_kraus ha, g.dual_toSuperoperator_eq_kraus hb,
-    Superoperator.tensor_kraus]
-  exact congrArg Superoperator.kraus (funext fun p => TensorProduct.adjoint_map (a p.1) (b p.2))
+    (f ⊗ₘ g)† = f† ⊗ₘ g† :=
+  f.dual_tensor g
 
 /-- The pure functor takes unitary processes to unitary CP processes. -/
 instance isUnitary_pure {H K : Qudit} (f : H ⟶ K) [IsUnitary f] :
@@ -217,6 +223,7 @@ instance : MonoidalDaggerCategory CPQudit where
 
 instance : SymmetricMonoidalDaggerCategory CPQudit where
   isUnitary_braiding H K := isUnitary_pure (β_ H.toQudit K.toQudit).hom
+
 /-- A pure process preserves the trace exactly when it is an isometry. -/
 lemma isCausal_pure_iff {H K : Qudit} (f : H ⟶ K) :
     IsCausal (pure.map f) ↔ IsIsometry f :=
@@ -230,22 +237,14 @@ variable {H K L : Qudit}
 
 /-- Pullback along the identity channel fixes every bounded effect. -/
 lemma pullbackEffect_id (H : Qudit) (E : Set.Icc (0 : Operator H) 1) :
-    (id H).pullbackEffect E = E := by
-  apply Subtype.ext
-  change ((𝟙 (⟨H⟩ : CPQudit))†).toSuperoperator E.val = E.val
-  rw [dagger_id]
-  rfl
+    (id H).pullbackEffect E = E :=
+  Subtype.ext (congrArg (fun f => f.toSuperoperator E.val) (CPMap.dual_id H))
 
 /-- Pulling an effect back along a composite pulls it back along the second channel first. -/
 lemma pullbackEffect_comp (Ψ : QuantumChannel K L) (Φ : QuantumChannel H K)
     (E : Set.Icc (0 : Operator L) 1) :
-    (Ψ.comp Φ).pullbackEffect E = Φ.pullbackEffect (Ψ.pullbackEffect E) := by
-  apply Subtype.ext
-  let f : (⟨H⟩ : CPQudit) ⟶ ⟨K⟩ := Φ.toCPMap
-  let g : (⟨K⟩ : CPQudit) ⟶ ⟨L⟩ := Ψ.toCPMap
-  change ((f ≫ g)†).toSuperoperator E.val = f†.toSuperoperator (g†.toSuperoperator E.val)
-  rw [dagger_comp]
-  rfl
+    (Ψ.comp Φ).pullbackEffect E = Φ.pullbackEffect (Ψ.pullbackEffect E) :=
+  Subtype.ext (congrArg (fun f => f.toSuperoperator E.val) (Ψ.toCPMap.dual_comp Φ.toCPMap))
 
 end QuantumChannel
 

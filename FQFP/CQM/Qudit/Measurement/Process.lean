@@ -25,6 +25,7 @@ Conditional density states are used only at strictly positive probability.
 * `Qudit.POVM.effect`: a POVM outcome as a categorical CP effect.
 * `Qudit.Instrument.branchCPMap`: an instrument outcome as a completely positive process.
 * `Qudit.Instrument.toPOVM`: the POVM obtained by discarding each branch output.
+* `Qudit.Instrument.toPOVM_eq_iff`: the branch trace criterion for realizing a given POVM.
 * `Qudit.POVM.toPOVM_luders`: the Lüders instrument realizes its original POVM.
 -/
 
@@ -49,6 +50,11 @@ def effect (M : POVM H ι) (i : ι) : (⟨H⟩ : CPQudit) ⟶ 𝟙_ CPQudit :=
 lemma effect_apply (M : POVM H ι) (i : ι) (A : Operator H) :
     (M.effect i).toSuperoperator A = (M.op i * A).trace • 1 :=
   CPQudit.effectOfPositive_apply _ _ _
+
+/-- The trace of an outcome effect is the Born pairing on every input operator. -/
+lemma trace_effect (M : POVM H ι) (i : ι) (A : Operator H) :
+    ((M.effect i).toSuperoperator A).trace = (M.op i * A).trace :=
+  CPQudit.trace_effectOfPositive _ _ _
 
 /-- Every individual outcome is trace-nonincreasing. -/
 lemma effect_isTraceNonincreasing (M : POVM H ι) (i : ι) :
@@ -165,7 +171,7 @@ lemma sum_branchCPMap_bind {κ : Type*} [Fintype κ] (I : Instrument H K ι)
 /-- For a fixed second instrument, forgetting both outcomes composes the two channels. -/
 lemma toChannel_bind_const {κ : Type*} [Fintype κ] (I : Instrument H K ι) (J : Instrument K L κ) :
     (I.bind (fun _ => J)).toChannel = J.toChannel.comp I.toChannel := by
-  apply CausalQudit.inclusion.map_injective (X := ⟨H⟩) (Y := ⟨L⟩)
+  apply QuantumChannel.asCPHom_injective
   have h := Semiadditive.sum_comp_sum I.branchCPMap J.branchCPMap
   rw [I.sum_branchCPMap_eq, J.sum_branchCPMap_eq] at h
   exact (I.bind (fun _ => J)).sum_branchCPMap_eq.symm.trans h.symm
@@ -177,8 +183,19 @@ def toPOVM (I : Instrument H K ι) : POVM H ι where
   sum_op := by
     apply Operator.ext_trace
     intro A
-    simp only [Finset.sum_mul, map_sum, CPMap.trace_dual, one_mul]
+    simp only [Finset.sum_mul, map_sum, CPMap.trace_dual_one, one_mul]
     exact I.sum_trace_branch A
+
+/-- The effect of each outcome represents the branch trace on every input operator. -/
+lemma trace_toPOVM_mul (I : Instrument H K ι) (i : ι) (A : Operator H) :
+    (I.toPOVM.op i * A).trace = (I.branch i A).trace :=
+  (I.branchCPMap i).trace_dual_one A
+
+/-- An instrument realizes a POVM exactly when all its branch traces have the prescribed
+trace pairings. The test allows arbitrary input operators. -/
+lemma toPOVM_eq_iff (I : Instrument H K ι) (M : POVM H ι) :
+    I.toPOVM = M ↔ ∀ i A, (I.branch i A).trace = (M.op i * A).trace := by
+  simp only [POVM.ext_iff, funext_iff, Operator.ext_iff_trace_mul_right, trace_toPOVM_mul]
 
 /-- The induced POVM effect is precisely the branch followed by discarding. -/
 lemma effect_toPOVM (I : Instrument H K ι) (i : ι) :
@@ -195,10 +212,8 @@ lemma effect_toPOVM_of_effects (e : ι → ((⟨H⟩ : CPQudit) ⟶ 𝟙_ CPQudi
 
 /-- The induced POVM retains the instrument's outcome probabilities. -/
 lemma probability_toPOVM (I : Instrument H K ι) (ρ : Density H) (i : ι) :
-    I.toPOVM.probability ρ i = I.probability ρ i := by
-  change (((I.branchCPMap i).dual.toSuperoperator 1 * ρ.op).trace).re = _
-  rw [CPMap.trace_dual, one_mul]
-  rfl
+    I.toPOVM.probability ρ i = I.probability ρ i :=
+  congrArg Complex.re (I.trace_toPOVM_mul i ρ.op)
 
 /-- A complete branch experiment returns the existing instrument probability. -/
 lemma scalarValue_branch (I : Instrument H K ι) (ρ : Density H) (i : ι) :
@@ -208,10 +223,8 @@ lemma scalarValue_branch (I : Instrument H K ι) (ρ : Density H) (i : ι) :
 
 /-- Reading a recorded classical result recovers the original branch as a CP arrow. -/
 lemma record_comp_read (I : Instrument H K ι) (b : OrthonormalBasis ι ℂ C.state) (i : ι) :
-    (I.record b).toCPMap ≫ (read K b).branchCPMap i = I.branchCPMap i := by
-  apply CPQudit.hom_ext
-  apply LinearMap.ext
-  exact fun A => I.read_record b A i
+    (I.record b).toCPMap ≫ (read K b).branchCPMap i = I.branchCPMap i :=
+  CPQudit.hom_ext (LinearMap.ext fun A => I.read_record b A i)
 
 /-- Outcome-dependent channel processing agrees with categorical branch composition. -/
 lemma branchCPMap_postprocess (I : Instrument H K ι) (Φ : ι → QuantumChannel K L) (i : ι) :
@@ -220,10 +233,9 @@ lemma branchCPMap_postprocess (I : Instrument H K ι) (Φ : ι → QuantumChanne
 /-- Outcome-dependent deterministic processing preserves the induced measurement. -/
 lemma toPOVM_postprocess (I : Instrument H K ι) (Φ : ι → QuantumChannel K L) :
     (I.postprocess Φ).toPOVM = I.toPOVM := by
-  apply POVM.ext_effect
-  intro i
-  rw [effect_toPOVM, effect_toPOVM, branchCPMap_postprocess]
-  exact ((CPQudit.isCausal_iff _).mpr (Φ i).tracePreserving).comp_discard_eq _
+  apply (toPOVM_eq_iff _ _).mpr
+  intro i A
+  rw [postprocess_branch_apply, (Φ i).tracePreserving, trace_toPOVM_mul]
 
 /-- After a possible outcome, its unnormalized CP state is its probability times its density. -/
 lemma toCPState_comp_branch_conditional (I : Instrument H K ι) (ρ : Density H) (i : ι)
@@ -285,14 +297,8 @@ lemma probability_pullback {K : Qudit} (M : POVM K ι) (Φ : QuantumChannel H K)
 
 /-- The POVM induced by the Lüders instrument is the original POVM. -/
 @[simp]
-lemma toPOVM_luders (M : POVM H ι) : M.luders.toPOVM = M := by
-  apply POVM.ext
-  funext i
-  apply Operator.ext_trace
-  intro A
-  change (((M.luders.branchCPMap i).dual.toSuperoperator 1) * A).trace = _
-  rw [CPMap.trace_dual, one_mul]
-  exact M.trace_luders_branch i A
+lemma toPOVM_luders (M : POVM H ι) : M.luders.toPOVM = M :=
+  (Instrument.toPOVM_eq_iff _ _).mpr M.trace_luders_branch
 
 /-- Discarding a Lüders output leaves exactly its original POVM effect. -/
 lemma branchCPMap_luders_comp_discard (M : POVM H ι) (i : ι) :

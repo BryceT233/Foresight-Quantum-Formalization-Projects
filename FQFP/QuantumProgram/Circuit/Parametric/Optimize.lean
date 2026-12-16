@@ -5,6 +5,8 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.QuantumProgram.Circuit.CnotReversal
+public import FQFP.QuantumProgram.Circuit.Parametric.Period
 public import FQFP.QuantumProgram.Circuit.Parametric.PhasePolynomial
 public import FQFP.QuantumProgram.Circuit.Parametric.EulerSynthesis
 public import FQFP.QuantumProgram.Circuit.StraightLine.GateFamilyAttribute
@@ -21,7 +23,10 @@ Two CNOTs can pass if neither changes the other's control.
 Mixed blocks collect phases on equal input parities and resynthesize the residual linear map.
 Binary row elimination shortens CNOT runs. Phase-exact Euler resynthesis then shortens
 single-wire runs, counting the scalar instruction as a gate.
-Scalar phases have empty support. Matching uses the ordered operands.
+The commuting templates also reverse CNOT direction and recognize interrupted CZ blocks.
+The complete pipeline repeats on strict length decrease. An equal-length result, including
+one produced by custom pair rules, is discarded. Explicit rational multiples of π support
+exact cancellation of scalar and single-wire full turns. Real-valued parameters stay opaque.
 
 Tag a definition of `GateFamily.Product` with `@[gate_family_law]` to include it in subsequent
 calls to `optimize`. A priority such as `@[gate_family_law high]` takes precedence over the
@@ -254,25 +259,76 @@ def insertGate (g : Instruction n) (xs : List (Instruction n))
     (rules : PairRules n := by collect_gate_family_laws) : List (Instruction n) :=
   StraightLine.RewriteRule.step (reduceHead? rules) g xs
 
-/-- Recover the ordered pair of a parameterized CNOT instruction. -/
-def Instruction.cnotWires? : Instruction n → Option (Fin 2 ↪ Fin n)
-  | .cnot r => some r
+/-- The Hadamard and CNOT fragment used for exact direction reversal. -/
+def cnotBasis : CnotBasis (Instruction n) n where
+  h := .h
+  cx := .cnot
+  readH := fun | .h w => some w | _ => none
+  readCx := Instruction.cnotWires?
+  emitH := by
+    intro g w hw
+    cases g <;> cases hw
+    rfl
+  emitCx := fun {_ _} => emit_cnotWires _ _
+
+/-- Select gates meeting either wire of the leading instruction. -/
+def Instruction.overlaps (g h : Instruction n) : Bool := !decide (g.Disjoint h)
+
+/-- Change CNOT direction through independent gates. -/
+def reverseCnot? : StraightLine.RewriteRule (Instruction n) :=
+  cnotBasis.rewrite Instruction.overlaps Instruction.canPass
+
+/-- Exact periods, direction changes and nonadjacent CZ and target-Z templates. -/
+def template? : StraightLine.RewriteRule (Instruction n) := fun g xs =>
+  if g.isFullTurn then some xs else
+  match g with
+  | .h _ => reverseCnot? g xs
+  | .phaseGate .halfPi _ =>
+    contractCZ?.across 4 (fun _ => cnotBasis.select Instruction.overlaps g xs)
+      Instruction.canPass g xs
+  | .cnot _ => contractPhase?.across 2 Instruction.overlaps Instruction.canPass g xs
   | _ => none
 
-private theorem emit_cnotWires (g : Instruction n) (r : Fin 2 ↪ Fin n)
-    (h : g.cnotWires? = some r) : Instruction.cnot r = g := by
-  cases g <;> cases h
-  rfl
+private theorem template?_rel {R : List (Instruction n) → List (Instruction n) → Prop}
+    (drop : ∀ g tail, g.isFullTurn = true → R tail (g :: tail))
+    (reverse : ∀ g xs ys, reverseCnot? g xs = some ys → R ys (g :: xs))
+    (cz : ∀ keep g xs ys, contractCZ?.across 4 keep Instruction.canPass g xs = some ys →
+      R ys (g :: xs))
+    (phase : ∀ g xs ys, contractPhase?.across 2 Instruction.overlaps Instruction.canPass
+      g xs = some ys → R ys (g :: xs))
+    (g : Instruction n) (xs ys : List (Instruction n)) (hit : template? g xs = some ys) :
+    R ys (g :: xs) := by
+  unfold template? at hit
+  split at hit
+  · obtain rfl := Option.some.inj hit
+    exact drop _ _ ‹_›
+  · split at hit
+    · exact reverse _ _ _ hit
+    · exact cz _ _ _ _ hit
+    · exact phase _ _ _ hit
+    · contradiction
 
-/-- Contract local patterns, then resynthesize CNOT and single-wire runs. -/
-def optimizeWith (rules : PairRules n) (xs : List (Instruction n)) : List (Instruction n) :=
+/-- A complete pass of local rewrites followed by block resynthesis. -/
+def pipeline (rules : PairRules n) (xs : List (Instruction n)) : List (Instruction n) :=
+  StraightLine.RewriteRule.scanThen contractCZ? xs fun s =>
+  StraightLine.RewriteRule.scanThen (reduceHead? rules) s fun t =>
+  StraightLine.RewriteRule.scanThen template? t fun u =>
   resynthesizeEuler (CnotSynthesis.mapBlocks Instruction.cnotWires? .cnot
-    (PhasePolynomial.resynthesizeBlocks (StraightLine.RewriteRule.optimize (reduceHead? rules)
-      (StraightLine.RewriteRule.optimize contractCZ? xs))))
+    (PhasePolynomial.resynthesizeBlocks u))
+
+/-- Repeat the whole pipeline while it strictly shortens the circuit. -/
+def optimizeWith (rules : PairRules n) (xs : List (Instruction n)) : List (Instruction n) :=
+  StraightLine.stabilize (pipeline rules) xs
 
 /-- Contract CZ blocks and optimize symbolic phases with the declared pair rules. -/
 def optimize (xs : List (Instruction n)) (rules : PairRules n := by collect_gate_family_laws) :
     List (Instruction n) := optimizeWith rules xs
+
+/-- With the same family rules, another call returns exactly the same circuit. -/
+theorem optimize_idempotent (xs : List (Instruction n))
+    (rules : PairRules n := by collect_gate_family_laws) :
+    optimize (optimize xs rules) rules = optimize xs rules :=
+  StraightLine.stabilize_idempotent (pipeline rules) xs
 
 private abbrev czPhaseBlock (r : Fin 2 ↪ Fin n) (c t : Fin 1 ↪ Fin n) :
     List (Instruction n) :=
@@ -333,12 +389,26 @@ private theorem contractCZ?_spec (g : Instruction n) (xs ys : List (Instruction 
 /-- Any choice and order of certified rules preserves the operator, length bound and CNOT bound. -/
 theorem optimizeWith_spec (rules : PairRules n) (xs : List (Instruction n)) :
     StraightLine.RefinesCost Instruction.program Instruction.isCnot (optimizeWith rules xs) xs := by
+  refine StraightLine.stabilize_rel .refl (fun h k => h.trans k) ?_ xs
+  intro input
+  simp only [pipeline, StraightLine.RewriteRule.scanThen_apply]
   refine (resynthesizeEuler_spec _).trans ?_
   refine (CnotSynthesis.mapBlocks_spec _ _ emit_cnotWires Instruction.program (fun _ => rfl)
     Instruction.isCnot true (fun _ => rfl) _).trans ?_
   refine (PhasePolynomial.resynthesizeBlocks_spec _).trans ?_
+  refine (StraightLine.RewriteRule.refinesCost_optimize template? ?_ _).trans ?_
+  · refine template?_rel (R := StraightLine.RefinesCost Instruction.program Instruction.isCnot)
+      ?_ (cnotBasis.rewrite_spec (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
+        (pass := Instruction.canPass) Instruction.commute_of_canPass)
+      (fun _ => StraightLine.RewriteRule.across_spec contractCZ?_spec
+        (pass := Instruction.canPass) Instruction.commute_of_canPass)
+      (StraightLine.RewriteRule.across_spec contractPhase?_spec
+        (pass := Instruction.canPass) Instruction.commute_of_canPass)
+    intro g tail h
+    exact ⟨by rw [StraightLine.denote_cons, Instruction.toOperator_of_isFullTurn h, mul_one],
+      by simp, by simp [List.countP_cons]⟩
   refine (StraightLine.RewriteRule.refinesCost_optimize (reduceHead? rules) ?_ _).trans
-    (StraightLine.RewriteRule.refinesCost_optimize contractCZ? contractCZ?_spec xs)
+    (StraightLine.RewriteRule.refinesCost_optimize contractCZ? contractCZ?_spec input)
   exact StraightLine.RewriteRule.orElse_rel (right := fun g tail => fusePair? g tail rules)
     contractPhase?_spec (fun _ _ _ => StraightLine.PairRule.refinesCost_rewrite rules
       (fun _ _ => Instruction.commute_of_canPass))
@@ -380,34 +450,55 @@ theorem weightedCost_optimize_le (price : Instruction n → ℕ) (xs : List (Ins
     (heuler : ∀ r (w : EulerWord), 6 < (w.emit r).length →
       StraightLine.weightedCost price (w.synthesize r) ≤
         StraightLine.weightedCost price (w.emit r))
+    (hreverse : ∀ r, price (.cnot (reverseWires r)) ≤
+      StraightLine.weightedCost price (cnotBasis.block r))
     (hpoly : ∀ gs, StraightLine.weightedCost price (PhasePolynomial.resynthesizeBlock gs) ≤
       StraightLine.weightedCost price gs) :
     StraightLine.weightedCost price (optimize xs rules) ≤ StraightLine.weightedCost price xs := by
-  refine (weightedCost_resynthesizeEuler_le price heuler _).trans ?_
-  refine (CnotSynthesis.weightedCost_mapBlocks_le _ _ emit_cnotWires price hblocks _).trans ?_
-  refine (PhasePolynomial.weightedCost_resynthesizeBlocks_le price hpoly _).trans ?_
-  refine (StraightLine.RewriteRule.weightedCost_optimize_le (reduceHead? rules) price ?_ _).trans
-    (StraightLine.RewriteRule.weightedCost_optimize_le contractCZ? price ?_ _)
-  · refine StraightLine.RewriteRule.orElse_rel (r := fun ys zs =>
-      StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price zs)
-      (left := contractPhase?)
-      (right := fun g tail => fusePair? g tail rules) ?_ ?_
-    · intro g tail ys hit
-      refine contractPhase?_rel (R := fun us vs =>
-        StraightLine.weightedCost price us ≤ StraightLine.weightedCost price vs) ?_ ?_ g tail ys hit
-      · intro a w suffix _
-        simp [StraightLine.weightedCost_cons]
-      · intro a r suffix ha
-        simp only [StraightLine.weightedCost_cons]
-        specialize htarget a r ha
-        lia
-    · exact fun _ _ _ => StraightLine.PairRule.weightedCost_rewrite_le rules price hpair
-  · intro g tail ys hit
+  have phase : ∀ g xs ys, contractPhase? g xs = some ys →
+      StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price (g :: xs) := by
+    intro g tail ys hit
+    refine contractPhase?_rel (R := fun us vs =>
+      StraightLine.weightedCost price us ≤ StraightLine.weightedCost price vs) ?_ ?_ g tail ys hit
+    · intro a w suffix _
+      simp [StraightLine.weightedCost_cons]
+    · intro a r suffix ha
+      simp only [StraightLine.weightedCost_cons]
+      specialize htarget a r ha
+      lia
+  have cz : ∀ g xs ys, contractCZ? g xs = some ys →
+      StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price (g :: xs) := by
+    intro g tail ys hit
     obtain ⟨r, c, t, suffix, order, hin, rfl⟩ := contractCZ?_split hit
     rw [hin]
     apply StraightLine.weightedCost_append_le
     rw [← StraightLine.weightedCost_eq_of_perm price (czPhaseBlock_perm r order)]
     exact hcz r
+  refine StraightLine.stabilize_rel (R := fun ys xs =>
+    StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price xs)
+    (fun _ => le_rfl) Nat.le_trans ?_ xs
+  intro input
+  simp only [pipeline, StraightLine.RewriteRule.scanThen_apply]
+  refine (weightedCost_resynthesizeEuler_le price heuler _).trans ?_
+  refine (CnotSynthesis.weightedCost_mapBlocks_le _ _ emit_cnotWires price hblocks _).trans ?_
+  refine (PhasePolynomial.weightedCost_resynthesizeBlocks_le price hpoly _).trans ?_
+  refine (StraightLine.RewriteRule.weightedCost_optimize_le template? price ?_ _).trans ?_
+  · refine template?_rel (R := fun us vs =>
+      StraightLine.weightedCost price us ≤ StraightLine.weightedCost price vs)
+      ?_ (cnotBasis.rewrite_cost price hreverse)
+      (fun _ => StraightLine.RewriteRule.weightedCost_across_le price cz)
+      (StraightLine.RewriteRule.weightedCost_across_le price phase)
+    intro g tail _
+    simp [StraightLine.weightedCost_cons]
+  refine (StraightLine.RewriteRule.weightedCost_optimize_le (reduceHead? rules) price ?_ _).trans
+    (StraightLine.RewriteRule.weightedCost_optimize_le contractCZ? price ?_ input)
+  · refine StraightLine.RewriteRule.orElse_rel (r := fun ys zs =>
+      StraightLine.weightedCost price ys ≤ StraightLine.weightedCost price zs)
+      (left := contractPhase?)
+      (right := fun g tail => fusePair? g tail rules) ?_ ?_
+    · exact phase
+    · exact fun _ _ _ => StraightLine.PairRule.weightedCost_rewrite_le rules price hpair
+  · exact cz
 
 /-- The optimizer eliminates both CNOTs around an arbitrary phase on their control. -/
 theorem optimize_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
@@ -417,8 +508,6 @@ theorem optimize_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
   let pair (g h : Instruction n) := g.fuse? h
   let scan (g : Instruction n) (tail : List (Instruction n)) :=
     contractPhase? g tail <|> StraightLine.fuseFirst? (pair g) g.canPass tail
-  change resynthesizeEuler (CnotSynthesis.mapBlocks Instruction.cnotWires? .cnot
-    (PhasePolynomial.resynthesizeBlocks (StraightLine.RewriteRule.optimize scan [c, p, c]))) = [p]
   have pairHit : pair c c = some [] := by
     simp [pair, c, Instruction.fuse?, Instruction.reducePair?, StraightLine.PairRule.first?,
       List.findSome?, StraightLine.GateFamily.pairRule, Instruction.hadamardFamily,
@@ -433,8 +522,20 @@ theorem optimize_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
       StraightLine.fuseFirst?_singleton, pairHit]
     rfl
   have empty : scan c [] = none := rfl
-  simp only [StraightLine.RewriteRule.optimize, List.foldr_cons, List.foldr_nil,
-    StraightLine.RewriteRule.step, empty, middle, head, Option.getD_none, Option.getD_some]
+  have localPass : StraightLine.RewriteRule.optimize scan [c, p, c] = [p] := by
+    simp only [StraightLine.RewriteRule.optimize, List.foldr_cons, List.foldr_nil,
+      StraightLine.RewriteRule.step, empty, middle, head, Option.getD_none, Option.getD_some]
+  let rules : PairRules n := by collect_gate_family_laws
+  have reduced : pipeline rules [c, p, c] = [p] := by
+    simp only [pipeline, StraightLine.RewriteRule.scanThen_apply]
+    change resynthesizeEuler (CnotSynthesis.mapBlocks Instruction.cnotWires? .cnot
+      (PhasePolynomial.resynthesizeBlocks (StraightLine.RewriteRule.optimize template?
+        (StraightLine.RewriteRule.optimize scan [c, p, c])))) = [p]
+    rw [localPass]
+    rfl
+  rw [optimize, optimizeWith, StraightLine.stabilize_eq]
+  change StraightLine.repeatShortening (StraightLine.shorten (pipeline rules)) 3 [c, p, c] = [p]
+  rw [StraightLine.repeatShortening, StraightLine.shorten, reduced]
   rfl
 
 /-- The parameterized optimizer, with the family laws visible at the call site. -/

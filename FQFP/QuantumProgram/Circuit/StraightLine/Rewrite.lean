@@ -116,6 +116,24 @@ theorem orElse_rel {r : List Gate → List Gate → Prop} {left right : RewriteR
 /-- Try the rule at each gate, starting from the right. -/
 def optimize (xs : List Gate) : List Gate := xs.foldr (step rule) []
 
+/-- If every hit removes at least one gate, an entire scan either leaves the input unchanged
+or strictly shortens it. In particular, equal lengths certify a fixed point. -/
+theorem optimize_eq_or_length_lt
+    (shorter : ∀ g xs ys, rule g xs = some ys → ys.length < (g :: xs).length)
+    (xs : List Gate) : optimize rule xs = xs ∨ (optimize rule xs).length < xs.length := by
+  induction xs with
+  | nil => exact .inl rfl
+  | cons g xs ih =>
+    change step rule g (optimize rule xs) = g :: xs ∨
+      (step rule g (optimize rule xs)).length < (g :: xs).length
+    unfold step
+    cases hit : rule g (optimize rule xs) with
+    | none => exact ih.imp (congrArg (g :: ·)) Nat.succ_lt_succ
+    | some ys =>
+      right
+      apply (shorter _ _ _ hit).trans_le
+      exact Nat.succ_le_succ (ih.elim (fun h => (congrArg List.length h).le) Nat.le_of_lt)
+
 /-- Local operator identities suffice for exactness, regardless of the size of the replacement. -/
 theorem denote_optimize (act : Gate → UnitaryProgram H)
     (sound : ∀ g xs ys, rule g xs = some ys → denote act ys = denote act (g :: xs))

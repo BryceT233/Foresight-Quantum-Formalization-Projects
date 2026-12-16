@@ -1,0 +1,5 @@
+{"N":15,"a":2,"n_work":4,"num_qubits":5,"ctrl_qubit":0,"work_qubits":[1,2,3,4],"m":2,
+ "cycle":{"round_idx":0,"power_exp":1,"gates":[
+   {"op":"CNOT","qubits":[0,1]},
+   {"op":"CNOT","qubits":[0,3]}
+ ]}}

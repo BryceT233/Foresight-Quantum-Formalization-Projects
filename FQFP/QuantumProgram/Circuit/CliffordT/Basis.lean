@@ -57,7 +57,8 @@ private theorem site_projector_basis {n : ℕ} (i : Fin n) (b : Fin 2) (x : Fin 
       · simp [Operator.outer_apply, h]
       · simp [Operator.outer_apply, (ZBasis 2).inner_eq_zero (Ne.symm h), h])
 
-private theorem site_x_basis {n : ℕ} (i : Fin n) (x : Fin n → Fin 2) :
+/-- A placed Pauli X flips its computational basis bit. -/
+theorem site_x_basis {n : ℕ} (i : Fin n) (x : Fin n → Fin 2) :
     (Register.site (fun _ => Qubit) i).liftOperator Qubit.pauliX.asHom.hom
       (registerBasis (ZBasis 2) n x) =
       registerBasis (ZBasis 2) n (Function.update x i (x i + 1)) := by

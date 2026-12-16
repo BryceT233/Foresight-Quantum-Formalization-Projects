@@ -52,9 +52,7 @@ theorem hasDerivAt_clockEvolution (M v : entireClockAlgebra A) (z h : ℝ) :
   have hu : HasDerivAt (fun d : ℝ ↦ timeOrderedExp (fun t : ℝ ↦ M.val t) (z - d) z)
       (- -(U * M.val (z - h : ℝ))) h := by
     apply HasDerivAt.comp_const_sub z h (f := fun a ↦ timeOrderedExp (fun t : ℝ ↦ M.val t) a z)
-    have hlow := timeOrderedExp_hasDerivAt_lower _ hM (z - h) z
-    rw [NormedAlgebra.ext_real (normedAlgebraReal A) (.restrictScalars ℝ ℂ A)] at hlow
-    exact hlow
+    exact timeOrderedExp_hasDerivAt_lower _ hM (z - h) z
   have hv : HasDerivAt (fun d : ℝ ↦ v.val (z - d : ℝ))
       (- (clockDerivative A v).val (z - h : ℝ)) h := by
     apply HasDerivAt.comp_const_sub z h (f := fun a : ℝ ↦ v.val a)

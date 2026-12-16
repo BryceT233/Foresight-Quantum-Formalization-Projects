@@ -40,6 +40,7 @@ and supplies no probability distribution for a Shannon-theoretic secrecy claim.
   complete, disjoint family.
 * `RelCat.mem_bellEffect`: the Bell effect of `U` is the graph of `U`, read as
   `((a, b), ()) ∈ rel ↔ (b, a) ∈ U.rel`.
+* `RelCat.mem_bitBellEffects_iff`: the two-bit Bell measurement reads the XOR of its inputs.
 -/
 
 @[expose] public section
@@ -58,25 +59,14 @@ variable {X : RelCat.{u}}
 /-- The Bell effect of a correction `U`: the effect of the branch whose correction is `U`. -/
 def bellEffect (U : X ⟶ X) : Effect (X ⊗ X) := (U† ▷ X) ≫ ε_ X X
 
-set_option backward.isDefEq.respectTransparency.types false in
-/-- The Bell effect of `U` relates `(a, b)` to the unit exactly when `(b, a)` is in the relation
-`U`. -/
+/-- The Bell effect of `U` relates `(a, b)` to the unit exactly when `(b, a)` is in `U`. -/
 lemma mem_bellEffect (U : X ⟶ X) (a b : X) :
     ((a, b), (PUnit.unit : 𝟙_ RelCat.{u})) ∈ (bellEffect U).rel ↔ (b, a) ∈ U.rel := by
-  rw [bellEffect, exactPairingSelf_evaluation, Hom.rel_comp_apply₂]
+  change (∃ p : X × X, ((p.1, a) ∈ U.rel ∧ b = p.2) ∧ p.1 = p.2) ↔ _
   constructor
-  · rintro ⟨m, hm, h2⟩
-    rw [mem_whiskerRight] at hm
-    obtain ⟨h1, hb⟩ := hm
-    rw [mem_selfEvaluation] at h2
-    rw [rel_dagger, SetRel.mem_inv] at h1
-    rwa [h2, ← hb] at h1
-  · intro h
-    refine ⟨(b, b), ?_, ?_⟩
-    · rw [mem_whiskerRight]
-      refine ⟨?_, rfl⟩
-      rwa [rel_dagger, SetRel.mem_inv]
-    · rw [mem_selfEvaluation]
+  · rintro ⟨⟨c, d⟩, ⟨hc, hb⟩, hcd⟩
+    exact hcd.trans hb.symm ▸ hc
+  · exact fun h ↦ ⟨(b, b), ⟨h, rfl⟩, rfl⟩
 
 /-- The effect set of the Bell effect of `U`: it consists of the pairs `(a, b)` with `(b, a)` in
 the relation `U`. -/
@@ -112,43 +102,28 @@ lemma bitBellEffects_zero : bitBellEffects 0 = bellEffect (𝟙 bit) := rfl
 @[simp]
 lemma bitBellEffects_one : bitBellEffects 1 = bellEffect boolNot := rfl
 
-/-- Every pair of bits lies in at least one of the two effect sets, so one of the two
-one-time-pad outcomes always occurs. -/
-theorem bitBellEffects_complete : Effect.Complete bitBellEffects := by
-  rw [complete_iff_cover]
-  rintro ⟨a, b⟩
-  by_cases h : a = b
-  · refine ⟨0, ?_⟩
-    exact (effectSet_bellEffect (𝟙 bit) a b).2 (mem_id_rel b a |>.2 h.symm)
-  · refine ⟨1, ?_⟩
-    refine (effectSet_bellEffect boolNot a b).2 ?_
-    rw [mem_boolNot_rel]
-    cases a <;> cases b <;> simp_all
+/-- The Bell outcome is the XOR of the two bits, with `false` labeling the identity branch. -/
+lemma mem_bitBellEffects_iff (a b : bit) (i : Fin 2) :
+    (a, b) ∈ effectSet (bitBellEffects i) ↔ finTwoEquiv.symm (Bool.xor a b) = i := by
+  have h : ∀ x y : Bool, (y = x ↔ finTwoEquiv.symm (Bool.xor x y) = 0) ∧
+      ((!y) = x ↔ finTwoEquiv.symm (Bool.xor x y) = 1) := by decide
+  fin_cases i
+  · exact (effectSet_bellEffect (𝟙 bit) a b).trans ((mem_id_rel b a).trans (h a b).1)
+  · exact (effectSet_bellEffect boolNot a b).trans ((mem_boolNot_rel b a).trans (h a b).2)
+
+/-- The two Bell effects are the fibers of the surjective XOR map. -/
+theorem bitBellEffects_partition : EffectSetsFormPartition bitBellEffects := by
+  refine EffectSetsFormPartition.of_surjective
+    (fun p ↦ finTwoEquiv.symm (Bool.xor p.1 p.2)) ?_ (fun p i ↦ mem_bitBellEffects_iff p.1 p.2 i)
+  exact fun i ↦ ⟨(false, finTwoEquiv i), by simp⟩
+
+/-- Every pair of bits lies in at least one of the two effect sets. -/
+theorem bitBellEffects_complete : Effect.Complete bitBellEffects :=
+  ((complete_disjoint_iff_partition _).mpr bitBellEffects_partition).1
 
 /-- The two one-time-pad Bell effects are normalized and pairwise orthogonal. -/
-theorem bitBellEffects_disjoint : Effect.Disjoint bitBellEffects := by
-  rw [disjoint_iff_nonempty_pairwise]
-  constructor
-  · intro i
-    fin_cases i
-    · refine ⟨(false, false), ?_⟩
-      exact (effectSet_bellEffect (𝟙 bit) false false).2 (mem_id_rel false false |>.2 rfl)
-    · refine ⟨(false, true), ?_⟩
-      exact (effectSet_bellEffect boolNot false true).2 (mem_boolNot_rel true false |>.2 rfl)
-  · intro i j hij z hz
-    fin_cases i <;> fin_cases j
-    · exact hij rfl
-    · obtain ⟨a, b⟩ := z
-      obtain ⟨h0, h1⟩ := hz
-      have h0' : b = a := mem_id_rel b a |>.1 ((effectSet_bellEffect (𝟙 bit) a b).1 h0)
-      have h1' : (!b) = a := mem_boolNot_rel b a |>.1 ((effectSet_bellEffect boolNot a b).1 h1)
-      cases a <;> cases b <;> simp_all
-    · obtain ⟨a, b⟩ := z
-      obtain ⟨h1, h0⟩ := hz
-      have h0' : b = a := mem_id_rel b a |>.1 ((effectSet_bellEffect (𝟙 bit) a b).1 h0)
-      have h1' : (!b) = a := mem_boolNot_rel b a |>.1 ((effectSet_bellEffect boolNot a b).1 h1)
-      cases a <;> cases b <;> simp_all
-    · exact hij rfl
+theorem bitBellEffects_disjoint : Effect.Disjoint bitBellEffects :=
+  ((complete_disjoint_iff_partition _).mpr bitBellEffects_partition).2
 
 /-- The first one-time-pad branch (no correction) recovers the input. -/
 theorem correctedTeleportation_id :

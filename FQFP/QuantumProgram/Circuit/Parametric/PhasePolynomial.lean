@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.CnotSynthesis
-public import Mathlib.Data.List.SplitBy
+public import FQFP.QuantumProgram.Circuit.StraightLine.Search
 
 /-!
 # Exact resynthesis of CNOT–phase blocks
@@ -19,11 +19,24 @@ candidate only when it shortens the circuit without increasing the CNOT count.
 
 @[expose] public section
 
-namespace QuantumProgram.Parametric.PhasePolynomial
-
-open Qudit CnotSynthesis
+namespace QuantumProgram.Parametric
 
 variable {n : ℕ}
+
+/-- Recover the ordered pair of a parameterized CNOT instruction. -/
+def Instruction.cnotWires? : Instruction n → Option (Fin 2 ↪ Fin n)
+  | .cnot r => some r
+  | _ => none
+
+/-- Decoding a CNOT determines the original instruction. -/
+theorem emit_cnotWires (g : Instruction n) (r : Fin 2 ↪ Fin n)
+    (h : g.cnotWires? = some r) : Instruction.cnot r = g := by
+  cases g <;> cases h
+  rfl
+
+namespace PhasePolynomial
+
+open Qudit CnotSynthesis
 
 /-- A symbolic angle conditioned on the parity of the selected input bits. -/
 abbrev Term (n : ℕ) := BitVec n × PhaseAngle
@@ -104,14 +117,6 @@ private theorem analyze_sound (gs : List (Instruction n)) (rows : Rows n) (b : B
         map_smul, ih _ b hb, weight_insert, mul_smul]
       rfl
 
-private theorem undo (cs : List (Edge n)) :
-    denote (cs.reverse.map .cnot) * denote (cs.map .cnot) = 1 := by
-  simpa only [List.map_reverse, List.flatMap_singleton'] using
-    StraightLine.denote_reverse_flatMap_mul_eq_one Instruction.program Instruction.program
-      (fun g => [g]) (cs.map .cnot) fun g hg => by
-        obtain ⟨r, _, rfl⟩ := List.mem_map.mp hg
-        simpa only [StraightLine.denote_singleton] using cnot_mul_self r
-
 /-- Compute a parity, phase its selected wire, then undo the computation. -/
 def gadget (cs : List (Edge n)) (a : PhaseAngle) (w : Fin 1 ↪ Fin n) :=
   cs.map Instruction.cnot ++ .phaseGate a w :: cs.reverse.map .cnot
@@ -120,11 +125,9 @@ private theorem gadget_sound (cs : List (Edge n)) (a : PhaseAngle) (w : Fin 1 �
     (x : Fin n → Fin 2) :
     denote (gadget cs a w) (ket x) =
       factor a (parity (matrix cs)[(w 0).val] x) • ket x := by
-  have forward := denote_foldl cs (identityRows n) x
-  rw [applyRows_identity] at forward
-  simp only [gadget, StraightLine.denote_append, StraightLine.denote_cons,
-    mul_apply_eq_comp, ket, forward, phaseGate_apply_registerBasis, map_smul]
-  rw [← forward, ← mul_apply_eq_comp, undo, one_apply_eq_self]
+  simp only [gadget, StraightLine.denote_append, StraightLine.denote_cons, mul_apply_eq_comp,
+    ket, denote_apply_registerBasis cs, phaseGate_apply_registerBasis, map_smul]
+  rw [matrix, denote_foldl, foldl_addRow_reverse, applyRows_identity]
   rfl
 
 /-- Compute a parity into its first participating wire with a star of CNOTs. -/
@@ -194,14 +197,30 @@ private theorem cancelBoundary_sound (g : Instruction n) (xs ys : List (Instruct
     · contradiction
   · contradiction
 
+private theorem weight_perm (x : Fin n → Fin 2) {ts us : List (Term n)} (h : ts.Perm us) :
+    weight x ts = weight x us := by
+  induction h with
+  | nil => rfl
+  | cons a _ ih => cases a; simp only [weight, ih]
+  | swap a b => cases a; cases b; simp only [weight, mul_left_comm]
+  | trans _ _ ih jh => exact ih.trans jh
+
+/-- Group gadgets by their accumulator wire and then by mask. -/
+def grouped (ts : List (Term n)) : List (Term n) :=
+  ts.insertionSort fun a b =>
+    toLex (a.1.ctz.toNat, a.1.toNat) ≤ toLex (b.1.ctz.toNat, b.1.toNat)
+
 /-- Emit collected phase gadgets followed by a synthesized residual CNOT circuit. -/
-def candidate (gs : List (Instruction n)) : Option (List (Instruction n)) := do
+def candidateWith (order : List (Term n) → List (Term n))
+    (gs : List (Instruction n)) : Option (List (Instruction n)) := do
   let b ← analyze (identityRows n) gs
-  let pieces ← b.terms.mapM emitTerm
+  let pieces ← (order b.terms).mapM emitTerm
   return StraightLine.RewriteRule.optimize cancelBoundary?
     (pieces.flatten ++ (resynthesize b.linear).map .cnot)
 
-private theorem candidate_sound {gs ys : List (Instruction n)} (h : candidate gs = some ys) :
+theorem candidateWith_sound {order : List (Term n) → List (Term n)}
+    (perm : ∀ ts, (order ts).Perm ts) {gs ys : List (Instruction n)}
+    (h : candidateWith order gs = some ys) :
     denote ys = denote gs := by
   obtain ⟨b, hb, hs⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨ps, hp, he⟩ := Option.bind_eq_some_iff.mp hs
@@ -211,28 +230,74 @@ private theorem candidate_sound {gs ys : List (Instruction n)} (h : candidate gs
   intro x
   have orig := analyze_sound gs _ b hb x
   rw [applyRows_identity] at orig
-  have linear := denote_foldl b.linear (identityRows n) x
-  rw [applyRows_identity] at linear
   simpa only [OrthonormalBasis.coe_toBasis, StraightLine.denote_append, mul_apply_eq_comp,
-    emitTerms_sound _ _ hp, map_smul, (resynthesize_spec b.linear).1, linear, ket] using
-    orig.symm
+    emitTerms_sound _ _ hp, weight_perm x (perm _), map_smul,
+    (resynthesize_spec b.linear).1, denote_apply_registerBasis, matrix, ket] using orig.symm
+
+/-- Emit in collection order with adjacent cancellation. -/
+def candidate (gs : List (Instruction n)) := candidateWith id gs
+
+/-- Synthesize transitions between successive parities jointly. The linear map between
+two phases toggles only the symmetric difference when both use the same accumulator. -/
+def sharedCandidate (gs : List (Instruction n)) : Option (List (Instruction n)) :=
+  (candidateWith grouped gs).map (mapBlocks Instruction.cnotWires? .cnot)
+
+theorem sharedCandidate_sound {gs ys : List (Instruction n)}
+    (h : sharedCandidate gs = some ys) : denote ys = denote gs := by
+  obtain ⟨zs, hz, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact (mapBlocks_spec _ _ emit_cnotWires Instruction.program (fun _ => rfl)
+    Instruction.isCnot true (fun _ => rfl) zs).1.trans
+      (candidateWith_sound (fun _ => List.perm_insertionSort _ _) hz)
+
+/-- Retain the cheaper of the two orderings, subject to the original CNOT budget. -/
+def accept (input best : List (Instruction n)) (proposal : Option (List (Instruction n))) :=
+  match proposal with
+  | none => best
+  | some ys => if ys.length < best.length ∧ cnotCount ys ≤ cnotCount input then ys else best
+
+private theorem accept_spec {xs best : List (Instruction n)}
+    (hb : StraightLine.RefinesCost Instruction.program Instruction.isCnot best xs)
+    {proposal : Option (List (Instruction n))}
+    (hp : ∀ {ys}, proposal = some ys → denote ys = denote xs) :
+    StraightLine.RefinesCost Instruction.program Instruction.isCnot
+      (accept xs best proposal) xs := by
+  cases proposal with
+  | none => exact hb
+  | some ys =>
+    simp only [accept]
+    split
+    · rename_i h
+      exact ⟨hp rfl, h.1.le.trans hb.length_le, h.2⟩
+    · exact hb
+
+/-- Two wires have only one nonsingleton input parity. Sharing requires at least
+three distinct CNOT operands. Avoid analyzing the same small block twice. -/
+def mayShare (gs : List (Instruction n)) : Bool :=
+  match gs.findSome? Instruction.cnotWires? with
+  | none => false
+  | some r =>
+    let outside (i : Fin n) := i != r 0 && i != r 1
+    gs.any fun g => match g with
+      | .cnot s => outside (s 0) || outside (s 1)
+      | _ => false
 
 /-- Resynthesize a mixed block, accepting a shorter candidate within the input CNOT budget. -/
 def resynthesizeBlock (gs : List (Instruction n)) : List (Instruction n) := Id.run do
   unless gs.any Instruction.isCnot && gs.any (fun | .phaseGate .. => true | _ => false) do
     return gs
-  let some ys := candidate gs | return gs
-  return if ys.length < gs.length ∧ cnotCount ys ≤ cnotCount gs then ys else gs
+  let best := accept gs gs (candidate gs)
+  return if mayShare gs then accept gs best (sharedCandidate gs) else best
 
 theorem resynthesizeBlock_spec (gs : List (Instruction n)) :
     StraightLine.RefinesCost Instruction.program Instruction.isCnot (resynthesizeBlock gs) gs := by
   unfold resynthesizeBlock
-  split <;> try exact .refl _
   split
-  · split
-    · rename_i h
-      exact ⟨candidate_sound ‹_›, h.1.le, h.2⟩
-    · exact .refl _
+  · have hb := accept_spec (xs := gs) (proposal := candidate gs) (.refl _)
+      (candidateWith_sound (fun _ => .refl _))
+    dsimp only
+    split
+    · exact accept_spec hb sharedCandidate_sound
+    · exact hb
   · exact .refl _
 
 /-- Instructions admitted in a phase-polynomial block. -/
@@ -242,23 +307,12 @@ def inBlock : Instruction n → Bool
 
 /-- Resynthesize maximal CNOT–phase blocks between Hadamard or scalar instructions. -/
 def resynthesizeBlocks (gs : List (Instruction n)) : List (Instruction n) :=
-  (gs.splitBy (fun a b => inBlock a && inBlock b)).flatMap resynthesizeBlock
-
-private theorem resynthesizeBlocks_rel {R : List (Instruction n) → List (Instruction n) → Prop}
-    (nil : R [] []) (append : ∀ {xs ys us vs}, R xs ys → R us vs → R (xs ++ us) (ys ++ vs))
-    (block : ∀ gs, R (resynthesizeBlock gs) gs) (gs : List (Instruction n)) :
-    R (resynthesizeBlocks gs) gs := by
-  have blocks_rel (blocks : List (List (Instruction n))) :
-      R (blocks.flatMap resynthesizeBlock) blocks.flatten := by
-    induction blocks with
-    | nil => exact nil
-    | cons b _ ih => exact append (block b) ih
-  have h := blocks_rel (gs.splitBy (fun a b => inBlock a && inBlock b))
-  rwa [List.flatten_splitBy] at h
+  StraightLine.mapRuns inBlock resynthesizeBlock gs
 
 theorem resynthesizeBlocks_spec (gs : List (Instruction n)) :
     StraightLine.RefinesCost Instruction.program Instruction.isCnot (resynthesizeBlocks gs) gs :=
-  resynthesizeBlocks_rel (.refl []) (fun h k => h.append k) resynthesizeBlock_spec gs
+  StraightLine.mapRuns_rel inBlock resynthesizeBlock (.refl [])
+    (fun h k => h.append k) resynthesizeBlock_spec gs
 
 /-- An additive price respected on each mixed block is respected by the whole pass. -/
 theorem weightedCost_resynthesizeBlocks_le (price : Instruction n → ℕ)
@@ -266,8 +320,9 @@ theorem weightedCost_resynthesizeBlocks_le (price : Instruction n → ℕ)
       StraightLine.weightedCost price gs) (gs : List (Instruction n)) :
     StraightLine.weightedCost price (resynthesizeBlocks gs) ≤
       StraightLine.weightedCost price gs :=
-  resynthesizeBlocks_rel (R := fun xs ys =>
+  StraightLine.mapRuns_rel inBlock resynthesizeBlock (S := fun xs ys =>
     StraightLine.weightedCost price xs ≤ StraightLine.weightedCost price ys)
     le_rfl (StraightLine.weightedCost_append_le_append price) bound gs
 
-end QuantumProgram.Parametric.PhasePolynomial
+end PhasePolynomial
+end QuantumProgram.Parametric

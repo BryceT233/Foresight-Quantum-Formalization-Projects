@@ -72,9 +72,11 @@ public import FQFP.Data.Fintype.Fibers
 
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 
+public import FQFP.QuantumProgram.Circuit.CliffordT.Objective
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
 public import FQFP.QuantumProgram.Circuit.Fourier.Semiclassical
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
+public import FQFP.QuantumProgram.Circuit.Parametric.Objective
 public import FQFP.QuantumProgram.Circuit.PauliString
 public import FQFP.QuantumProgram.Circuit.StraightLine.ErrorWitness
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
@@ -86,10 +88,12 @@ public import FQFP.QuantumProgram.Examples.Hadamard.Preparation
 public import FQFP.QuantumProgram.Examples.MixedFieldIsing
 public import FQFP.QuantumProgram.Examples.RUS.ZeroBound
 public import FQFP.QuantumProgram.Examples.RankedCounter
-public import FQFP.QuantumProgram.Examples.Shor.DoublingCircuits
+public import FQFP.QuantumProgram.Examples.Shor.Baseline
 public import FQFP.QuantumProgram.Examples.Shor.DoublingStages
 public import FQFP.QuantumProgram.Examples.Shor.Factor
 public import FQFP.QuantumProgram.Examples.Shor.FirstRound
+public import FQFP.QuantumProgram.Examples.Shor.Optimization.ControlledShift
+public import FQFP.QuantumProgram.Examples.Shor.Optimization.PackedMul
 public import FQFP.QuantumProgram.Examples.Shor.OrderEigenstate
 public import FQFP.QuantumProgram.Examples.StoppingPower.InPlaceAdder
 public import FQFP.QuantumProgram.Examples.StoppingPower.StreamSchedule

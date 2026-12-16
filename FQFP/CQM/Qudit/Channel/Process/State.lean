@@ -75,8 +75,7 @@ lemma isCompletelyPositive_prepare {A : Operator H} (hA : A.IsPositive) :
   obtain ⟨v, hv⟩ := Operator.exists_sum_outer_of_isPositive A hA
   have h : prepare A = kraus (fun i => ket (v i)) := by
     apply ext_unit
-    simp only [prepare_one, kraus, LinearMap.sum_apply, conjugate_ket]
-    simpa only [prepare_one] using hv
+    simpa only [prepare_one, kraus, LinearMap.sum_apply, conjugate_ket] using hv
   rw [h]
   exact isCompletelyPositive_kraus _
 
@@ -213,12 +212,8 @@ lemma toState_comp (ρ : Density H) (Φ : QuantumChannel H K) :
 /-- The same sequential compatibility after forgetting causality. -/
 @[simp]
 lemma toCPState_comp (ρ : Density H) (Φ : QuantumChannel H K) :
-    ρ.toCPState ≫ Φ.toCPMap = (Φ.map ρ).toCPState := by
-  apply CPQudit.state_ext
-  change Φ.toSuperoperator (ρ.toCPState.toSuperoperator 1) =
-    (Φ.map ρ).toCPState.toSuperoperator 1
-  rw [toCPState_one, toCPState_one]
-  rfl
+    ρ.toCPState ≫ Φ.toCPMap = (Φ.map ρ).toCPState :=
+  congrArg CausalQudit.inclusion.map (ρ.toState_comp Φ)
 
 /-- Independent deterministic preparations give the existing tensor density. -/
 lemma toState_tensor (ρ : Density H) (σ : Density K) :
@@ -235,17 +230,11 @@ lemma toState_tensor (ρ : Density H) (σ : Density K) :
 theorem isProduct_toState_iff (ρ : Density (H ⊗ K)) :
     JointState.IsProduct (C := CausalQudit) (X := ⟨H⟩) (Y := ⟨K⟩) ρ.toState ↔
       ∃ (a : Density H) (b : Density K), ρ = a.tensor b := by
-  constructor
-  · rintro ⟨a, b, hab⟩
-    let da := (causalStateEquiv H).symm a
-    let db := (causalStateEquiv K).symm b
-    have ha : da.toState = a := (causalStateEquiv H).apply_symm_apply a
-    have hb : db.toState = b := (causalStateEquiv K).apply_symm_apply b
-    refine ⟨da, db, toState_injective ?_⟩
-    rw [toState_tensor, ha, hb]
-    exact hab
-  · rintro ⟨a, b, rfl⟩
-    exact ⟨a.toState, b.toState, toState_tensor a b⟩
+  symm
+  refine (causalStateEquiv H).exists_congr fun a =>
+    (causalStateEquiv K).exists_congr fun b => ?_
+  rw [← toState_injective.eq_iff, toState_tensor]
+  rfl
 
 /-- Independent CP preparations give the existing tensor density. -/
 lemma toCPState_tensor (ρ : Density H) (σ : Density K) :

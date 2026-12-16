@@ -45,7 +45,7 @@ inductive Instruction (n : ℕ) where
 @[match_pattern] def Instruction.globalPhase (a : ℝ) : Instruction n := .scalarGate (.radians a)
 
 /-- The phase shift `diag(1, exp(i a))` with a real-valued angle. Use the symbolic angles
-`.phaseGate .halfPi` and `.phaseGate .negHalfPi` for quarter turns recognized by the optimizer. -/
+`.halfPi`, `.negHalfPi` or `.piMul q` to expose exact multiples of π to the optimizer. -/
 def Instruction.phase (a : ℝ) (r : Fin 1 ↪ Fin n) : Instruction n := .phaseGate (.radians a) r
 
 /-- Select CNOT gates for resource accounting. -/
@@ -145,7 +145,7 @@ theorem denote_phase_pair (r : Fin 1 ↪ Fin n) (a b : ℝ) :
 
 /-- The residue modulo one turn of an angle built entirely from signed quarter turns. -/
 def PhaseAngle.quarterTurns? : PhaseAngle → Option (Fin 4)
-  | .radians _ | .euler _ _ => none
+  | .radians _ | .piMul _ | .euler _ _ => none
   | .halfPi => some 1
   | .negHalfPi => some 3
   | .sum a b => return (← a.quarterTurns?) + (← b.quarterTurns?)
@@ -159,7 +159,7 @@ theorem PhaseAngle.phaseShift_of_quarterTurns {a : PhaseAngle} {k : Fin 4}
     (h : a.quarterTurns? = some k) :
     Qudit.Qubit.phaseShift a.value = Qudit.Qubit.S ^ k.val := by
   cases a with
-  | radians | euler => contradiction
+  | radians | piMul | euler => contradiction
   | halfPi =>
     obtain rfl := Option.some.inj h
     exact (pow_one _).symm

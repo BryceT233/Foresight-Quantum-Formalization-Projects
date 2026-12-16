@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.InnerProductSpace.Orthonormal
+public import Mathlib.Analysis.InnerProductSpace.Adjoint
 public import Mathlib.LinearAlgebra.Quotient.Basic
 
 /-!
@@ -58,5 +59,16 @@ lemma LinearMap.exists_linearIsometry_comp_eq (f : G →ₗ[𝕜] E) (g : G →�
     exact hU
   ext x
   exact (LinearMap.congr_fun he (f.rangeRestrict x)).trans (hl x)
+
+/-- Equal Gram operators give an isometric factorization without choosing coordinates. -/
+lemma LinearMap.exists_linearIsometry_comp_eq_of_adjoint_comp_eq
+    {D : Type*} [NormedAddCommGroup D] [InnerProductSpace 𝕜 D] [FiniteDimensional 𝕜 D]
+    (f : D →ₗ[𝕜] E) (g : D →ₗ[𝕜] F) (h : f.adjoint ∘ₗ f = g.adjoint ∘ₗ g)
+    (hdim : Module.finrank 𝕜 E ≤ Module.finrank 𝕜 F) :
+    ∃ V : E →ₗᵢ[𝕜] F, V.toLinearMap ∘ₗ f = g := by
+  refine f.exists_linearIsometry_comp_eq g ?_ hdim
+  intro x y
+  rw [← LinearMap.adjoint_inner_right, ← LinearMap.adjoint_inner_right]
+  exact congrArg (inner 𝕜 x) (LinearMap.congr_fun h y)
 
 end

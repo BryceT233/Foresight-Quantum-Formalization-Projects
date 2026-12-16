@@ -45,6 +45,12 @@ def decode (n : ℕ) : RawGate → Option (NativeGate n)
     else none
   | _ => none
 
+/-- Decode a compact gate list whose operand counts determine the native opcodes. -/
+def decodeOperands (n : ℕ) (row : List (List Nat)) : Option (List (NativeGate n)) :=
+  row.mapM fun qs =>
+    let op := match qs.length with | 1 => "X" | 2 => "CNOT" | _ => "CSWAP"
+    decode n ⟨op, qs⟩
+
 theorem raw_of_decode {n : ℕ} {a : RawGate} {g : NativeGate n} (h : decode n a = some g) :
     g.raw = a := by
   unfold decode at h

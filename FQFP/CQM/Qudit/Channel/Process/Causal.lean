@@ -53,7 +53,7 @@ def inclusion : CausalQudit ⥤ CPQudit where
   map f := f.toCPMap
 
 instance : inclusion.Faithful where
-  map_injective h := QuantumChannel.ext (congrArg CPMap.toSuperoperator h)
+  map_injective h := QuantumChannel.asCPHom_injective h
 
 /-- Every included channel is causal. -/
 lemma isCausal_inclusion {H K : CausalQudit} (f : H ⟶ K) :
@@ -70,19 +70,12 @@ def homEquiv (H K : CausalQudit) :
 
 /-- A unitary pure process gives an invertible deterministic process. -/
 def unitaryIso {H K : Qudit} (f : H ⟶ K) [IsUnitary f] :
-    (⟨H⟩ : CausalQudit) ≅ ⟨K⟩ where
-  hom := QuantumChannel.ofIsometry f
-  inv := QuantumChannel.ofIsometry f†
-  hom_inv_id := by
-    apply QuantumChannel.ext
-    change Superoperator.conjugate f†.hom ∘ₗ Superoperator.conjugate f.hom = LinearMap.id
-    rw [← Superoperator.conjugate_comp, ← Qudit.hom_comp, IsIsometry.comp_dagger_eq_id]
-    exact Superoperator.conjugate_id H
-  inv_hom_id := by
-    apply QuantumChannel.ext
-    change Superoperator.conjugate f.hom ∘ₗ Superoperator.conjugate f†.hom = LinearMap.id
-    rw [← Superoperator.conjugate_comp, ← Qudit.hom_comp, IsUnitary.dagger_comp_eq_id]
-    exact Superoperator.conjugate_id K
+    (⟨H⟩ : CausalQudit) ≅ ⟨K⟩ :=
+  let e := CPQudit.pure.mapIso { hom := f, inv := f† }
+  { hom := QuantumChannel.ofIsometry f
+    inv := QuantumChannel.ofIsometry f†
+    hom_inv_id := inclusion.map_injective e.hom_inv_id
+    inv_hom_id := inclusion.map_injective e.inv_hom_id }
 
 instance : MonoidalCategoryStruct CausalQudit where
   tensorObj H K := ⟨H.toQudit ⊗ K.toQudit⟩
@@ -94,62 +87,41 @@ instance : MonoidalCategoryStruct CausalQudit where
   leftUnitor H := unitaryIso (λ_ H.toQudit).hom
   rightUnitor H := unitaryIso (ρ_ H.toQudit).hom
 
-instance : MonoidalCategory CausalQudit := Monoidal.induced inclusion
-  { μIso := fun _ _ => Iso.refl _
-    εIso := Iso.refl _
-    whiskerLeft_eq := by intros; dsimp +instances [inclusion]; simp; rfl
-    whiskerRight_eq := by intros; dsimp +instances [inclusion]; simp; rfl
-    tensorHom_eq := by intros; dsimp +instances [inclusion]; simp; rfl
-    associator_eq := by
-      intros
-      dsimp [inclusion]
-      simp only [tensorHom_id, whiskerRight_tensor, id_whiskerRight, Category.id_comp,
-        Iso.inv_hom_id, Category.comp_id, Category.assoc]
-      apply CPMap.ext
-      simp only [← tensorHom_id, CPQudit.hom_comp, CPQudit.hom_id,
-        CPQudit.hom_tensor, Superoperator.tensor_id_id, LinearMap.comp_id]
-      rfl
-    leftUnitor_eq := by
-      intros
-      dsimp [inclusion]
-      simp only [tensorHom_id, Category.assoc]
-      apply CPMap.ext
-      simp only [← tensorHom_id, CPQudit.hom_comp, CPQudit.hom_id,
-        CPQudit.hom_tensor, Superoperator.tensor_id_id, LinearMap.comp_id]
-      rfl
-    rightUnitor_eq := by
-      intros
-      dsimp [inclusion]
-      simp only [id_tensorHom, Category.assoc]
-      apply CPMap.ext
-      simp only [← id_tensorHom, CPQudit.hom_comp, CPQudit.hom_id,
-        CPQudit.hom_tensor, Superoperator.tensor_id_id, LinearMap.comp_id]
-      rfl }
+/-- The inclusion preserves tensor products and the unit on the nose. -/
+def inclusionMonoidalData : Monoidal.InducingFunctorData inclusion where
+  μIso _ _ := Iso.refl _
+  εIso := Iso.refl _
+  associator_eq _ _ _ := by
+    dsimp [inclusion]
+    apply CPQudit.hom_ext
+    simp [-tensorHom_id, -id_tensorHom, Superoperator.tensor_id_id]
+    rfl
+  leftUnitor_eq _ := by
+    dsimp [inclusion]
+    apply CPQudit.hom_ext
+    simp [-tensorHom_id, -id_tensorHom, Superoperator.tensor_id_id]
+  rightUnitor_eq _ := by
+    dsimp [inclusion]
+    apply CPQudit.hom_ext
+    simp [-tensorHom_id, -id_tensorHom, Superoperator.tensor_id_id]
 
-instance : inclusion.Monoidal := Functor.CoreMonoidal.toMonoidal
-  { εIso := Iso.refl _
-    μIso := fun _ _ => Iso.refl _
-    μIso_hom_natural_left := by intros; dsimp +instances [inclusion]; simp; rfl
-    μIso_hom_natural_right := by intros; dsimp +instances [inclusion]; simp; rfl
-    associativity := by intros; dsimp +instances [inclusion]; simp; rfl
-    left_unitality := by intros; dsimp +instances [inclusion]; simp; rfl
-    right_unitality := by intros; dsimp +instances [inclusion]; simp; rfl }
+instance : MonoidalCategory CausalQudit := Monoidal.induced inclusion inclusionMonoidalData
+
+instance : inclusion.Monoidal := Monoidal.fromInducedMonoidal inclusion inclusionMonoidalData
+
+open Functor.LaxMonoidal in
+/-- The swap of deterministic processes agrees with the swap of CP processes. -/
+lemma inclusion_braiding (H K : CausalQudit) :
+    μ inclusion H K ≫ inclusion.map (unitaryIso (β_ H.toQudit K.toQudit).hom).hom =
+      (β_ (inclusion.obj H) (inclusion.obj K)).hom ≫ μ inclusion K H :=
+  (Category.id_comp (β_ (inclusion.obj H) (inclusion.obj K)).hom).trans (Category.comp_id _).symm
 
 instance : BraidedCategory CausalQudit :=
   BraidedCategory.ofFaithful inclusion
-    (fun H K => unitaryIso (β_ H.toQudit K.toQudit).hom) (by
-      intros
-      dsimp [Functor.LaxMonoidal.μ, Functor.CoreMonoidal.toMonoidal,
-        Functor.CoreMonoidal.toLaxMonoidal, inclusion]
-      simp
-      rfl)
+    (fun H K => unitaryIso (β_ H.toQudit K.toQudit).hom) inclusion_braiding
 
 instance : inclusion.Braided where
-  braided H K := by
-    dsimp [Functor.LaxMonoidal.μ, Functor.CoreMonoidal.toMonoidal,
-      Functor.CoreMonoidal.toLaxMonoidal, inclusion, BraidedCategory.ofFaithful]
-    simp
-    rfl
+  braided := inclusion_braiding
 
 instance : SymmetricCategory CausalQudit := SymmetricCategory.ofFaithful inclusion
 

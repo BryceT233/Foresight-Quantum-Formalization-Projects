@@ -1,0 +1,167 @@
+"""Import and audit the current Shor baseline (OpenQASM 3, measured uncompute)."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE / "baseline-1537.qasm"
+FIXTURE = HERE / "baseline.json"
+ROOT = HERE.parents[1]
+TABLE = ROOT / "FQFP/QuantumProgram/Examples/Shor/BaselineData.lean"
+SHA256 = "73e53cc900244b330f022991dd117bcc1c5a53875c0720a7f0df6225f2b0e936"
+# Wires 0..30. Two tags outside that range distinguish X measurements
+# corrected by a parity of Z gates or a single CZ.
+ERASE_Z, ERASE_CZ = 31, 32
+
+
+def parse(raw):
+    """Recognize only this fixed Track B export, including the host feedback."""
+    if hashlib.sha256(raw).hexdigest() != SHA256:
+        raise ValueError("unrecognized QASM, check the gate definitions and source digest")
+    header, *bodies = raw.decode("utf-8").split("// --- Round ")
+    if len(bodies) != 12 or "qubit[31] q;" not in header or "x q[1];" not in header:
+        raise ValueError("unexpected register or preparation")
+    for j, body in enumerate(bodies):
+        title, *lines = body.splitlines()
+        if title != f"{j} (multiplier a^(2^{11-j}) mod 1537) ---":
+            raise ValueError(f"wrong round {j}")
+        lines = [s for line in lines if (s := line.partition("//")[0].strip())]
+        tail = [f"if (meas[{i}] == 1) rz(-pi/{2**(j-i)}) q[0];" for i in range(j)]
+        tail += ["h q[0];", f"meas[{j}] = measure q[0];", "reset q[0];"]
+        if lines[0] != "h q[0];" or lines[-len(tail):] != tail:
+            raise ValueError(f"wrong feedback in round {j}")
+        yield decode(lines[1:-len(tail)])
+
+
+def decode(lines):
+    gates = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        op, rest = line.split(" ", 1)
+        qs = list(map(int, re.findall(r"q\[(\d+)\]", rest)))
+        if (len(qs) != {"x": 1, "h": 1, "cx": 2, "rccx": 3}.get(op)
+                or len(set(qs)) != len(qs) or max(qs) >= 31
+                or rest != ", ".join(f"q[{q}]" for q in qs) + ";"):
+            raise ValueError(line)
+        if op != "h":
+            gates.append(qs)
+            continue
+        t, = qs
+        match = re.fullmatch(rf"anc\[(\d+)\] = measure q\[{t}\];", lines[i])
+        if not match or int(match[1]) >= 16 or lines[i+1] != f"reset q[{t}];" or t == 0:
+            raise ValueError(f"bad measurement after {line}")
+        i += 2
+        prefix = f"if (anc[{match[1]}] == 1) "
+        terms = []
+        while i < len(lines) and lines[i].startswith(prefix):
+            terms.append(lines[i][len(prefix):])
+            i += 1
+        if len(terms) == 1 and (m := re.fullmatch(r"cz_cx q\[(\d+)\], q\[(\d+)\];", terms[0])):
+            gate = [ERASE_CZ, t, int(m[1]), int(m[2])]
+        else:
+            parity = [int(m[1]) for s in terms if (m := re.fullmatch(r"z q\[(\d+)\];", s))]
+            if not terms or len(terms) != len(parity):
+                raise ValueError(f"bad correction {terms}")
+            gate = [ERASE_Z, t, *parity]
+        if max(gate[2:]) >= 31 or t in gate[2:]:
+            raise ValueError(f"bad correction wires {gate}")
+        gates.append(gate)
+    return gates
+
+
+def snapshot():
+    raw = SOURCE.read_bytes()
+    clocks = [0] * 31
+    used = set()
+    rounds = []
+    for j, gates in enumerate(parse(raw)):
+        start = clocks[0]
+        cx = conditional = measurements = 0
+        for g in gates:
+            used.update(g[1:] if g[0] >= ERASE_Z else g)
+            if g[0] >= ERASE_Z:
+                measurements += 1
+                for q in g[2:]:
+                    clocks[q] = max(clocks[q], clocks[g[1]])
+                if g[0] == ERASE_Z:
+                    continue
+                conditional += 1
+                g = g[2:]
+            # rccx(a,b,t) expands to CX(a,t), CX(b,t), CX(a,t).
+            for c in ([g[0], g[1], g[0]] if len(g) == 3 else g[:-1]):
+                clocks[c] = clocks[g[-1]] = 1 + max(clocks[c], clocks[g[-1]])
+                cx += 1
+        clocks[0] = max(clocks)
+        rounds.append(dict(multiplier=pow(2, 1 << (11-j), 1537), cx=cx,
+                           depth=clocks[0]-start, conditional_cx=conditional,
+                           measurements=measurements, gates=gates))
+    totals = {k: sum(row[k] for row in rounds)
+              for k in ("cx", "depth", "conditional_cx", "measurements")}
+    return dict(source=SOURCE.name, sha256=SHA256, N=1537, a=2, declared=31, used=len(used),
+                **totals, rounds=rounds)
+
+
+def lean_table(data):
+    """Emit bounded-size chunks so kernel reduction stays shallow on long rounds."""
+    lines = ["""/-
+Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: FQFP authors
+-/
+module
+
+/-! # Normalized Shor macro stream
+
+Generated by `python tools/shor/baseline.py --export` from the pinned OpenQASM source.
+Each row lists operands in execution order. Leading tags 31 and 32 indicate parity
+and product corrections after measurement.
+-/
+
+@[expose] public section
+
+namespace QuantumProgram.Shor.Baseline
+
+/-- All rounds in execution order, chunked for kernel evaluation. -/
+def rounds : List (List (List Nat)) := ["""]
+    for row in data["rounds"]:
+        lines.append("  List.flatten [")
+        chunk = []
+        for gate in row["gates"]:
+            entry = json.dumps(gate)
+            if chunk and len(", ".join(chunk + [entry])) > 90:
+                lines.append("    [" + ", ".join(chunk) + "],")
+                chunk = []
+            chunk.append(entry)
+        lines.append("    [" + ", ".join(chunk) + "]],")
+    lines[-1] = lines[-1][:-1] + "]"
+    return "\n".join(lines + ["", "end QuantumProgram.Shor.Baseline", ""])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--export", action="store_true", help="regenerate the pinned Lean input")
+    parser.add_argument("--check-only", action="store_true", help="compare inputs without building")
+    args = parser.parse_args()
+    data = snapshot()
+    table = lean_table(data)
+    if args.export:
+        TABLE.write_bytes(table.encode("utf-8"))
+        FIXTURE.write_bytes((json.dumps(data, separators=(",", ":")).replace(
+            '},{"multiplier"', '},' + "\n" + '{"multiplier"') + "\n").encode())
+    if data != json.loads(FIXTURE.read_bytes()):
+        raise ValueError("baseline.json differs from the QASM")
+    if table != TABLE.read_text(encoding="utf-8"):
+        raise ValueError("BaselineData.lean differs from the QASM")
+    print({k: v for k, v in data.items() if k != "rounds"}, flush=True)
+    if not args.check_only:
+        subprocess.run(["lake", "build", "FQFP"], cwd=ROOT, check=True)
+
+
+if __name__ == "__main__":
+    main()

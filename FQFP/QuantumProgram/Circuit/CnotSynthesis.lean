@@ -13,7 +13,8 @@ public import FQFP.QuantumProgram.Circuit.StraightLine.Rewrite
 
 Each row of the binary matrix records the input bits contributing to one output bit.
 Gauss–Jordan elimination uses row additions alone. Reading those operations backwards
-gives a candidate circuit. We check its matrix and accept only a strict length decrease.
+gives a candidate circuit. We accept it only if the residual matrix is the identity
+and the circuit is strictly shorter. The elimination invariant saves replaying the candidate.
 -/
 
 @[expose] public section
@@ -35,6 +36,21 @@ def identityRows (n : ℕ) : Rows n := Vector.ofFn fun i => BitVec.twoPow n i
 /-- Left-multiply a binary matrix by the elementary matrix of a CNOT. -/
 def addRow (rows : Rows n) (r : Edge n) : Rows n :=
   rows.set (r 1) (rows[(r 0).val] ^^^ rows[(r 1).val])
+
+/-- A CNOT undoes itself, even when the starting rows do not form a basis. -/
+theorem addRow_addRow (rows : Rows n) (r : Edge n) : addRow (addRow rows r) r = rows := by
+  have h : r 1 ≠ r 0 := r.injective.ne (by decide)
+  simp only [addRow, Vector.getElem_set_ne _ _ (Fin.val_ne_of_ne h), Vector.getElem_set_self,
+    ← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor, Vector.set_set, Vector.set_getElem_self]
+
+/-- Reversing the row operations restores any starting matrix. -/
+theorem foldl_addRow_reverse (gs : List (Edge n)) (rows : Rows n) :
+    gs.reverse.foldl addRow (gs.foldl addRow rows) = rows := by
+  induction gs generalizing rows with
+  | nil => rfl
+  | cons r rs ih =>
+    simp only [List.reverse_cons, List.foldl_append, List.foldl_cons, ih, List.foldl_nil,
+      addRow_addRow]
 
 /-- Compute the binary transformation of a CNOT run in execution order. -/
 def matrix (gs : List (Edge n)) := gs.foldl addRow (identityRows n)
@@ -80,15 +96,19 @@ theorem denote_foldl (gs : List (Edge n)) (rows : Rows n) (x : Fin n → Fin 2) 
     simp only [List.map_cons, StraightLine.denote_cons, mul_apply_eq_comp,
       Parametric.cnot_apply_registerBasis, ← applyRows_add, List.foldl_cons, ih]
 
+/-- A CNOT block acts on basis words by its binary matrix. -/
+theorem denote_apply_registerBasis (gs : List (Edge n)) (x : Fin n → Fin 2) :
+    Parametric.denote (gs.map .cnot) (registerBasis (ZBasis 2) n x) =
+      registerBasis (ZBasis 2) n (applyRows (matrix gs) x) := by
+  simpa only [applyRows_identity, matrix] using denote_foldl gs (identityRows n) x
+
 private theorem denote_of_matrix_eq {xs ys : List (Edge n)} (h : matrix xs = matrix ys) :
     Parametric.denote (xs.map .cnot) = Parametric.denote (ys.map .cnot) := by
   apply (registerBasis (ZBasis 2) n).toBasis.ext
   intro x
   change Parametric.denote _ (registerBasis (ZBasis 2) n x) =
     Parametric.denote _ (registerBasis (ZBasis 2) n x)
-  conv => lhs; rw [← applyRows_identity x, denote_foldl]
-  conv => rhs; rw [← applyRows_identity x, denote_foldl]
-  exact congrArg (fun m => registerBasis (ZBasis 2) n (applyRows m x)) h
+  rw [denote_apply_registerBasis, denote_apply_registerBasis, h]
 
 /-- Current matrix and reversed sequence of row operations. -/
 structure Elimination (n : ℕ) where
@@ -116,28 +136,73 @@ def eliminate (wires : List (Fin n)) : List (Fin n) → Elimination n → Elimin
       if i ≠ p ∧ acc.rows[i.val][p.val] then acc.add p i else acc) pivot
     eliminate wires rest next
 
+/-- Replay the recorded operations to recover the matrix before elimination. -/
+def Elimination.restore (s : Elimination n) : Rows n := s.circuit.foldl addRow s.rows
+
+private theorem Elimination.restore_add (s : Elimination n) (c t : Fin n) :
+    (s.add c t).restore = s.restore := by
+  unfold Elimination.add
+  split
+  · simp only [restore, List.foldl_cons, addRow_addRow]
+  · rfl
+
+/-- Both pivot repairs and column clearing preserve the original matrix. -/
+theorem restore_eliminate (wires pivots : List (Fin n)) (s : Elimination n) :
+    (eliminate wires pivots s).restore = s.restore := by
+  induction pivots generalizing s with
+  | nil => rfl
+  | cons p rest ih =>
+    rw [eliminate, ih]
+    refine List.foldlRecOn (motive := fun t : Elimination n => t.restore = s.restore) _ _ ?_ ?_
+    · split
+      · rfl
+      · split
+        · exact Elimination.restore_add _ _ _
+        · rfl
+    · intro acc h i _
+      split
+      · exact (Elimination.restore_add _ _ _).trans h
+      · exact h
+
+/-- Testing the residual rows for identity is equivalent to replaying the entire candidate. -/
+theorem Elimination.rows_eq_identity_iff (s : Elimination n) :
+    s.rows = identityRows n ↔ matrix s.circuit = s.restore := by
+  constructor
+  · intro h
+    rw [restore, h, matrix]
+  · intro h
+    simpa only [matrix, restore, foldl_addRow_reverse] using
+      congrArg (fun m => s.circuit.reverse.foldl addRow m) h.symm
+
 /-- Resynthesize a CNOT run of at least three gates. Pair rules own the shorter runs. -/
 def resynthesize (gs : List (Fin 2 ↪ Fin n)) : List (Fin 2 ↪ Fin n) :=
   match gs with
   | _ :: _ :: _ :: _ =>
-    let rows := matrix gs
     let wires := (gs.flatMap fun r => [r 0, r 1]).eraseDups
-    let candidate := (eliminate wires wires ⟨rows, []⟩).circuit
-    if candidate.length < gs.length ∧ matrix candidate = rows then candidate else gs
+    let result := eliminate wires wires ⟨matrix gs, []⟩
+    if result.circuit.length < gs.length ∧ result.rows = identityRows n then result.circuit else gs
   | _ => gs
 
-/-- The selected implementation preserves the exact register operator and the CNOT count bound. -/
-theorem resynthesize_spec (gs : List (Edge n)) :
-    Parametric.denote ((resynthesize gs).map .cnot) = Parametric.denote (gs.map .cnot) ∧
-      (resynthesize gs).length ≤ gs.length := by
+/-- The selected circuit has the same binary matrix and is unchanged unless strictly shorter. -/
+theorem resynthesize_matrix_spec (gs : List (Edge n)) :
+    matrix (resynthesize gs) = matrix gs ∧
+      (resynthesize gs = gs ∨ (resynthesize gs).length < gs.length) := by
   unfold resynthesize
   split
   · dsimp only
     split
     · rename_i h
-      exact ⟨denote_of_matrix_eq h.2, h.1.le⟩
-    · exact ⟨rfl, le_rfl⟩
-  · exact ⟨rfl, le_rfl⟩
+      exact ⟨((Elimination.rows_eq_identity_iff _).mp h.2).trans (restore_eliminate _ _ _),
+        .inr h.1⟩
+    · exact ⟨rfl, .inl rfl⟩
+  · exact ⟨rfl, .inl rfl⟩
+
+/-- The selected implementation preserves the exact register operator and the CNOT count bound. -/
+theorem resynthesize_spec (gs : List (Edge n)) :
+    Parametric.denote ((resynthesize gs).map .cnot) = Parametric.denote (gs.map .cnot) ∧
+      (resynthesize gs).length ≤ gs.length := by
+  obtain ⟨hm, hl⟩ := resynthesize_matrix_spec gs
+  exact ⟨denote_of_matrix_eq hm, hl.elim (fun h => (congrArg List.length h).le) Nat.le_of_lt⟩
 
 -- A swap requires a pivot repair. Keep tied implementations and shorten redundant ones.
 example :

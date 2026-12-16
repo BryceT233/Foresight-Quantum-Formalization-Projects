@@ -19,6 +19,7 @@ module
 
 public import FQFP.CQM.Qudit.Channel.Capacity
 public import FQFP.CQM.Qudit.Channel.MeasurePrepare
+public import FQFP.CQM.Qudit.Measurement.Dimension
 
 /-!
 # Dimension bounds for quantum communication
@@ -36,27 +37,6 @@ open CategoryTheory MonoidalCategory
 namespace Qudit
 
 variable {H K S : Qudit}
-
-/-- The expectation of a positive operator in any density is bounded by its trace. -/
-lemma Density.expectation_le_trace (ρ : Density H) {A : Operator H} (hA : A.IsPositive) :
-    ρ.expectation A ≤ A.trace.re := by
-  change (LinearMap.trace ℂ H.state (A * ρ.op)).re ≤ (LinearMap.trace ℂ H.state A).re
-  rw [LinearMap.trace_eq_sum_inner _ ρ.eigenbasis, LinearMap.trace_eq_sum_inner A ρ.eigenbasis,
-    Complex.re_sum, Complex.re_sum]
-  apply Finset.sum_le_sum
-  intro i _
-  simp only [mul_apply_eq_comp, ρ.apply_eigenbasis, map_smul, inner_smul_right,
-    Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
-  exact mul_le_of_le_one_left (hA.re_inner_nonneg_right _) (ρ.eigenvalue_le_one i)
-
-/-- For one state per message, the sum of correct decoding probabilities is at most the
-dimension of the system being measured. -/
-theorem POVM.sum_probability_le_finrank {ι : Type*} [Fintype ι] (M : POVM H ι)
-    (ρ : ι → Density H) : ∑ i, M.probability (ρ i) i ≤ Module.finrank ℂ H.state := by
-  calc
-    _ ≤ ∑ i, (M.op i).trace.re :=
-      Finset.sum_le_sum fun i _ => (ρ i).expectation_le_trace (M.positive i)
-    _ = _ := by rw [← Complex.re_sum, ← map_sum, M.sum_op, LinearMap.trace_one]; simp
 
 namespace QuantumChannel
 

@@ -1,5 +1,8 @@
 /.lake
 
+# Default linker output from leanc on Windows.
+/a.exe
+
 # Scratch space for probes, one-off generators and intermediate files. Nothing here is part of the
 # build; conclusions drawn from it belong in `artifacts/`. Run logs go here too (`scratch/logs/`).
 /scratch/

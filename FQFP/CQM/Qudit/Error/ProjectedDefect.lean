@@ -27,23 +27,13 @@ namespace TrotterError
 variable {Υ Γ : ℕ} (P : ProductFormulaData Υ Γ)
 variable {B : Type*} [NormedRing B] [NormedAlgebra ℝ B] [CompleteSpace B]
 
-private theorem kernel_continuous (A : Fin Γ → B) : Continuous (additiveKernel P A) := by
-  cases ‹NormedAlgebra ℝ B› using NormedAlgebra.real_induction
-  exact continuous_additiveKernel P A
-
 private theorem kernel_integral (A : Fin Γ → B) (t : ℝ) :
     P.eval A t - exp (t • ∑ j, A j) = ∫ v in 0..t,
-      exp ((t - v) • ∑ j, A j) * P.eval A v * additiveKernel P A v := by
-  cases ‹NormedAlgebra ℝ B› using NormedAlgebra.real_induction
-  exact sub_eq_iff_eq_add.mpr ((errorType_additive P A t).trans (add_comm ..))
-
-private theorem eval_continuous (A : Fin Γ → B) : Continuous (P.eval A) := by
-  cases ‹NormedAlgebra ℝ B› using NormedAlgebra.real_induction
-  exact continuous_eval P A
+      exp ((t - v) • ∑ j, A j) * P.eval A v * additiveKernel P A v :=
+  sub_eq_iff_eq_add.mpr ((errorType_additive P A t).trans (add_comm ..))
 
 private theorem kernel_deriv (A : Fin Γ → B) (t : ℝ) :
     deriv (P.eval A) t = (∑ j, A j) * P.eval A t + P.eval A t * additiveKernel P A t := by
-  cases ‹NormedAlgebra ℝ B› using NormedAlgebra.real_induction
   rw [← additiveResidual_eq_eval_mul_kernel]
   exact (eval_hasDerivAt_additive P A t).deriv
 
@@ -140,7 +130,7 @@ private theorem continuous_defectRemainder {m : ℕ} (hm : 1 ≤ m) :
   rw [h]
   have hc : Continuous (fun t : ℝ ↦ ∑ q ∈ range m, (-t) ^ q • additiveKernelCoeff P A q) := by
     fun_prop
-  exact (continuous_const (y := -Complex.I)).smul ((kernel_continuous P A).sub hc)
+  exact (continuous_const (y := -Complex.I)).smul ((continuous_additiveKernel P A).sub hc)
 
 private theorem norm_integral_le_along_step {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
     (f : ℝ → V) (t : ℝ) :
@@ -162,7 +152,7 @@ theorem norm_step_mul_le_integral_defect (ha : ∀ j, star (A j) = -A j) (R : Op
   let f (v : ℝ) := exp ((t - v) • ∑ j, A j) * P.eval A v * additiveKernel P A v
   have hc : Continuous f :=
     (((exp_continuous.comp ((continuous_const.sub continuous_id).smul continuous_const)).mul
-      (eval_continuous P A)).mul (kernel_continuous P A))
+      (TrotterError.continuous_eval P A)).mul (continuous_additiveKernel P A))
   have hi := ((ContinuousLinearMap.mul ℝ (Operator S)).flip R).intervalIntegral_comp_comm
     (μ := volume) (hc.intervalIntegrable 0 t)
   change (∫ v in 0..t, f v * R) = (∫ v in 0..t, f v) * R at hi
@@ -207,7 +197,7 @@ theorem norm_step_mul_projection_le (ha : ∀ j, star (A j) = -A j) (R L : Opera
   have hray : Continuous ray := by unfold ray; split <;> fun_prop
   have hrem : Continuous rem := ((continuous_defectRemainder P A (hp.trans hm)).comp hray).norm
   have hstep : Continuous (fun v ↦ ‖productFormulaDefect P A (ray v) * R‖) :=
-    (((continuous_const (y := -Complex.I)).smul ((kernel_continuous P A).comp hray)).mul
+    (((continuous_const (y := -Complex.I)).smul ((continuous_additiveKernel P A).comp hray)).mul
       continuous_const).norm
   have hc : Continuous (fun v : ℝ ↦ rem v + ∑ q ∈ Ico p m, v ^ q * (leak q + low q)) := by
     fun_prop

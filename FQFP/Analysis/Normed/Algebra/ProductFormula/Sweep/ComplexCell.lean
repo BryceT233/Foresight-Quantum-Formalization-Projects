@@ -51,16 +51,14 @@ private theorem continuous_sweepComparisonGenerator_segment (H : List A) (q : �
 
 /-- The complex comparison cell is invertible at every complex displacement. -/
 theorem isUnit_sweepComplexCell (H : List A) (q : ℕ) (s z : ℂ) :
-    IsUnit (sweepComplexCell H q s z) := by
-  have h := isUnit_timeOrderedExp _ (continuous_sweepComparisonGenerator_segment H q s z) 0 1
-  rwa [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at h
+    IsUnit (sweepComplexCell H q s z) :=
+  isUnit_timeOrderedExp _ (continuous_sweepComparisonGenerator_segment H q s z) 0 1
 
 /-- The inverse comparison cell propagates backward along the same segment. -/
 theorem inverse_sweepComplexCell (H : List A) (q : ℕ) (s z : ℂ) :
     Ring.inverse (sweepComplexCell H q s z) =
-      timeOrderedExp (segmentGenerator (fun h u ↦ sweepComparisonGenerator H q u h) s z) 1 0 := by
-  have h := inverse_timeOrderedExp _ (continuous_sweepComparisonGenerator_segment H q s z) 0 1
-  rwa [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at h
+      timeOrderedExp (segmentGenerator (fun h u ↦ sweepComparisonGenerator H q u h) s z) 1 0 :=
+  inverse_timeOrderedExp _ (continuous_sweepComparisonGenerator_segment H q s z) 0 1
 
 /-- The comparison cell is entire in the displacement even though its endpoint moves. -/
 theorem differentiable_sweepComplexCell (H : List A) (q : ℕ) (s : ℂ) :
@@ -97,11 +95,9 @@ theorem sweepComplexCell_real (H : List A) (q : ℕ) (s h : ℝ) :
   have hd (t : ℝ) : HasDerivAt (fun v ↦ timeOrderedExp L s (s + v * h))
       (G t * timeOrderedExp L s (s + t * h)) t := by
     have hh := timeOrderedExp_hasDerivAt L hc s (s + t * h)
-    rw [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at hh
     simpa [Function.comp_def, G, smul_mul_assoc] using hh.scomp t
       (((hasDerivAt_id t).mul_const h).const_add s)
   have hd' := timeOrderedExp_hasDerivAt G hg 0
-  rw [NormedAlgebra.ext_real (normedAlgebraReal A) clockRealAlgebra] at hd'
   have hu := ode_solution_unique G hg hd' hd 0 (by simp [timeOrderedExp_initial])
   unfold sweepComplexCell sweepComparisonCell
   rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra, funext he]

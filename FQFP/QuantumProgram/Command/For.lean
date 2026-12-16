@@ -41,6 +41,14 @@ def Command.forList (l : List ι) (body : ι → Command Store Cell H) : Command
 @[simp] theorem Command.forList_cons (i : ι) (l : List ι) (body : ι → Command Store Cell H) :
     forList (i :: l) body = (body i).seq (forList l body) := rfl
 
+/-- A finite iteration preserves a parameter exactly when every visited command does. -/
+theorem Command.forList_preservesParameters_iff {P : Type*} (l : List ι)
+    (body : ι → Command Store Cell H) (read : Store → P) :
+    (forList l body).PreservesParameters read ↔ ∀ i ∈ l, (body i).PreservesParameters read := by
+  induction l with
+  | nil => simp [PreservesParameters]
+  | cons i l ih => simp [PreservesParameters, ih]
+
 /-- Relate a command sequence to a right fold over the same list by checking each entry. -/
 theorem Command.forList_foldr_rel {β : Type*} (l : List ι) {body : ι → Command Store Cell H}
     {step : ι → β → β} {init : β} {r : Command Store Cell H → β → Prop}

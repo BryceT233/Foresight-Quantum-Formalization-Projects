@@ -85,19 +85,16 @@ lemma hasMarginals_iff {j : QuantumChannel H (K ⊗ L)} {f : QuantumChannel H K}
 /-- Sequential isometries induce sequential channels. -/
 lemma ofIsometry_comp (f : H ⟶ K) (g : K ⟶ L) [IsIsometry f] [IsIsometry g] :
     ofIsometry (f ≫ g) = (ofIsometry g).comp (ofIsometry f) :=
-  QuantumChannel.ext (Superoperator.conjugate_comp f.hom g.hom)
+  asCPHom_injective (CPQudit.pure.map_comp f g)
 
 /-- Parallel isometries induce the product channel. -/
 lemma ofIsometry_tensor (f : H ⟶ K) (g : L ⟶ M) [IsIsometry f] [IsIsometry g] :
-    ofIsometry (f ⊗ₘ g) = (ofIsometry f).tensor (ofIsometry g) := by
-  apply QuantumChannel.ext
-  change Superoperator.conjugate (f ⊗ₘ g).hom = _
-  rw [hom_tensorHom, Superoperator.conjugate_tensor]
-  rfl
+    ofIsometry (f ⊗ₘ g) = (ofIsometry f).tensor (ofIsometry g) :=
+  asCPHom_injective (CPQudit.pure_tensor f g)
 
 /-- The identity isometry induces the identity channel. -/
 lemma ofIsometry_id (H : Qudit) : ofIsometry (𝟙 H) = id H :=
-  QuantumChannel.ext (Superoperator.conjugate_id H)
+  asCPHom_injective (CPQudit.pure.map_id H)
 
 /-- Parallel composition respects sequential composition. -/
 lemma tensor_comp (Φ : QuantumChannel H K) (Ψ : QuantumChannel L M)
@@ -124,16 +121,14 @@ lemma partialTraceLeft_comp_tensor (Φ : QuantumChannel H K) (Ψ : QuantumChanne
 /-- The left marginal of a product-channel output depends only on the left input marginal. -/
 lemma partialTraceRight_map_tensor (Φ : QuantumChannel H K) (Ψ : QuantumChannel L M)
     (ρ : Density (H ⊗ L)) :
-    ((Φ.tensor Ψ).map ρ).partialTraceRight = Φ.map ρ.partialTraceRight := by
-  have h := congrArg (fun Γ => Γ.map ρ) (partialTraceRight_comp_tensor Φ Ψ)
-  simpa only [map_comp, map_partialTraceRight] using h
+    ((Φ.tensor Ψ).map ρ).partialTraceRight = Φ.map ρ.partialTraceRight :=
+  congrArg (·.map ρ) (partialTraceRight_comp_tensor Φ Ψ)
 
 /-- The right marginal of a product-channel output depends only on the right input marginal. -/
 lemma partialTraceLeft_map_tensor (Φ : QuantumChannel H K) (Ψ : QuantumChannel L M)
     (ρ : Density (H ⊗ L)) :
-    ((Φ.tensor Ψ).map ρ).partialTraceLeft = Ψ.map ρ.partialTraceLeft := by
-  have h := congrArg (fun Γ => Γ.map ρ) (partialTraceLeft_comp_tensor Φ Ψ)
-  simpa only [map_comp, map_partialTraceLeft] using h
+    ((Φ.tensor Ψ).map ρ).partialTraceLeft = Ψ.map ρ.partialTraceLeft :=
+  congrArg (·.map ρ) (partialTraceLeft_comp_tensor Φ Ψ)
 
 /-- Discarding the last two outputs after reassociation equals discarding them successively. -/
 lemma partialTraceRight_comp_associator (H K L : Qudit) :
@@ -149,17 +144,18 @@ lemma partialTraceLeft_comp_associator (H K L : Qudit) :
   simpa only [snd_eq_partialTraceLeft] using!
     associator_hom_snd (C := CausalQudit) ⟨H⟩ ⟨K⟩ ⟨L⟩
 
+/-- After inverse reassociation, discarding the last output acts only on the right pair. -/
+lemma partialTraceRight_comp_associator_inv (H K L : Qudit) :
+    (partialTraceRight (H ⊗ K) L).comp (ofIsometry (α_ H K L).inv) =
+      (id H).tensor (partialTraceRight K L) := by
+  simpa only [fst_eq_partialTraceRight, ← IsUnitary.dagger_hom_eq_inv] using!
+    associator_inv_fst (C := CausalQudit) ⟨H⟩ ⟨K⟩ ⟨L⟩
+
 /-- Reassociate `H ⊗ (K ⊗ L)` and discard `L`, equivalently discard it inside `K ⊗ L`. -/
 lemma partialTraceRight_map_associator_inv (ρ : Density (H ⊗ (K ⊗ L))) :
     (ρ.map (α_ H K L).inv).partialTraceRight =
-      ((id H).tensor (partialTraceRight K L)).map ρ := by
-  have h := associator_inv_fst (C := CausalQudit) ⟨H⟩ ⟨K⟩ ⟨L⟩
-  rw [fst_eq_partialTraceRight, fst_eq_partialTraceRight] at h
-  change (partialTraceRight (H ⊗ K) L).comp (ofIsometry (α_ H K L).hom†) = _ at h
-  have he := congrArg (fun f : QuantumChannel _ _ => f.toSuperoperator ρ.op) h
-  change Operator.partialTraceRight (Superoperator.conjugate (α_ H K L).hom†.hom ρ.op) = _ at he
-  rw [IsUnitary.dagger_hom_eq_inv] at he
-  exact Density.ext he
+      ((id H).tensor (partialTraceRight K L)).map ρ :=
+  congrArg (·.map ρ) (partialTraceRight_comp_associator_inv H K L)
 
 /-- Swapping before discarding the right output retains the original right output. -/
 lemma partialTraceRight_comp_swap (H K : Qudit) :

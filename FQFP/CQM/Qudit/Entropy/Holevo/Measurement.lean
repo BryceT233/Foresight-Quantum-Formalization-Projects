@@ -38,6 +38,12 @@ lemma POVM.vonNeumannEntropy_outcomeChannel (M : POVM H κ)
   rw [← M.measurePrepare_basis b, map_measurePrepare]
   exact Density.vonNeumannEntropy_mix_ofBasis b (M.outcomeDistribution ρ)
 
+/-- The entropy of a recorded outcome depends only on the instrument's POVM. -/
+lemma Instrument.vonNeumannEntropy_outcomeState {K : Qudit} (I : Instrument H K κ)
+    (b : OrthonormalBasis κ ℂ C.state) (ρ : Density H) :
+    (I.outcomeState b ρ).vonNeumannEntropy = (I.toPOVM.outcomeDistribution ρ).shannonEntropy := by
+  rw [← I.map_outcomeChannel_toPOVM, POVM.vonNeumannEntropy_outcomeChannel]
+
 namespace Ensemble
 
 /-- Mutual information in nats between the preparation label X and the outcome Y,
@@ -49,24 +55,25 @@ def measuredMutualInfo (e : Ensemble H ι) (M : POVM H κ) : ℝ :=
 lemma measuredMutualInfo_eq_holevoChi (e : Ensemble H ι) (M : POVM H κ)
     (b : OrthonormalBasis κ ℂ C.state) :
     e.measuredMutualInfo M = (e.map (M.outcomeChannel b)).holevoChi := by
-  rw [holevoChi, mix_map, M.vonNeumannEntropy_outcomeChannel]
-  unfold measuredMutualInfo
-  congr 1
-  exact Finset.sum_congr rfl fun i _ =>
-    congrArg (e.weight i * ·) (M.vonNeumannEntropy_outcomeChannel b (e.state i)).symm
+  rw [holevoChi, mix_map]
+  simp only [measuredMutualInfo, map, M.vonNeumannEntropy_outcomeChannel]
+  rfl
+
+/-- Measuring an ensemble yields between zero and its Holevo information, in nats. -/
+theorem measuredMutualInfo_mem_Icc (e : Ensemble H ι) (M : POVM H κ) :
+    e.measuredMutualInfo M ∈ Set.Icc 0 e.holevoChi := by
+  let b := (ZBasis (Fintype.card κ)).reindex (Fintype.equivFin κ).symm
+  rw [e.measuredMutualInfo_eq_holevoChi M b]
+  exact ⟨holevoChi_nonneg _, e.holevoChi_map_le _⟩
 
 /-- The Holevo bound for an arbitrary finite POVM, in nats. -/
 theorem measuredMutualInfo_le_holevoChi (e : Ensemble H ι) (M : POVM H κ) :
-    e.measuredMutualInfo M ≤ e.holevoChi := by
-  let b := (ZBasis (Fintype.card κ)).reindex (Fintype.equivFin κ).symm
-  rw [e.measuredMutualInfo_eq_holevoChi M b]
-  exact e.holevoChi_map_le _
+    e.measuredMutualInfo M ≤ e.holevoChi :=
+  (e.measuredMutualInfo_mem_Icc M).2
 
 lemma measuredMutualInfo_nonneg (e : Ensemble H ι) (M : POVM H κ) :
-    0 ≤ e.measuredMutualInfo M := by
-  let b := (ZBasis (Fintype.card κ)).reindex (Fintype.equivFin κ).symm
-  rw [e.measuredMutualInfo_eq_holevoChi M b]
-  exact holevoChi_nonneg _
+    0 ≤ e.measuredMutualInfo M :=
+  (e.measuredMutualInfo_mem_Icc M).1
 
 end Ensemble
 

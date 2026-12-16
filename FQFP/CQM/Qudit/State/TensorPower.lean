@@ -7,7 +7,20 @@ Authors: Alex Meiburg, Leonardo A. Lessa, Rodolfo R. Soldati
 /-
 leanprover-community/physlib @ 101e93cf91f0304f5ab9bfbfdec6cebcc031f7cd
 QuantumInfo/ResourceTheory/FreeState.lean: tensor powers of states and their product law.
+-/
 
+/-
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+AxQM/Core/ProductStateCode.lean: product inputs with one density per site.
+-/
+
+/-
 Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Authors: FQFP authors
@@ -80,10 +93,22 @@ lemma op_tensorUnit : tensorUnit.op = 1 := by
   change Operator.outer (H := 𝟙_ Qudit) (1 : ℂ) (1 : ℂ) z = z
   simp [Operator.outer_apply]
 
+/-- Product state with a possibly different density at each site. -/
+def product : {m : ℕ} → (Fin m → Density H) → Density (Qudit.tensorCopies H m)
+  | 0, _ => Density.tensorUnit
+  | m + 1, ρ => (ρ 0).tensor (product (m := m) (Fin.tail ρ))
+
 /-- The independent input on exactly the given number of sites. -/
 def tensorCopies (ρ : Density H) : (n : ℕ) → Density (Qudit.tensorCopies H n)
   | 0 => tensorUnit
   | n + 1 => ρ.tensor (ρ.tensorCopies n)
+
+/-- A constant product family is the corresponding tensor power, including the empty block. -/
+lemma product_const (ρ : Density H) (n : ℕ) :
+    product (fun _ : Fin n => ρ) = ρ.tensorCopies n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => exact congrArg (Density.tensor ρ) ih
 
 /-- Removing the unit from a one-site register recovers its density state. -/
 lemma tensorCopies_one_map (ρ : Density H) : (ρ.tensorCopies 1).map (ρ_ H).hom = ρ := by

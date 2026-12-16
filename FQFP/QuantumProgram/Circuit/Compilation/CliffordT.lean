@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.CliffordT
+public import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
 public import FQFP.QuantumProgram.Circuit.CliffordT.Structured
 public import FQFP.QuantumProgram.Circuit.Compilation.StraightLine
 

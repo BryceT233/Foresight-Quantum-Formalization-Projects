@@ -22,7 +22,7 @@ namespace TrotterError
 open Finset MeasureTheory Set NormedSpace
 attribute [local instance] parameterRealAlgebra
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A]
+variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A]
   [CompleteSpace A] [NormOneClass A]
 
 /-- On an interval of length `b`, a total generator budget of at most one half

@@ -81,10 +81,8 @@ lemma IsCompletelyPositive.comp {Φ : Superoperator H K} {Ψ : Superoperator K L
     (hΨ : Ψ.IsCompletelyPositive) (hΦ : Φ.IsCompletelyPositive) :
     IsCompletelyPositive (Ψ ∘ₗ Φ) := by
   intro R A hA
-  have heq := tensor_comp Φ (LinearMap.id : Superoperator R R) Ψ LinearMap.id
-  rw [LinearMap.id_comp] at heq
-  rw [heq, LinearMap.comp_apply]
-  exact hΨ R _ (hΦ R A hA)
+  simpa only [← LinearMap.comp_apply, ← tensor_comp, LinearMap.id_comp] using
+    hΨ R _ (hΦ R A hA)
 
 /-- Arbitrary linear processes induce completely positive conjugations. -/
 lemma isCompletelyPositive_conjugate (f : H.state →ₗ[ℂ] K.state) :
@@ -119,11 +117,8 @@ lemma IsCompletelyPositive.id_tensor {Φ : Superoperator H K}
 lemma IsCompletelyPositive.tensor {Φ : Superoperator H K} {Ψ : Superoperator L M}
     (hΦ : Φ.IsCompletelyPositive) (hΨ : Ψ.IsCompletelyPositive) :
     (tensor Φ Ψ).IsCompletelyPositive := by
-  have heq := tensor_comp Φ (LinearMap.id : Superoperator L L)
-    (LinearMap.id : Superoperator K K) Ψ
-  rw [LinearMap.id_comp, LinearMap.comp_id] at heq
-  rw [heq]
-  exact (hΨ.id_tensor K).comp (hΦ.tensor_id L)
+  simpa only [← tensor_comp, LinearMap.id_comp, LinearMap.comp_id] using
+    (hΨ.id_tensor K).comp (hΦ.tensor_id L)
 
 /-- Finite sums preserve complete positivity without imposing trace normalization. -/
 lemma IsCompletelyPositive.sum {ι : Type*} (s : Finset ι)
@@ -168,14 +163,11 @@ lemma IsTracePreserving.comp {Φ : Superoperator H K} {Ψ : Superoperator K L}
 lemma IsTracePreserving.tensor {Φ : Superoperator H K} {Ψ : Superoperator L M}
     (hΦ : Φ.IsTracePreserving) (hΨ : Ψ.IsTracePreserving) :
     (tensor Φ Ψ).IsTracePreserving := by
-  have heq : LinearMap.trace ℂ (K ⊗ M).state ∘ₗ Superoperator.tensor Φ Ψ =
-      LinearMap.trace ℂ (H ⊗ L).state := by
-    apply Operator.tensor_ext
-    intro A B
-    change Operator.trace (Superoperator.tensor Φ Ψ (Operator.tensor A B)) =
-      Operator.trace (Operator.tensor A B)
-    rw [tensor_apply, Operator.trace_tensor, Operator.trace_tensor, hΦ, hΨ]
-  exact fun A => congrArg (fun f => f A) heq
+  intro A
+  induction A using Operator.tensor_induction_on with
+  | htensor B C => rw [tensor_apply, Operator.trace_tensor, Operator.trace_tensor, hΦ, hΨ]
+  | hadd B C hB hC =>
+    simpa only [Operator.trace, map_add] using congrArg₂ (· + ·) hB hC
 
 /-- The trace of a Kraus map is paired with the sum of its adjoint squares. -/
 lemma trace_kraus {ι : Type*} [Fintype ι] (f : ι → H.state →ₗ[ℂ] K.state)
@@ -195,13 +187,7 @@ lemma isTracePreserving_kraus {ι : Type*} [Fintype ι]
 lemma isTracePreserving_kraus_iff {ι : Type*} [Fintype ι]
     (f : ι → H.state →ₗ[ℂ] K.state) :
     (kraus f).IsTracePreserving ↔ ∑ i, (f i).adjoint ∘ₗ f i = 1 := by
-  refine ⟨fun h => ?_, isTracePreserving_kraus f⟩
-  ext x
-  apply ext_inner_left ℂ
-  intro y
-  have hxy := h (Operator.outer x y)
-  rw [trace_kraus, Operator.trace_mul_outer, Operator.trace_outer] at hxy
-  exact hxy
+  simp only [IsTracePreserving, trace_kraus, Operator.ext_iff_trace_mul_right, one_mul]
 
 /-- An isometric process induces a trace-preserving conjugation. -/
 lemma isTracePreserving_conjugate (f : H.state →ₗ[ℂ] K.state)
@@ -226,11 +212,8 @@ lemma isCompletelyPositive_partialTraceRight (H K : Qudit) :
 
 /-- Discarding the left subsystem is completely positive. -/
 lemma isCompletelyPositive_partialTraceLeft (H K : Qudit) :
-    IsCompletelyPositive (Operator.partialTraceLeft : Superoperator (H ⊗ K) K) := by
-  change IsCompletelyPositive
-    ((Operator.partialTraceRight : Superoperator (K ⊗ H) K) ∘ₗ
-      relabel (H := H ⊗ K) (K := K ⊗ H) (TensorProduct.commIsometry ℂ H.state K.state))
-  exact (isCompletelyPositive_partialTraceRight K H).comp
+    IsCompletelyPositive (Operator.partialTraceLeft : Superoperator (H ⊗ K) K) :=
+  (isCompletelyPositive_partialTraceRight K H).comp
     (isCompletelyPositive_relabel (H := H ⊗ K) (K := K ⊗ H)
       (TensorProduct.commIsometry ℂ H.state K.state))
 

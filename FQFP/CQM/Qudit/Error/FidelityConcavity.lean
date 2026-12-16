@@ -51,23 +51,15 @@ theorem sum_mul_fidelity_le_fidelity_mixture {ι : Type*} [Fintype ι]
   have hi : inner ℂ ψ.val χ.val = (∑ i, w i * (ρ i).fidelity (σ i) : ℝ) := by
     rw [UnitState.inner_purifyMixture, Complex.ofReal_sum]
     simp only [he, Complex.ofReal_mul]
-  have hb := norm_inner_le_fidelity
-    (mixture w hw hs (fun i => pure (ρ i).purify))
-    (mixture w hw hs (fun i => pure (φ i))) ψ χ
-    (UnitState.partialTraceRight_pure_purifyMixture b w hw hs _)
-    (UnitState.partialTraceRight_pure_purifyMixture b w hw hs _)
-  rw [hi, Complex.norm_real, Real.norm_eq_abs,
-    abs_of_nonneg (Finset.sum_nonneg fun i _ => mul_nonneg (hw i) ((ρ i).fidelity_nonneg _))]
-    at hb
   have hm (τ : ι → UnitState (H ⊗ H)) :
       (mixture w hw hs (fun i => pure (τ i))).partialTraceRight =
         mixture w hw hs (fun i => (pure (τ i)).partialTraceRight) :=
     (QuantumChannel.partialTraceRight H H).map_mixture w hw hs _
-  have hc := (mixture w hw hs (fun i => pure (ρ i).purify)).fidelity_le_partialTraceRight
-    (mixture w hw hs (fun i => pure (φ i)))
-  rw [hm, hm] at hc
-  simp only [partialTraceRight_pure_purify, hφ] at hc
-  exact hb.trans hc
+  have h := (Complex.re_le_norm _).trans
+    ((norm_inner_le_fidelity_partialTraceRight ψ χ).trans (fidelity_le_partialTraceRight _ _))
+  rw [hi, Complex.ofReal_re, UnitState.partialTraceRight_pure_purifyMixture,
+    UnitState.partialTraceRight_pure_purifyMixture, hm, hm] at h
+  simpa only [partialTraceRight_pure_purify, hφ] using h
 
 /-- Joint concavity of unsquared fidelity under binary mixing with the same weight. -/
 theorem mul_fidelity_add_le_fidelity_mix (p : ℝ) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1)

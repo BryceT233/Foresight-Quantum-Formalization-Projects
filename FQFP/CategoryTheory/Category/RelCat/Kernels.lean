@@ -66,21 +66,15 @@ instance isIsometry_kernelι (f : X ⟶ Y) : IsIsometry (kernelι f) := by
 /-- No element of the relational kernel can be followed by the given relation. -/
 @[reassoc]
 lemma kernelι_comp (f : X ⟶ Y) : kernelι f ≫ f = 0 := by
-  apply Hom.ext
-  ext ⟨x, y⟩
-  change (∃ a : X, x.1 = a ∧ (a, y) ∈ f.rel) ↔ False
-  constructor
-  · rintro ⟨a, rfl, h⟩
-    exact x.2 ⟨y, h⟩
-  · exact False.elim
+  apply (Hom.comp_eq_zero_iff _ _).mpr
+  intro x a y h ha
+  obtain rfl := (mem_kernelι f x a).mp h
+  exact x.2 ⟨y, ha⟩
 
 /-- Every element reached by an annihilated relation has no successor under `f`. -/
 lemma mem_kernelObj_of_comp_eq_zero {f : X ⟶ Y} {g : Z ⟶ X} (hg : g ≫ f = 0)
-    {z : Z} {x : X} (hx : (z, x) ∈ g.rel) : ¬ ∃ y : Y, (x, y) ∈ f.rel := by
-  rintro ⟨y, hy⟩
-  have h : (z, y) ∈ (g ≫ f).rel := ⟨x, hx, hy⟩
-  rw [hg, rel_zero] at h
-  exact h
+    {z : Z} {x : X} (hx : (z, x) ∈ g.rel) : ¬ ∃ y : Y, (x, y) ∈ f.rel :=
+  fun ⟨_, hy⟩ ↦ (Hom.comp_eq_zero_iff g f).mp hg hx hy
 
 /-- Restriction of a relation to the kernel subtype; defined even without annihilation. -/
 def kernelLift (f : X ⟶ Y) (g : Z ⟶ X) : Z ⟶ kernelObj f :=

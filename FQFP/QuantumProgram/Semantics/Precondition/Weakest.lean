@@ -26,7 +26,7 @@ limitations under the License.
 module
 
 public import FQFP.QuantumProgram.Command.For
-public import FQFP.QuantumProgram.Logic.PrimitiveRules
+public import FQFP.QuantumProgram.Semantics.Precondition.Primitive
 public import FQFP.QuantumProgram.Semantics.Execution.Seq
 import FQFP.CQM.Qudit.State.OperatorNorm
 import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order

@@ -70,10 +70,17 @@ lemma Instrument.toChannel_coarseGrain (I : Instrument H K ι) (g : ι → κ) :
   apply QuantumChannel.ext
   simp [Instrument.toChannel, branch_coarseGrain, Finset.sum_fiberwise_eq_sum_filter]
 
+/-- Merging labels commutes with passing from an instrument to its POVM. -/
+lemma Instrument.toPOVM_coarseGrain (I : Instrument H K ι) (g : ι → κ) :
+    (I.coarseGrain g).toPOVM = I.toPOVM.coarseGrain g := by
+  apply (toPOVM_eq_iff _ _).mpr
+  intro k A
+  simp only [branch_coarseGrain, LinearMap.sum_apply, POVM.coarseGrain, Finset.sum_mul, map_sum,
+    trace_toPOVM_mul]
+
 /-- Statistics of the merged instrument agree with those of the merged POVM. -/
 lemma Instrument.probability_coarseGrain (I : Instrument H K ι) (g : ι → κ) (ρ : Density H)
     (k : κ) : (I.coarseGrain g).probability ρ k = (I.toPOVM.coarseGrain g).probability ρ k := by
-  simp [Instrument.probability, branch_coarseGrain, POVM.probability_coarseGrain,
-    probability_toPOVM, LinearMap.sum_apply, map_sum]
+  rw [← probability_toPOVM, toPOVM_coarseGrain]
 
 end Qudit

@@ -35,7 +35,7 @@ No basis or positivity assumption is needed for these algebraic constructions.
 
 @[expose] public section
 
-open CategoryTheory CategoryTheory.MonoidalCategory
+open CategoryTheory CategoryTheory.MonoidalCategory CategoryTheory.DaggerCategory
 open scoped TensorProduct
 
 namespace Qudit
@@ -225,15 +225,11 @@ lemma partialTraceRight_conjugate_tensor (f : H.state →ₗ[ℂ] K.state)
     Operator.partialTraceRight (conjugate (TensorProduct.map f g) A) =
       conjugate f (Operator.partialTraceRight
         (Operator.oneTensorHom H L (g.adjoint ∘ₗ g) * A)) := by
-  have h : Operator.partialTraceRight ∘ₗ conjugate (TensorProduct.map f g) =
-      conjugate f ∘ₗ Operator.partialTraceRight ∘ₗ
-        LinearMap.mulLeft ℂ (Operator.oneTensorHom H L (g.adjoint ∘ₗ g)) := by
-    apply Operator.tensor_ext
-    intro B C
-    simp only [LinearMap.comp_apply, conjugate_tensor, tensor_apply,
-      Operator.partialTraceRight_tensor, trace_conjugate, LinearMap.mulLeft_apply,
+  induction A using Operator.tensor_induction_on with
+  | htensor B C =>
+    simp only [conjugate_tensor, tensor_apply, Operator.partialTraceRight_tensor, trace_conjugate,
       Operator.oneTensorHom_apply, Operator.tensor_mul_tensor, one_mul, map_smul]
-  exact LinearMap.congr_fun h A
+  | hadd B C hB hC => simp only [map_add, mul_add, hB, hC]
 
 /-- Tracing out the left output replaces its conjugation by an adjoint-square weight. -/
 lemma partialTraceLeft_conjugate_tensor (f : H.state →ₗ[ℂ] K.state)
@@ -241,17 +237,12 @@ lemma partialTraceLeft_conjugate_tensor (f : H.state →ₗ[ℂ] K.state)
     Operator.partialTraceLeft (conjugate (TensorProduct.map f g) A) =
       conjugate g (Operator.partialTraceLeft
         (Operator.tensorOneHom H L (f.adjoint ∘ₗ f) * A)) := by
-  have h : Operator.partialTraceLeft ∘ₗ conjugate (TensorProduct.map f g) =
-      conjugate g ∘ₗ Operator.partialTraceLeft ∘ₗ
-        LinearMap.mulLeft ℂ (Operator.tensorOneHom H L (f.adjoint ∘ₗ f)) := by
-    apply Operator.tensor_ext
-    intro B C
-    simp only [LinearMap.comp_apply, conjugate_tensor, tensor_apply,
-      Operator.partialTraceLeft_tensor, trace_conjugate, LinearMap.mulLeft_apply,
+  induction A using Operator.tensor_induction_on with
+  | htensor B C =>
+    simp only [conjugate_tensor, tensor_apply, Operator.partialTraceLeft_tensor, trace_conjugate,
       Operator.tensorOneHom_apply, Operator.tensor_mul_tensor, one_mul, map_smul]
-  exact LinearMap.congr_fun h A
+  | hadd B C hB hC => simp only [map_add, mul_add, hB, hC]
 
-open DaggerCategory in
 /-- With an isometry on the right, the left marginal evolves by the left map alone. -/
 lemma partialTraceRight_conjugate_tensorHom (f : H ⟶ K) (g : L ⟶ M) [IsIsometry g]
     (A : Operator (H ⊗ L)) :
@@ -260,7 +251,6 @@ lemma partialTraceRight_conjugate_tensorHom (f : H ⟶ K) (g : L ⟶ M) [IsIsome
   rw [hom_tensorHom, partialTraceRight_conjugate_tensor, hom_adjoint_comp_of_isIsometry,
     show (LinearMap.id : Operator L) = 1 from rfl, map_one, one_mul]
 
-open DaggerCategory in
 /-- With an isometry on the left, the right marginal evolves by the right map alone. -/
 lemma partialTraceLeft_conjugate_tensorHom (f : H ⟶ K) (g : L ⟶ M) [IsIsometry f]
     (A : Operator (H ⊗ L)) :
@@ -337,13 +327,8 @@ lemma relabel_rid_comp_tensor (Φ : Superoperator H K) :
 /-- Swapping the factors of an operator swaps its product components. -/
 lemma relabel_comm_tensor (A : Operator H) (B : Operator K) :
     relabel (TensorProduct.commIsometry ℂ H.state K.state) (Operator.tensor A B) =
-      Operator.tensor B A := by
-  apply TensorProduct.ext'
-  intro x y
-  change (TensorProduct.comm ℂ H.state K.state)
-    (TensorProduct.map A B (TensorProduct.comm ℂ K.state H.state (x ⊗ₜ y))) = _
-  rw [TensorProduct.comm_tmul, TensorProduct.map_tmul, TensorProduct.comm_tmul]
-  rfl
+      Operator.tensor B A :=
+  LinearMap.comm_conj_map A B
 
 /-- Swapping the output systems of a tensor product swaps the corresponding superoperators. -/
 lemma relabel_comm_comp_tensor (Φ : Superoperator H K) (Ψ : Superoperator L M) :
@@ -396,21 +381,15 @@ lemma partialTraceLeft_relabel_assoc (H K L : Qudit) :
   apply Operator.tensor_ext_threefold
   intro A B C
   simp only [LinearMap.comp_apply, relabel_assoc_tensor, tensor_apply,
-    Operator.partialTraceLeft_tensor, LinearMap.id_apply]
-  exact (TensorProduct.map_smul_left _ _ _).symm
+    Operator.partialTraceLeft_tensor, LinearMap.id_apply, Operator.tensor_smul_left]
 
 /-- Inverse reassociation of operator products. -/
 lemma relabel_assoc_symm_tensor (A : Operator H) (B : Operator K) (C : Operator L) :
     relabel (TensorProduct.assocIsometry ℂ H.state K.state L.state).symm
       (Operator.tensor A (Operator.tensor B C)) =
-      Operator.tensor (Operator.tensor A B) C := by
-  apply LinearMap.ext
-  intro x
-  change (TensorProduct.assoc ℂ H.state K.state L.state).symm
-    (TensorProduct.map A (TensorProduct.map B C)
-      ((TensorProduct.assoc ℂ H.state K.state L.state) x)) = _
-  rw [← TensorProduct.map_map_assoc_symm, LinearEquiv.symm_apply_apply]
-  rfl
+      Operator.tensor (Operator.tensor A B) C :=
+  (TensorProduct.assoc ℂ H.state K.state L.state).conj.symm_apply_eq.mpr
+    (relabel_assoc_tensor A B C).symm
 
 /-- Tensoring identities on two ancillary factors agrees with reassociation. -/
 lemma tensor_id_assoc (Φ : Superoperator H K) (L M : Qudit) :

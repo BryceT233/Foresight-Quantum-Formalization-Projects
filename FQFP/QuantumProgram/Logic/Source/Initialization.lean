@@ -75,12 +75,17 @@ theorem SourceAssertion.initializePre_union (A : SourceAssertion S (tensorMemory
     (A.initializePre τ t).initializePre τ s = A.initializePre τ (fun σ => s σ ∪ t σ) := by
   simp only [initializePre, Assertion.channelPre_comp, ← initializeCells_union, Finset.union_comm]
 
+private theorem derivations_of_total {H : Qudit} {Cell : Type*} {A B : CQAssertion S H}
+    {p : Command S Cell H} (h : SourceDerivTot A p B) :
+    SourceDerivPar A p B ∧ SourceDerivTot A p B :=
+  ⟨h.toSourceDerivPar, h⟩
+
 /-- Both source calculi admit the exact finite-block precondition for the atomic reset. -/
 theorem initializeCells_derivations (A : SourceAssertion S (tensorMemory D))
     (s : S → Finset (Fin n)) :
     SourceDerivPar (A.initializePre τ s).toCQAssertion (.initializeCellsOn τ s) A.toCQAssertion ∧
     SourceDerivTot (A.initializePre τ s).toCQAssertion (.initializeCellsOn τ s) A.toCQAssertion :=
-  ⟨.channel _ _ _, .channel _ _ _⟩
+  derivations_of_total (.channel _ _ _)
 
 /-- For a pure singleton reset the precondition is a sum over the selected site's own basis. -/
 theorem SourceAssertion.initializePre_singleton_op (A : SourceAssertion S (tensorMemory D))
@@ -103,9 +108,8 @@ def Command.initializeSingles (qs : List (S → Fin n)) : Command S (Fin n) (ten
 /-- Sequential initialization leaves every classical parameter unchanged. -/
 theorem Command.initializeSingles_preservesParameters {E : Type*} (qs : List (S → Fin n))
     (e : S → E) : (initializeSingles τ qs).PreservesParameters e := by
-  induction qs with
-  | nil => trivial
-  | cons q qs ih => exact ⟨trivial, ih⟩
+  rw [initializeSingles, forList_preservesParameters_iff]
+  exact fun _ _ => trivial
 
 /-- The compositional precondition for a singleton sequence is the precondition for one block. -/
 theorem SourceAssertion.initializeSinglesPre_eq_block (A : SourceAssertion S (tensorMemory D))
@@ -124,14 +128,11 @@ theorem initializeSingles_derivations (A : SourceAssertion S (tensorMemory D))
     let B := A.initializePre τ (fun σ => (qs.map (fun q => q σ)).toFinset)
     SourceDerivPar B.toCQAssertion (.initializeSingles τ qs) A.toCQAssertion ∧
     SourceDerivTot B.toCQAssertion (.initializeSingles τ qs) A.toCQAssertion := by
-  dsimp only
+  apply derivations_of_total
   rw [← A.initializeSinglesPre_eq_block τ qs]
-  induction qs with
-  | nil => exact ⟨.skip _, .skip _⟩
-  | cons q qs ih =>
-    have h := initializeCells_derivations τ
-      (qs.foldr (fun q B => B.initializePre τ (fun σ => {q σ})) A) (fun σ => {q σ})
-    exact ⟨.seq h.1 ih.1, .seq h.2 ih.2⟩
+  refine SourceDerivTot.forList SourceAssertion.toCQAssertion ?_ qs A
+  intro q C
+  exact .channel _ _ _
 
 /-- Enumerating a constant block implements its transformer in both source calculi. -/
 theorem initializeFiniteBlock_derivations (A : SourceAssertion S (tensorMemory D))
@@ -150,19 +151,8 @@ def Command.initializeSelected (s : S → Finset (Fin n)) (qs : List (Fin n)) :
 /-- A conditional reset scan preserves the store used by later membership tests. -/
 theorem Command.initializeSelected_preservesParameters {E : Type*} (s : S → Finset (Fin n))
     (qs : List (Fin n)) (e : S → E) : (initializeSelected τ s qs).PreservesParameters e := by
-  induction qs with
-  | nil => trivial
-  | cons q qs ih => exact ⟨⟨trivial, trivial⟩, ih⟩
-
-private theorem branch_entails (A : SourceAssertion S (tensorMemory D)) (s t : S → Finset (Fin n))
-    (P : S → Prop) (h : ∀ σ, P σ → s σ = t σ) :
-    ((A.initializePre τ s).toCQAssertion.restrict P).Entails
-      (A.initializePre τ t).toCQAssertion := by
-  intro σ hσ
-  refine ⟨hσ.1, ?_⟩
-  change (channelEffect (initializeCells D τ (s σ)) _).val ≤
-    (channelEffect (initializeCells D τ (t σ)) _).val
-  rw [h σ hσ.2]
+  rw [initializeSelected, forList_preservesParameters_iff]
+  exact fun _ _ => ⟨trivial, trivial⟩
 
 /-- Pull back along each guarded singleton instruction of the scan. -/
 def SourceAssertion.initializeSelectedPre (A : SourceAssertion S (tensorMemory D))
@@ -184,23 +174,12 @@ theorem SourceAssertion.initializeSelectedPre_eq_block (A : SourceAssertion S (t
   induction qs with
   | nil => simpa using congrArg (fun B => B.quantum.effect) (A.initializePre_empty τ).symm
   | cons i qs ih =>
-    rw [List.foldr_cons, ih]
-    let t := fun σ => s σ ∩ qs.toFinset
-    have he := A.initializePre_union τ (fun _ => {i}) t
+    simp only [List.foldr_cons, ih, initializePre, Assertion.channelPre_comp,
+      ← initializeCells_union, Finset.union_singleton]
     funext σ
     by_cases hm : i ∈ s σ
-    · have hu : s σ ∩ (i :: qs).toFinset = {i} ∪ t σ := by
-        simp only [List.toFinset_cons, Finset.inter_insert_of_mem hm, Finset.singleton_union, t]
-      simp only [Assertion.guard, decide_eq_true hm, ite_true]
-      change ((A.initializePre τ t).initializePre τ (fun _ => {i})).quantum.effect σ = _
-      rw [he]
-      change channelEffect _ _ = channelEffect (initializeCells D τ (s σ ∩ (i :: qs).toFinset)) _
-      rw [hu]
-    · have hu : s σ ∩ (i :: qs).toFinset = t σ := by
-        simp only [List.toFinset_cons, Finset.inter_insert_of_notMem hm, t]
-      simp only [Assertion.guard, decide_eq_false hm, Bool.false_eq_true, ite_false]
-      change channelEffect _ _ = channelEffect (initializeCells D τ (s σ ∩ (i :: qs).toFinset)) _
-      rw [hu]
+    · simp [Assertion.guard, hm, Assertion.channelPre, Finset.inter_insert_of_mem hm]
+    · simp [Assertion.guard, hm, Assertion.channelPre, Finset.inter_insert_of_notMem hm]
 
 /-- Each conditional singleton scan has partial and total source derivations with the
 single-block precondition. The visited list may contain repetitions. -/
@@ -209,28 +188,12 @@ theorem initializeSelected_derivations (A : SourceAssertion S (tensorMemory D))
     let B := A.initializePre τ (fun σ => s σ ∩ qs.toFinset)
     SourceDerivPar B.toCQAssertion (.initializeSelected τ s qs) A.toCQAssertion ∧
     SourceDerivTot B.toCQAssertion (.initializeSelected τ s qs) A.toCQAssertion := by
-  dsimp only
-  induction qs with
-  | nil =>
-    simpa [Command.initializeSelected, A.initializePre_empty τ] using
-      And.intro (SourceDerivPar.skip (Cell := Fin n) A.toCQAssertion)
-        (SourceDerivTot.skip (Cell := Fin n) A.toCQAssertion)
-  | cons i qs ih =>
-    let t := fun σ => s σ ∩ qs.toFinset
-    let u := fun σ => s σ ∩ (i :: qs).toFinset
-    let P := fun σ => i ∈ s σ
-    let B := A.initializePre τ t
-    have hyes := branch_entails τ A u (fun σ => {i} ∪ t σ) P (by
-      intro σ hm
-      simp only [u, t, List.toFinset_cons, Finset.inter_insert_of_mem hm, Finset.singleton_union])
-    rw [← A.initializePre_union τ (fun _ => {i}) t] at hyes
-    have hno := branch_entails τ A u t (fun σ => ¬ P σ) (by
-      intro σ hm
-      simp only [u, t, List.toFinset_cons, Finset.inter_insert_of_notMem hm])
-    have h := initializeCells_derivations τ B (fun _ => {i})
-    have refl : B.toCQAssertion.Entails B.toCQAssertion := fun _ h => ⟨h, le_rfl⟩
-    exact ⟨.seq (.cond_decide P (.conseq hyes h.1 refl) (.conseq hno (.skip _) refl)) ih.1,
-      .seq (.cond_decide P (.conseq hyes h.2 refl) (.conseq hno (.skip _) refl)) ih.2⟩
+  apply derivations_of_total
+  rw [← A.initializeSelectedPre_eq_block τ s qs]
+  refine SourceDerivTot.forList (fun E => CQAssertion.ofEffect E A.toCQAssertion.cls)
+    ?_ qs A.quantum.effect
+  intro i E
+  exact .cond_guard _ (.channel _ _ _) (.skip _)
 
 /-- Scanning all sites implements a store-dependent block of any size. -/
 theorem initializeDynamicBlock_derivations (A : SourceAssertion S (tensorMemory D))

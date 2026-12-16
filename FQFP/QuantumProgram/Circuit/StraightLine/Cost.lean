@@ -52,6 +52,11 @@ theorem weightedCost_pair {R : Type*} [AddMonoid R] (price : Gate → R) (g h : 
     weightedCost price [g, h] = price g + price h := by
   rw [weightedCost_cons, weightedCost_singleton]
 
+/-- A triple costs the sum of its three gate prices in execution order. -/
+theorem weightedCost_triple {R : Type*} [AddMonoid R] (price : Gate → R) (g h k : Gate) :
+    weightedCost price [g, h, k] = price g + price h + price k := by
+  rw [weightedCost_cons, weightedCost_pair, add_assoc]
+
 /-- Concatenating two instruction lists adds their costs. -/
 theorem weightedCost_append {R : Type*} [AddMonoid R] (price : Gate → R) (xs ys : List Gate) :
     weightedCost price (xs ++ ys) = weightedCost price xs + weightedCost price ys := by

@@ -34,14 +34,6 @@ noncomputable section
 
 namespace Operator
 
-/-- The trace pairing separates operators, including on the zero-dimensional space. -/
-lemma ext_trace {H : Qudit} {A B : Operator H}
-    (h : ∀ C, (A * C).trace = (B * C).trace) : A = B := by
-  ext x
-  apply ext_inner_left ℂ
-  intro y
-  simpa only [trace_mul_outer] using h (outer x y)
-
 /-- An operator on the scalar system is multiplication by its value at one. -/
 lemma scalar_eq (A : Operator (of ℂ)) : A = A (1 : ℂ) • (1 : Operator (of ℂ)) := by
   apply LinearMap.ext_ring
@@ -151,47 +143,36 @@ def discarding : CQM.Discarding CPQudit where
 /-- A process is causal when discarding its output equals discarding its input. -/
 abbrev IsCausal {H K : CPQudit} (f : H ⟶ K) : Prop := discarding.IsCausal f
 
-/-- Causality is precisely preservation of the trace on all operators. -/
-lemma isCausal_iff {H K : CPQudit} (f : H ⟶ K) :
-    IsCausal f ↔ f.toSuperoperator.IsTracePreserving := by
+/-- Two processes have the same discarded output exactly when their output traces agree. -/
+lemma comp_discard_eq_iff {H K L : CPQudit} (f : H ⟶ K) (g : H ⟶ L) :
+    f ≫ discard K = g ≫ discard L ↔
+      ∀ A, (f.toSuperoperator A).trace = (g.toSuperoperator A).trace := by
   constructor
   · intro h A
-    have e := congrArg (fun f => f.toSuperoperator A (1 : ℂ)) h
-    change (f.toSuperoperator A).trace * 1 = A.trace * 1 at e
-    simpa using e
+    rw [← Superoperator.isTracePreserving_discard K.toQudit (f.toSuperoperator A),
+      ← Superoperator.isTracePreserving_discard L.toQudit (g.toSuperoperator A)]
+    exact congrArg (fun p => (p.toSuperoperator A).trace) h
   · intro h
     apply hom_ext
     apply LinearMap.ext
     intro A
-    apply LinearMap.ext
-    intro x
-    change (f.toSuperoperator A).trace * x = A.trace * x
-    rw [h A]
+    exact congrArg (fun c : ℂ => c • (1 : Operator (𝟙_ Qudit))) (h A)
+
+/-- Causality is precisely preservation of the trace on all operators. -/
+lemma isCausal_iff {H K : CPQudit} (f : H ⟶ K) :
+    IsCausal f ↔ f.toSuperoperator.IsTracePreserving := by
+  simpa only [Category.id_comp] using! comp_discard_eq_iff f (𝟙 H)
 
 /-- The environment's separation axiom: equal discarded pure processes are exactly
 equal adjoint squares. The two output spaces need not have the same dimension. -/
 lemma pure_comp_discard_iff {H K L : Qudit} (f : H ⟶ K) (g : H ⟶ L) :
     pure.map f ≫ discard ⟨K⟩ = pure.map g ≫ discard ⟨L⟩ ↔ f ≫ f† = g ≫ g† := by
-  dsimp only [pure]
-  constructor
-  · intro h
-    apply Qudit.hom_ext
-    apply Operator.ext_trace
-    intro A
-    have e := congrArg (fun f => f.toSuperoperator A (1 : ℂ)) h
-    change Superoperator.discard K (Superoperator.conjugate f.hom A) (1 : ℂ) =
-      Superoperator.discard L (Superoperator.conjugate g.hom A) (1 : ℂ) at e
-    simp only [Superoperator.discard_conjugate_apply, LinearMap.smul_apply,
-      one_apply_eq_self, smul_eq_mul, mul_one] at e
-    exact e
-  · intro h
-    apply hom_ext
-    apply LinearMap.ext
-    intro A
-    change Superoperator.discard K (Superoperator.conjugate f.hom A) =
-      Superoperator.discard L (Superoperator.conjugate g.hom A)
-    simp only [Superoperator.discard_conjugate_apply]
-    rw [show f.hom.adjoint ∘ₗ f.hom = g.hom.adjoint ∘ₗ g.hom from congrArg Hom.hom h]
+  refine (comp_discard_eq_iff (pure.map f) (pure.map g)).trans ?_
+  rw [← hom_injective.eq_iff]
+  change (∀ A, (Superoperator.conjugate f.hom A).trace =
+    (Superoperator.conjugate g.hom A).trace) ↔ _
+  simp only [Superoperator.trace_conjugate, Operator.ext_iff_trace_mul_right]
+  rfl
 
 /-- The pure-process functor satisfies the environment separation axiom (7.20). -/
 lemma separatesPure : discarding.SeparatesPure pure := fun _ _ _ f g => pure_comp_discard_iff f g
