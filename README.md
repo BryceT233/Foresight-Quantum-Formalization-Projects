@@ -81,40 +81,6 @@ Place new shared results under the mathematical subject they extend. Keep the
 algebraic foundations independent of this project's analysis and application
 modules.
 
-## Quantum information and algorithms
-
-[`Qudit.toHilbCat`](FQFP/CQM/Qudit/HilbCat.lean) embeds qudits fully faithfully
-into the category of Hilbert spaces. It preserves the dagger and identifies
-the qudit model with the finite-dimensional part of `HilbCat`.
-
-For qudit scalars and inner products, import
-[`FQFP.CQM.Qudit.Scalar`](FQFP/CQM/Qudit/Scalar.lean).
-[`FQFP.CQM.Qudit.Measurement.Basis`](FQFP/CQM/Qudit/Measurement/Basis.lean)
-adds Born probabilities for orthonormal bases.
-[`FQFP.CQM.Qudit.Measurement.Basic`](FQFP/CQM/Qudit/Measurement/Basic.lean)
-also provides the coordinate map into an orthogonal sum and the qubit examples.
-At the categorical level, a finite complete disjoint family in a preadditive
-dagger category [resolves the identity](FQFP/CategoryTheory/Monoidal/Measurement.lean)
-without a choice of biproduct.
-
-The [interface examples](FQFPTest/QuantumInformation.lean) show how these
-results compose. The links below point to the defining modules.
-
-| Result | Scope |
-| --- | --- |
-| [Instrument.Defers](FQFP/CQM/Qudit/Measurement/Deferred.lean) | Equality of unnormalized branches under relabelling and outcome-dependent channels, including zero-probability branches. |
-| [FourierIteration.defers_qft](FQFP/QuantumProgram/Circuit/Fourier/Semiclassical.lean) | Forward QFT readout on arbitrary inputs using local measurement vectors. Each measurement depends only on previously reported bits. |
-| [PhaseEstimation.joint_readout](FQFP/QuantumProgram/PhaseEstimation/JointMeasurement.lean) | Joint law of the phase word and an orthonormal eigenstate label after the inverse QFT. |
-| [IsSchmidtDecomposition.schmidtCoefficients_eq](FQFP/CQM/Qudit/State/Composite/SchmidtSpectrum.lean) | Recover the multiset of coefficients, rank and entropy from a supplied decomposition. |
-| [Density.exists_convexRoof_eq](FQFP/CQM/Qudit/State/ConvexRoof/Attainment.lean) | Continuous costs attain their minimum on a pure decomposition with at most d² labels. This includes entanglement of formation. |
-| [Density.entanglementOfFormation_eq_zero_iff](FQFP/CQM/Qudit/State/ConvexRoof/Attainment.lean) | Entanglement of formation vanishes exactly on separable states. |
-| [QuantumChannel.exists_holevoChi_eq](FQFP/CQM/Qudit/Channel/Holevo/Attainment.lean) | For positive input dimension d, at most d² pure inputs attain the single-use optimum. |
-| [ProductStateCode.information_le_mul_holevoChi](FQFP/CQM/Qudit/Channel/Capacity/ProductState.lean) | A joint decoder extracts at most n times the single-use Holevo information from n product inputs, in nats. |
-| [Shor.card_factors_orderOf_ge](FQFP/QuantumProgram/Examples/Shor/Factor.lean) | For an odd modulus greater than one with k distinct prime factors, at least a fraction $1 - 2^{1-k}$ of units yield a factor given the exact order. |
-| [Shor.Baseline.verified](FQFP/QuantumProgram/Examples/Shor/Baseline.lean) | The [current 12-round baseline](tools/shor/README.md#current-baseline) for N = 1537 and a = 2 passes the packed modular arithmetic and measurement correction checks. Its worst-case cost is 3419 CX gates. |
-| [PauliString.exists_simulation](FQFP/QuantumProgram/Circuit/PauliString.lean) | A real Pauli expansion gives a Trotter error bound and a count of Pauli exponentials, including the identity term. |
-| [StraightLine.not_within_of_input](FQFP/QuantumProgram/Circuit/StraightLine/ErrorWitness.lean) | An input exceeding the tolerance refutes a proposed operator-norm certificate. |
-
 ## Build and use
 
 Install [Elan](https://github.com/leanprover/elan), then clone and build FQFP.
