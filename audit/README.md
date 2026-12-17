@@ -9,8 +9,13 @@ statement, its comparison or its status.
   branches, the Suzuki coefficients and the refined finite-step estimate.
 * [Simulation.lean](Simulation.lean) covers mixing, qDRIFT and projected error
   accumulation. It checks channel signs and normalization conventions.
-* [Carleman.lean](Carleman.lean) checks a scalar solution and a conditional
-  vector estimate. These are local mathematical regressions outside TrotterZoo.
+* [Carleman.lean](Carleman.lean) separates a conditional vector estimate
+  from two scalar models. In the damped case it checks the solution, the
+  geometric error, the sufficient order for a given tolerance and the exact
+  range of uniform convergence.
+* [Measurement.lean](Measurement.lean) checks total variation with the half
+  trace norm and retains a uniform comparison budget in a normalized limit.
+  The Carleman and measurement checks are outside TrotterZoo.
 
 Run `python scripts/check.py` from the repository root. After `lake build FQFP`,
 the statement checks alone take one command.
@@ -22,6 +27,9 @@ lake env python tools/trotterzoo/check.py
 The driver compiles the files in a temporary directory, checks all audit
 declarations for nonstandard axioms and traverses the proof terms. Adding an
 audit file also requires importing it in [Verify.lean](../tools/trotterzoo/Verify.lean).
+Name the audit theorems directly under `FQFP.Audit` for
+[release replay](../tools/kernel/README.md). Nested helper lemmas are checked
+through their uses. CI checks that every catalog witness is registered.
 No website checkout or local regression files are needed for CI.
 
 ## Evidence for a paper claim

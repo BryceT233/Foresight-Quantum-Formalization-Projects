@@ -48,6 +48,7 @@ public import FQFP.CQM.Qudit.Entropy.Holevo.PurePair
 public import FQFP.CQM.Qudit.Entropy.SandwichedRenyi.LimitAtTop
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Concavity
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.StrongSubadditivity
+public import FQFP.CQM.Qudit.Error.MeasurementComparison
 public import FQFP.CQM.Qudit.Error.SimulationCost
 public import FQFP.CQM.Qudit.HilbCat
 public import FQFP.CQM.Qudit.Kernels
@@ -61,8 +62,8 @@ public import FQFP.CQM.Qudit.State.ConvexRoof.Attainment
 public import FQFP.CQM.Qudit.State.Pure.BargmannInvariant
 public import FQFP.CQM.RelCat.Teleportation
 
+public import FQFP.Carleman.DampedQuadratic
 public import FQFP.Carleman.ErrorBounds
-public import FQFP.Carleman.ScalarQuadratic
 public import FQFP.Carleman.TwoModeBurgers.DictionaryCounts
 public import FQFP.Carleman.TwoModeBurgers.Encoding
 public import FQFP.Carleman.TwoModeBurgers.EnergyPolynomial

@@ -3,8 +3,8 @@ Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd. All rights reserve
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
+import FQFP.Carleman.DampedQuadratic
 import FQFP.Carleman.ErrorBounds
-import FQFP.Carleman.ScalarQuadratic
 
 /-! # Regression checks for Carleman truncation in FQFP -/
 
@@ -36,5 +36,34 @@ theorem carlemanStateError {σ ι : Type*} [Fintype σ] [Fintype ι] [DecidableE
     ‖x t - carlemanApproximant F (x 0) N t‖ ≤ ε * t * Real.exp (K * t) :=
   norm_sub_carlemanApproximant_le_mul_exp_of_basis_contains_X
     F (x 0) x N hN B κ hB T K ε rfl hx hK hε hr t ht
+
+/-- The closed form solves the initial value problem and the actual polynomial truncation
+converges on the entire forward half-line. There are no auxiliary analytic hypotheses. -/
+theorem dampedQuadraticError (a b c : ℝ) (h : |a * c| < b) :
+    let x := fun t => Real.exp (-b * t) * (a / (1 - a * (c / b * (1 - Real.exp (-b * t)))))
+    let xN := fun (N : ℕ) t =>
+      carlemanApproximant (fun _ : Unit => c • X () ^ 2 - b • X ()) (fun _ => a) N t ()
+    x 0 = a ∧
+      (∀ t, 0 ≤ t → HasDerivAt x (c * x t ^ 2 - b * x t) t) ∧
+      (∀ N t, 0 ≤ t → |x t - xN N t| ≤ |a| * (|a * c| / b) ^ N) ∧
+      (∀ ε : ℝ, 0 < ε → ∀ N ≥ max 1 ⌈Real.log (ε / |a|) / Real.log (|a * c| / b)⌉₊,
+        ∀ t, 0 ≤ t → |x t - xN N t| ≤ ε) ∧
+      TendstoUniformlyOn xN x Filter.atTop (Set.Ici 0) :=
+  ⟨Carleman.DampedQuadratic.solution_initial a b c,
+    Carleman.DampedQuadratic.solution_hasDerivAt_of_nonneg a b c
+      ((abs_nonneg _).trans_lt h) ((le_abs_self _).trans h.le),
+    Carleman.DampedQuadratic.abs_solution_sub_carlemanApproximant_le a b c h,
+    Carleman.DampedQuadratic.abs_solution_sub_carlemanApproximant_le_of_order a b c h,
+    Carleman.DampedQuadratic.tendstoUniformlyOn_carlemanApproximant a b c h⟩
+
+/-- On the pole-free forward half-line the negative endpoint is included. The positive
+endpoint has a regular solution, yet the truncations fail to converge uniformly. -/
+theorem dampedQuadraticRange (a b c : ℝ) (hb : 0 < b) (h : a * c ≤ b) :
+    TendstoUniformlyOn
+      (fun N t =>
+        carlemanApproximant (fun _ : Unit => c • X () ^ 2 - b • X ()) (fun _ => a) N t ())
+      (fun t => Real.exp (-b * t) * (a / (1 - a * (c / b * (1 - Real.exp (-b * t))))))
+      Filter.atTop (Set.Ici 0) ↔ -b ≤ a * c ∧ a * c < b :=
+  Carleman.DampedQuadratic.tendstoUniformlyOn_carlemanApproximant_iff a b c hb h
 
 end FQFP.Audit

@@ -140,23 +140,32 @@ def refresh(site, catalog, entries, nodes, roots, claims):
         path.write_bytes(text.encode())
 
 
+def run_audits(directory, site=None):
+    """Keep the compiled audit modules available for optional kernel replay."""
+    claims = json.loads((AUDIT / "claims.json").read_text(encoding="utf-8"))
+    witnesses = {name for claim in claims.values() for name in evidence_names(claim)}
+    roots = witnesses | {claim["library"] for claim in claims.values() if "library" in claim}
+    if site:
+        catalog = read_catalog(site)
+        entries = [e for row in catalog["results"] + catalog["issues"]
+                   for e in row["lean"] if not e.get("worktree")]
+        roots.update(e["name"] for e in entries)
+    nodes = extract(directory, roots, claims)
+    check_claims(nodes, claims)
+    targets = json.loads((directory / "theorems.json").read_text(encoding="utf-8"))
+    missing = witnesses - {name for _, name in targets}
+    require(not missing, f"Unregistered audit theorems: {missing}")
+    if site:
+        refresh(site, catalog, entries, nodes, roots, claims)
+    return targets
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", type=Path, help="refresh evidence in a TrotterZoo checkout")
     args = parser.parse_args()
-    claims = json.loads((AUDIT / "claims.json").read_text(encoding="utf-8"))
-    roots = {name for claim in claims.values() for name in evidence_names(claim)}
-    roots.update(claim["library"] for claim in claims.values() if "library" in claim)
-    if args.site:
-        catalog = read_catalog(args.site)
-        entries = [e for row in catalog["results"] + catalog["issues"]
-                   for e in row["lean"] if not e.get("worktree")]
-        roots.update(e["name"] for e in entries)
     with tempfile.TemporaryDirectory() as directory:
-        nodes = extract(Path(directory), roots, claims)
-    check_claims(nodes, claims)
-    if args.site:
-        refresh(args.site, catalog, entries, nodes, roots, claims)
+        run_audits(Path(directory), args.site)
 
 
 if __name__ == "__main__":

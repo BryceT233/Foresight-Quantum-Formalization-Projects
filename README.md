@@ -54,7 +54,10 @@ records its sources and the upstream revision.
 - [CQM](FQFP/CQM) formalizes quantum teleportation and finite-dimensional
   quantum information. The qudit modules cover states, measurements, and
   quantum channels and their dilations. They also give bounds involving
-  fidelity, trace distance, and entropy.
+  fidelity, trace distance, and entropy. [Measurement comparisons](FQFP/CQM/Qudit/Error/MeasurementComparison.lean)
+  use channels into a common system to bound errors between systems of different
+  dimensions. A vanishing uniform bound yields a normalized limiting distribution
+  with the same error bound.
 - [Algebra](FQFP/Algebra) develops the Baker-Campbell-Hausdorff (BCH)
   expansion and uses identities between noncommutative words to verify the
   commutator coefficients in the fourth-order Suzuki formula.
@@ -62,9 +65,11 @@ records its sources and the upstream revision.
   in Trotter-Suzuki product formulas. These include estimates that account for
   cancellation in the fourth-order formula. See the [Trotter error formalization](https://brycet233.github.io/TrotterError/).
 - [Carleman](FQFP/Carleman) studies finite truncations of the Carleman
-  linearization of polynomial ODEs. It gives conditional error bounds, works
-  through a scalar quadratic example, and studies polynomial closure for a
-  two-mode Burgers system.
+  linearization of polynomial ODEs. It gives conditional error bounds, solves
+  two scalar quadratic models, and studies polynomial closure for a two-mode
+  Burgers system. For the [damped equation](FQFP/Carleman/DampedQuadratic.lean)
+  `x′ = c x² − b x` with `x(0) = a`, `b > 0` and `ac ≤ b`, the truncations converge
+  uniformly on the forward half-line exactly when `−b ≤ ac < b`.
 
 Import `FQFP` for the whole library. For fewer dependencies, import individual
 modules such as `FQFP.Algebra.Lie.BCH.Coefficients`,
@@ -117,6 +122,10 @@ audit transitive axiom dependencies. CI also compiles the independent
 [statement audits](audit/README.md) with warnings treated as errors. They
 derive selected paper claims from library results and check the evidence
 behind TrotterZoo's Strengthened entries.
+
+For paper releases, [replay the exported proofs](tools/kernel/README.md)
+with Lean and Nanoda. The manual workflow publishes the proof terms, declaration
+list, checker logs and SHA-256 digests as a GitHub Actions artifact.
 
 Keep one-off Lean probes in `scratch/` and local regression tests in `FQFPTest/`.
 Git ignores both directories. A fresh clone can run all CI checks without them.

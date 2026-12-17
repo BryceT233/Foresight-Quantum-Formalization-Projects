@@ -6,6 +6,7 @@ Authors: FQFP authors
 import FQFP
 import Lean
 import audit.Carleman
+import audit.Measurement
 import audit.ProductFormula
 import audit.Simulation
 
@@ -79,17 +80,23 @@ run_cmd do
     liftTermElabM (checkComparison row)
   let allowed : NameSet := .ofList [``propext, ``Classical.choice, ``Quot.sound]
   let mut checked : NameSet := {}
+  let mut theorems := #[]
   for (n, ci) in env.constants do
     let some m := projectModule? env n | continue
     unless (`audit).isPrefixOf m do continue
     if let .axiomInfo _ := ci then throwError "Unexpected audit axiom {n}"
     let bad := (← collectAxioms n).filter (!allowed.contains ·)
     unless bad.isEmpty do throwError "Unexpected axioms for {n}: {bad.toList}"
-    if ci.isTheorem && (`FQFP.Audit).isPrefixOf n then checked := checked.insert m
+    -- Keep generated equations such as `sampledChannel.eq_1` out of the list of targets.
+    if ci.isTheorem && n.getPrefix == `FQFP.Audit && !n.isInternal then
+      checked := checked.insert m
+      theorems := theorems.push (m.toString, n.toString)
   for path in ← System.FilePath.walkDir "audit" do
     if path.extension == some "lean" then
       unless checked.contains (← moduleNameOfFileName path none) do
         throwError "No named audit theorems loaded from {path}"
+  -- The release checker also includes results outside the website catalog.
+  IO.FS.writeFile (dir / "theorems.json") (toJson theorems).compress
   let out ← IO.FS.Handle.mk (dir / "graph.jsonl") .write
   let isRoot := NameSet.ofList roots.toList
   let mut pending := roots.toList

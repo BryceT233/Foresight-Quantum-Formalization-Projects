@@ -1,0 +1,29 @@
+name: Replay paper proofs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: "false"
+          use-github-cache: "false"
+          use-mathlib-cache: "true"
+      - name: Test release checks
+        run: python3 -m unittest tools.kernel.test_check
+      - name: Build FQFP and check the exported proofs with Lean and Nanoda
+        run: lake env python3 -u -m tools.kernel.check "$RUNNER_TEMP/paper-proofs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paper-proofs-${{ github.sha }}
+          path: ${{ runner.temp }}/paper-proofs
+          if-no-files-found: error
