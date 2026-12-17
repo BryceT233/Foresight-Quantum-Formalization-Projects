@@ -87,9 +87,9 @@ theorem rank_nextStore_lt (cap : ℕ → ℕ) (σ : Store) (i : Fin 2) :
 /-- Scale a quantum effect by a probability. -/
 def scale {H : Qudit} (p : Set.Icc (0 : ℝ) 1) (E : Set.Icc (0 : Operator H) 1) :
     Set.Icc (0 : Operator H) 1 :=
-  ⟨(p.val : ℂ) • E.val, smul_nonneg (Complex.zero_le_real.mpr p.2.1) E.2.1,
-    (smul_le_smul_of_nonneg_right (Complex.real_le_real.mpr p.2.2) E.2.1).trans
-      (by simpa using E.2.2)⟩
+  ⟨(p.val : ℂ) • E.val, smul_nonneg (Complex.zero_le_real.mpr p.property.1) E.property.1,
+    (smul_le_smul_of_nonneg_right (Complex.real_le_real.mpr p.property.2) E.property.1).trans
+      (by simpa using E.property.2)⟩
 
 /-- The input effect observes the original data and accepts every ancilla. -/
 def pre (ψ : UnitState Qubit) : Assertion Store Memory :=
@@ -179,11 +179,12 @@ def successPost (ψ : UnitState Qubit) : Assertion Store Memory :=
 
 /-- The probability of at least one success within the remaining attempts. -/
 def successFloor (q : Set.Icc (0 : ℝ) 1) (n : ℕ) : Set.Icc (0 : ℝ) 1 :=
-  ⟨1 - q.val ^ n, sub_nonneg.mpr (pow_le_one₀ q.2.1 q.2.2), sub_le_self _ (pow_nonneg q.2.1 _)⟩
+  ⟨1 - q.val ^ n, sub_nonneg.mpr (pow_le_one₀ q.property.1 q.property.2),
+    sub_le_self _ (pow_nonneg q.property.1 _)⟩
 
 /-- The probability of exhausting the remaining attempts without success. -/
 def failureWeight (q : Set.Icc (0 : ℝ) 1) (n : ℕ) : Set.Icc (0 : ℝ) 1 :=
-  ⟨q.val ^ n, pow_nonneg q.2.1 _, pow_le_one₀ q.2.1 q.2.2⟩
+  ⟨q.val ^ n, pow_nonneg q.property.1 _, pow_le_one₀ q.property.1 q.property.2⟩
 
 /-- The quantum part of the invariant before imposing a classical counter bound. -/
 def rewardEffect (cap : ℕ → ℕ) (ψ : UnitState Qubit)
@@ -264,7 +265,7 @@ theorem rankedDeriv (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) (ψ : Uni
     | false =>
       change (J.mand (loopGuard cap) σ : Operator Memory) ≤ _
       rw [Assertion.mand_of_false _ hg]
-      exact (bodyPre W _ σ).2.1
+      exact (bodyPre W _ σ).property.1
     | true =>
       obtain ⟨hm, hk⟩ := guard_iff.mp hg
       rw [Assertion.mand_of_true _ hg]
@@ -286,7 +287,7 @@ theorem rankedDeriv (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) (ψ : Uni
       rw [he, bodyPre_identity]
     · change (_ : Operator Memory) ≤ _
       rw [Assertion.mask_of_neg _ (φ := atRank) hs]
-      exact (bodyPre W _ σ).2.1
+      exact (bodyPre W _ σ).property.1
 
 /-- The total derivation of the bounded RUS triple, including the zero-budget case. -/
 theorem boundedRusDeriv (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) (ψ : UnitState Qubit) :
@@ -324,7 +325,7 @@ theorem boundedRusSuccessDeriv (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ
         bound, hm, hk, scale_one]
     · change _ ≤ (successPost V ψ σ).val
       simpa [invariant, Assertion.mandNot, Assertion.mask, loopGuard, bound, hm, hk] using
-        (successPost V ψ σ).2.1
+        (successPost V ψ σ).property.1
   · by_cases hk : σ.attempts < cap σ.bound
     · simp [Assertion.mandNot, Assertion.mask, successPost, loopGuard, bound, hm, hk]
     · have hz := Nat.sub_eq_zero_of_le (Nat.le_of_not_gt hk)
@@ -381,12 +382,12 @@ theorem outcomeProbabilities (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) 
     refine (congrArg ENNReal.ofReal
       (expectation_pre σ ρ ψ (successFloor hB.retryProb N)).symm).le.trans
       (validTot_conseq le_rfl (boundedRusSuccess hB cap ψ) ?_ (inputState σ ρ ψ))
-    exact Assertion.mask_mono (fun τ => (successEffect V ψ τ).2.2) (fun _ h => h)
+    exact Assertion.mask_mono (fun τ => (successEffect V ψ τ).property.2) (fun _ h => h)
   have hF : b ≤ F := by
     refine (congrArg ENNReal.ofReal
       (expectation_pre σ ρ ψ (failureWeight hB.retryProb N)).symm).le.trans
       (validTot_conseq le_rfl (boundedRusFailureDeriv hB cap ψ).sound ?_ (inputState σ ρ ψ))
-    exact Assertion.mask_mono (fun τ => (pre ψ τ).2.2) (fun _ h => h)
+    exact Assertion.mask_mono (fun τ => (pre ψ τ).property.2) (fun _ h => h)
   have hsum : S + F ≤ 1 := by
     have hf : F ≤ c.PostH (I.mask (fun s => ¬ won s)).toPositive := by
       apply c.PostH_mono
@@ -400,7 +401,8 @@ theorem outcomeProbabilities (hB : HeraldedBlock W V α β) (cap : ℕ → ℕ) 
     rw [Density.trace_one, Complex.one_re]
   have hab : a + b = 1 := by
     dsimp only [a, b]
-    rw [← ENNReal.ofReal_add (successFloor hB.retryProb N).2.1 (failureWeight hB.retryProb N).2.1]
+    rw [← ENNReal.ofReal_add (successFloor hB.retryProb N).property.1
+      (failureWeight hB.retryProb N).property.1]
     simp [successFloor, failureWeight]
   constructor
   · apply le_antisymm _ hS

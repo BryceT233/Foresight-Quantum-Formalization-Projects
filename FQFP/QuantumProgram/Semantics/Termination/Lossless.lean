@@ -53,7 +53,7 @@ def Lossless (p : Command Store Cell H) : Prop :=
 theorem lossless_iff_wp_identity {p : Command Store Cell H} :
     Lossless p ↔ wp p Assertion.identity = Assertion.identity := by
   rw [Lossless, ← validTot_identity_iff, validTot_iff_le_wp]
-  exact ⟨fun h => le_antisymm (fun σ => (wp p Assertion.identity σ).2.2) h, fun h => h.ge⟩
+  exact ⟨fun h => le_antisymm (wp p Assertion.identity).le_identity h, fun h => h.ge⟩
 
 namespace Lossless
 
@@ -61,7 +61,7 @@ namespace Lossless
 theorem of_wp_eq_identity {p : Command Store Cell H} {B : Assertion Store H}
     (h : wp p B = Assertion.identity) : Lossless p := by
   apply (validTot_identity_iff p).mp
-  exact validTot_iff_le_wp.mpr (h.ge.trans (wp_mono p fun σ => (B σ).2.2))
+  exact validTot_iff_le_wp.mpr (h.ge.trans (wp_mono p B.le_identity))
 
 /-- Skipping returns the input trace. -/
 theorem skip : Lossless (.skip : Command Store Cell H) := lossless_iff_wp_identity.mpr (wp_skip _)
@@ -125,7 +125,7 @@ theorem nonterminatingMass_eq_zero {p : Command Store Cell H} (hp : Lossless p)
 /-- A lossless execution has no positive mass on address faults. -/
 theorem addressFaultMass_eq_zero {p : Command Store Cell H} (hp : Lossless p)
     (s : CQState Store H) : (Configuration.mk (some p) s).addressFaultMass = 0 :=
-  le_zero_iff.mp ((Configuration.addressFaultMass_le_nonterminatingMass _).trans_eq
+  nonpos_iff_eq_zero.mp ((Configuration.addressFaultMass_le_nonterminatingMass _).trans_eq
     (hp.nonterminatingMass_eq_zero s))
 
 /-- A lossless command has the same total and liberal preconditions for every postcondition. -/

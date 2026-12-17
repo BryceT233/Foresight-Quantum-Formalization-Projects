@@ -43,7 +43,8 @@ theorem lipschitzWith_optimalTypeIIError_singleton (ρ : Density H) (ε : unitIn
     obtain ⟨T, hT, hmin⟩ := ρ.exists_test_attaining_optimalTypeIIError ε {τ}
     have hle := ρ.optimalTypeIIError_le ε {σ} T hT.le
     rw [worstCaseTypeIIError_singleton] at hle hmin
-    have h := (le_abs_self _).trans (σ.abs_expectation_sub_le_traceDistance τ T.2.1 T.2.2)
+    have h := (le_abs_self _).trans
+      (σ.abs_expectation_sub_le_traceDistance τ T.property.1 T.property.2)
     exact (sub_le_sub (show (ρ.optimalTypeIIError ε {σ} : ℝ) ≤ σ.expectation T from hle)
       (congrArg Subtype.val hmin).le).trans h
   apply LipschitzWith.of_dist_le_mul
@@ -70,11 +71,12 @@ theorem worstCaseTypeIIError_closure (T : Set.Icc (0 : Operator H) 1)
     (S : Set (Density H)) : worstCaseTypeIIError T (closure S) = worstCaseTypeIIError T S := by
   apply le_antisymm _ (iSup_le_iSup_of_subset subset_closure)
   have hc : IsClosed {σ : Density H | σ.expectation T ≤ (worstCaseTypeIIError T S : ℝ)} :=
-    isClosed_le (Density.lipschitzWith_expectation T.2.1 T.2.2).continuous continuous_const
+    isClosed_le (Density.lipschitzWith_expectation T.property.1 T.property.2).continuous
+      continuous_const
   have hs : S ⊆ {σ : Density H | σ.expectation T ≤ (worstCaseTypeIIError T S : ℝ)} := by
     intro σ hσ
     exact (le_iSup_of_le σ (le_iSup_of_le hσ le_rfl) :
-      (⟨σ.expectation T, σ.expectation_mem_Icc T.2.1 T.2.2⟩ : unitInterval) ≤
+      (⟨σ.expectation T, σ.expectation_mem_Icc T.property.1 T.property.2⟩ : unitInterval) ≤
         worstCaseTypeIIError T S)
   exact iSup_le fun σ => iSup_le fun hσ => (closure_minimal hs hc hσ)
 

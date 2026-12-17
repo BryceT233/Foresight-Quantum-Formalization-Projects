@@ -39,8 +39,8 @@ private def testPOVM (T : Set.Icc (0 : Operator H) 1) : POVM H (Fin 2) where
   op := ![T.val, 1 - T.val]
   positive i := by
     fin_cases i
-    · exact LinearMap.nonneg_iff_isPositive.mp T.2.1
-    · exact LinearMap.nonneg_iff_isPositive.mp (sub_nonneg.mpr T.2.2)
+    · exact LinearMap.nonneg_iff_isPositive.mp T.property.1
+    · exact LinearMap.nonneg_iff_isPositive.mp (sub_nonneg.mpr T.property.2)
   sum_op := by simp [Fin.sum_univ_two]
 
 private def testChannel (T : Set.Icc (0 : Operator H) 1) : QuantumChannel H (std 2) :=

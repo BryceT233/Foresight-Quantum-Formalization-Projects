@@ -60,7 +60,7 @@ noncomputable def Assertion.restrictToZeroAncilla {n m : ℕ} (A : Assertion Sto
   have h : star ρ.op * ρ.op ≤ 1 := by
     change ρ.op.adjoint * ρ.op ≤ 1
     rw [ρ.adjoint_op, Density.pure_mul_self]
-    exact (Assertion.pure v ()).2.2
+    exact (Assertion.pure v ()).property.2
   exact Assertion.kraus (fun _ (_ : Unit) => F ρ.op) (fun _ => by
     rw [Fintype.sum_unique]
     change star (F ρ.op) * F ρ.op ≤ 1

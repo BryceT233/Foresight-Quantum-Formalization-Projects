@@ -46,7 +46,7 @@ theorem isBigO_pow_sub_exp_of_local_error (S : ℝ → A) (H : A) {K : ℝ}
     rw [norm_smul]
     exact mul_le_mul_of_nonneg_left (le_max_right ..) (norm_nonneg h)
   have hstable : Real.exp (‖h‖ * M) ^ (r - 1) ≤ Real.exp (‖t‖ * M) := by
-    rw [← Real.exp_nat_mul, Real.exp_le_exp]
+    rw [← Real.exp_natCast_mul, Real.exp_le_exp]
     calc
       _ ≤ (r : ℝ) * (‖h‖ * M) := by
         gcongr

@@ -37,8 +37,8 @@ variable (I : Instrument H K ι) (J : (i : ι) → Instrument K L (κ i))
 
 /-- Run the instrument selected by the first outcome, retaining both labels. -/
 def bindSigma : Instrument H L (Σ i, κ i) :=
-  ofCPMaps _ ((cpMapEquiv I).2.bindSigma (g := fun i => (J i).branchCPMap)
-    (fun i => (cpMapEquiv (J i)).2))
+  ofCPMaps _ ((cpMapEquiv I).property.bindSigma (g := fun i => (J i).branchCPMap)
+    (fun i => (cpMapEquiv (J i)).property))
 
 /-- The selected CP processes compose in execution order. -/
 lemma branchCPMap_bindSigma (i : ι) (j : κ i) :

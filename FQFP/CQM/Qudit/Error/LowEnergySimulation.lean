@@ -36,6 +36,11 @@ theorem lowEnergySimulationError_le (E t : ℝ) {r : ℕ} (hr : 0 < r) :
 @[simp] theorem lowEnergySimulationError_zero_time (E : ℝ) (r : ℕ) :
     lowEnergySimulationError P K E 0 r = 0 := by simp [lowEnergySimulationError]
 
+private lemma sliceBudget_le_one {r : ℕ} (hr : 0 < r) {ε : ℝ} (hε : ε ≤ 1) :
+    ε / (2 * r) ≤ 1 := by
+  have hr' : (1 : ℝ) ≤ r := by exact_mod_cast hr
+  exact (div_le_one (by positivity)).mpr (by linarith)
+
 private lemma budget {r : ℕ} (hr : 0 < r) {x b t ε : ℝ}
     (hs : x ≤ b * |t / r| + ε / (2 * r)) (hb : b * |t| ≤ ε / 2) :
     r * x ≤ ε := by
@@ -71,10 +76,9 @@ theorem lowEnergySimulationError_le_generalGroups {k p r : ℕ} {g E ε t : ℝ}
       (2 * Υ * lowEnergyTruncation p k N (ε / (2 * r)) * k * g * |t / r|) ^ p *
       generalGroupCutoff E k g N (ε / (2 * r)) * |t| ≤ ε / 2) :
     lowEnergySimulationError P K E t r ≤ ε := by
-  have hr' : (1 : ℝ) ≤ r := by exact_mod_cast hr
   apply (lowEnergySimulationError_le P K E t hr).trans
   exact budget hr (lowEnergyStepError_le_generalGroups P K hk hg hN hb hpos hne hΥ hc hp ho hE
-    (by positivity) ((div_le_iff₀ (by positivity)).mpr (by linarith)) ht) henergy
+    (by positivity) (sliceBudget_le_one hr hε') ht) henergy
 
 /-- Accuracy of the explicit positive count. The envelope may be chosen at its minimum
 or shared across a system family. In the general branch it is independent of `Γ`. -/
@@ -114,6 +118,10 @@ theorem lowEnergySimulationError_simulationSteps (general : Bool) {k p : ℕ} {g
     have hid : b = (8 * c * F * |t|) / ε := by dsimp [b, F]; ring
     rw [hid, ← mul_div_assoc, div_le_one hε] at he
     linarith only [he]
+  have energy {d x G : ℝ} (hd : d ≤ 4 * c) (hx : 0 ≤ x) (hstep : x ≤ a / r)
+      (hG : 0 ≤ G) (hcut : G ≤ F) : d * x ^ p * G * |t| ≤ ε / 2 := by
+    apply le_trans _ he'
+    gcongr
   have hslice : 2 * c * M * k * g * |t / r| = a / r := by
     rw [abs_div, abs_of_pos hr']
     dsimp [a]
@@ -128,23 +136,17 @@ theorem lowEnergySimulationError_simulationSteps (general : Bool) {k p : ℕ} {g
     · rw [hslice]
       linarith [Real.exp_neg_one_gt_d9]
     · rw [hslice]
-      apply le_trans _ he'
-      apply mul_le_mul_of_nonneg_right _ (abs_nonneg t)
-      apply mul_le_mul _ hw.1 hf (by positivity)
-      apply mul_le_mul_of_nonneg_right _ (by positivity : 0 ≤ (a / r) ^ p)
+      refine energy ?_ (by positivity) le_rfl hf hw.1
       change 2 * c / _ ≤ 4 * c
-      have hh := Real.exp_neg_one_lt_half
-      apply (div_le_iff₀ (mul_pos (by positivity) (by linarith))).mpr
       have hden : 1 / 2 ≤ ((p : ℝ) + 1) * (1 - Real.exp (-1)) := by
-        nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) p)
-          (show 0 ≤ 1 - Real.exp (-1) by linarith)]
-      nlinarith [mul_le_mul_of_nonneg_left hden hc']
+        have h : 1 / 2 ≤ 1 - Real.exp (-1) := by linarith [Real.exp_neg_one_lt_half]
+        exact h.trans (le_mul_of_one_le_left (by linarith)
+          (le_add_of_nonneg_left (Nat.cast_nonneg p)))
+      exact (div_le_div_of_nonneg_left (by positivity) (by norm_num) hden).trans_eq (by ring)
   · let δ := ε / (2 * r)
     have hδ : 0 < δ := by dsimp [δ]; positivity
-    have hr1 : (1 : ℝ) ≤ r := by exact_mod_cast hr
-    have hδ' : δ ≤ 1 := (div_le_one (by positivity)).mpr (by linarith)
     have hf := hE.trans (le_generalGroupCutoff (k := (k : ℝ)) (by positivity) hg.le
-      (show (1 : ℝ) ≤ N by exact_mod_cast hN) hδ hδ')
+      (show (1 : ℝ) ≤ N by exact_mod_cast hN) hδ (sliceBudget_le_one hr hε'))
     have hm : 2 * (Υ : ℝ) * lowEnergyTruncation p k N δ * k * g * |t / r| ≤ a / r := by
       rw [← hslice]
       change _ ≤ 2 * (Υ : ℝ) * stepMultiplicity true p z * k * g * |t / r|
@@ -152,13 +154,9 @@ theorem lowEnergySimulationError_simulationSteps (general : Bool) {k p : ℕ} {g
       exact hw.2.2
     apply lowEnergySimulationError_le_generalGroups P K hk hg hN hb hpos hne hΥ hc hp ho hE hε hr
       hε'
-    · linarith [hm]
-    · apply le_trans _ he'
-      apply mul_le_mul_of_nonneg_right _ (abs_nonneg t)
-      apply mul_le_mul _ hw.2.1 hf (by positivity)
-      apply mul_le_mul _ (pow_le_pow_left₀ (by positivity) hm p) (by positivity) (by positivity)
-      change 4 * c / ((p : ℝ) + 1) ≤ 4 * c
-      exact div_le_self (by positivity) (by linarith [Nat.cast_nonneg (α := ℝ) p])
+    · exact hm.trans (hs.trans (by norm_num))
+    · refine energy ?_ (by positivity) hm hf hw.2.1
+      exact div_le_self (by positivity) (le_add_of_nonneg_left (Nat.cast_nonneg p))
 
 /-- A sufficient step count with constants uniform over a polynomial-time system family.
 For a fixed stage count the arbitrary-group branch has no dependence on the number of groups.

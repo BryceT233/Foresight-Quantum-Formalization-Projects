@@ -81,7 +81,8 @@ theorem expectation_of_weights_eq_one [ConvexSpace ℝ X] (v : ClassicalRandomVa
 /-- For a coin the expectation is the binary convex combination of its two values. -/
 theorem expectation_coin [ConvexSpace ℝ X] (t : Set.Icc (0 : ℝ) 1) (x y : X) :
     (mk (.coin t) ![x, y]).expectation =
-      convexCombPair (t : ℝ) (1 - t) t.2.1 (sub_nonneg.mpr t.2.2) (add_sub_cancel ..) x y :=
+      convexCombPair (t : ℝ) (1 - t) t.property.1 (sub_nonneg.mpr t.property.2)
+        (add_sub_cancel ..) x y :=
   (convexCombPair_def ..).symm
 
 /-- For real values on a finite alphabet, expectation is the probability-weighted sum. -/

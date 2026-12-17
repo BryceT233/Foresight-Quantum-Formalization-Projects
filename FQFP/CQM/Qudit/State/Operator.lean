@@ -61,7 +61,7 @@ def endAlgEquiv (H : Qudit) : End H ≃ₐ[ℂ] Operator H :=
   AlgEquiv.ofLinearEquiv
     { toEquiv := End.homEquiv.trans homEquiv
       map_add' := fun _ _ ↦ rfl
-      map_smul' := fun _ _ ↦ rfl } rfl (fun _ _ ↦ rfl)
+      map_smul' := fun _ _ ↦ rfl } (fun _ _ ↦ rfl)
 
 /-- The linear operator represented by a categorical endomorphism. -/
 @[simp] lemma endAlgEquiv_apply {H : Qudit} (A : End H) :

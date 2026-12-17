@@ -32,6 +32,9 @@ open scoped ENNReal
 
 namespace unitInterval
 
+private lemma neg_log_nonneg (p : unitInterval) : 0 ≤ -Real.log p :=
+  neg_nonneg.mpr (Real.log_nonpos (nonneg p) (le_one p))
+
 /-- Negative natural logarithm of a probability, with value infinity at zero. -/
 def negLog (p : unitInterval) : ℝ≥0∞ :=
   if p = 0 then ⊤ else ENNReal.ofReal (-Real.log p)
@@ -50,7 +53,7 @@ theorem negLog_of_ne_zero {p : unitInterval} (hp : p ≠ 0) :
 @[simp] theorem toReal_negLog (p : unitInterval) : (negLog p).toReal = -Real.log p := by
   by_cases hp : p = 0
   · simp [hp]
-  · rw [negLog_of_ne_zero hp, ENNReal.toReal_ofReal (neg_nonneg.mpr (Real.log_nonpos p.2.1 p.2.2))]
+  · rw [negLog_of_ne_zero hp, ENNReal.toReal_ofReal (neg_log_nonneg p)]
 
 /-- The extended negative logarithm agrees with the negative of the extended real logarithm. -/
 theorem coe_negLog (p : unitInterval) :
@@ -58,7 +61,7 @@ theorem coe_negLog (p : unitInterval) :
   by_cases hp : p = 0
   · simp [hp]
   · rw [negLog_of_ne_zero hp, EReal.coe_ennreal_ofReal,
-      max_eq_left (neg_nonneg.mpr (Real.log_nonpos p.2.1 p.2.2)),
+      max_eq_left (neg_log_nonneg p),
       ENNReal.log_ofReal_of_pos (coe_pos.mpr (bot_lt_iff_ne_bot.mpr hp)), EReal.coe_neg]
 
 /-- Rarer outcomes carry strictly more information. -/
@@ -68,7 +71,7 @@ theorem strictAnti_negLog : StrictAnti negLog := by
   by_cases hp : p = 0
   · simp [hp, negLog_of_ne_zero hq]
   · rw [negLog_of_ne_zero hp, negLog_of_ne_zero hq,
-      ENNReal.ofReal_lt_ofReal_iff_of_nonneg (neg_nonneg.mpr (Real.log_nonpos q.2.1 q.2.2))]
+      ENNReal.ofReal_lt_ofReal_iff_of_nonneg (neg_log_nonneg q)]
     exact neg_lt_neg (Real.log_lt_log (coe_pos.mpr (bot_lt_iff_ne_bot.mpr hp)) hpq)
 
 /-- Every extended nonnegative information value is attained. -/
@@ -124,7 +127,6 @@ theorem negLog_mul (p q : unitInterval) : negLog (p * q) = negLog p + negLog q :
   · simp [hq]
   rw [negLog_of_ne_zero (mul_ne_zero hp hq), negLog_of_ne_zero hp, negLog_of_ne_zero hq,
     Set.Icc.coe_mul, Real.log_mul (Set.Icc.coe_ne_zero.mpr hp) (Set.Icc.coe_ne_zero.mpr hq),
-    neg_add, ENNReal.ofReal_add (neg_nonneg.mpr (Real.log_nonpos p.2.1 p.2.2))
-      (neg_nonneg.mpr (Real.log_nonpos q.2.1 q.2.2))]
+    neg_add, ENNReal.ofReal_add (neg_log_nonneg p) (neg_log_nonneg q)]
 
 end unitInterval

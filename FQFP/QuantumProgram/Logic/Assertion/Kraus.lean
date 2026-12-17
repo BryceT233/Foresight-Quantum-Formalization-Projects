@@ -41,8 +41,8 @@ noncomputable def Assertion.kraus [Fintype ι] (K : S → ι → Operator H)
   fun σ => ⟨∑ i, Superoperator.conjugate (K σ i).adjoint (A i σ), by
     let F (i : ι) : CPMap H H :=
       ⟨_, Superoperator.isCompletelyPositive_conjugate (K σ i).adjoint⟩
-    refine ⟨sum_nonneg fun i _ => (F i).map_nonneg (A i σ).2.1, ?_⟩
-    refine (sum_le_sum fun i _ => (F i).monotone (A i σ).2.2).trans ?_
+    refine ⟨sum_nonneg fun i _ => (F i).map_nonneg (A i σ).property.1, ?_⟩
+    refine (sum_le_sum fun i _ => (F i).monotone (A i σ).property.2).trans ?_
     simpa only [F, Superoperator.conjugate_apply, LinearMap.adjoint_adjoint,
       Module.End.one_eq_id, LinearMap.id_comp] using hK σ⟩
 

@@ -56,7 +56,7 @@ noncomputable def commutatorRemainderTerm {𝔸 : Type*} [NormedRing 𝔸] [Norm
     {s : ℕ} (A : Fin s → 𝔸) (B : 𝔸) (τ : ℝ) (j : Fin s) (q : Fin (j + 1) → ℕ) : 𝔸 :=
   ((List.ofFn (fun i : Fin s => exp (τ • A i))).drop (j + 1)).reverse.prod *
     (∫ u in 0..τ, commutatorRemainderWeight q τ u •
-      expSMulConj (A j) (adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B) u) *
+      expSMulConj (A j) (adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B) u) *
     ((List.ofFn (fun i : Fin s => exp (-τ • A i))).drop (j + 1)).prod
 
 /-- The operator-valued remainder `𝒞(τ)` of `thm:comm_exp_conj` (theory.tex:229-235). The outer
@@ -167,8 +167,8 @@ lemma expSMulConj_taylor_remainder_smul {𝔸 : Type*} [NormedRing 𝔸] [Normed
 bound: restricting to the first `j + 1` layers coincides whether one first drops to the inner
 `Fin s` sequence or works directly on `Fin (s + 1)`. -/
 lemma comp_castSucc_castLE {s} {𝔸 : Type*} (A : Fin (s + 1) → 𝔸) (j : Fin s) :
-    (fun i : Fin s => A i.castSucc) ∘ Fin.castLE (Nat.succ_le_of_lt j.2)
-      = A ∘ Fin.castLE (Nat.succ_le_of_lt j.castSucc.2) := by
+    (fun i : Fin s => A i.castSucc) ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)
+      = A ∘ Fin.castLE (Nat.succ_le_of_lt j.castSucc.isLt) := by
   funext i
   simp
 
@@ -183,24 +183,24 @@ lemma expSMulConj_commutatorRemainderTerm {s} {𝔸 : Type*} [NormedRing 𝔸] [
     ((List.ofFn (fun i : Fin s => exp (τ • A i.castSucc))).drop (j + 1)).reverse.prod
   let I_inner : 𝔸 := ∫ u in 0..τ, commutatorRemainderWeight q τ u •
     expSMulConj (A j.castSucc)
-      (adSequence ((fun i : Fin s => A i.castSucc) ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B) u
+      (adSequence ((fun i : Fin s => A i.castSucc) ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B) u
   let R_inner : 𝔸 := ((List.ofFn (fun i : Fin s => exp (-τ • A i.castSucc))).drop (j + 1)).prod
   let L_outer : 𝔸 :=
     ((List.ofFn (fun i : Fin (s + 1) => exp (τ • A i))).drop (j.castSucc + 1)).reverse.prod
   let I_outer : 𝔸 := ∫ u in 0..τ, commutatorRemainderWeight q τ u •
     expSMulConj (A j.castSucc)
-      (adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.castSucc.2)) q B) u
+      (adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.castSucc.isLt)) q B) u
   let R_outer : 𝔸 :=
     ((List.ofFn (fun i : Fin (s + 1) => exp (-τ • A i))).drop (j.castSucc + 1)).prod
   change exp (τ • A (Fin.last s)) * ((L_inner * I_inner) * R_inner) * exp (-τ • A (Fin.last s))
       = (L_outer * I_outer) * R_outer
   have hL : exp (τ • A (Fin.last s)) * L_inner = L_outer := by
-    have hk : j + 1 ≤ s := Nat.succ_le_of_lt j.2
+    have hk : j + 1 ≤ s := Nat.succ_le_of_lt j.isLt
     dsimp [L_inner, L_outer]
     simpa using (ofFn_castSucc_drop_reverse_prod
       (f := fun i : Fin (s + 1) => exp (τ • A i)) (k := j + 1) hk)
   have hR : R_inner * exp (-τ • A (Fin.last s)) = R_outer := by
-    have hk : j + 1 ≤ s := Nat.succ_le_of_lt j.2
+    have hk : j + 1 ≤ s := Nat.succ_le_of_lt j.isLt
     dsimp [R_inner, R_outer]
     simpa using (ofFn_castSucc_drop_prod (f := fun i : Fin (s + 1) => exp (-τ • A i))
       (k := j + 1) hk)
@@ -288,8 +288,7 @@ lemma expSMulConj_taylor_remainder_conjCoeff {s} {𝔸 : Type*} [NormedRing 𝔸
   · intro q _
     apply Continuous.intervalIntegrable
     simp only [← smul_eq_mul_right]
-    refine continuous_const.smul (Continuous.smul (by fun_prop) ?_)
-    exact (continuous_expSMulConj _ _).comp (continuous_const.sub continuous_id)
+    fun_prop
 
 /-- Summing the single-layer Taylor remainders over `j < p` and reindexing by the antidiagonal
 fiber gives the outermost-layer part of `commutatorRemainder`. -/

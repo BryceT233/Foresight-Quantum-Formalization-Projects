@@ -39,11 +39,12 @@ variable {H K : Qudit}
 /-- Supremum of the false-acceptance probabilities over the alternative states. -/
 noncomputable def worstCaseTypeIIError (T : Set.Icc (0 : Operator H) 1) (S : Set (Density H)) :
     unitInterval :=
-  ⨆ σ ∈ S, (⟨σ.expectation T, σ.expectation_mem_Icc T.2.1 T.2.2⟩ : unitInterval)
+  ⨆ σ ∈ S, (⟨σ.expectation T, σ.expectation_mem_Icc T.property.1 T.property.2⟩ : unitInterval)
 
 /-- For a single alternative the worst-case error is its acceptance probability. -/
 lemma worstCaseTypeIIError_singleton (T : Set.Icc (0 : Operator H) 1) (σ : Density H) :
-    worstCaseTypeIIError T {σ} = ⟨σ.expectation T, σ.expectation_mem_Icc T.2.1 T.2.2⟩ :=
+    worstCaseTypeIIError T {σ} =
+      ⟨σ.expectation T, σ.expectation_mem_Icc T.property.1 T.property.2⟩ :=
   iSup_singleton
 
 /-- A larger acceptance effect increases the worst-case false-acceptance probability. -/
@@ -83,7 +84,7 @@ lemma optimalTypeIIError_mono (ρ : Density H) (ε : unitInterval) :
 lemma optimalTypeIIError_antitone (ρ : Density H) (S : Set (Density H)) :
     Antitone (fun ε => ρ.optimalTypeIIError ε S) := by
   intro ε δ h
-  exact le_iInf fun T => ρ.optimalTypeIIError_le δ S T.1 (T.2.trans h)
+  exact le_iInf fun T => ρ.optimalTypeIIError_le δ S T.val (T.property.trans h)
 
 /-- A state-independent randomized test rejects with probability exactly `ε`. -/
 theorem optimalTypeIIError_le_one_sub (ρ : Density H) (ε : unitInterval) (S : Set (Density H)) :
@@ -91,8 +92,8 @@ theorem optimalTypeIIError_le_one_sub (ρ : Density H) (ε : unitInterval) (S : 
   let p := unitInterval.symm ε
   have hI : (0 : Operator H) ≤ 1 := LinearMap.nonneg_iff_isPositive.mpr LinearMap.isPositive_one
   let T : Set.Icc (0 : Operator H) 1 :=
-    ⟨(p : ℂ) • 1, smul_nonneg (by exact_mod_cast p.2.1) hI,
-      smul_le_of_le_one_left hI (by exact_mod_cast p.2.2)⟩
+    ⟨(p : ℂ) • 1, smul_nonneg (by exact_mod_cast p.property.1) hI,
+      smul_le_of_le_one_left hI (by exact_mod_cast p.property.2)⟩
   have he (τ : Density H) : τ.expectation T = p := by
     change τ.expectation ((p.val : ℂ) • 1) = p.val
     simp only [expectation, expectationComplex, smul_mul_assoc, one_mul, map_smul,
@@ -125,10 +126,10 @@ lemma supportEffect_le_of_expectation_eq_one (ρ : Density H) (T : Set.Icc (0 : 
     (h : ρ.expectation T = 1) : ρ.supportEffect ≤ T := by
   let P : Operator H := ρ.support.starProjection.toLinearMap
   have hP : P.adjoint = P := ρ.support.starProjection_isSymmetric.adjoint_eq
-  have hT := LinearMap.nonneg_iff_isPositive.mp T.2.1
+  have hT := LinearMap.nonneg_iff_isPositive.mp T.property.1
   have hTP : T.val * P = P := by
     ext x
-    have hx := (ρ.expectation_eq_one_iff T.2.2).mp h (ρ.support.starProjection_apply_mem x)
+    have hx := (ρ.expectation_eq_one_iff T.property.2).mp h (ρ.support.starProjection_apply_mem x)
     exact (sub_eq_zero.mp (show P x - T.val (P x) = 0 from hx)).symm
   have hPT : P * T.val = P := by
     simpa only [Module.End.mul_eq_comp, LinearMap.adjoint_comp, hP, hT.adjoint_eq] using
@@ -155,7 +156,7 @@ theorem optimalTypeIIError_zero (ρ : Density H) (S : Set (Density H)) :
   apply worstCaseTypeIIError_mono_effect S (ρ.supportEffect_le_of_expectation_eq_one T.val ?_)
   have ht := T.property
   rw [expectation_sub, expectation_one] at ht
-  exact le_antisymm (ρ.expectation_le_one T.val.2.2) (sub_nonpos.mp ht)
+  exact le_antisymm (ρ.expectation_le_one T.val.property.2) (sub_nonpos.mp ht)
 
 /-- The support projection of the null state rejects every orthogonally supported alternative. -/
 theorem optimalTypeIIError_eq_zero_of_isOrtho (ρ : Density H) (ε : unitInterval)

@@ -49,21 +49,6 @@ def pauliZZHamiltonian : selfAdjoint (Operator (Qubit ⊗ Qubit)) :=
 
 private abbrev cnotOp : Operator (Qubit ⊗ Qubit) := Qubit.CNOT.hom
 
-open scoped TensorProduct in
-private theorem cnot_z :
-    SemiconjBy cnotOp (Operator.oneTensorHom Qubit Qubit pauliZHamiltonian.val)
-      pauliZZHamiltonian.val := by
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨i, j⟩
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply,
-    mul_apply_eq_comp, Operator.oneTensorHom_apply]
-  change Qubit.CNOT.hom _ = Operator.tensor pauliZHamiltonian.val pauliZHamiltonian.val
-    (Qubit.CNOT.hom _)
-  rw [Qubit.CNOT_basis, Operator.tensor_apply]
-  fin_cases i <;> fin_cases j <;>
-    simp [pauliZHamiltonian_apply_basis, TensorProduct.tmul_neg, TensorProduct.neg_tmul,
-      Qubit.CNOT_basis]
-
 /-- Embedding a qubit Hamiltonian gate into a register embeds its exponential generator. -/
 theorem liftHamiltonianGate_eq_exp {S : Qudit} (L : Operator Qubit →⋆ₐ[ℂ] Operator S)
     (P : selfAdjoint (Operator Qubit)) (c δ : ℝ) :
@@ -87,8 +72,10 @@ theorem cnot_rz_cnot_eq_exp_pauliZZ (c δ : ℝ) :
   let : NormedAlgebra ℚ (Operator (Qubit ⊗ Qubit)) := .restrictScalars ℚ ℂ _
   change cnotOp * Operator.oneTensorHom Qubit Qubit
     ((hamiltonianGate (S := Qubit) pauliZHamiltonian (2 * c * δ / 2)).toOperator) * cnotOp = _
+  have hz : SemiconjBy cnotOp (Operator.oneTensorHom Qubit Qubit pauliZHamiltonian.val)
+      pauliZZHamiltonian.val := Qubit.CNOT_semiconj_target_pauliZ
   rw [liftHamiltonianGate_eq_exp (Operator.oneTensorHom Qubit Qubit) pauliZHamiltonian c δ,
-    ((cnot_z.smul_right k).exp_right).eq, mul_assoc, Qubit.CNOT_mul_self, mul_one]
+    ((hz.smul_right k).exp_right).eq, mul_assoc, Qubit.CNOT_mul_self, mul_one]
 
 namespace IsingChain
 

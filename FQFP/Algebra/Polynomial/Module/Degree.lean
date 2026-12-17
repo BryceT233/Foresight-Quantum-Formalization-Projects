@@ -58,7 +58,7 @@ theorem DegreeLE.smul {p : PolynomialModule ℚ M} {n : ℕ}
 theorem degreeLE_sum {ι : Type*} (s : Finset ι) (f : ι → PolynomialModule ℚ M)
     (n : ℕ) (h : ∀ i ∈ s, DegreeLE (f i) n) : DegreeLE (∑ i ∈ s, f i) n := by
   intro k hk
-  simp only [coeff_sum, Finsupp.finsetSum_apply]
+  simp only [coeff_sum, sum_apply]
   exact Finset.sum_eq_zero fun i hi ↦ h i hi k hk
 
 /-- A supported coefficient lies below a coefficientwise degree bound. -/

@@ -260,9 +260,9 @@ lemma halfDefect_zero_of_sum_eq {s : ℕ} (Z : Fin s → A) (G : A)
 /-- The symmetric defect is continuous on the whole real line. -/
 lemma continuous_symmetricDefect (l : List A) (G : A) :
     Continuous (symmetricDefect l G) := by
-  exact ((contDiff_symmetricExpProduct l).continuous_deriv (by simp)).sub
-    (((continuous_const.mul (contDiff_symmetricExpProduct l).continuous).add
-      ((contDiff_symmetricExpProduct l).continuous.mul continuous_const)).const_smul _)
+  have h := contDiff_symmetricExpProduct l
+  exact (h.continuous_deriv (by simp)).sub
+    (((h.continuous.const_mul G).fun_add (h.continuous.mul_const G)).fun_const_smul _)
 
 /-- The transported symmetric defect is integrable for every real endpoint. -/
 theorem symmetricDefect_integrable (l : List A) (G : A) (h : ℝ) :

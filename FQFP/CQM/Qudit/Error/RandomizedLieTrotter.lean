@@ -132,7 +132,7 @@ theorem diamondNorm_randomizedLieTrotter_le
   have heq : x = Λ * |t| * L / r := by
     simp only [x, abs_div, Nat.abs_cast, ← mul_div_assoc, div_mul_eq_mul_div]
   change (r : ℝ) * ((x ^ 2 * Real.exp x) ^ 2 + 2 * (x ^ 3 / 3 * Real.exp x)) = _
-  rw [heq, mul_pow, ← Real.exp_nat_mul]
+  rw [heq, mul_pow, ← Real.exp_natCast_mul]
   push_cast
   field_simp
 

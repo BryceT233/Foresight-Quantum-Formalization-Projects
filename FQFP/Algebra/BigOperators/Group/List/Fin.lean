@@ -95,7 +95,7 @@ lemma sum_get_eq_sum_idxOf {ι A : Type*} [Fintype ι] [BEq ι] [LawfulBEq ι] [
     {l : List ι} (hnodup : l.Nodup) (hmem : ∀ i : ι, i ∈ l) (G : ι → ℕ → A) :
     (∑ k : Fin l.length, G (l.get k) (k : ℕ)) = ∑ i : ι, G i (l.idxOf i) := by
   let e : Fin l.length ≃ ι :=
-    Equiv.ofBijective l.get (hnodup.getBijectionOfForallMemList l hmem).2
+    Equiv.ofBijective l.get (hnodup.getBijectionOfForallMemList l hmem).property
   calc
     _ = ∑ k : Fin l.length, G (e k) (l.idxOf (e k)) :=
       Finset.sum_congr rfl fun k _ => congrArg (G (e k)) (List.get_idxOf hnodup k).symm

@@ -210,6 +210,40 @@ omit [NormedAlgebra ℂ A] in
 lemma pairCommutatorNormSum_nonneg {m : ℕ} (H : Fin m → A) :
     0 ≤ pairCommutatorNormSum H := sum_nonneg fun _ _ => sum_nonneg fun _ _ => norm_nonneg _
 
+omit [NormedAlgebra ℂ A] in
+/-- Summing over both orders counts each pair twice, since diagonal commutators vanish. -/
+lemma sum_norm_lie_eq_two_mul_pairCommutatorNormSum {m : ℕ} (X : Fin m → A) :
+    ∑ i, ∑ j, ‖⁅X j, X i⁆‖ = 2 * pairCommutatorNormSum X := by
+  let f (i j : Fin m) := if i < j then ‖⁅X j, X i⁆‖ else 0
+  have h (i j : Fin m) : ‖⁅X j, X i⁆‖ = f i j + f j i := by
+    rcases lt_trichotomy i j with hij | rfl | hji
+    · simp [f, hij, hij.not_gt]
+    · simp [f]
+    · simp only [f, hji, hji.not_gt, ite_true, ite_false, zero_add,
+        ← lie_skew (X j) (X i), norm_neg]
+  simp_rw [h, sum_add_distrib]
+  rw [sum_comm (f := fun i j ↦ f j i), two_mul]
+  simp only [pairCommutatorNormSum, sum_filter, f]
+
+omit [NormedAlgebra ℂ A] in
+/-- Submultiplicativity bounds the unordered pair sum by the squared sum of norms. -/
+lemma pairCommutatorNormSum_le_sq {m : ℕ} (X : Fin m → A) :
+    pairCommutatorNormSum X ≤ generatorNormSum X ^ 2 := by
+  apply le_of_mul_le_mul_left _ (show (0 : ℝ) < 2 by norm_num)
+  rw [← sum_norm_lie_eq_two_mul_pairCommutatorNormSum]
+  calc
+    _ ≤ ∑ i, ∑ j, 2 * ‖X j‖ * ‖X i‖ := sum_le_sum fun _ _ ↦
+      sum_le_sum fun _ _ ↦ norm_commutator_le _ _
+    _ = _ := by simp only [← sum_mul, ← mul_sum, generatorNormSum, sq, mul_assoc]
+
+/-- The cubic scale in the Strang and polygon estimates is bounded by the cubed norm sum. -/
+lemma pairCommutatorNormSum_mul_commutatorGrowth_le_cube {m : ℕ} (X : Fin m → A) :
+    pairCommutatorNormSum X * commutatorGrowth X ≤ generatorNormSum X ^ 3 := by
+  rw [pow_succ]
+  exact mul_le_mul (pairCommutatorNormSum_le_sq X)
+    ((commutatorGrowth_le_maxGeneratorNorm X).trans (maxGeneratorNorm_le_generatorNormSum X))
+    (commutatorGrowth_nonneg X) (sq_nonneg _)
+
 /-- The pairwise commutator sum is quadratic in the norm of the scaling factor. -/
 lemma pairCommutatorNormSum_smul {m : ℕ} (H : Fin m → A) (u : ℂ) :
     pairCommutatorNormSum (u • H) = ‖u‖ ^ 2 * pairCommutatorNormSum H := by

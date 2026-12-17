@@ -74,7 +74,7 @@ theorem hypothesisTestingRelativeEntropy_eq_iSup_iInf (ρ : Density H) (ε : uni
     ρ.hypothesisTestingRelativeEntropy ε S =
       ⨆ T : {T : Set.Icc (0 : Operator H) 1 // ρ.expectation (1 - T.val) ≤ ε},
         ⨅ σ ∈ S, unitInterval.negLog ⟨σ.expectation T.val,
-          σ.expectation_mem_Icc T.val.2.1 T.val.2.2⟩ := by
+          σ.expectation_mem_Icc T.val.property.1 T.val.property.2⟩ := by
   simp only [hypothesisTestingRelativeEntropy, optimalTypeIIError, worstCaseTypeIIError,
     unitInterval.negLog_iInf, unitInterval.negLog_iSup]
 

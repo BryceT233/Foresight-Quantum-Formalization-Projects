@@ -39,7 +39,8 @@ namespace Ensemble
 
 /-- Average of nonnegative costs assigned to the labels of a finite ensemble. -/
 def averageCost {ι : Type*} [Fintype ι] (w : StdSimplex ℝ ι) (c : ι → ℝ≥0) : ℝ≥0 :=
-  ⟨∑ i, w.weights i * c i, Finset.sum_nonneg fun i _ => mul_nonneg (w.weights_nonneg i) (c i).2⟩
+  ⟨∑ i, w.weights i * c i,
+    Finset.sum_nonneg fun i _ => mul_nonneg (w.weights_nonneg i) (c i).val_nonneg⟩
 
 lemma averageCost_eq_of_const {ι : Type*} [Fintype ι] (w : StdSimplex ℝ ι)
     (c : ι → ℝ≥0) (a : ℝ≥0) (h : ∀ i, w.weights i ≠ 0 → c i = a) :

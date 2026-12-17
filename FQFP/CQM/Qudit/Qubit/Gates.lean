@@ -6,6 +6,7 @@ Authors: Bingyu Xia
 module
 
 public import FQFP.CQM.Qudit.Basic
+import Mathlib.Data.Matrix.Reflection
 
 /-!
 # Single-qubit gates

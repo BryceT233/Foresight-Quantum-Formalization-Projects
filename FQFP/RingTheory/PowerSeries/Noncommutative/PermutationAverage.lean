@@ -111,7 +111,7 @@ lemma coeff_eq_of_forgetOrder_eq
 lemma coeff_uniformTerm [Fintype α] (q : ℝ) (s : ℕ) (w : Fin s → α) :
     (uniformTerm q s).coeff (FreeMonoid.ofList (List.ofFn w)) = q ^ s / s.factorial := by
   classical
-  rw [uniformTerm_eq_sum, MonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply]
+  rw [uniformTerm_eq_sum, MonoidAlgebra.coeff_sum, sum_apply]
   rw [sum_eq_single w]
   · simp
   · intro v _ h

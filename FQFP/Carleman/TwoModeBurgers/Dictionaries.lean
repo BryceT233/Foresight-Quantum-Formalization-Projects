@@ -124,8 +124,8 @@ private lemma coeff_truncatedLie_pow_mul_pow (α γ β : ℝ) (N i j k l : ℕ)
         (if i + 2 = k ∧ j - 1 = l then β * j else 0) := by
   rw [truncatedLie, LinearMap.comp_apply, coeff_truncTotal, degree_exponent_pair,
     ite_eq_left (Nat.lt_succ_of_le hdegree), Derivation.coeFn_coe, lieDerivation_pow_mul_pow]
-  simp only [mul_assoc, ← map_neg, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply,
-    AddMonoidAlgebra.coeff_add, Finsupp.add_apply, coeff_C_mul_pow_mul_pow]
+  simp only [mul_assoc, ← map_neg, AddMonoidAlgebra.coeff_sub, sub_apply,
+    AddMonoidAlgebra.coeff_add, add_apply, coeff_C_mul_pow_mul_pow]
 
 /-- Closure of an exponent set under the nonlinear transitions retained at order `N`. -/
 structure IsClosedUnderTransitions (N : ℕ) (S : Set (Fin 2 →₀ ℕ)) : Prop where

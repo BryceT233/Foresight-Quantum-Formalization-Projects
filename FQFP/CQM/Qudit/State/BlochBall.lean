@@ -38,7 +38,8 @@ namespace Qudit
 abbrev BlochBall : Type := ↥(Metric.closedBall (0 : EuclideanSpace ℝ (Fin 3)) 1)
 
 /-- A pure Bloch point belongs to the closed Bloch ball. -/
-def BlochSphere.toBall (r : BlochSphere) : BlochBall := ⟨r.val, Metric.sphere_subset_closedBall r.2⟩
+def BlochSphere.toBall (r : BlochSphere) : BlochBall :=
+  ⟨r.val, Metric.sphere_subset_closedBall r.property⟩
 
 namespace BlochBall
 

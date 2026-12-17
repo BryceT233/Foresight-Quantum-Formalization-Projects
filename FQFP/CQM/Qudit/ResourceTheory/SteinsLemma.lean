@@ -101,7 +101,7 @@ private lemma exists_comparison_reference (F : FreeStateTheory H) (θ : Density 
       have h3 : 0 ≤ Real.log 3 := Real.log_nonneg (by norm_num)
       nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) n) h3]
     _ = _ := by
-      rw [Real.exp_sub, ← Nat.cast_add_one, Real.exp_nat_mul, Real.exp_log hx,
+      rw [Real.exp_sub, ← Nat.cast_add_one, Real.exp_natCast_mul, Real.exp_log hx,
         Real.exp_log (by norm_num : (0 : ℝ) < 3)]
   have hall : Real.exp (-((n + 1 : ℝ) * L)) • (1 : P) ≤ ω.op :=
     (smul_le_smul_of_nonneg_right he₀ zero_le_one).trans hpow

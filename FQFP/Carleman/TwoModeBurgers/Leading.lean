@@ -50,7 +50,7 @@ private theorem coefficient_lieDerivation_succ (α γ β : ℝ) (i j : ℕ)
         (if 2 ≤ i then β * (j + 2 : ℝ) *
           p.coeff (Finsupp.single 0 (i - 2) + Finsupp.single 1 (j + 2)) else 0) := by
   rw [lieDerivation_eq_pderiv]
-  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, mul_assoc, coeff_C_mul,
+  simp only [AddMonoidAlgebra.coeff_add, add_apply, mul_assoc, coeff_C_mul,
     coefficient_second_mul, coeff_X_mul_pderiv, coeff_first_pow_mul, coefficient_pderiv_second,
     Finsupp.single_eq_same, Finsupp.single_eq_of_ne Fin.zero_ne_one,
     Finsupp.single_eq_of_ne Fin.zero_ne_one.symm, zero_add, add_zero]

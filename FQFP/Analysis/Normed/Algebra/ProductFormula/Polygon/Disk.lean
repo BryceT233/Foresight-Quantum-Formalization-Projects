@@ -77,8 +77,9 @@ theorem norm_polygonMap_sq_sub_one_le [NormOneClass A] {F : ℂ → A} (hF : Dif
   let a (j : ℕ) := if (j + 1) % 2 = 0 then star ∘ v j ∘ conj else v j
   let l := List.range (2 * q - 1)
   let P (z : ℂ) := (l.map fun j ↦ a j z).prod - 1
-  have hd j : Differentiable ℂ (v j) :=
-    hF.comp (((differentiable_const _).mul differentiable_id).pow 2)
+  have hd j : Differentiable ℂ (v j) := by
+    unfold v
+    fun_prop
   have ha j : Differentiable ℂ (a j) := by
     dsimp only [a]
     split

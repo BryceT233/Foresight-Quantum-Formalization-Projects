@@ -64,8 +64,8 @@ lemma coeff_X_mul_pderiv (p : MvPolynomial σ R) (i : σ) (d : σ →₀ ℕ) :
   classical
   induction p using MvPolynomial.induction_on' with
   | monomial m r =>
-    rw [X_mul_pderiv_monomial, coeff_smul, nsmul_eq_mul]
-    by_cases h : m = d <;> simp [coeff_monomial, h]
+    rw [X_mul_pderiv_monomial, AddMonoidAlgebra.coeff_smul_apply, nsmul_eq_mul]
+    by_cases h : d = m <;> simp [coeff_monomial, h]
   | add p q hp hq => simp [mul_add, hp, hq]
 
 /-- Polynomial substitution intertwines two derivations if it does so on the variables. -/

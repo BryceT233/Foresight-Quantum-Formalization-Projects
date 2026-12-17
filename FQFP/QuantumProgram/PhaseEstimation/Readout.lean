@@ -42,9 +42,9 @@ private lemma register_coordinate {m : ℕ} (φ : ℝ) (x : Fin m → Fin 2) :
     inner ℂ (registerBasis (ZBasis 2) m x) (eigenRegister m φ).val =
       ((Real.sqrt 2 : ℂ)⁻¹) ^ m * turn φ ^ binaryValue x := by
   rw [eigenRegister, product, inner_registerBasis_productState]
-  simp_rw [phaseState_coordinate, ← exp_nat_mul]
+  simp_rw [phaseState_coordinate, ← exp_natCast_mul]
   rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
-    ← exp_sum, turn, ← exp_nat_mul]
+    ← exp_sum, turn, ← exp_natCast_mul]
   congr 2
   unfold binaryValue
   push_cast
@@ -77,7 +77,7 @@ theorem inverseCircuit_amplitude {m : ℕ} [NeZero m] (φ : ℝ) (y : Fin m → 
           exp (2 * (Real.pi : ℂ) * binaryValue y * binaryValue x / 2 ^ m * I)) =
       turn (φ - binaryValue y / 2 ^ m) ^ binaryValue x / (2 : ℂ) ^ m := by
     simp only [map_mul, map_pow, map_inv₀, conj_ofReal, ← exp_conj,
-      map_div₀, map_ofNat, map_natCast, conj_I, turn, ← exp_nat_mul]
+      map_div₀, map_ofNat, map_natCast, conj_I, turn, ← exp_natCast_mul]
     rw [mul_mul_mul_comm, coeff, ← exp_add]
     push_cast
     simp only [div_eq_mul_inv]
@@ -134,7 +134,8 @@ theorem feedback_eq_readout (m : ℕ) (φ : ℝ) {y : ℕ} (hy : y < 2 ^ m) :
       · simp [b, h, Nat.mod_eq_sub_mod (show n ≤ y by lia),
           Nat.mod_eq_of_lt (show y - n < n by lia)]
         lia
-    rw [feedback, ih _ (Nat.mod_lt _ hn), pow_succ' 2 m]
+    simp only [feedback]
+    rw [ih _ (Nat.mod_lt _ hn), pow_succ' 2 m]
     exact ((readout_feedback hn φ (y % n) b).symm.trans (by rw [he]))
 
 /-- The measured basis probability of the coherent inverse circuit. -/

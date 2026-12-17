@@ -45,7 +45,7 @@ private theorem rotatedPolygonNode_eq_polygonNode (q j : ℕ) :
       (polygonNode q j : ℂ) := by
   have hang : (j : ℂ) * (2 * (Real.pi : ℂ) * Complex.I / ↑(2 * q)) =
       (2 * (Real.pi : ℂ) * j / (2 * q)) * Complex.I := by push_cast; ring
-  rw [rotatedPolygonNode, one_mul, ← Complex.exp_nat_mul, hang, ← Complex.exp_neg]
+  rw [rotatedPolygonNode, one_mul, ← Complex.exp_natCast_mul, hang, ← Complex.exp_neg]
   rw [polygonNode, Real.sin_sq_eq_half_sub]
   push_cast
   rw [Complex.cos]
@@ -86,7 +86,7 @@ theorem coeff_polygonSeries_sub_one_eq_zero {q : ℕ} (hq : 2 ≤ q)
   let ω := Complex.exp θ
   have hω : IsPrimitiveRoot ω (2 * q) := Complex.isPrimitiveRoot_exp _ (by lia)
   have hu : Complex.exp (θ / 2) ^ 2 = ω := by
-    rw [← Complex.exp_nat_mul]
+    rw [← Complex.exp_natCast_mul]
     congr 1
     push_cast
     ring

@@ -30,8 +30,10 @@ The explicit multi-step bounds and sufficient step counts are proved below.
 
 ## Main results
 
-* `trotter_error_bound_comm_scaling`, `trotter_error_bound_comm_scaling_of_skewAdjoint`:
-  pointwise additive-error bounds for general and skew-adjoint summands.
+* `norm_eval_sub_exp_le_commScaling` bounds the additive error with exponential factor
+  `exp (t Υ Σ ‖H_γ‖)`. It implies the bound in `trotter_error_bound_comm_scaling`.
+* `trotter_error_bound_comm_scaling_of_skewAdjoint` removes the exponential factor
+  for skew-adjoint summands.
 * `multiplicative_error_bound_comm_scaling`,
   `multiplicative_error_bound_comm_scaling_of_skewAdjoint`: the corresponding multiplicative bounds.
 * `trotter_error_bound_comm_scaling_pow`: the error after repeated equal steps.
@@ -104,15 +106,12 @@ theorem norm_additiveKernel_le_of_skewAdjoint
       2 * (Υ : ℝ) * (∑ γ, αCommConj (orderedSummandsEval P H) (H γ) p) *
         |τ| ^ p / (Nat.factorial p : ℝ) := by
   rw [mul_div_assoc]
-  refine norm_additiveKernel_le_of_rem_bound P H p hp h_order τ _ (by positivity) ?_ ?_
-    (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
-  · intro i
-    simpa only [abs_neg, mul_div_assoc] using
-      norm_commutatorRemainder_le_of_skewAdjoint (suffixGenerators P H i) (P.generator H i) p
-        (-τ) (fun _ ↦ star_generator_of_skew P H h_skew _)
-  · simpa only [abs_neg, mul_div_assoc] using
-      norm_commutatorRemainder_le_of_skewAdjoint (orderedGenerators P H) (∑ γ, H γ) p
-        (-τ) (fun _ ↦ star_generator_of_skew P H h_skew _)
+  refine norm_additiveKernel_le_of_rem_bound P H p hp h_order τ _ (by positivity)
+    (fun i ↦ ?_) ?_ (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
+  all_goals
+    rw [← mul_div_assoc, ← abs_neg τ]
+    exact norm_commutatorRemainder_le_of_skewAdjoint _ _ p (-τ)
+      (fun _ ↦ star_generator_of_skew P H h_skew _)
 
 /-! ### R3g: the general-operator norm bound -/
 
@@ -136,15 +135,13 @@ theorem norm_additiveKernel_le
         |τ| ^ p / (Nat.factorial p : ℝ) *
           Real.exp (2 * |τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
   rw [mul_div_assoc, mul_assoc _ (_ / _), mul_assoc (2 * |τ|)]
-  refine norm_additiveKernel_le_of_rem_bound P H p hp h_order τ _ (by positivity) ?_ ?_
-    (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
-  · intro i
-    simpa only [abs_neg, mul_div_assoc, mul_assoc] using
-      norm_commutatorRemainder_le_of_sum_norm_le (suffixGenerators P H i) (P.generator H i)
-        p (-τ) (sum_norm_suffixGenerators_le P hCoeff H i)
-  · simpa only [abs_neg, mul_div_assoc, mul_assoc] using
-      norm_commutatorRemainder_le_of_sum_norm_le (orderedGenerators P H) (∑ γ, H γ)
-        p (-τ) (sum_norm_orderedGenerators_le P hCoeff H)
+  refine norm_additiveKernel_le_of_rem_bound P H p hp h_order τ _ (by positivity)
+    (fun i ↦ ?_) ?_ (sum_αCommConj_suffix_add_ordered_le P hCoeff H p hΥ)
+  all_goals
+    rw [← mul_assoc, ← mul_div_assoc, ← abs_neg τ]
+    apply norm_commutatorRemainder_le_of_sum_norm_le
+  · exact sum_norm_suffixGenerators_le P hCoeff H i
+  · exact sum_norm_orderedGenerators_le P hCoeff H
 
 /-! ### R3g-residual: the telescoped residual bound -/
 
@@ -157,7 +154,7 @@ lemma norm_eval_mul_commutatorRemainderTerm_le
     (q : Fin (j + 1) → ℕ) (τ : ℝ) (hτ : 0 ≤ τ)
     (hq : q ∈ finAntidiagonal (j + 1) p) (hlast : q (Fin.last j) ≠ 0) :
     ‖P.eval H τ * commutatorRemainderTerm (suffixGenerators P H i) (P.generator H i) (-τ) j q‖ ≤
-      ‖adSequence (suffixGenerators P H i ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q
+      ‖adSequence (suffixGenerators P H i ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q
           (P.generator H i)‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
         Real.exp (|τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
@@ -176,7 +173,7 @@ lemma norm_eval_mul_commutatorRemainderTerm_ordered_le
     (H : Fin Γ → 𝔸) (p : ℕ) (j : Fin (evalIndexList Υ Γ).length) (q : Fin (j + 1) → ℕ) (τ : ℝ)
     (hτ : 0 ≤ τ) (hq : q ∈ finAntidiagonal (j + 1) p) (hlast : q (Fin.last j) ≠ 0) :
     ‖P.eval H τ * commutatorRemainderTerm (orderedGenerators P H) (∑ γ : Fin Γ, H γ) (-τ) j q‖ ≤
-      ‖adSequence (orderedGenerators P H ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q
+      ‖adSequence (orderedGenerators P H ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q
           (∑ γ : Fin Γ, H γ)‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ) *
         Real.exp (|τ| * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
@@ -262,10 +259,10 @@ private lemma norm_integral_exp_smul_mul_additiveResidual_le
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
     (hCoeff : P.CoeffAbsLeOne) (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p)
     (h_order : P.IsOrderOf p H) (hΥ : 0 < Υ) (t : ℝ) (ht : 0 ≤ t)
-    (u : ℝ → ℝ) (hu : ∀ τ ∈ Set.Ioc (0 : ℝ) t, |u τ| ≤ t) :
+    (u : ℝ → ℝ) (T : ℝ) (hu : ∀ τ ∈ Set.Ioc (0 : ℝ) t, |u τ| + |τ| ≤ T) :
     ‖∫ τ in 0..t, exp (u τ • (∑ γ, H γ)) * additiveResidual P H τ‖ ≤
       2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
-        Real.exp (2 * t * (Υ : ℝ) * ∑ γ, ‖H γ‖) := by
+        Real.exp (T * (Υ : ℝ) * ∑ γ, ‖H γ‖) := by
   let S : 𝔸 := ∑ γ, H γ
   let N : ℝ := ∑ γ, ‖H γ‖
   let C : ℝ := 2 * (Υ : ℝ) * ∑ γ, αCommConj (orderedSummandsEval P H) (H γ) p
@@ -275,22 +272,32 @@ private lemma norm_integral_exp_smul_mul_additiveResidual_le
   have hΥ₁ : 1 ≤ (Υ : ℝ) := by exact_mod_cast hΥ
   apply norm_intervalIntegral_le_commScaling P H _ p _ t (Real.exp_pos _).le ht
   intro τ hτ
-  have hexp : ‖exp (u τ • S)‖ ≤ Real.exp (t * (Υ : ℝ) * N) := by
+  have hexp : ‖exp (u τ • S)‖ ≤ Real.exp (|u τ| * (Υ : ℝ) * N) := by
     refine (FQFP.norm_exp_le _).trans (Real.exp_le_exp.mpr ?_)
     rw [norm_smul, Real.norm_eq_abs]
-    exact (mul_le_mul (hu τ hτ) hS (norm_nonneg S) ht).trans
-      (mul_le_mul_of_nonneg_right (le_mul_of_one_le_right ht hΥ₁) hN)
-  have hres : ‖additiveResidual P H τ‖ ≤
-      C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (t * (Υ : ℝ) * N) := by
-    refine (norm_additiveResidual_le P hCoeff H p hp h_order hΥ τ hτ.1.le).trans ?_
-    refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr ?_) (by positivity)
-    have hτt : |τ| ≤ t := (abs_of_nonneg hτ.1.le).trans_le hτ.2
-    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hτt (Nat.cast_nonneg _)) hN
-  change ‖exp (u τ • S) * additiveResidual P H τ‖ ≤
-    C * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * t * (Υ : ℝ) * N)
-  refine (norm_mul_le_of_le hexp hres).trans_eq ?_
-  rw [show 2 * t * (Υ : ℝ) * N = (t * (Υ : ℝ) * N) + (t * (Υ : ℝ) * N) by ring, Real.exp_add]
-  ac_rfl
+    exact mul_le_mul (le_mul_of_one_le_right (abs_nonneg _) hΥ₁) hS (norm_nonneg S)
+      (by positivity)
+  refine (norm_mul_le_of_le hexp
+    (norm_additiveResidual_le P hCoeff H p hp h_order hΥ τ hτ.1.le)).trans ?_
+  rw [mul_left_comm, ← Real.exp_add, ← add_mul, ← add_mul]
+  gcongr
+  exact hu τ hτ
+
+/-- In the additive error integral the two propagation times sum to `t`, so a single
+factor `exp (t Υ Σ ‖H_γ‖)` suffices for general summands. -/
+theorem norm_eval_sub_exp_le_commScaling
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    (hCoeff : P.CoeffAbsLeOne)
+    (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (hΥ : 0 < Υ)
+    (t : ℝ) (ht : 0 ≤ t) :
+    ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖ ≤
+      2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
+        Real.exp (t * (Υ : ℝ) * ∑ γ, ‖H γ‖) := by
+  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
+  rw [eval_sub_exp_eq_integral_residual P H t]
+  refine norm_integral_exp_smul_mul_additiveResidual_le P hCoeff H p hp h_order hΥ t ht
+    (t - ·) t (fun τ hτ ↦ ?_)
+  rw [abs_of_nonneg (sub_nonneg.mpr hτ.2), abs_of_pos hτ.1, sub_add_cancel]
 
 /-- `thm:trotter_error_comm_scaling` (general branch): the explicit pointwise commuting-scaling
 bound with the exponential prefactor `exp (2 t Υ Σ ‖H_γ‖)`. -/
@@ -302,24 +309,35 @@ theorem trotter_error_bound_comm_scaling
       ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖ ≤
         2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) *
           Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖) := by
-  cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   intro t ht
-  rw [eval_sub_exp_eq_integral_residual P H t]
-  refine norm_integral_exp_smul_mul_additiveResidual_le P hCoeff H p hp h_order hΥ t ht
-    (t - ·) (fun τ hτ => ?_)
-  rw [abs_of_nonneg (sub_nonneg.mpr hτ.2)]
-  exact sub_le_self t hτ.1.le
+  refine (norm_eval_sub_exp_le_commScaling P hCoeff H p hp h_order hΥ t ht).trans ?_
+  have hα := αComm_nonneg p H
+  gcongr
+  exact le_mul_of_one_le_left ht one_le_two
 
 private theorem isBigO_norm_of_comm_scaling_bound (H : Fin Γ → 𝔸) (p : ℕ)
-    {f : ℝ → 𝔸} {g : ℝ → ℝ} (hg : ∀ t, 0 ≤ t → 0 ≤ g t)
+    {f : ℝ → 𝔸} {g : ℝ → ℝ}
     (hbound : ∀ t, 0 ≤ t →
       ‖f t‖ ≤ 2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1) * αComm p H * t ^ (p + 1) * g t) :
     (fun t ↦ ‖f t‖) =O[Filter.atTop] (fun t ↦ αComm p H * t ^ (p + 1) * g t) := by
   refine Asymptotics.IsBigO.of_bound (2 / ((p + 1 : ℕ) : ℝ) * (Υ : ℝ) ^ (p + 1)) ?_
   filter_upwards [Filter.eventually_ge_atTop 0] with t ht
-  have hnonneg := mul_nonneg (mul_nonneg (αComm_nonneg p H) (pow_nonneg ht (p + 1))) (hg t ht)
-  rw [norm_norm, Real.norm_of_nonneg hnonneg]
-  simpa only [mul_assoc] using hbound t ht
+  rw [norm_norm]
+  refine (hbound t ht).trans ?_
+  simp only [mul_assoc]
+  gcongr
+  exact Real.le_norm_self _
+
+/-- Asymptotic form of the additive error bound with the combined propagation time. -/
+theorem isBigO_norm_eval_sub_exp_commScaling
+    [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸] [NormOneClass 𝔸]
+    (hCoeff : P.CoeffAbsLeOne)
+    (H : Fin Γ → 𝔸) (p : ℕ) (hp : 1 ≤ p) (h_order : P.IsOrderOf p H) (hΥ : 0 < Υ) :
+    (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[Filter.atTop]
+      (fun t : ℝ ↦ αComm p H * t ^ (p + 1) *
+        Real.exp (t * (Υ : ℝ) * ∑ γ, ‖H γ‖)) :=
+  isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p
+    (norm_eval_sub_exp_le_commScaling P hCoeff H p hp h_order hΥ)
 
 /-- `thm:trotter_error_comm_scaling` (general branch): the commuting-scaling bound as `t → ∞`. -/
 theorem trotter_error_comm_scaling
@@ -329,7 +347,7 @@ theorem trotter_error_comm_scaling
     (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[Filter.atTop]
       (fun t : ℝ ↦ αComm p H * t ^ (p + 1) *
         Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) :=
-  isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p (fun _ _ ↦ (Real.exp_pos _).le)
+  isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p
     (trotter_error_bound_comm_scaling P hCoeff H p hp h_order hΥ)
 
 /-! ### R4: commuting-scaling bound and Trotter number -/
@@ -370,7 +388,7 @@ theorem trotter_error_comm_scaling_of_skewAdjoint
     (fun t : ℝ ↦ ‖P.eval H t - exp (t • ∑ γ : Fin Γ, H γ)‖) =O[Filter.atTop]
       (fun t : ℝ ↦ αComm p H * t ^ (p + 1)) := by
   simpa only [mul_one] using
-    isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p (g := fun _ ↦ 1) (fun _ _ ↦ zero_le_one)
+    isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p (g := fun _ ↦ 1)
       (fun t ht ↦ by simpa only [mul_one] using
         trotter_error_bound_comm_scaling_of_skewAdjoint P hCoeff H h_skew p hp h_order hΥ t ht)
 
@@ -402,8 +420,9 @@ theorem multiplicative_error_bound_comm_scaling
   cases ‹NormedAlgebra ℝ 𝔸› using NormedAlgebra.real_induction
   intro t ht
   rw [multiplicativeError_eq_integral_residual P H t]
-  exact norm_integral_exp_smul_mul_additiveResidual_le P hCoeff H p hp h_order hΥ t ht
-    (fun τ => -τ) (fun τ hτ => by simpa only [abs_neg, abs_of_nonneg hτ.1.le] using hτ.2)
+  refine norm_integral_exp_smul_mul_additiveResidual_le P hCoeff H p hp h_order hΥ t ht
+    (-·) (2 * t) (fun τ hτ ↦ ?_)
+  simpa only [abs_neg, abs_of_pos hτ.1, two_mul] using add_le_add hτ.2 hτ.2
 
 /-- `thm:trotter_error_comm_scaling` (general branch, multiplicative): the multiplicative-error
 commuting-scaling bound as `t → ∞`. -/
@@ -414,7 +433,7 @@ theorem multiplicative_error_comm_scaling
     (fun t : ℝ ↦ ‖multiplicativeError P H t‖) =O[Filter.atTop]
       (fun t : ℝ ↦ αComm p H * t ^ (p + 1) *
         Real.exp (2 * t * (Υ : ℝ) * ∑ γ : Fin Γ, ‖H γ‖)) :=
-  isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p (fun _ _ ↦ (Real.exp_pos _).le)
+  isBigO_norm_of_comm_scaling_bound (Υ := Υ) H p
     (multiplicative_error_bound_comm_scaling P hCoeff H p hp h_order hΥ)
 
 /-- In the skew-adjoint case, the multiplicative error is the additive error left-multiplied by a

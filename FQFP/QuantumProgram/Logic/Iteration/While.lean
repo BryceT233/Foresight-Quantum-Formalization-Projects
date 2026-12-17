@@ -60,14 +60,16 @@ theorem validPar_while {b : Store → Bool} {J : Assertion Store H} {p : Command
   induction N using Nat.strong_induction_on generalizing s with
   | _ N ih =>
     cases N with
-    | zero => simpa only [Configuration.Val_zero] using s.ofReal_expectation_le_mass (J s.store).2.2
+    | zero =>
+      simpa only [Configuration.Val_zero] using s.ofReal_expectation_le_mass (J s.store).property.2
     | succ n =>
       cases hb : b s.store with
       | false =>
         rw [Configuration.Val_succ_singleton (next_whileDo_of_false p hb) rfl]
         cases n with
         | zero =>
-          simpa only [Configuration.Val_zero] using s.ofReal_expectation_le_mass (J s.store).2.2
+          simpa only [Configuration.Val_zero] using
+            s.ofReal_expectation_le_mass (J s.store).property.2
         | succ n =>
           rw [Configuration.Val_succ_terminal, J.mandNot_of_false hb]
       | true =>

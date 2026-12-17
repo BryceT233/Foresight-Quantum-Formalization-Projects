@@ -134,7 +134,7 @@ theorem norm_repeatedEval_uniformTerm_le (H : α → B) {b : ℝ} (hb : 0 ≤ b)
       b ^ s / s.factorial * (Fintype.card α ^ s - (Fintype.card α).descFactorial s : ℕ) := by
   classical
   have h (w : FreeMonoid α) : 0 ≤ (uniformTerm (α := α) 1 s).coeff w := by
-    rw [uniformTerm_eq_sum, MonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply]
+    rw [uniformTerm_eq_sum, MonoidAlgebra.coeff_sum, sum_apply]
     apply sum_nonneg
     intro i _
     simp only [MonoidAlgebra.coeff_single, Finsupp.single_apply]

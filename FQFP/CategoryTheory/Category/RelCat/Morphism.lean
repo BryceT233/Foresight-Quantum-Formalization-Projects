@@ -90,8 +90,8 @@ theorem isPositive_iff_isSymm_reflOnDom (A : End X) : A.IsPositive ↔
       exact ⟨y, hxy, (mem_dagger g x y).2 hxy⟩
   · rintro ⟨hsymm, hrefl⟩
     let E : RelCat.{u} := {p : X × X // p ∈ A.asHom.rel}
-    let g : X ⟶ E := .ofRel {q : X × E | q.1 = q.2.1.1 ∨ q.1 = q.2.1.2}
-    have hg : ∀ a e, (a, e) ∈ g.rel ↔ a = e.1.1 ∨ a = e.1.2 := fun _ _ ↦ Iff.rfl
+    let g : X ⟶ E := .ofRel {q : X × E | q.1 = q.2.val.1 ∨ q.1 = q.2.val.2}
+    have hg : ∀ a e, (a, e) ∈ g.rel ↔ a = e.val.1 ∨ a = e.val.2 := fun _ _ ↦ Iff.rfl
     refine ⟨E, g, ?_⟩
     apply Hom.ext
     ext ⟨a, b⟩
@@ -103,9 +103,9 @@ theorem isPositive_iff_isSymm_reflOnDom (A : End X) : A.IsPositive ↔
       rw [Hom.rel_comp] at hab
       rcases hab with ⟨e, hae, hbe⟩
       rcases (hg a e).1 hae with (rfl | rfl) <;> rcases (hg b e).1 hbe with (rfl | rfl)
-      · exact hrefl e.1.1 ⟨e.1.2, e.2⟩
-      · exact e.2
-      · exact hsymm.symm e.1.1 e.1.2 e.2
-      · exact hrefl e.1.2 ⟨e.1.1, hsymm.symm e.1.1 e.1.2 e.2⟩
+      · exact hrefl e.val.1 ⟨e.val.2, e.property⟩
+      · exact e.property
+      · exact hsymm.symm e.val.1 e.val.2 e.property
+      · exact hrefl e.val.2 ⟨e.val.1, hsymm.symm e.val.1 e.val.2 e.property⟩
 
 end CategoryTheory.RelCat

@@ -181,7 +181,7 @@ theorem exists_expurgated [Nonempty ι] :
       rw [h, Finset.card_empty] at hcard
       lia
     have hl : ∑ _i ∈ sᶜ, 2 * c.averageError Φ < ∑ i, c.error Φ i := by
-      apply lt_of_lt_of_le (Finset.sum_lt_sum_of_nonempty (Finset.nonempty_iff_ne_empty.mpr h)
+      apply lt_of_lt_of_le (Finset.sum_lt_sum_of_nonempty (Finset.ne_empty_iff_nonempty.mp h)
         (fun i hi => show 2 * c.averageError Φ < c.error Φ i by simpa [s] using hi))
       exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _) fun i _ _ =>
         c.error_nonneg Φ i
@@ -218,8 +218,8 @@ private lemma rate_le_log_of_success {R : ℝ} {e : ℕ → ℝ} (he : Tendsto e
     (gt_mem_nhds (show (0 : ℝ) + 0 < 1 by norm_num)) |>.and
       (he.eventually (gt_mem_nhds zero_lt_one))).exists
   have hh : 1 - e n ≤ Real.exp (Real.log d - R) ^ n := by
-    rw [← Real.exp_nat_mul, mul_sub, Real.exp_sub, le_div_iff₀ (Real.exp_pos _),
-      mul_comm, Real.exp_nat_mul (Real.log d)]
+    rw [← Real.exp_natCast_mul, mul_sub, Real.exp_sub, le_div_iff₀ (Real.exp_pos _),
+      mul_comm, Real.exp_natCast_mul n (Real.log d)]
     exact (mul_le_mul_of_nonneg_right (Nat.le_ceil _) (sub_nonneg.mpr hn'.le)).trans
       ((hb n).trans (pow_le_pow_left₀ (Nat.cast_nonneg _) (Real.le_exp_log _) n))
   exact (not_le_of_gt hn) (sub_le_iff_le_add'.mp hh)

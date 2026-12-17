@@ -244,7 +244,7 @@ theorem energy_tail_le_gaussian (H : Interaction D) (v : UnitState S)
       rw [div_pow, le_div_iff₀ (by positivity)]
       linarith only [he]
     _ ≤ Real.exp (-1) ^ m := pow_le_pow_left₀ (by positivity) hratio _
-    _ = Real.exp (-(m : ℝ)) := by rw [← Real.exp_nat_mul]; congr 1; ring
+    _ = Real.exp (-(m : ℝ)) := by rw [← Real.exp_natCast_mul]; congr 1; ring
     _ ≤ _ := Real.exp_le_exp.mpr (neg_le_neg hm)
 
 end Qudit

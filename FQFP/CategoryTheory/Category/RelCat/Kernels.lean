@@ -47,19 +47,19 @@ variable {X Y Z : RelCat.{u}}
 def kernelObj (f : X ⟶ Y) : RelCat.{u} := {x : X // ¬ ∃ y : Y, (x, y) ∈ f.rel}
 
 /-- The graph of the inclusion of the relational kernel. -/
-def kernelι (f : X ⟶ Y) : kernelObj f ⟶ X := .ofRel {p | p.1.1 = p.2}
+def kernelι (f : X ⟶ Y) : kernelObj f ⟶ X := .ofRel {p | p.1.val = p.2}
 
 /-- The kernel inclusion relates an element to its underlying domain element. -/
 @[simp]
 lemma mem_kernelι (f : X ⟶ Y) (x : kernelObj f) (y : X) :
-    (x, y) ∈ (kernelι f).rel ↔ x.1 = y := Iff.rfl
+    (x, y) ∈ (kernelι f).rel ↔ x.val = y := Iff.rfl
 
 /-- An inclusion graph is left-total and left-unique, hence an isometry. -/
 instance isIsometry_kernelι (f : X ⟶ Y) : IsIsometry (kernelι f) := by
   apply (isIsometry_iff_leftTotal_leftUnique _).2
   constructor
   · intro x
-    exact ⟨x.1, rfl⟩
+    exact ⟨x.val, rfl⟩
   · intro x x' y h h'
     exact Subtype.ext (h.trans h'.symm)
 
@@ -69,7 +69,7 @@ lemma kernelι_comp (f : X ⟶ Y) : kernelι f ≫ f = 0 := by
   apply (Hom.comp_eq_zero_iff _ _).mpr
   intro x a y h ha
   obtain rfl := (mem_kernelι f x a).mp h
-  exact x.2 ⟨y, ha⟩
+  exact x.property ⟨y, ha⟩
 
 /-- Every element reached by an annihilated relation has no successor under `f`. -/
 lemma mem_kernelObj_of_comp_eq_zero {f : X ⟶ Y} {g : Z ⟶ X} (hg : g ≫ f = 0)
@@ -78,12 +78,12 @@ lemma mem_kernelObj_of_comp_eq_zero {f : X ⟶ Y} {g : Z ⟶ X} (hg : g ≫ f = 
 
 /-- Restriction of a relation to the kernel subtype; defined even without annihilation. -/
 def kernelLift (f : X ⟶ Y) (g : Z ⟶ X) : Z ⟶ kernelObj f :=
-  .ofRel {p | (p.1, p.2.1) ∈ g.rel}
+  .ofRel {p | (p.1, p.2.val) ∈ g.rel}
 
 /-- The restricted relation has the same membership condition on kernel elements. -/
 @[simp]
 lemma mem_kernelLift (f : X ⟶ Y) (g : Z ⟶ X) (z : Z) (x : kernelObj f) :
-    (z, x) ∈ (kernelLift f g).rel ↔ (z, x.1) ∈ g.rel := Iff.rfl
+    (z, x) ∈ (kernelLift f g).rel ↔ (z, x.val) ∈ g.rel := Iff.rfl
 
 /-- Restriction followed by inclusion recovers every relation annihilated by `f`. -/
 @[reassoc (attr := simp)]
@@ -91,7 +91,7 @@ lemma kernelLift_comp (f : X ⟶ Y) (g : Z ⟶ X) (hg : g ≫ f = 0) :
     kernelLift f g ≫ kernelι f = g := by
   apply Hom.ext
   ext ⟨z, x⟩
-  change (∃ w : kernelObj f, (z, w.1) ∈ g.rel ∧ w.1 = x) ↔ (z, x) ∈ g.rel
+  change (∃ w : kernelObj f, (z, w.val) ∈ g.rel ∧ w.val = x) ↔ (z, x) ∈ g.rel
   constructor
   · rintro ⟨w, h, rfl⟩
     exact h

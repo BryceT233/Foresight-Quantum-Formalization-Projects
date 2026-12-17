@@ -81,7 +81,7 @@ def uniform (I : Type*) [Fintype I] [Nonempty I] : StdSimplex ℝ I :=
 
 /-- Binary distribution with probability `t` of symbol zero. -/
 def coin (t : Set.Icc (0 : ℝ) 1) : StdSimplex ℝ (Fin 2) :=
-  duple 0 1 t.2.1 (sub_nonneg.mpr t.2.2) (add_sub_cancel ..)
+  duple 0 1 t.property.1 (sub_nonneg.mpr t.property.2) (add_sub_cancel ..)
 
 @[simp] theorem weights_coin_zero (t : Set.Icc (0 : ℝ) 1) : (coin t).weights 0 = t := by
   simp [coin]

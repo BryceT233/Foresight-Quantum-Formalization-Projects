@@ -64,7 +64,7 @@ theorem Dilation.achievesRate_of_dim_mul_purity_lt_one {Φ : QuantumChannel A B}
           (pow_nonneg (Φ.map ρ).purity_nonneg _)
       _ = 3 * q ^ (n + 1) := by
         have hexp : x = Real.exp (R * Real.log 2) ^ (n + 1) := by
-          rw [← Real.exp_nat_mul]; simp only [x, m, Nat.cast_add_one]
+          rw [← Real.exp_natCast_mul]; simp only [x, m, Nat.cast_add_one]
         rw [hexp]
         dsimp [q]
         ring

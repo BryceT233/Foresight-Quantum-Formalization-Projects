@@ -84,7 +84,7 @@ private lemma energy_pow_pure_coefficient (r : ℕ) :
       rw [pow_succ, energy]
       ring
     rw [hp]
-    simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, mul_assoc, coeff_C_mul]
+    simp only [AddMonoidAlgebra.coeff_add, add_apply, mul_assoc, coeff_C_mul]
     rw [show 2 * (r + 1) = 2 * r + 2 by lia, coeff_first_pow_mul, coeff_second_pow_mul,
       ite_eq_right (by decide : ¬ 2 ≤ 0), ite_eq_left (by lia : 2 ≤ 2 * r + 2),
       Nat.add_sub_cancel, ih]
@@ -95,7 +95,7 @@ private lemma polynomial_energy_top_coefficient (P : Polynomial ℝ)
     (Polynomial.aeval energy P).coeff e =
       P.coeff P.natDegree * (energy ^ P.natDegree).coeff e := by
   rw [Polynomial.aeval_eq_sum_range, coeff_sum]
-  simp only [coeff_smul]
+  simp only [AddMonoidAlgebra.coeff_smul_apply]
   apply Finset.sum_eq_single_of_mem P.natDegree (Finset.self_mem_range_succ _)
   intro k _ hne
   have hd : e.degree ≠ 2 * k := by lia
@@ -168,8 +168,7 @@ private lemma coeff_mul_second_energy (α γ β : ℝ)
     have hquad := (isHomogeneous_C_mul_X_pow c i 2).totalDegree_le
     lia
   rw [lieDerivation_second_energy, mul_add, mul_add]
-  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, hzero,
-    zero_add]
+  simp only [AddMonoidAlgebra.coeff_add, add_apply, hzero, zero_add]
   have hcubic : q * (C (2 * β * (γ - α)) * X 0 ^ 2 * X 1) =
       C (2 * β * (γ - α)) * (X 0 ^ 2 * X 1 ^ 1 * q) := by ring
   rw [hcubic, coeff_C_mul, coeff_pow_mul_pow_mul]
@@ -202,7 +201,7 @@ private lemma coefficient_lieIterate_polynomial_energy_two (α γ β : ℝ)
   have hQdegree := polynomial_energy_totalDegree_le P.derivative
   rw [Polynomial.natDegree_derivative] at hQdegree
   rw [lieIterate_two_polynomial_energy, AddMonoidAlgebra.coeff_add,
-    Finsupp.add_apply, hfirstzero, show 2 * P.natDegree - 1 = 2 * (P.natDegree - 1) + 1 by lia,
+    add_apply, hfirstzero, show 2 * P.natDegree - 1 = 2 * (P.natDegree - 1) + 1 by lia,
     coeff_mul_second_energy α γ β _ _ hQdegree, hQcoeff]
   ring
 

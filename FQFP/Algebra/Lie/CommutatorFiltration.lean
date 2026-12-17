@@ -134,6 +134,16 @@ lemma lie_generator_mem_commutatorFiltration {H : ι → A} {n : ℕ} {X : A}
   | add x y _ _ hx hy => simpa [lie_add] using Submodule.add_mem _ hx hy
   | smul u x _ hx => simpa [lie_smul] using Submodule.smul_mem _ u hx
 
+/-- A nested commutator of `p + 1` generators has filtration degree at most `p + 1`. -/
+lemma nestedComm_mem_commutatorFiltration (X : ι → A) {p : ℕ}
+    (γ : Fin (p + 1) → ι) :
+    nestedComm (X ∘ γ) ∈ commutatorFiltration (𝕜 := 𝕜) X (p + 1) := by
+  induction p with
+  | zero =>
+      exact CommutatorWord.eval_mem_commutatorFiltration X ⟨γ 0, []⟩ le_rfl
+  | succ p ih =>
+      exact lie_generator_mem_commutatorFiltration (γ (Fin.last (p + 1))) (ih (γ ∘ Fin.castSucc))
+
 /-- Commuting with a word increases the degree bound by at most its length. -/
 lemma CommutatorWord.lie_eval_mem_commutatorFiltration {H : ι → A}
     (w : CommutatorWord ι) {n : ℕ} {X : A}

@@ -83,8 +83,7 @@ theorem initializeCells_union (s t : Finset (Fin n)) :
   rw [← registerChannels_comp]
   congr 1
   funext i
-  by_cases hs : i ∈ s <;> by_cases ht : i ∈ t <;>
-    simp [hs, ht, QuantumChannel.replacement_comp, QuantumChannel.id_comp, QuantumChannel.comp_id]
+  by_cases hs : i ∈ s <;> simp [hs, QuantumChannel.replacement_comp, QuantumChannel.id_comp]
 
 /-- Resetting a singleton is the existing replacement channel lifted along its site path. -/
 theorem initializeCells_singleton (i : Fin n) :
@@ -92,28 +91,16 @@ theorem initializeCells_singleton (i : Fin n) :
   induction n with
   | zero => exact i.elim0
   | succ n ih =>
+    unfold initializeCells
+    rw [registerChannels]
     cases i using Fin.cases with
     | zero =>
-      change QuantumChannel.tensor (if (0 : Fin (n + 1)) ∈ ({0} : Finset _) then
-        QuantumChannel.replacement (D 0) (τ 0) else .id _)
-        (registerChannels (Fin.tail D) _) = _
-      have ht : (Fin.tail (fun j : Fin (n + 1) => if j ∈ ({0} : Finset _) then
-          QuantumChannel.replacement (D j) (τ j) else .id _)) =
-          fun j : Fin n => QuantumChannel.id (D j.succ) := by
-        funext j
-        simp [Fin.tail, Fin.succ_ne_zero]
-      exact congrArg₂ QuantumChannel.tensor (ite_eq_left (Finset.mem_singleton_self _))
-        ((congrArg (registerChannels (Fin.tail D)) ht).trans (registerChannels_id _))
+      rw [ite_eq_left (Finset.mem_singleton_self _)]
+      exact congrArg (QuantumChannel.tensor _) (registerChannels_id (Fin.tail D))
     | succ j =>
-      change QuantumChannel.tensor (if (0 : Fin (n + 1)) ∈ ({j.succ} : Finset _) then
-        QuantumChannel.replacement (D 0) (τ 0) else .id _)
-        (registerChannels (Fin.tail D) _) = _
-      apply congrArg₂ QuantumChannel.tensor (ite_eq_right (by simp [Ne.symm (Fin.succ_ne_zero j)]))
-      refine Eq.trans ?_ (ih (Fin.tail D) (Fin.tail τ) j)
-      unfold initializeCells
-      congr 1
-      funext a
-      simp [Fin.tail, Fin.succ_inj]
+      simpa only [initializeCells, Finset.mem_singleton, Ne.symm (Fin.succ_ne_zero j),
+        ↓reduceIte, Fin.tail_def, Fin.succ_inj] using!
+        congrArg (QuantumChannel.tensor (.id (D 0))) (ih (Fin.tail D) (Fin.tail τ) j)
 
 /-- Lifting a finite Kraus sum along a static path lifts each operator in the family. -/
 theorem Register.liftSuperoperator_kraus {H A : Qudit} (p : Register H A)
@@ -151,14 +138,6 @@ theorem initializeCells_singleton_kraus (v : (i : Fin n) → UnitState (D i)) (i
   rw [initializeCells_singleton, Register.initializeTo, Register.liftChannel_toSuperoperator,
     replacement_pure_eq_kraus (v i) b, Register.liftSuperoperator_kraus]
 
-private theorem tensor_kraus {A B : Qudit} {ι κ : Type*} [Fintype ι] [Fintype κ]
-    (f : ι → Operator A) (g : κ → Operator B) :
-    Superoperator.tensor (Superoperator.kraus f) (Superoperator.kraus g) =
-      Superoperator.kraus (fun x : ι × κ => (f x.1).tensor (g x.2)) := by
-  simp only [Superoperator.kraus, Superoperator.tensor_sum_left, Superoperator.tensor_sum_right,
-    Fintype.sum_prod_type, Operator.tensor, Superoperator.conjugate_tensor]
-  exact Finset.sum_comm
-
 /-- On a product channel the ordered lift factors into the first site's channel and
 the lift on the remaining sites. -/
 theorem orderedChannel_tensor {k : ℕ} (r : Fin (k + 1) ↪ Fin n)
@@ -176,29 +155,15 @@ theorem orderedChannel_tensor {k : ℕ} (r : Fin (k + 1) ↪ Fin n)
   change orderedSuperoperator D r (Superoperator.tensor Φ.toSuperoperator Ψ.toSuperoperator) =
     (p.liftChannel Φ).toSuperoperator ∘ₗ orderedSuperoperator D t Ψ.toSuperoperator
   rw [Register.liftChannel_toSuperoperator, hf, hg, Register.liftSuperoperator_kraus,
-    orderedSuperoperator_kraus]
-  refine (congrArg (orderedSuperoperator D r) (tensor_kraus (A := D (r 0))
-    (B := tensorMemory (D ∘ t)) f g)).trans ((orderedSuperoperator_kraus D r _).trans ?_)
-  simp only [Superoperator.kraus, Fintype.sum_prod_type]
-  rw [← LinearMap.llcomp_apply', LinearMap.map_sum₂]
-  simp only [map_sum, LinearMap.llcomp_apply']
+    orderedSuperoperator_kraus, ← Module.End.mul_eq_comp]
+  refine (congrArg (orderedSuperoperator D r) (Superoperator.tensor_kraus f g)).trans
+    ((orderedSuperoperator_kraus D r _).trans ?_)
+  unfold Superoperator.kraus
+  rw [Fintype.sum_prod_type, Finset.sum_mul]
+  simp only [Finset.mul_sum]
   exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ =>
     (congrArg Superoperator.conjugate (orderedLift_tensor D r (f i) (g j))).trans
       (Superoperator.conjugate_comp (orderedLift D t (g j)) (p.liftOperator (f i)))
-
-/-- A joint replacement by a product density is a tensor product of replacements. -/
-private theorem replacement_tensor {A B : Qudit} (a : Density A) (b : Density B) :
-    QuantumChannel.replacement (A ⊗ B) (a.tensor b) =
-      (QuantumChannel.replacement A a).tensor (QuantumChannel.replacement B b) := by
-  apply QuantumChannel.ext
-  apply Operator.tensor_ext
-  intro X Y
-  change _ = Superoperator.tensor _ _ (X.tensor Y)
-  rw [QuantumChannel.replacement_apply, Superoperator.tensor_apply,
-    QuantumChannel.replacement_apply, QuantumChannel.replacement_apply,
-    Operator.trace_tensor, Density.op_tensor]
-  simp only [Operator.tensor_smul_left, Operator.tensor_smul_right, mul_smul]
-  exact smul_comm _ _ _
 
 /-- The product density in register order, with the unique scalar state on an empty tuple. -/
 def registerProductDensity : {n : ℕ} → (D : Fin n → Qudit) → ((i : Fin n) → Density (D i)) →
@@ -227,18 +192,11 @@ theorem orderedInitialize_product {k : ℕ} (r : Fin k ↪ Fin n) :
   | succ k ih =>
     let t := (Fin.succEmb k).trans r
     have hs : Finset.univ.map r = {r 0} ∪ Finset.univ.map t := by
-      ext i
-      simp only [Finset.mem_map, Finset.mem_univ, true_and, Finset.mem_union, Finset.mem_singleton]
-      constructor
-      · rintro ⟨j, rfl⟩
-        cases j using Fin.cases with
-        | zero => exact Or.inl rfl
-        | succ j => exact Or.inr ⟨j, rfl⟩
-      · rintro (rfl | ⟨j, rfl⟩)
-        · exact ⟨0, rfl⟩
-        · exact ⟨j.succ, rfl⟩
+      rw [Fin.univ_succ, Finset.map_cons, Finset.cons_eq_insert, Finset.map_map,
+        Finset.singleton_union]
+      rfl
     rw [hs, initializeCells_union, initializeCells_singleton, ← ih t]
-    exact (congrArg (orderedChannel D r) (replacement_tensor (τ (r 0))
+    exact (congrArg (orderedChannel D r) (QuantumChannel.replacement_tensor _ _ (τ (r 0))
       (registerProductDensity (D ∘ t) (fun i => τ (t i))))).trans (orderedChannel_tensor D r _ _)
 
 end

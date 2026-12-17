@@ -43,9 +43,7 @@ theorem sum_sweepWordCoefficient_growthWeight_le (m : ℕ) {q n : ℕ} (h₃ : 3
   obtain ⟨hd, hd'⟩ := length_mem_sweepPhysicalWords hw
   have hh : (w.length.factorial : ℝ) ≤ 6 * (4 * (q : ℝ)) ^ (w.length - 3) := by
     exact_mod_cast factorial_le_three hd (show w.length ≤ 4 * q by lia)
-  have he := Real.exp_nat_mul c w.length
-  rw [mul_comm] at he
-  rw [he]
+  rw [Real.exp_mul_natCast]
   calc
     _ = (w.length.factorial : ℝ) * (2 * Real.exp c * K) ^ w.length := by
       rw [mul_pow, mul_pow]

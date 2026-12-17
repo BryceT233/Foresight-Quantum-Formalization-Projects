@@ -66,7 +66,7 @@ lemma toReal_typeIIErrorExponent (F : FreeStateTheory H) (ρ : Density H) {ε : 
       -Real.log ((ρ.tensorCopies (n + 1)).optimalTypeIIError ε (F.free n)) / (n + 1) := by
   let β := (ρ.tensorCopies (n + 1)).optimalTypeIIError ε (F.free n)
   rw [F.typeIIErrorExponent_eq_of_lt_one ρ hε n, ENNReal.toReal_ofReal]
-  exact div_nonneg (neg_nonneg.mpr (Real.log_nonpos β.2.1 β.2.2)) (by positivity)
+  exact div_nonneg (neg_nonneg.mpr (Real.log_nonpos β.property.1 β.property.2)) (by positivity)
 
 /-- At unit budget the test that always rejects has zero type II error. -/
 lemma typeIIErrorExponent_one (F : FreeStateTheory H) (ρ : Density H) (n : ℕ) :

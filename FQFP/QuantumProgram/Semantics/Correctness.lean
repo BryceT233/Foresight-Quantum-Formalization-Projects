@@ -102,7 +102,7 @@ abbrev Assertion (Store : Type*) (H : Qudit) := Store → Set.Icc (0 : Operator 
 
 /-- An assertion is a positive observable at every store. -/
 theorem Assertion.isPositive (A : Assertion Store H) (σ : Store) : (A σ : Operator H).IsPositive :=
-  LinearMap.nonneg_iff_isPositive.mp (A σ).2.1
+  LinearMap.nonneg_iff_isPositive.mp (A σ).property.1
 
 /-- A family of positive observables, allowing unbounded weights across classical stores. -/
 abbrev PositiveObservable (Store : Type*) (H : Qudit) :=
@@ -179,7 +179,7 @@ theorem PostH_one (c : Configuration Store Cell H) :
 /-- The post-expectation of an effect family is bounded by the total terminating trace. -/
 theorem PostH_le_terminatingMass (c : Configuration Store Cell H) (A : Assertion Store H) :
     c.PostH A.toPositive ≤ c.terminatingMass :=
-  (c.PostH_mono (fun σ => (A σ).2.2)).trans_eq c.PostH_one
+  (c.PostH_mono (fun σ => (A σ).property.2)).trans_eq c.PostH_one
 
 /-- In particular the post-expectation of an effect is bounded by the initial mass. -/
 theorem PostH_le_mass (c : Configuration Store Cell H) (A : Assertion Store H) :
@@ -288,7 +288,11 @@ def Assertion.zero : Assertion Store H := fun _ =>
   ⟨0, le_rfl, LinearMap.nonneg_iff_isPositive.mpr LinearMap.isPositive_one⟩
 
 /-- The zero effect is a lower bound for every assertion. -/
-theorem Assertion.zero_le (A : Assertion Store H) : Assertion.zero ≤ A := fun σ => (A σ).2.1
+theorem Assertion.zero_le (A : Assertion Store H) : Assertion.zero ≤ A := fun σ => (A σ).property.1
+
+/-- Every assertion is bounded above by the identity effect. -/
+theorem Assertion.le_identity (A : Assertion Store H) : A ≤ Assertion.identity :=
+  fun σ => (A σ).property.2
 
 /-- Restricting the zero effect to classical support still gives the zero effect. -/
 theorem Assertion.zero_mask (φ : Store → Prop) :
@@ -327,7 +331,7 @@ theorem Assertion.mask_le_iff {A B : Assertion Store H} {φ : Store → Prop} :
     · simpa only [A.mask_of_pos hσ] using h σ hσ
     · change (A.mask φ σ : Operator H) ≤ _
       rw [A.mask_of_neg hσ]
-      exact (B σ).2.1
+      exact (B σ).property.1
 
 /-- Masked order only requires the effect inequality on the antecedent support. -/
 theorem Assertion.mask_mono_on {A B : Assertion Store H} {φ χ : Store → Prop}
@@ -397,7 +401,7 @@ theorem Configuration.PostH_mask_eq_of_mass_le (c : Configuration Store Cell H)
   have heq : c.PostH (A.mask ψ).toPositive = 0 := by
     apply le_antisymm _ zero_le
     exact (c.PostH_mono (Assertion.mask_mono (B := I) (χ := ψ)
-      (fun σ => (A σ).2.2) (fun _ => id))).trans hzero
+      (fun σ => (A σ).property.2) (fun _ => id))).trans hzero
   have hsplit := c.PostH_mask_split A φ
   rwa [heq, add_zero] at hsplit
 

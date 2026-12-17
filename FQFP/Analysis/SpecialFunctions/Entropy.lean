@@ -86,8 +86,8 @@ lemma mul_shannonEntropy_add_le (p q : StdSimplex ℝ ι)
     (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1) :
     a * p.shannonEntropy + b * q.shannonEntropy ≤
       (convexCombPair a b ha hb hab p q).shannonEntropy := by
-  simp only [shannonEntropy, weights_convexCombPair, Finsupp.add_apply,
-    Finsupp.smul_apply, smul_eq_mul, Finset.mul_sum, ← Finset.sum_add_distrib]
+  simp only [shannonEntropy, weights_convexCombPair, add_apply, smul_apply, smul_eq_mul,
+    Finset.mul_sum, ← Finset.sum_add_distrib]
   exact Finset.sum_le_sum fun i _ ↦
     Real.concaveOn_negMulLog.2 (p.weights_nonneg i) (q.weights_nonneg i) ha hb hab
 

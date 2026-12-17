@@ -83,7 +83,7 @@ theorem convex_pre_le (w : ι → ℝ≥0) (hw : ∑ i, w i ≤ 1) (A : ι → S
   · exact (convex_eq_at w hw A φ σ h).le
   · change (_ : Operator H) ≤ _
     rw [CQAssertion.toAssn, Assertion.mask_of_neg _ (φ := ((convex w hw A).under φ).cls) h]
-    exact (Assertion.convex w hw _ σ).2.1
+    exact (Assertion.convex w hw _ σ).property.1
 
 /-- Convex2's post-domain premise restores equality of the two masked effects. -/
 theorem convex_post_eq (w : ι → ℝ≥0) (hw : ∑ i, w i ≤ 1) (B : ι → SourceEffect Store H)
@@ -112,7 +112,7 @@ theorem convex1_post_le (w : ι → ℝ≥0) (hw : ∑ i, w i ≤ 1) (B : Source
           scaled, Assertion.scaled_apply, hd, hj, show ∃ i, χ i σ from ⟨j, hj⟩]
         simpa using smul_le_smul_of_nonneg_right
           (Complex.real_le_real.mpr (show (w j : ℝ) ≤ maxWeight w from le_maxWeight w j))
-          (B.effect σ).2.1
+          (B.effect σ).property.1
       · intro i _ hij
         simp [CQAssertion.toAssn, CQAssertion.ofEffect, under, Assertion.mask, hx σ j i hij.symm hj]
       · simp

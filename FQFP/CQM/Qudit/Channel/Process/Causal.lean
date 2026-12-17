@@ -64,7 +64,7 @@ lemma isCausal_inclusion {H K : CausalQudit} (f : H ⟶ K) :
 def homEquiv (H K : CausalQudit) :
     (H ⟶ K) ≃ {f : inclusion.obj H ⟶ inclusion.obj K // CPQudit.IsCausal f} where
   toFun f := ⟨inclusion.map f, isCausal_inclusion f⟩
-  invFun f := ⟨f.1, (CPQudit.isCausal_iff _).mp f.2⟩
+  invFun f := ⟨f.val, (CPQudit.isCausal_iff _).mp f.property⟩
   left_inv _ := rfl
   right_inv _ := rfl
 

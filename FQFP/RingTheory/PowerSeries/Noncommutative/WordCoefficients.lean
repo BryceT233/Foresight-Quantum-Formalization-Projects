@@ -186,7 +186,7 @@ lemma abs_coeff_expTerm_le (l : List (α × ℝ)) (hl : ∀ a ∈ l, |a.2| ≤ 1
     obtain ⟨a, q⟩ := a
     have hq := hl (a, q) (List.mem_cons_self ..)
     have ht (x : α × ℝ) (hx : x ∈ l) : |x.2| ≤ 1 := hl x (List.mem_cons_of_mem _ hx)
-    simp only [List.map_cons, expTerm_cons, MonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply]
+    simp only [List.map_cons, expTerm_cons, MonoidAlgebra.coeff_sum, sum_apply]
     apply (abs_sum_le_sum_abs ..).trans
     apply sum_le_sum
     intro i _

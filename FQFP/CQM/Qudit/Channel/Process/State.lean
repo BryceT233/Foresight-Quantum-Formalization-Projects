@@ -118,9 +118,9 @@ lemma state_ext {H : CPQudit} {f g : 𝟙_ CPQudit ⟶ H}
 /-- Positive operators are exactly the states of the CP process category. -/
 def stateEquiv (H : Qudit) :
     {A : Operator H // A.IsPositive} ≃ (𝟙_ CPQudit ⟶ (⟨H⟩ : CPQudit)) where
-  toFun A := ofPositive A.1 A.2
+  toFun A := ofPositive A.val A.property
   invFun f := ⟨f.toSuperoperator 1, f.completelyPositive.isPositive 1 LinearMap.isPositive_one⟩
-  left_inv A := Subtype.ext (Superoperator.prepare_one A.1)
+  left_inv A := Subtype.ext (Superoperator.prepare_one A.val)
   right_inv _ := state_ext (Superoperator.prepare_one _)
 
 /-- Pure preparations agree with the pure-process functor. -/

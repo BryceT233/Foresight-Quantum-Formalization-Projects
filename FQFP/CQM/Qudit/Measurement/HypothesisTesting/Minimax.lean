@@ -48,7 +48,7 @@ theorem exists_leastFavorableAlternative (ρ : Density H) (ε : unitInterval) {S
     ⟨LinearMap.nonneg_iff_isPositive.mpr LinearMap.isPositive_one, le_rfl⟩, by
       change 1 - ε.val ≤ ρ.expectation 1
       rw [expectation_one]
-      linarith [ε.2.1]⟩
+      linarith [ε.property.1]⟩
   have hXc : Convex ℝ X :=
     (convex_Icc 0 1).inter ((convex_Ici (1 - ε.val)).linear_preimage (left ρ.op))
   have hXk : IsCompact X :=
@@ -65,14 +65,14 @@ theorem exists_leastFavorableAlternative (ρ : Density H) (ε : unitInterval) {S
   have he : ρ.expectation (1 - E.val) ≤ ε := by
     rw [expectation_sub, expectation_one]
     exact sub_le_comm.mp (show 1 - ε.val ≤ ρ.expectation T from hT.2)
-  let p : unitInterval := ⟨σ.expectation E, σ.expectation_mem_Icc E.2.1 E.2.2⟩
+  let p : unitInterval := ⟨σ.expectation E, σ.expectation_mem_Icc E.property.1 E.property.2⟩
   have hleft : worstCaseTypeIIError E S ≤ p :=
     iSup_le fun τ => iSup_le fun hτ => hsaddle T hT τ.op (Set.mem_image_of_mem _ hτ)
   have hright : p ≤ ρ.optimalTypeIIError ε {σ} := by
     refine le_iInf fun U => ?_
     rw [worstCaseTypeIIError_singleton]
-    have hu : U.val.val ∈ X := ⟨U.val.2, by
-      have ht := U.2
+    have hu : U.val.val ∈ X := ⟨U.val.property, by
+      have ht := U.property
       rw [expectation_sub, expectation_one] at ht
       change 1 - ε.val ≤ ρ.expectation U.val.val
       linarith⟩

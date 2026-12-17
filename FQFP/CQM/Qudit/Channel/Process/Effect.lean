@@ -141,7 +141,8 @@ def boundedEffectEquiv (H : Qudit) :
     {E : Operator H // E.IsPositive ∧ E ≤ 1} ≃
       {f : (⟨H⟩ : CPQudit) ⟶ 𝟙_ CPQudit // f.toSuperoperator.IsTraceNonincreasing} :=
   (Equiv.subtypeSubtypeEquivSubtypeInter (fun E : Operator H => E.IsPositive) (· ≤ 1)).symm.trans
-    ((effectEquiv H).subtypeEquiv fun E => (effectOfPositive_isTraceNonincreasing_iff E.1 E.2).symm)
+    ((effectEquiv H).subtypeEquiv fun E =>
+      (effectOfPositive_isTraceNonincreasing_iff E.val E.property).symm)
 
 /-- Pulling an effect back through a CP process is its Heisenberg dual action. -/
 lemma comp_effectOfPositive (f : (⟨H⟩ : CPQudit) ⟶ ⟨K⟩)

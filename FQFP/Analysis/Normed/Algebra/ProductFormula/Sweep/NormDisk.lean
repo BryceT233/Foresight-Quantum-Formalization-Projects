@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.ComplexCell
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.CorrectionBound
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.GrowthScaling
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.ErrorBounds
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.LowOrder
 
@@ -23,7 +24,6 @@ namespace TrotterError
 
 open FQFP NormedSpace Finset Set Filter Asymptotics
 open scoped Topology
-attribute [local instance] LieRing.ofAssociativeRing
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [CompleteSpace A]
 attribute [local instance] clockRealAlgebra
 variable {m : ℕ}
@@ -95,51 +95,28 @@ theorem differentiable_sweepComplexStrang (X : Fin m → A) (s : ℂ) :
     Differentiable ℂ (sweepComplexStrang X s) :=
   fun z ↦ (hasDerivAt_sweepComplexStrang X s z).differentiableAt
 
-omit [CompleteSpace A] in
-private theorem alpha_two_le (X : Fin m → A) :
-    αComm 2 X ≤ m ^ 3 * (4 * pairCommutatorNormSum X * commutatorGrowth X) := by
-  unfold αComm
-  calc
-    _ ≤ ∑ _ : Fin 3 → Fin m, 4 * pairCommutatorNormSum X * commutatorGrowth X := by
-      apply sum_le_sum
-      intro p _
-      let w : CommutatorWord (Fin m) := ⟨p 0, [p 1, p 2]⟩
-      have hh := (isCommutatorGrowthBound_commutatorGrowth X).norm_eval_le_of_two_le w
-        (show 2 ≤ 3 by decide)
-      change ‖w.eval X‖ ≤ _
-      have hd : w.degree = 3 := rfl
-      rw [hd] at hh
-      norm_num [Nat.factorial] at hh
-      linarith only [hh]
-    _ = _ := by simp
-
 /-- At normalized physical size at most `L`, the complex Strang defect retains
-the cubic commutator factor. -/
+the cubic commutator factor with a prefactor linear in the arity. -/
 theorem norm_complexStrang_sub_exp_le [NormOneClass A] (X : Fin m → A) (z : ℂ) {L : ℝ}
     (hL : ‖z‖ * generatorNormSum X ≤ L) :
     ‖complexStrang X z - exp (z • ∑ i, X i)‖ ≤
-      (6 * m ^ 3 * Real.exp (4 * L)) *
+      (32 / 3 * m * Real.exp (2 * L)) *
         (4 * pairCommutatorNormSum X * commutatorGrowth X) * ‖z‖ ^ 3 := by
-  have h := trotter_error_bound_comm_scaling (suzuki2Data m) (suzuki2Data_coeffAbsLeOne m)
+  have h := norm_eval_sub_exp_le_commScaling (suzuki2Data m) (suzuki2Data_coeffAbsLeOne m)
     (z • X) 2 (by decide) (isOrderOf_suzuki2Data _) (by decide) 1 zero_le_one
-  rw [← suzuki2_eq_eval, one_smul] at h
   have hn : (∑ i, ‖(z • X) i‖) = ‖z‖ * generatorNormSum X := generatorNormSum_smul X z
-  have hsum : (∑ i, (z • X) i) = z • ∑ i, X i := by simp [smul_sum]
-  rw [hsum, hn] at h
+  rw [← suzuki2_eq_eval, one_smul, hn] at h
+  simp only [Pi.smul_apply, ← smul_sum] at h
   apply h.trans
-  have ha := alpha_two_le (z • X)
+  have ha := αComm_two_le (z • X)
   rw [commutatorGrowth_smul, pairCommutatorNormSum_smul] at ha
-  norm_num at h ⊢
+  norm_num
   calc
-    _ ≤ (16 / 3 : ℝ) * (m ^ 3 * (4 * (‖z‖ ^ 2 * pairCommutatorNormSum X) *
-        (‖z‖ * commutatorGrowth X))) * Real.exp (4 * L) := by
+    _ ≤ (16 / 3 : ℝ) * (2 * m * (4 * (‖z‖ ^ 2 * pairCommutatorNormSum X) *
+        (‖z‖ * commutatorGrowth X))) * Real.exp (2 * L) := by
       gcongr
       positivity [pairCommutatorNormSum_nonneg X, commutatorGrowth_nonneg X]
-    _ ≤ _ := by
-      have hn' : 0 ≤ (m : ℝ) ^ 3 * Real.exp (4 * L) *
-          (4 * pairCommutatorNormSum X * commutatorGrowth X) * ‖z‖ ^ 3 := by
-        positivity [pairCommutatorNormSum_nonneg X, commutatorGrowth_nonneg X]
-      linarith only [hn']
+    _ = _ := by ring
 
 /-- The physical displacement is bounded by the disk supremum of the clock speed. -/
 theorem norm_complexSweepTime_sub_le (s : ℝ) {z : ℂ} (hz : ‖z‖ ≤ 1 / 8) :
@@ -176,39 +153,34 @@ theorem timeOrderedExp_segment_sweepDensity (X : A) (s z : ℂ) :
   simpa [U, G] using congrFun hu 1
 
 omit [NormedAlgebra ℂ A] [CompleteSpace A] in
-/-- Submultiplicativity bounds the pairwise commutator sum by the square of the norm sum. -/
+/-- The coarser pair bound follows from counting each unordered pair once. -/
 theorem pairCommutatorNormSum_le_two_mul_sq (X : Fin m → A) :
-    pairCommutatorNormSum X ≤ 2 * generatorNormSum X ^ 2 := by
-  calc
-    _ ≤ ∑ i, ∑ j ∈ univ.filter (i < ·), 2 * ‖X j‖ * ‖X i‖ :=
-      sum_le_sum fun _ _ ↦ sum_le_sum fun _ _ ↦ norm_commutator_le _ _
-    _ ≤ ∑ i, ∑ j, 2 * ‖X j‖ * ‖X i‖ := sum_le_sum fun _ _ ↦
-      sum_le_sum_of_subset_of_nonneg (filter_subset _ _) (fun _ _ _ ↦ by positivity)
-    _ = _ := by simp [← sum_mul, ← mul_sum, generatorNormSum, sq, mul_assoc]
+    pairCommutatorNormSum X ≤ 2 * generatorNormSum X ^ 2 :=
+  (pairCommutatorNormSum_le_sq X).trans (le_mul_of_one_le_left (sq_nonneg _) one_le_two)
+
+/-- Cubic disk prefactor from the Strang defect and the comparison generator correction. -/
+def sweepCellNormConstant (m : ℕ) : ℝ :=
+  let G := 4 * Real.exp (1 / 4)
+  let C := 2 * (2 * sweepCoefficientBase m) ^ 3
+  32 / 3 * m * Real.exp (2 * G) * G ^ 3 + C * Real.exp (2 * G + 4 * C)
 
 /-- On a disk where the total physical size is bounded, the complex discrepancy has a
-uniform cubic bound with a single clock envelope. Here `C` and `G` depend only on the arity
-and the sweep clock respectively. -/
+uniform cubic bound with a single clock envelope. -/
 theorem norm_complexStrang_sub_sweepComplexCell_le [NormedAlgebra ℚ A] [NormOneClass A]
     (X : Fin m → A)
     (q : ℕ) {r : ℝ} (hr : 0 ≤ r) (hr₁ : r ≤ 1 / 8)
     (hqr : (2 * sweepCoefficientBase m) * (4 * q) * r ≤ 1 / 2)
     (hsizeq : generatorNormSum X ≤ q) (hsize : r * generatorNormSum X ≤ 1)
     (s : ℝ) {z : ℂ} (hz : ‖z‖ ≤ r) :
-    let G := 4 * Real.exp (1 / 4)
-    let C := 2 * (2 * sweepCoefficientBase m) ^ 3
     ‖complexStrang X (complexSweepTime (s + z) - complexSweepTime s) -
       sweepComplexCell (List.ofFn X) q s z‖ ≤
-      (6 * m ^ 3 * Real.exp (4 * G) * G ^ 3 + C * Real.exp (2 * G + 8 * C)) *
+      sweepCellNormConstant m *
         (4 * pairCommutatorNormSum X * commutatorGrowth X) * r ^ 3 * sweepWeight s := by
   let G := 4 * Real.exp (1 / 4)
   let C := 2 * (2 * sweepCoefficientBase m) ^ 3
   let a := 4 * pairCommutatorNormSum X * commutatorGrowth X
   let l := List.ofFn X
   let τ := complexSweepTime (s + z) - complexSweepTime s
-  change ‖complexStrang X τ - sweepComplexCell l q s z‖ ≤
-    (6 * m ^ 3 * Real.exp (4 * G) * G ^ 3 + C * Real.exp (2 * G + 8 * C)) *
-      a * r ^ 3 * sweepWeight s
   have hG : 0 ≤ G := by dsimp [G]; positivity
   have hC : 0 ≤ C := by dsimp [C]; positivity [sweepCoefficientBase_pos m]
   have ha : 0 ≤ a := by
@@ -220,14 +192,13 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormedAlgebra ℚ A] [NormOn
   have hτ : ‖τ‖ ≤ r * G * sweepWeight s :=
     (norm_complexSweepTime_sub_le s (hz.trans hr₁)).trans (by gcongr)
   have hτ' : ‖τ‖ ≤ r * G := hτ.trans (mul_le_of_le_one_right (by positivity) hμ₁)
-  have hτN : ‖τ‖ * generatorNormSum X ≤ G := by
-    calc
-      _ ≤ (r * G) * generatorNormSum X := by gcongr
-      _ = G * (r * generatorNormSum X) := by ring
-      _ ≤ G := mul_le_of_le_one_right hG hsize
+  have hsizeG : r * G * generatorNormSum X ≤ G := by
+    rw [mul_comm r, mul_assoc]
+    exact mul_le_of_le_one_right hG hsize
+  have hτN := (mul_le_mul_of_nonneg_right hτ' hN).trans hsizeG
   have hτ₃ : ‖τ‖ ^ 3 ≤ r ^ 3 * G ^ 3 * sweepWeight s := by
     calc
-      _ = ‖τ‖ ^ 2 * ‖τ‖ := by ring
+      _ = ‖τ‖ ^ 2 * ‖τ‖ := pow_succ _ 2
       _ ≤ (r * G) ^ 2 * (r * G * sweepWeight s) := by gcongr
       _ = _ := by ring
   have hstr := norm_complexStrang_sub_exp_le X τ hτN
@@ -249,17 +220,15 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormedAlgebra ℚ A] [NormOn
         (norm_sweepComparisonGenerator_sub_le X q (.inr hsizeq) hr hqr s (hu t ht) hz)
         (norm_nonneg _) hr
       _ = _ := by ring
-  have har : a * r ^ 3 ≤ 8 := by
-    have hJ := (commutatorGrowth_le_maxGeneratorNorm X).trans
-      (maxGeneratorNorm_le_generatorNormSum X)
+  have har : a * r ^ 3 ≤ 4 := by
     calc
-      _ ≤ 4 * (2 * generatorNormSum X ^ 2) * generatorNormSum X * r ^ 3 := by
-        dsimp only [a]
-        gcongr <;> first
-          | exact commutatorGrowth_nonneg X
-          | exact pairCommutatorNormSum_le_two_mul_sq X
-      _ = 8 * (r * generatorNormSum X) ^ 3 := by ring
-      _ ≤ 8 := by nlinarith [pow_le_one₀ (n := 3) (mul_nonneg hr hN) hsize]
+      _ ≤ 4 * generatorNormSum X ^ 3 * r ^ 3 := by
+        unfold a
+        rw [mul_assoc 4]
+        gcongr
+        exact pairCommutatorNormSum_mul_commutatorGrowth_le_cube X
+      _ = 4 * (r * generatorNormSum X) ^ 3 := by ring
+      _ ≤ 4 := mul_le_of_le_one_right (by norm_num) (pow_le_one₀ (mul_nonneg hr hN) hsize)
   have hbn t (ht : t ∈ Icc (0 : ℝ) 1) : ‖B t‖ ≤ G := by
     have hg : ‖sweepDensity (u t)‖ ≤ G :=
       norm_sweepDensity_le_four_mul_exp s ((hu t ht).trans (by norm_num))
@@ -268,9 +237,8 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormedAlgebra ℚ A] [NormOn
     calc
       _ = ‖z‖ * ‖sweepDensity (u t)‖ * ‖l.sum‖ := by simp only [B, norm_smul, norm_mul]
       _ ≤ r * G * generatorNormSum X := by gcongr
-      _ = G * (r * generatorNormSum X) := by ring
-      _ ≤ G := mul_le_of_le_one_right hG hsize
-  have hsum t (ht : t ∈ Icc (0 : ℝ) 1) : ‖F t‖ + ‖B t‖ ≤ 2 * G + 8 * C := by
+      _ ≤ G := hsizeG
+  have hsum t (ht : t ∈ Icc (0 : ℝ) 1) : ‖F t‖ + ‖B t‖ ≤ 2 * G + 4 * C := by
     have hh := (hdiff t ht).trans (mul_le_of_le_one_right (by positivity) hμ₁)
     have hadd := norm_add_le (F t - B t) (B t)
     rw [sub_add_cancel] at hadd
@@ -291,14 +259,16 @@ theorem norm_complexStrang_sub_sweepComplexCell_le [NormedAlgebra ℚ A] [NormOn
         simpa only [norm_sub_rev (exp _) (sweepComplexCell ..)] using
           norm_sub_le_norm_sub_add_norm_sub (complexStrang X τ) (exp (τ • ∑ i, X i))
             (sweepComplexCell l q s z)
-    _ ≤ (6 * m ^ 3 * Real.exp (4 * G)) * a * (r ^ 3 * G ^ 3 * sweepWeight s) +
-        (C * a * r ^ 3 * sweepWeight s) * Real.exp (2 * G + 8 * C) := by
+    _ ≤ (32 / 3 * m * Real.exp (2 * G)) * a * (r ^ 3 * G ^ 3 * sweepWeight s) +
+        (C * a * r ^ 3 * sweepWeight s) * Real.exp (2 * G + 4 * C) := by
       apply add_le_add (hstr.trans (mul_le_mul_of_nonneg_left hτ₃ (by positivity)))
       apply hdu.trans
       apply mul_le_mul (hInt (fun t ht ↦ by simpa using hdiff t ht))
         (Real.exp_le_exp.mpr (hInt (fun t ht ↦ by
           simpa only [abs_of_nonneg (add_nonneg (norm_nonneg _) (norm_nonneg _))] using hsum t ht)))
         (Real.exp_pos _).le (by positivity)
-    _ = _ := by ring
+    _ = _ := by
+      unfold sweepCellNormConstant
+      ring
 
 end TrotterError

@@ -111,7 +111,7 @@ theorem fourierState_amplitude (y : Fin n → Fin 2) :
       ((Real.sqrt 2 : ℂ)⁻¹) ^ n *
         exp (2 * (Real.pi : ℂ) * binaryValue x * binaryValue y / 2 ^ n * I) := by
   rw [fourierState, product, inner_registerBasis_productState]
-  simp_rw [phaseState_coordinate, exp_suffixAngle, ← exp_nat_mul]
+  simp_rw [phaseState_coordinate, exp_suffixAngle, ← exp_natCast_mul]
   rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← exp_sum]
   congr 2
   generalize binaryValue x = a

@@ -61,7 +61,7 @@ theorem polygonPrecisionOrder_spec {E y : ℝ} (hE : 1 ≤ E) (hy : 0 < y) :
       E * y = Real.exp (Real.log y + Real.log E) := by
         rw [Real.exp_add, Real.exp_log hy, Real.exp_log (by linarith : 0 < E), mul_comm]
       _ ≤ Real.exp (q : ℝ) := Real.exp_le_exp.mpr (by linarith)
-      _ = Real.exp 1 ^ q := by rw [← Real.exp_nat_mul]; simp
+      _ = Real.exp 1 ^ q := by rw [← Real.exp_natCast_mul]; simp
       _ ≤ _ := pow_le_pow_left₀ (Real.exp_pos _).le (by linarith [Real.exp_one_lt_three]) _
 
 /-- Arity-independent conversion from selected order to the logarithmic accuracy scale. -/

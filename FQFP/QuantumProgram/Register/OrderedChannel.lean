@@ -72,7 +72,7 @@ variable {n k l : ℕ} (D : Fin n → Qudit) (r : Fin k ↪ Fin n)
 theorem orderedSuperoperator_conjugate (X : Operator (tensorMemory (D ∘ r))) :
     orderedSuperoperator D r (conjugate X) = conjugate (orderedLift D r X) := by
   apply (choiEquiv _).injective
-  rw [orderedSuperoperator, LinearMap.comp_apply, LinearEquiv.coe_coe,
+  rw [orderedSuperoperator, LinearMap.comp_apply, LinearEquiv.coe_toLinearMap,
     LinearEquiv.apply_symm_apply]
   change conjugate (vectorLift D r)
     (choi (stdOrthonormalBasis ℂ (tensorMemory (D ∘ r)).state) (conjugate X)) =

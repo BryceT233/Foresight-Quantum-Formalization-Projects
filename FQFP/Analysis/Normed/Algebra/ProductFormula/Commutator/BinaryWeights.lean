@@ -104,7 +104,7 @@ def binaryMultiplicityTuple {s p : ℕ} (labels : Fin s → Fin 2) (seed : Fin 2
 lemma adSequence_binary_eq_nestedComm {A : Type*} [Ring A] [Algebra ℝ A]
     {s p : ℕ} (H : Fin 2 → A) (labels : Fin s → Fin 2) (seed : Fin 2)
     (q : ↥(finAntidiagonal s (p + 1))) :
-    adSequence (H ∘ labels) q.1 (H seed) =
+    adSequence (H ∘ labels) q.val (H seed) =
       nestedComm (H ∘ binaryMultiplicityTuple labels seed q) :=
   adSequence_eq_nestedComm_multiplicityTuple H labels seed q
 
@@ -115,8 +115,8 @@ def binaryConjugationWordWeight {s p : ℕ} (labels : Fin s → Fin 2)
   ∑ q : ↥(finAntidiagonal s (p + 1)),
     if (binaryMultiplicityTuple labels seed q) 1 ≠ (binaryMultiplicityTuple labels seed q) 0 ∧
         binaryOuterWord (binaryMultiplicityTuple labels seed q) = w then
-      (Nat.multinomial (univ : Finset (Fin s)) q.1 : ℝ) * |d| *
-        ∏ i, |c i| ^ q.1 i
+      (Nat.multinomial (univ : Finset (Fin s)) q.val : ℝ) * |d| *
+        ∏ i, |c i| ^ q.val i
     else 0
 
 /-- Every binary remainder weight is nonnegative. -/
@@ -130,8 +130,8 @@ lemma binaryConjugationWordWeight_nonneg {s p : ℕ} (labels : Fin s → Fin 2)
 lemma norm_adSequence_binary_smul {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
     {s p : ℕ} (H : Fin 2 → A) (labels : Fin s → Fin 2) (c : Fin s → ℝ)
     (seed : Fin 2) (d : ℝ) (q : ↥(finAntidiagonal s (p + 1))) :
-    ‖adSequence (fun i ↦ c i • H (labels i)) q.1 (d • H seed)‖ =
-      |d| * (∏ i, |c i| ^ q.1 i) *
+    ‖adSequence (fun i ↦ c i • H (labels i)) q.val (d • H seed)‖ =
+      |d| * (∏ i, |c i| ^ q.val i) *
         if (binaryMultiplicityTuple labels seed q) 1 =
             (binaryMultiplicityTuple labels seed q) 0 then 0
     else ‖binaryCommutatorWord H (binaryOuterWord (binaryMultiplicityTuple labels seed q))‖ := by

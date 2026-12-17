@@ -191,7 +191,7 @@ theorem bodyDeriv (V : Qubit ⟶ Qubit) [IsUnitary V] (ψ : UnitState Qubit) :
   | false =>
     change ((invariant V ψ).mand guard σ : Operator Memory) ≤ _
     rw [Assertion.mand_of_false _ hb]
-    exact (pre ψ σ).2.1
+    exact (pre ψ σ).property.1
 
 /-- Semantic invariant preservation follows from the total derivation for the body. -/
 theorem validTot_body (V : Qubit ⟶ Qubit) [IsUnitary V] (ψ : UnitState Qubit) :

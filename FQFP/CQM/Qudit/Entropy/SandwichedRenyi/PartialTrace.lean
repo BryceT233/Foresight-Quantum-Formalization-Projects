@@ -128,7 +128,7 @@ private lemma undo_sandwich (ρ σ : Density H) (h : ρ.AbsolutelyContinuous σ)
         Complex.ofReal_one, one_smul]
   have hc' := congrArg LinearMap.adjoint hc
   simp only [LinearMap.adjoint_comp, N, P, adjoint_spectralMap, ρ.positive.adjoint_eq] at hc'
-  rw [phase_real σ hs, adjoint_spectralMap, renyiSandwich, adjoint_spectralMap]
+  simp only [phase_real σ hs, renyiSandwich, adjoint_spectralMap]
   change (inner ℂ (P v) (N (ρ.op (N (P v))))).re = _
   rw [show ρ.op (N (P v)) = ρ.op v from DFunLike.congr_fun hc v,
     ← LinearMap.adjoint_inner_right P, show P.adjoint = P from σ.adjoint_spectralMap _,

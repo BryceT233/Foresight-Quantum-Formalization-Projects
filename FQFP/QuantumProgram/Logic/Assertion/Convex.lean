@@ -37,17 +37,18 @@ variable {Store Cell ι : Type*} {H : Qudit} [Fintype ι]
 noncomputable def Assertion.convex (w : ι → ℝ≥0) (hw : ∑ i, w i ≤ 1)
     (A : ι → Assertion Store H) : Assertion Store H := fun σ =>
   ⟨∑ i, ((w i : ℝ) : ℂ) • (A i σ).val,
-    sum_nonneg fun i _ => smul_nonneg (Complex.zero_le_real.mpr (w i).2) (A i σ).2.1, by
+    sum_nonneg fun i _ =>
+      smul_nonneg (Complex.zero_le_real.mpr (w i).val_nonneg) (A i σ).property.1, by
       calc
         _ ≤ ∑ i, ((w i : ℝ) : ℂ) • (1 : Operator H) :=
-          sum_le_sum fun i _ => smul_le_smul_of_nonneg_left (A i σ).2.2
-            (Complex.zero_le_real.mpr (w i).2)
+          sum_le_sum fun i _ => smul_le_smul_of_nonneg_left (A i σ).property.2
+            (Complex.zero_le_real.mpr (w i).val_nonneg)
         _ = (((∑ i, w i : ℝ≥0) : ℝ) : ℂ) • (1 : Operator H) := by
           rw [← sum_smul]; push_cast; rfl
         _ ≤ (1 : ℂ) • (1 : Operator H) :=
           smul_le_smul_of_nonneg_right
             (Complex.real_le_real.mpr (show (↑(∑ i, w i) : ℝ) ≤ 1 from hw))
-            (Assertion.identity (H := H) ()).2.1
+            (Assertion.identity (H := H) ()).property.1
         _ = 1 := one_smul _ _⟩
 
 /-- An empty sum of effects is the zero assertion at every store. -/
@@ -67,7 +68,7 @@ theorem CQState.ofReal_expectation_convex (s : CQState Store H) (w : ι → ℝ�
     simp [Assertion.convex, CQState.expectation, Finset.sum_mul, Operator.trace]
   rw [he, ENNReal.ofReal_sum_of_nonneg (s := univ)
     (f := fun i => (w i : ℝ) * s.expectation (A i s.store))
-    (fun i _ => mul_nonneg (w i).2 (s.expectation_nonneg ((A i).isPositive s.store)))]
+    (fun i _ => mul_nonneg (w i).val_nonneg (s.expectation_nonneg ((A i).isPositive s.store)))]
   simp [ENNReal.ofReal_mul]
 
 /-- Scale every effect by a probability, as a singleton subprobability mixture. -/

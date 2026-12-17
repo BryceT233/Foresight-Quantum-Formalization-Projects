@@ -147,15 +147,15 @@ def cpMapEquiv : Instrument H K ι ≃
   toFun I := ⟨I.branchCPMap, by
     rw [CQM.Discarding.IsInstrument, I.sum_branchCPMap_eq]
     exact (CPQudit.isCausal_iff _).mpr I.tracePreserving⟩
-  invFun f := ofCPMaps f.1 f.2
+  invFun f := ofCPMaps f.val f.property
   left_inv _ := rfl
   right_inv _ := rfl
 
 /-- Run a second instrument selected by the first outcome and retain both outcomes. -/
 def bind {κ : Type*} [Fintype κ] (I : Instrument H K ι) (J : ι → Instrument K L κ) :
     Instrument H L (ι × κ) :=
-  ofCPMaps _ ((cpMapEquiv I).2.bind (g := fun i => (J i).branchCPMap)
-    (fun i => (cpMapEquiv (J i)).2))
+  ofCPMaps _ ((cpMapEquiv I).property.bind (g := fun i => (J i).branchCPMap)
+    (fun i => (cpMapEquiv (J i)).property))
 
 /-- The branch labeled by a pair is the sequential composite of the selected branches. -/
 lemma branchCPMap_bind {κ : Type*} [Fintype κ] (I : Instrument H K ι)
@@ -268,10 +268,10 @@ whose sum is discarding, including when the outcome type is empty. -/
 def effectFamilyEquiv : POVM H ι ≃
     {e : ι → ((⟨H⟩ : CPQudit) ⟶ 𝟙_ CPQudit) // ∑ i, e i = CPQudit.discard ⟨H⟩} where
   toFun M := ⟨M.effect, M.sum_effect_eq_discard⟩
-  invFun e := (Instrument.ofCPMaps e.1
-    ((CPQudit.discarding.isInstrument_effect_iff _).mpr e.2)).toPOVM
+  invFun e := (Instrument.ofCPMaps e.val
+    ((CPQudit.discarding.isInstrument_effect_iff _).mpr e.property)).toPOVM
   left_inv M := ext_effect (Instrument.effect_toPOVM_of_effects M.effect _)
-  right_inv e := Subtype.ext (funext (Instrument.effect_toPOVM_of_effects e.1 _))
+  right_inv e := Subtype.ext (funext (Instrument.effect_toPOVM_of_effects e.val _))
 
 /-- Pull a whole measurement back along a quantum channel by composing its CP effects. -/
 def pullback {K : Qudit} (M : POVM K ι) (Φ : QuantumChannel H K) : POVM H ι :=

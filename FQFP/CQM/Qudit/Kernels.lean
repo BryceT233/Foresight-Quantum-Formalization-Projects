@@ -51,7 +51,7 @@ def kernelι (f : H ⟶ K) : kernelObj f ⟶ H :=
 
 /-- The kernel inclusion sends a subtype element to its underlying vector. -/
 @[simp]
-lemma kernelι_apply (f : H ⟶ K) (x : (kernelObj f).state) : (kernelι f) x = x.1 := rfl
+lemma kernelι_apply (f : H ⟶ K) (x : (kernelObj f).state) : (kernelι f) x = x.val := rfl
 
 /-- The kernel inclusion is annihilated by the given map. -/
 @[reassoc]
@@ -69,7 +69,7 @@ instance isIsometry_kernelι (f : H ⟶ K) : IsIsometry (kernelι f) where
     intro x
     apply ext_inner_left ℂ
     intro y
-    change inner ℂ y ((LinearMap.ker f.hom).subtype.adjoint x.1) = inner ℂ y x
+    change inner ℂ y ((LinearMap.ker f.hom).subtype.adjoint x.val) = inner ℂ y x
     rw [LinearMap.adjoint_inner_right]
     rfl
 
@@ -85,7 +85,7 @@ def kernelLift (f : H ⟶ K) (g : L ⟶ H) (hg : g ≫ f = 0) : L ⟶ kernelObj 
 /-- Corestriction does not change the underlying vector. -/
 @[simp]
 lemma coe_kernelLift (f : H ⟶ K) (g : L ⟶ H) (hg : g ≫ f = 0) (x : L.state) :
-    ((kernelLift f g hg) x).1 = g x := rfl
+    ((kernelLift f g hg) x).val = g x := rfl
 
 /-- Corestriction followed by the kernel inclusion is the original map. -/
 @[reassoc (attr := simp)]

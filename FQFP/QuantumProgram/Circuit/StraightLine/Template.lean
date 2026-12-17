@@ -92,9 +92,7 @@ private theorem iterateShorter_eq (pass : List G → List G) (k : ℕ) (xs : Lis
   | zero => rfl
   | succ k ih =>
     rw [iterateShorter, ifShorter_eq, ifShorterLength, repeatShortening, shorten]
-    split
-    · exact ih _
-    · simp
+    by_cases h : (pass xs).length < xs.length <;> simp [h, ih]
 
 /-- Iterate a complete pipeline while its output gets shorter. -/
 def stabilize (pass : List G → List G) (xs : List G) :=

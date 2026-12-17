@@ -52,7 +52,7 @@ private def spectralHom (ρ : Density H) : C(_root_.spectrum ℝ ρ.op, ℝ) →
       apply ρ.eigenbasis.toBasis.ext
       intro i
       simp only [OrthonormalBasis.coe_toBasis, mul_apply_eq_comp, spectralMap_apply_eigenbasis,
-        extend, dite_eq_left (ρ.eigenvalue_mem_spectrum i), map_smul, ContinuousMap.mul_apply,
+        extend, dite_eq_left (ρ.eigenvalue_mem_spectrum i), map_smul, mul_apply,
         smul_smul, Complex.ofReal_mul, mul_comm]
     commutes' := by
       intro r

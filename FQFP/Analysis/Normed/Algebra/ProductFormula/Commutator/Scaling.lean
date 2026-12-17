@@ -79,7 +79,7 @@ tuple `orderedLayers`. -/
 lemma StageOrder.adSequence_orderedSummands_eq_nestedComm
     [Algebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (γ : Fin Γ) (p : ℕ) (q : Antidiag (Υ * Γ) p) :
-    adSequence (perm.summands H) q.1 (H γ) = nestedComm (H ∘ orderedLayers perm γ p q) :=
+    adSequence (perm.summands H) q.val (H γ) = nestedComm (H ∘ orderedLayers perm γ p q) :=
   adSequence_eq_nestedComm_multiplicityTuple H (fun i : Fin (Υ * Γ) => perm i.divNat i.modNat) γ q
 
 /-- The layer index is determined by the tuple and the stage assignment. -/
@@ -225,7 +225,7 @@ tuple `orderedLayers`. -/
 lemma adSequence_orderedSummands_eq_nestedComm
     [Algebra ℝ 𝔸]
     (H : Fin Γ → 𝔸) (γ : Fin Γ) (p : ℕ) (q : Antidiag (Υ * Γ) p) :
-    adSequence (orderedSummands P H) q.1 (H γ) = nestedComm (H ∘ orderedLayers P γ p q) :=
+    adSequence (orderedSummands P H) q.val (H γ) = nestedComm (H ∘ orderedLayers P γ p q) :=
   StageOrder.adSequence_orderedSummands_eq_nestedComm P.perm H γ p q
 
 /-- The layer index is determined by the tuple and the stage assignment. -/

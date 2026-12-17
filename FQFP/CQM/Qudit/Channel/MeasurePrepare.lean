@@ -65,6 +65,44 @@ lemma map_replacement (σ : Density K) (ρ : Density H) : (replacement H σ).map
   apply Density.ext
   simp only [op_map, replacement_apply, ρ.trace_one, one_smul]
 
+variable {L M : Qudit}
+
+/-- Replacing the left subsystem leaves the right channel acting on the right marginal. -/
+lemma replacement_tensor_apply (σ : Density K) (Φ : QuantumChannel L M) (X : Operator (H ⊗ L)) :
+    ((replacement H σ).tensor Φ).toSuperoperator X =
+      Operator.tensor σ.op (Φ.toSuperoperator (Operator.partialTraceLeft X)) := by
+  let insert := Operator.tensorBilinear K M σ.op
+  refine LinearMap.congr_fun (Operator.tensor_ext
+    (f := Superoperator.tensor (replacement H σ).toSuperoperator Φ.toSuperoperator)
+    (g := insert ∘ₗ Φ.toSuperoperator ∘ₗ Operator.partialTraceLeft) ?_) X
+  intro A B
+  rw [Superoperator.tensor_apply, replacement_apply, LinearMap.comp_apply, LinearMap.comp_apply,
+    Operator.partialTraceLeft_tensor, map_smul, map_smul, Operator.tensor_smul_left]
+  rfl
+
+/-- Replacing the right subsystem leaves the left channel acting on the left marginal. -/
+lemma tensor_replacement_apply (Φ : QuantumChannel H K) (σ : Density M) (X : Operator (H ⊗ L)) :
+    (Φ.tensor (replacement L σ)).toSuperoperator X =
+      Operator.tensor (Φ.toSuperoperator (Operator.partialTraceRight X)) σ.op := by
+  let insert := (Operator.tensorBilinear K M).flip σ.op
+  refine LinearMap.congr_fun (Operator.tensor_ext
+    (f := Superoperator.tensor Φ.toSuperoperator (replacement L σ).toSuperoperator)
+    (g := insert ∘ₗ Φ.toSuperoperator ∘ₗ Operator.partialTraceRight) ?_) X
+  intro A B
+  rw [Superoperator.tensor_apply, replacement_apply, LinearMap.comp_apply, LinearMap.comp_apply,
+    Operator.partialTraceRight_tensor, map_smul, map_smul, Operator.tensor_smul_right]
+  rfl
+
+/-- Preparing a product state is equivalent to replacing the two subsystems independently. -/
+lemma replacement_tensor (H L : Qudit) (σ : Density K) (τ : Density M) :
+    replacement (H ⊗ L) (σ.tensor τ) = (replacement H σ).tensor (replacement L τ) := by
+  apply QuantumChannel.ext
+  apply LinearMap.ext
+  intro X
+  rw [replacement_apply, replacement_tensor_apply, replacement_apply, Operator.tensor_smul_right,
+    Density.op_tensor]
+  exact congrArg (· • Operator.tensor σ.op τ.op) (LinearMap.trace_partialTraceLeft X).symm
+
 end QuantumChannel
 
 namespace POVM

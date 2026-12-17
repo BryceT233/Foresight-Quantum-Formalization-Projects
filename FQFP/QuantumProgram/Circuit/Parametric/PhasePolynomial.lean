@@ -246,7 +246,7 @@ theorem sharedCandidate_sound {gs ys : List (Instruction n)}
     (h : sharedCandidate gs = some ys) : denote ys = denote gs := by
   obtain ⟨zs, hz, rfl⟩ := Option.map_eq_some_iff.mp h
   exact (mapBlocks_spec _ _ emit_cnotWires Instruction.program (fun _ => rfl)
-    Instruction.isCnot true (fun _ => rfl) zs).1.trans
+    Instruction.isCnot true (fun _ => rfl) zs).denote_eq.trans
       (candidateWith_sound (fun _ => List.perm_insertionSort _ _) hz)
 
 /-- Retain the cheaper of the two orderings, subject to the original CNOT budget. -/

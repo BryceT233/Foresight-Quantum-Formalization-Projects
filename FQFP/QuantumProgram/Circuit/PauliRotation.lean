@@ -53,10 +53,8 @@ instance (θ : ℝ) : IsUnitary (rz θ).asHom := by unfold rz; infer_instance
 
 /-- The computational basis diagonalizes the Pauli Z Hamiltonian. -/
 theorem pauliZHamiltonian_apply_basis (i : Fin 2) :
-    pauliZHamiltonian.val (ZBasis 2 i) = if i = 0 then ZBasis 2 i else -ZBasis 2 i := by
-  change (matrixToEnd _).asHom (ZBasis 2 i) = _
-  rw [matrixToEnd_apply_basis, Fin.sum_univ_two]
-  fin_cases i <;> simp
+    pauliZHamiltonian.val (ZBasis 2 i) = if i = 0 then ZBasis 2 i else -ZBasis 2 i :=
+  Qubit.pauliZ_basis i
 
 /-- The Hamiltonian Z rotation is a phase shift with its exact scalar correction. -/
 theorem rz_eq_smul_phaseShift (θ : ℝ) :

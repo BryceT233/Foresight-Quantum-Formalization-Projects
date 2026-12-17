@@ -63,7 +63,7 @@ theorem kraus_pre_le : ((kraus K hK A).under φ).toAssn ≤
   · exact (kraus_eq_at K hK A φ σ h).le
   · change (_ : Operator H) ≤ _
     rw [CQAssertion.toAssn, Assertion.mask_of_neg _ (φ := ((kraus K hK A).under φ).cls) h]
-    exact (Assertion.kraus K hK _ σ).2.1
+    exact (Assertion.kraus K hK _ σ).property.1
 
 /-- On common support, pairwise domain agreement permits independent masking of the children. -/
 theorem kraus_post_eq (hd : ∀ σ, φ σ → ∀ i j, (A i).defined σ ↔ (A j).defined σ) :
@@ -148,7 +148,7 @@ theorem krausOne_post_le (B : SourceEffect S H) (ψ : ι → S → Prop)
     have hzero (i : ι) : ((B.under (ψ i)).toAssn σ : Operator H) = 0 :=
       Assertion.mask_of_neg _ (φ := (B.under (ψ i)).cls) (hz i)
     simpa only [hzero, map_zero, sum_const_zero] using
-      (((krausOne J hJ B).under fun τ => ∃ i, ψ i τ).toAssn σ).2.1
+      (((krausOne J hJ B).under fun τ => ∃ i, ψ i τ).toAssn σ).property.1
 
 /-- Total Accum1 under the state-side domination condition and exclusive exit predicates. -/
 theorem validTot_accum1 (B : SourceEffect S H) (ψ : ι → S → Prop) {p : Command S Cell H}

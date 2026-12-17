@@ -70,6 +70,13 @@ abbrev pairLift (r : Fin 2 ↪ Fin n) :
     Operator (Qubit ⊗ Qubit) →⋆ₐ[ℂ] Operator (qubitMemory n) :=
   (orderedLift (fun _ => Qubit) r).comp (firstPairOp Qubit 0)
 
+/-- Tensor factors embed separately on the two selected sites. -/
+theorem pairLift_tensor (r : Fin 2 ↪ Fin n) (A B : Operator Qubit) :
+    pairLift r (Operator.tensor A B) =
+      (Register.site (fun _ => Qubit) (r 0)).liftOperator A *
+      (Register.site (fun _ => Qubit) (r 1)).liftOperator B :=
+  orderedLift_firstPairOp_tensor r A B
+
 private theorem singleSiteLift_eq (r : Fin 1 ↪ Fin n) (A : End Qubit) :
     StraightLine.singleSiteLift (fun _ => Qubit) r A =
       (Register.site (fun _ => Qubit) (r 0)).liftOperator A.asHom.hom :=
@@ -78,16 +85,14 @@ private theorem singleSiteLift_eq (r : Fin 1 ↪ Fin n) (A : End Qubit) :
 private theorem pairLift_control (r : Fin 2 ↪ Fin n) (A : End Qubit) :
     StraightLine.singleSiteLift (fun _ => Qubit) (controlWire r) A =
       pairLift r (Operator.tensor A.asHom.hom 1) := by
-  rw [singleSiteLift_eq]
-  exact ((orderedLift_firstPairOp_tensor r A.asHom.hom 1).trans
-    (by rw [map_one, mul_one]; rfl)).symm
+  rw [singleSiteLift_eq, pairLift_tensor, map_one, mul_one]
+  rfl
 
 private theorem pairLift_target (r : Fin 2 ↪ Fin n) (A : End Qubit) :
     StraightLine.singleSiteLift (fun _ => Qubit) (targetWire r) A =
       pairLift r (Operator.tensor 1 A.asHom.hom) := by
-  rw [singleSiteLift_eq]
-  exact ((orderedLift_firstPairOp_tensor r 1 A.asHom.hom).trans
-    (by rw [map_one, one_mul]; rfl)).symm
+  rw [singleSiteLift_eq, pairLift_tensor, map_one, one_mul]
+  rfl
 
 private theorem pairLift_control_phase (r : Fin 2 ↪ Fin n) (a : PhaseAngle) :
     (Instruction.phaseGate a (controlWire r)).program.toOperator =
@@ -108,24 +113,6 @@ private theorem pairLift_target_h (r : Fin 2 ↪ Fin n) :
 theorem pairLift_cnot (r : Fin 2 ↪ Fin n) :
     (Instruction.cnot r).program.toOperator = pairLift r Qubit.CNOT.hom := rfl
 
-/-- Conjugating any phase on the control by CNOT preserves it (C). -/
-theorem denote_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
-    denote [.cnot r, .phase a (controlWire r), .cnot r] = denote [.phase a (controlWire r)] := by
-  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul,
-    Instruction.phase, pairLift_control_phase, PhaseAngle.value, pairLift_cnot]
-  rw [← map_mul, ← map_mul]
-  apply congrArg (pairLift r)
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨i, j⟩
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply,
-    mul_apply_eq_comp]
-  rw [Qubit.CNOT_basis i j, Operator.tensor_apply, Operator.tensor_apply]
-  change Qubit.CNOT.hom (((Qubit.phaseShift a).asHom (ZBasis 2 i)) ⊗ₜ[ℂ] ZBasis 2 (i + j)) =
-    ((Qubit.phaseShift a).asHom (ZBasis 2 i)) ⊗ₜ[ℂ] ZBasis 2 j
-  rw [Qubit.phaseShift_basis, ← TensorProduct.smul_tmul', ← TensorProduct.smul_tmul',
-    map_smul, Qubit.CNOT_basis]
-  fin_cases i <;> fin_cases j <;> rfl
-
 /-- The placed CNOT operator squares to the identity on the whole memory. -/
 theorem cnot_mul_self (r : Fin 2 ↪ Fin n) :
     (Instruction.cnot r).program.toOperator * (Instruction.cnot r).program.toOperator = 1 :=
@@ -135,14 +122,29 @@ theorem cnot_mul_self (r : Fin 2 ↪ Fin n) :
 theorem denote_cnot_pair (r : Fin 2 ↪ Fin n) : denote [.cnot r, .cnot r] = denote [] := by
   simpa only [StraightLine.denote_pair, StraightLine.denote_nil] using cnot_mul_self r
 
-/-- A CNOT commutes with every phase shift on its control, by relation (C). -/
+private theorem phase_control_basis (a : ℝ) (i j : Fin 2) :
+    Operator.tensor (Qubit.phaseShift a).asHom.hom (1 : Operator Qubit)
+      (ZBasis 2 i ⊗ₜ[ℂ] ZBasis 2 j) =
+      (if i = 0 then 1 else exp (a * I)) • (ZBasis 2 i ⊗ₜ[ℂ] ZBasis 2 j) := by
+  rw [Operator.tensor_apply, one_apply_eq_self, TensorProduct.smul_tmul', ← Qubit.phaseShift_basis]
+
+/-- A CNOT commutes with every phase shift on its control. -/
 theorem commute_cnot_control_phase (r : Fin 2 ↪ Fin n) (a : ℝ) :
     Commute (Instruction.cnot r).program.toOperator
       (Instruction.phase a (controlWire r)).program.toOperator := by
-  have h := congrArg (· * (Instruction.cnot r).program.toOperator)
-    (denote_cnot_control_phase_cnot r a)
-  simpa only [StraightLine.denote_cons, StraightLine.denote_nil, one_mul, Commute, SemiconjBy,
-    mul_assoc, cnot_mul_self, mul_one] using h
+  rw [pairLift_cnot, Instruction.phase, pairLift_control_phase]
+  apply Commute.map
+  apply Qubit.pair_basis_ext
+  intro i j
+  rw [mul_apply_eq_comp, mul_apply_eq_comp, phase_control_basis, map_smul, Qubit.CNOT_basis,
+    phase_control_basis]
+
+/-- Conjugating any phase on the control by CNOT preserves it (C). -/
+theorem denote_cnot_control_phase_cnot (r : Fin 2 ↪ Fin n) (a : ℝ) :
+    denote [.cnot r, .phase a (controlWire r), .cnot r] = denote [.phase a (controlWire r)] := by
+  unfold denote
+  rw [StraightLine.denote_cons, StraightLine.denote_pair, StraightLine.denote_singleton,
+    (commute_cnot_control_phase r a).eq, mul_assoc, cnot_mul_self, mul_one]
 
 private theorem hadamard_cnot_hadamard_basis (i j : Fin 2) :
     let H := Operator.tensor (1 : Operator Qubit) Qubit.H.asHom.hom
@@ -151,23 +153,16 @@ private theorem hadamard_cnot_hadamard_basis (i j : Fin 2) :
   have hh (v : Qubit.state) : Qubit.H.asHom (Qubit.H.asHom v) = v :=
     congrArg (fun U : End Qubit => U.asHom v) Qubit.H_mul_self
   have hx (v : Qubit.state) : Qubit.H.asHom (Qubit.pauliX.asHom (Qubit.H.asHom v)) =
-      (Qubit.phaseShift Real.pi).asHom v := by
-    have e : Qubit.H * Qubit.pauliX * Qubit.H = Qubit.phaseShift Real.pi := by
-      rw [Qubit.H_mul_pauliX, mul_assoc, Qubit.H_mul_self, mul_one, Qubit.phaseShift_pi]
-    exact congrArg (fun U : End Qubit => U.asHom v) e
+      Qubit.pauliZ.asHom.hom v :=
+    (congrArg (fun U : End Qubit => U.asHom (Qubit.H.asHom v)) Qubit.H_mul_pauliX).trans
+      (congrArg Qubit.pauliZ.asHom.hom (hh v))
   dsimp only
   rw [mul_apply_eq_comp, mul_apply_eq_comp, Operator.tensor_apply, one_apply_eq_self,
     Qubit.CNOT_eq_controlled_pauliX]
   change Operator.tensor 1 Qubit.H.asHom.hom
     (Qubit.controlled Qubit.pauliX.asHom (ZBasis 2 i ⊗ₜ[ℂ] Qubit.H.asHom (ZBasis 2 j))) = _
   rw [Qubit.controlled_basis, Operator.tensor_apply, one_apply_eq_self]
-  fin_cases i <;> fin_cases j <;> simp [hh, hx, Qubit.phaseShift_basis, TensorProduct.tmul_neg]
-
-private theorem phase_control_basis (a : ℝ) (i j : Fin 2) :
-    Operator.tensor (Qubit.phaseShift a).asHom.hom (1 : Operator Qubit)
-      (ZBasis 2 i ⊗ₜ[ℂ] ZBasis 2 j) =
-      (if i = 0 then 1 else exp (a * I)) • (ZBasis 2 i ⊗ₜ[ℂ] ZBasis 2 j) := by
-  rw [Operator.tensor_apply, one_apply_eq_self, TensorProduct.smul_tmul', ← Qubit.phaseShift_basis]
+  fin_cases i <;> fin_cases j <;> simp [hh, hx, Qubit.pauliZ_basis, TensorProduct.tmul_neg]
 
 private theorem phase_target_basis (a : ℝ) (i j : Fin 2) :
     Operator.tensor (1 : Operator Qubit) (Qubit.phaseShift a).asHom.hom
@@ -180,17 +175,10 @@ theorem denote_cnot_target_z_cnot (r : Fin 2 ↪ Fin n) (a : PhaseAngle)
     (ha : Qubit.phaseShift a.value = Qubit.pauliZ) :
     denote [.cnot r, .phaseGate a (targetWire r), .cnot r] =
       denote [.phaseGate a (controlWire r), .phaseGate a (targetWire r)] := by
-  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul,
-    pairLift_cnot, pairLift_target_phase, pairLift_control_phase, ha, ← Qubit.phaseShift_pi,
-    ← map_mul (pairLift r)]
-  apply congrArg (pairLift r)
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨i, j⟩
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply, mul_apply_eq_comp]
-  rw [Qubit.CNOT_basis i j, phase_target_basis _ i (i + j), phase_control_basis _ i j]
-  simp only [map_smul]
-  rw [Qubit.CNOT_basis i (i + j), phase_target_basis _ i j]
-  fin_cases i <;> fin_cases j <;> norm_num [smul_smul]
+  simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul, pairLift_cnot,
+    pairLift_target_phase, pairLift_control_phase, ha, ← map_mul (pairLift r)]
+  rw [Qubit.CNOT_semiconj_target_pauliZ.eq, mul_assoc, Qubit.CNOT_mul_self, mul_one,
+    Operator.tensor_mul_tensor, one_mul, mul_one]
 
 /-- The Hadamard and the phase-polynomial implementations of controlled Z coincide (CZ). -/
 theorem denote_controlled_z_decompositions (r : Fin 2 ↪ Fin n) :
@@ -200,19 +188,10 @@ theorem denote_controlled_z_decompositions (r : Fin 2 ↪ Fin n) :
   simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul,
     pairLift_cnot, pairLift_target_h, pairLift_control_phase,
     pairLift_target_phase, PhaseAngle.value, ← map_mul (pairLift r)]
-  apply congrArg (pairLift r)
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨i, j⟩
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
+  refine congrArg (pairLift r) (Qubit.pair_basis_ext ?_)
+  intro i j
   rw [hadamard_cnot_hadamard_basis i j]
-  simp only [mul_apply_eq_comp]
-  rw [phase_control_basis]
-  simp only [map_smul]
-  rw [phase_target_basis _ i j]
-  simp only [map_smul]
-  rw [Qubit.CNOT_basis i j, phase_target_basis _ i (i + j)]
-  simp only [map_smul]
-  rw [Qubit.CNOT_basis i (i + j)]
+  simp only [mul_apply_eq_comp, phase_control_basis, phase_target_basis, map_smul, Qubit.CNOT_basis]
   fin_cases i <;> fin_cases j <;> norm_num [exp_pi_div_two_mul_I, exp_neg_pi_div_two_mul_I,
     smul_smul, I_mul_I]
 
@@ -278,13 +257,6 @@ def wireSwapOperator (r : Fin 2 ↪ Fin n) : Operator (qubitMemory n) :=
   orderedLift (fun _ => Qubit) r (firstPairOp Qubit 0
     (TensorProduct.comm ℂ Qubit.state Qubit.state).toLinearMap)
 
-/-- Tensor factors embed separately on the two selected sites. -/
-theorem pairLift_tensor (r : Fin 2 ↪ Fin n) (A B : Operator Qubit) :
-    pairLift r (Operator.tensor A B) =
-      (Register.site (fun _ => Qubit) (r 0)).liftOperator A *
-      (Register.site (fun _ => Qubit) (r 1)).liftOperator B :=
-  orderedLift_firstPairOp_tensor r A B
-
 private theorem pairLift_reverse (r : Fin 2 ↪ Fin n) (X : Operator (Qubit ⊗ Qubit)) :
     pairLift (reverseWires r) X = pairLift r (swapOp * X * swapOp) := by
   induction X using Operator.tensor_induction_on with
@@ -306,11 +278,9 @@ theorem denote_cnot_reverse_cnot (r : Fin 2 ↪ Fin n) :
     pairLift_reverse]
   change pairLift r _ * pairLift r _ = pairLift r _ * pairLift r swapOp
   rw [← map_mul, ← map_mul]
-  apply congrArg (pairLift r)
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨i, j⟩
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply, mul_apply_eq_comp]
-  rw [Qubit.CNOT_basis i j]
+  refine congrArg (pairLift r) (Qubit.pair_basis_ext ?_)
+  intro i j
+  simp only [mul_apply_eq_comp, Qubit.CNOT_basis i j]
   change swapOp (Qubit.CNOT.hom (ZBasis 2 (i + j) ⊗ₜ[ℂ] ZBasis 2 i)) =
     Qubit.CNOT.hom (ZBasis 2 j ⊗ₜ[ℂ] ZBasis 2 i)
   rw [Qubit.CNOT_basis, Qubit.CNOT_basis]
@@ -357,14 +327,13 @@ theorem denote_cz_reverse (r : Fin 2 ↪ Fin n) :
   simp only [denote, StraightLine.denote_cons, StraightLine.denote_nil, one_mul,
     pairLift_target_h, pairLift_cnot, ← map_mul]
   rw [pairLift_reverse]
-  apply congrArg (pairLift r)
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨i, j⟩
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
+  refine congrArg (pairLift r) (Qubit.pair_basis_ext ?_)
+  intro i j
   rw [hadamard_cnot_hadamard_basis i j]
   let t := Operator.tensor (1 : Operator Qubit) Qubit.H.asHom.hom
   change _ = swapOp ((t * Qubit.CNOT.hom * t) (ZBasis 2 j ⊗ₜ[ℂ] ZBasis 2 i))
   rw [hadamard_cnot_hadamard_basis j i, map_smul]
-  fin_cases i <;> fin_cases j <;> rfl
+  simp only [and_comm]
+  rfl
 
 end QuantumProgram.Parametric

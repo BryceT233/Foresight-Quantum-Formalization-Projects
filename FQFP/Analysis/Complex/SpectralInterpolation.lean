@@ -30,7 +30,7 @@ lemma norm_sq_spectralFactor {r : ℝ} (hr : 0 ≤ r) (z : ℂ) :
     ‖spectralFactor r z‖ ^ 2 = if r = 0 then 0 else r ^ z.re := by
   split_ifs with h
   · simp [spectralFactor, h]
-  rw [spectralFactor, ite_eq_right h, Complex.norm_exp, ← Real.exp_nat_mul,
+  rw [spectralFactor, ite_eq_right h, Complex.norm_exp, ← Real.exp_natCast_mul,
     Real.rpow_def_of_pos (hr.lt_of_ne' h)]
   congr 1
   simp [Complex.mul_re, Complex.div_ofNat_re]

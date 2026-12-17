@@ -122,7 +122,7 @@ theorem continuousOn_sandwichedTraceFunctional (ρ σ : Density H) :
     have hv := (continuous_apply j).comp
       (continuous_snd (X := Set.Ioi (1 : ℝ)) (Y := Fin (Module.finrank ℂ H.state) → H.state))
     exact (Complex.continuous_re.comp (hv.inner (hA.comp (continuous_fst.prodMk hv)))).rpow
-      (continuous_subtype_val.comp continuous_fst) (fun z => .inr (zero_lt_one.trans z.1.property))
+      (continuous_subtypeVal.comp continuous_fst) (fun z => .inr (zero_lt_one.trans z.1.property))
   exact ((isCompact_orthonormal H _).continuous_sSup hf).congr fun a =>
     (Operator.isGreatest_sum_rpow_diagonal (ρ.renyiSandwich_positive σ _) a.property.le).csSup_eq
 
@@ -139,7 +139,7 @@ theorem continuous_sandwichedRenyiRelativeEntropy (ρ σ : Density H) :
     · exact ((continuousOn_iff_continuous_domRestrict.mp
         (ρ.continuousOn_sandwichedTraceFunctional σ)).log fun a =>
           (zero_lt_one.trans_le (ρ.one_le_sandwichedTraceFunctional σ a.property h)).ne')
-    · exact continuous_subtype_val.sub continuous_const
+    · exact continuous_subtypeVal.sub continuous_const
     · exact fun a => (sub_pos.mpr a.property).ne'
   · simpa only [sandwichedRenyiRelativeEntropy, h, reduceIte] using
       (continuous_const : Continuous (fun _ : Set.Ioi (1 : ℝ) => (⊤ : ENNReal)))

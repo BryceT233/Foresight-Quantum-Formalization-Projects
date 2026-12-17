@@ -87,22 +87,22 @@ theorem norm_sweepRelativeEvolution_sub_one_le [NormOneClass A] (X : Fin m → A
   exact hd.trans (mul_le_mul hb (Real.exp_le_exp.mpr hb) (Real.exp_pos _).le
     ((abs_nonneg _).trans hb))
 
-/-- Radius numerator shared by the norm estimate and the finite-vertex replacements. -/
+/-- Radius numerator shared by the norm estimate and the finite-vertex replacements.
+The polygon estimate tests a disk of triple radius. Only the linear generator constraint
+and the quadratic correction constraint need to hold on that larger disk. -/
 def polygonRadius (m : ℕ) : ℝ :=
   min (sweepUniformRadius m)
-    (1 / (1 + 16 * sweepCoefficientBase m + 2 * polygonCorrectionConstant m * Real.exp 1)) / 3
+    (1 / max (16 * sweepCoefficientBase m) (Real.sqrt (polygonCorrectionConstant m * Real.exp 1))
+      / 3)
 
 /-- The polygon has positive working radius at every arity. -/
 theorem polygonRadius_pos (m : ℕ) : 0 < polygonRadius m := by
-  apply div_pos (lt_min (sweepUniformRadius_pos m) _) (by norm_num)
-  positivity [sweepCoefficientBase_pos m, polygonCorrectionConstant_nonneg m]
+  apply lt_min (sweepUniformRadius_pos m)
+  positivity [sweepCoefficientBase_pos m]
 
 /-- The polygon radius also lies in the disk for each individual sweep comparison. -/
 theorem polygonRadius_le_uniform (m : ℕ) : polygonRadius m ≤ sweepUniformRadius m :=
-  (div_le_self (le_min (sweepUniformRadius_pos m).le (by
-    positivity [sweepCoefficientBase_pos m, polygonCorrectionConstant_nonneg m]))
-    (by norm_num)).trans
-    (min_le_left ..)
+  min_le_left ..
 
 /-- Reference-polygon remainder on the full real step interval under the norm threshold.
 The zero at the origin absorbs the cost of all complex factors at once. -/
@@ -122,56 +122,47 @@ theorem norm_polygonMap_sweepRelativeEvolution_le_of_norm (X : Fin m → A)
     positivity [polygonRadius_pos m]
   let D := polygonCorrectionConstant m
   let C := sweepCoefficientBase m
-  let d := 1 + 16 * C + 2 * D * Real.exp 1
-  let R₀ := min (sweepUniformRadius m) (1 / d)
+  let d := max (16 * C) (Real.sqrt (D * Real.exp 1))
+  let R₀ := polygonRadius m * 3
   let R := R₀ / q
   let b := D * pairCommutatorNormSum X * commutatorGrowth X * R ^ 2
-  have hC : 0 ≤ C := (sweepCoefficientBase_pos m).le
   have he : 1 ≤ Real.exp 1 := Real.one_le_exp zero_le_one
-  have hd : 1 ≤ d := by
-    dsimp [d]
-    linarith [mul_nonneg hD (Real.exp_pos 1).le]
+  have hd : 0 < d := lt_max_of_lt_left (mul_pos (by norm_num) (sweepCoefficientBase_pos m))
   have hq' : (1 : ℝ) ≤ q := by exact_mod_cast (by lia : 1 ≤ q)
-  have hq₀ : (0 : ℝ) < q := by linarith
-  have hR₀ : 0 < R₀ := lt_min (sweepUniformRadius_pos m) (by positivity [zero_lt_one.trans_le hd])
+  have hq₀ := zero_lt_one.trans_le hq'
+  have hR₀ : 0 < R₀ := mul_pos (polygonRadius_pos m) (by norm_num)
   have hR := div_pos hR₀ hq₀
-  have hRd : R₀ * d ≤ 1 := (le_div_iff₀ (zero_lt_one.trans_le hd)).mp (min_le_right ..)
-  have hR₁ : R₀ ≤ 1 := (min_le_right ..).trans ((div_le_one (zero_lt_one.trans_le hd)).mpr hd)
+  have hRd : R₀ * d ≤ 1 := (le_div_iff₀ hd).mp
+    ((le_div_iff₀ (by norm_num : (0 : ℝ) < 3)).mp (min_le_right ..))
   have hRq : R * q = R₀ := div_mul_cancel₀ _ hq₀.ne'
   have hrad : (2 * C) * (4 * q) * R ≤ 1 / 2 := by
-    dsimp only [d] at hRd
-    nlinarith [mul_nonneg hR₀.le (mul_nonneg hD (Real.exp_pos 1).le)]
+    have hlin := (mul_le_mul_of_nonneg_left (le_max_left ..) hR₀.le).trans hRd
+    rw [← hRq] at hlin
+    linarith only [hlin]
   have hs : generatorNormSum X ≤ q := hN.trans (Real.rpow_le_self_of_one_le hq' (by norm_num))
   have hcube : generatorNormSum X ^ 3 ≤ (q : ℝ) ^ 2 := by
     apply (pow_le_pow_left₀ (generatorNormSum_nonneg X) hN 3).trans_eq
     rw [← Real.rpow_mul_natCast hq₀.le]
     norm_num
-  have hsc : pairCommutatorNormSum X * commutatorGrowth X ≤ 2 * (q : ℝ) ^ 2 := by
-    calc
-      _ ≤ (2 * generatorNormSum X ^ 2) * generatorNormSum X :=
-        mul_le_mul (pairCommutatorNormSum_le_two_mul_sq X)
-          ((commutatorGrowth_le_maxGeneratorNorm X).trans (maxGeneratorNorm_le_generatorNormSum X))
-          hJ (by positivity)
-      _ = 2 * generatorNormSum X ^ 3 := by ring
-      _ ≤ _ := by gcongr
+  have hsc := (pairCommutatorNormSum_mul_commutatorGrowth_le_cube X).trans hcube
   have hb : 0 ≤ b := by dsimp [b]; positivity
   have hbe : b * Real.exp 1 ≤ 1 := by
     calc
       _ = D * Real.exp 1 * (pairCommutatorNormSum X * commutatorGrowth X) * R ^ 2 := by
         dsimp only [b]; ring
-      _ ≤ D * Real.exp 1 * (2 * (q : ℝ) ^ 2) * R ^ 2 := by gcongr
-      _ = 2 * D * Real.exp 1 * R₀ ^ 2 := by rw [← hRq]; ring
-      _ ≤ 2 * D * Real.exp 1 * R₀ := by
-        gcongr
-        simpa using pow_le_pow_of_le_one hR₀.le hR₁ (by decide : 1 ≤ 2)
-      _ ≤ R₀ * d := by
-        dsimp only [d]; nlinarith [mul_nonneg hR₀.le hC]
-      _ ≤ 1 := hRd
+      _ ≤ D * Real.exp 1 * (q : ℝ) ^ 2 * R ^ 2 := by gcongr
+      _ = (R₀ * Real.sqrt (D * Real.exp 1)) ^ 2 := by
+        rw [mul_pow, Real.sq_sqrt (by positivity), ← hRq]
+        ring
+      _ ≤ 1 := pow_le_one₀ (by positivity)
+        ((mul_le_mul_of_nonneg_left (le_max_right ..) hR₀.le).trans hRd)
   have hb₁ : b ≤ 1 := (le_mul_of_one_le_right hb he).trans hbe
   let l := List.ofFn X
   have hl : ∀ x ∈ l, star x = -x := by simpa [l] using hX
   have hu := sweepRelativeEvolution_mem_unitary l hl q
-  have hr : R / 3 = polygonRadius m / q := by dsimp only [R, R₀, polygonRadius, d, C, D]; ring
+  have hr : R / 3 = polygonRadius m / q := by
+    dsimp only [R, R₀]
+    ring
   have hh := norm_polygonMap_sq_sub_one_le (differentiable_sweepRelativeEvolution l q)
     (sweepRelativeEvolution_zero l hl q) hu hq hR (mul_nonneg hb (Real.exp_pos 1).le) hbe
     (fun z hz ↦ (norm_sweepRelativeEvolution_sub_one_le X hX q hR.le hrad (.inr hs) hz).trans

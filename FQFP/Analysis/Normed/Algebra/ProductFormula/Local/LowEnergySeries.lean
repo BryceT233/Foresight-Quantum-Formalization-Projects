@@ -36,7 +36,6 @@ private lemma lowEnergyTaylorBound_le {p m : ℕ} (a : ℕ → ℝ) (ha : ∀ q,
       (N / k * exp (-gap)) * ∑ q ∈ Ico p m, (exp (3 / 4) * x) ^ (q + 1) * a q +
       2 * c / (p + 1) * F * u * ∑ q ∈ Ico p m, x ^ q * a q := by
   intro x
-  have hn (q : ℕ) : (1 : ℝ) ≤ (q : ℝ) + 1 := by linarith [Nat.cast_nonneg (α := ℝ) q]
   have hbase (q : ℕ) : u ^ (q + 1) * (2 * c * (2 * c * k * g) ^ q * a q * (N * g)) =
       N / k * (x ^ (q + 1) * a q) := by
     dsimp [x]
@@ -48,13 +47,16 @@ private lemma lowEnergyTaylorBound_le {p m : ℕ} (a : ℕ → ℝ) (ha : ∀ q,
   apply add_le_add (add_le_add le_rfl (sum_le_sum ?_)) (sum_le_sum ?_)
   · intro q _
     have hex : exp (3 * ((q : ℝ) + 1) / 4 - gap) = exp (3 / 4) ^ (q + 1) * exp (-gap) := by
-      rw [← exp_nat_mul, ← exp_add, Nat.cast_succ]; congr 1; ring
+      rw [← exp_natCast_mul, ← exp_add, Nat.cast_succ]
+      congr 1
+      ring
     rw [hex, mul_pow]
     calc
       _ ≤ u ^ (q + 1) * (2 * c * (2 * c * k * g) ^ q * a q *
           (N * g * (exp (3 / 4) ^ (q + 1) * exp (-gap)))) := by
         have h := ha q
-        exact mul_le_mul_of_nonneg_right (div_le_self (by positivity) (hn q)) (by positivity)
+        exact mul_le_mul_of_nonneg_right (div_le_self (by positivity)
+          (le_add_of_nonneg_left (Nat.cast_nonneg q))) (by positivity)
       _ = _ := by linear_combination (exp (3 / 4) ^ (q + 1) * exp (-gap)) * hbase q
   · intro q hq
     have hqp : (p : ℝ) + 1 ≤ q + 1 := by exact_mod_cast Nat.succ_le_succ (mem_Ico.mp hq).1
@@ -62,13 +64,21 @@ private lemma lowEnergyTaylorBound_le {p m : ℕ} (a : ℕ → ℝ) (ha : ∀ q,
       _ ≤ u ^ (q + 1) / (p + 1) * (2 * c * (2 * c * k * g) ^ q * a q * F) := by
         have h := ha q
         gcongr
-      _ = _ := by dsimp [x]; rw [pow_succ, mul_pow]; ring
+      _ = _ := by
+        dsimp [x]
+        rw [pow_succ, mul_pow]
+        ring
 
 /-- A finite geometric tail, preserving the actual step size to the leading power. -/
 private lemma tail_le {x r : ℝ} (hx : 0 ≤ x) (hxr : x ≤ r) (hr : r < 1) (p m : ℕ) :
     ∑ q ∈ Ico p m, x ^ q ≤ x ^ p / (1 - r) :=
   (geom_sum_Ico_le_of_lt_one hx (hxr.trans_lt hr)).trans
-    (div_le_div_of_nonneg_left (pow_nonneg hx _) (sub_pos.mpr hr) (by linarith))
+    (div_le_div_of_nonneg_left (pow_nonneg hx _) (sub_pos.mpr hr) (sub_le_sub_left hxr _))
+
+private lemma geom_sum_Ico_le_one_div {x : ℝ} (hx : 0 ≤ x) (h : x < 1) (p m : ℕ) :
+    ∑ q ∈ Ico p m, x ^ q ≤ 1 / (1 - x) :=
+  (geom_sum_Ico_le_of_lt_one hx h).trans
+    (div_le_div_of_nonneg_right (pow_le_one₀ hx h.le) (sub_nonneg.mpr h.le))
 
 /-- The gap used for bounded group count. -/
 def fixedGroupCutoff (E k g N δ : ℝ) : ℝ :=
@@ -77,6 +87,10 @@ def fixedGroupCutoff (E k g N δ : ℝ) : ℝ :=
 /-- A truncation degree large enough for both word counts. -/
 def lowEnergyTruncation (p : ℕ) (k N δ : ℝ) : ℕ :=
   max (p + 1) ⌈log (2 * N / (k * δ)) + 1⌉₊
+
+/-- The truncated series includes the term of order `p`. -/
+theorem lt_lowEnergyTruncation (p : ℕ) (k N δ : ℝ) : p < lowEnergyTruncation p k N δ :=
+  Nat.lt_of_succ_le (le_max_left ..)
 
 private lemma truncation_budget {k N δ : ℝ} (hk : 0 < k) (hN : 0 < N) (hδ : 0 < δ) (p : ℕ) :
     N / k * exp (1 - lowEnergyTruncation p k N δ) ≤ δ / 2 := by
@@ -93,9 +107,8 @@ theorem le_fixedGroupCutoff {E k g N δ : ℝ} (hk : 0 < k) (hg : 0 ≤ g)
   have hρ : exp (-(1 / 4)) < 1 := exp_lt_one_iff.mpr (by norm_num)
   apply le_add_of_nonneg_right
   apply mul_nonneg (by positivity) (log_nonneg _)
-  have := div_nonneg (by positivity : 0 ≤ 2 * N) (mul_nonneg (mul_nonneg hk.le hδ.le)
-    (sub_nonneg.mpr hρ.le))
-  linarith
+  exact le_add_of_nonneg_right (div_nonneg (by positivity)
+    (mul_nonneg (mul_nonneg hk.le hδ.le) (sub_nonneg.mpr hρ.le)))
 
 /-- Fixed-count scalar estimate with an explicit truncation and cutoff. -/
 theorem lowEnergyTaylorBound_fixed {p : ℕ} {c k g u N E δ : ℝ} (hc : 0 ≤ c)
@@ -119,7 +132,7 @@ theorem lowEnergyTaylorBound_fixed {p : ℕ} {c k g u N E δ : ℝ} (hc : 0 ≤ 
   apply hb.trans
   have htail : N / k * (x ^ (m + 1)) ≤ δ / 2 := by
     apply (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hx hstep _) (by positivity)).trans
-    rw [← exp_nat_mul]
+    rw [← exp_natCast_mul]
     apply (mul_le_mul_of_nonneg_left (exp_le_exp.mpr ?_) (by positivity)).trans
       (truncation_budget hk hN hδ p)
     push_cast
@@ -127,12 +140,12 @@ theorem lowEnergyTaylorBound_fixed {p : ℕ} {c k g u N E δ : ℝ} (hc : 0 ≤ 
     linarith
   have hz : exp (3 / 4) * x ≤ ρ := by
     apply (mul_le_mul_of_nonneg_left hstep (exp_nonneg _)).trans_eq
-    rw [← exp_add]; norm_num [ρ]
+    rw [← exp_add]
+    norm_num [ρ]
   have hs : ∑ q ∈ Ico p m, (exp (3 / 4) * x) ^ (q + 1) ≤ 1 / (1 - ρ) := by
     apply (sum_le_sum fun q _ ↦ (pow_le_pow_left₀ (mul_nonneg (exp_nonneg _) hx) hz _).trans
       (pow_le_pow_of_le_one (exp_nonneg _) hρ.le (Nat.le_succ q))).trans
-    exact (geom_sum_Ico_le_of_lt_one (exp_nonneg _) hρ).trans
-      (div_le_div_of_nonneg_right (pow_le_one₀ (exp_nonneg _) hρ.le) (sub_nonneg.mpr hρ.le))
+    exact geom_sum_Ico_le_one_div (exp_nonneg _) hρ p m
   let z := 2 * N / (k * δ * (1 - ρ))
   have hzpos : 0 < z := div_pos (by positivity) (mul_pos (by positivity) (sub_pos.mpr hρ))
   have hgap : (F - E) / (4 * k * g) = log (1 + z) := by
@@ -142,7 +155,7 @@ theorem lowEnergyTaylorBound_fixed {p : ℕ} {c k g u N E δ : ℝ} (hc : 0 ≤ 
       (exp (3 / 4) * x) ^ (q + 1)) ≤ δ / 2 := by
     apply (mul_le_mul_of_nonneg_left hs (by positivity)).trans
     rw [hgap, exp_neg, exp_log (by positivity)]
-    have hi := inv_anti₀ hzpos (show z ≤ 1 + z by linarith)
+    have hi := inv_anti₀ hzpos (le_add_of_nonneg_left zero_le_one)
     apply (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hi (by positivity : 0 ≤ N / k))
       (by positivity : 0 ≤ 1 / (1 - ρ))).trans_eq
     dsimp [z]
@@ -204,13 +217,12 @@ theorem lowEnergyTaylorBound_general {p : ℕ} {c k g u N E δ : ℝ} (hp : 1 �
   intro m F
   let x := 2 * c * k * g * u
   have hx : 0 ≤ x := by dsimp [x]; positivity
-  have hmp : p + 1 ≤ m := le_max_left ..
-  have hm : 2 ≤ m := by lia
+  have hm : 2 ≤ m := (Nat.succ_le_succ hp).trans (lt_lowEnergyTruncation ..)
   have hm' : (2 : ℝ) ≤ m := by exact_mod_cast hm
   have hmx : m * x ≤ 1 / 2 := by dsimp [x, m]; linarith only [ht]
   have hx' : x ≤ 1 / 4 := by nlinarith [mul_le_mul_of_nonneg_right hm' hx]
-  have hk' : 0 < k := by linarith
-  have hN' : 0 < N := by linarith
+  have hk' := zero_lt_one.trans_le hk
+  have hN' := zero_lt_one.trans_le hN
   have hF : 0 ≤ F := hE.trans (le_generalGroupCutoff hk'.le hg.le hN hδ hδ')
   apply (lowEnergyTaylorBound_le (p := p) (m := m) (fun q ↦ (q.factorial : ℝ))
     (fun _ ↦ Nat.cast_nonneg _) hc hk' hg.le hu hN'.le hF _).trans
@@ -225,17 +237,15 @@ theorem lowEnergyTaylorBound_general {p : ℕ} {c k g u N E δ : ℝ} (hp : 1 �
       linarith [one_sub_le_exp_neg (1 / 2)])
     have hpow := pow_le_pow_left₀ (mul_nonneg (Nat.cast_nonneg _) hx) hstep m
     calc
-      _ = x * (x ^ m * m.factorial) := by rw [pow_succ]; ring
+      _ = x * (x ^ m * m.factorial) := by rw [pow_succ', mul_assoc]
       _ ≤ (exp (-(1 / 2)) ^ m) * exp ((1 - m) / 2) := by
         apply (mul_le_of_le_one_left (by positivity) (show x ≤ 1 by linarith)).trans
         exact (hex m le_rfl).trans (mul_le_mul_of_nonneg_right hpow (exp_nonneg _))
-      _ ≤ _ := by rw [← exp_nat_mul, ← exp_add]; apply exp_le_exp.mpr; dsimp [m]; linarith
-  have hr : exp (1 / 4) ≤ 4 / 3 := by
-    have hh := one_sub_le_exp_neg (1 / 4)
-    rw [exp_neg] at hh
-    have hh' := mul_le_mul_of_nonneg_right hh (exp_nonneg (1 / 4))
-    rw [inv_mul_cancel₀ (exp_pos _).ne'] at hh'
-    linarith
+      _ ≤ _ := by
+        rw [← exp_natCast_mul, ← exp_add, exp_le_exp]
+        linarith
+  have hr : exp (1 / 4) ≤ 4 / 3 :=
+    (exp_bound_div_one_sub_of_interval (by norm_num) (by norm_num)).trans_eq (by norm_num)
   have hseries : (∑ q ∈ Ico p m, (exp (3 / 4) * x) ^ (q + 1) * q.factorial) ≤ exp 2 / 2 := by
     calc
       _ ≤ ∑ q ∈ Ico p m, (1 / 4 * exp (5 / 4)) * (2 / 3 : ℝ) ^ q := by
@@ -243,16 +253,18 @@ theorem lowEnergyTaylorBound_general {p : ℕ} {c k g u N E δ : ℝ} (hp : 1 �
         intro q hq
         have he : exp (3 / 4) ^ (q + 1) * exp ((1 - q) / 2) =
             exp (5 / 4) * exp (1 / 4) ^ q := by
-          rw [← exp_nat_mul, ← exp_nat_mul, ← exp_add, ← exp_add, Nat.cast_succ]
+          rw [← exp_natCast_mul, ← exp_natCast_mul, ← exp_add, ← exp_add, Nat.cast_succ]
           congr 1
           ring
         calc
           _ = (x * exp (3 / 4) ^ (q + 1)) * (x ^ q * q.factorial) := by
-            rw [mul_pow, pow_succ x]; ring
+            rw [mul_pow, pow_succ x]
+            ring
           _ ≤ (x * exp (3 / 4) ^ (q + 1)) * ((m * x) ^ q * exp ((1 - q) / 2)) :=
             mul_le_mul_of_nonneg_left (hex q (mem_Ico.mp hq).2.le) (by positivity)
           _ = (x * exp (5 / 4)) * (exp (1 / 4) * (m * x)) ^ q := by
-            rw [mul_pow]; linear_combination (x * (m * x) ^ q) * he
+            rw [mul_pow]
+            linear_combination (x * (m * x) ^ q) * he
           _ ≤ _ := by
             apply mul_le_mul (mul_le_mul_of_nonneg_right hx' (exp_nonneg _)) _ (by positivity)
               (by positivity)
@@ -261,9 +273,7 @@ theorem lowEnergyTaylorBound_general {p : ℕ} {c k g u N E δ : ℝ} (hp : 1 �
       _ ≤ (1 / 4 * exp (5 / 4)) * (1 / (1 - 2 / 3)) := by
         rw [← mul_sum]
         apply mul_le_mul_of_nonneg_left _ (by positivity)
-        apply (geom_sum_Ico_le_of_lt_one (by norm_num : 0 ≤ (2 / 3 : ℝ)) (by norm_num)).trans
-        gcongr
-        exact pow_le_one₀ (by norm_num) (by norm_num)
+        exact geom_sum_Ico_le_one_div (by norm_num) (by norm_num) p m
       _ ≤ _ := by
         have hh : (3 / 2 : ℝ) ≤ exp (3 / 4) := by linarith [add_one_le_exp (3 / 4)]
         have he := mul_le_mul_of_nonneg_left hh (exp_nonneg (5 / 4))

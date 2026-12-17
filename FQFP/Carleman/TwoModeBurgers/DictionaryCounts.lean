@@ -74,7 +74,7 @@ private lemma positiveEvenIndices_finite (N : ℕ) : (positiveEvenIndices N).Fin
 
 private lemma add_single_mem_positiveEvenIndices_iff (N : ℕ) (d : Fin 2 →₀ ℕ) :
     d + Finsupp.single 0 1 ∈ positiveEvenIndices N ↔ d ∈ firstDictionary (N - 1) := by
-  simp only [mem_positiveEvenIndices_iff, mem_firstDictionary_iff, Finsupp.add_apply,
+  simp only [mem_positiveEvenIndices_iff, mem_firstDictionary_iff, add_apply,
     Finsupp.single_eq_same, Finsupp.single_eq_of_ne Fin.zero_ne_one.symm, add_zero]
   lia
 

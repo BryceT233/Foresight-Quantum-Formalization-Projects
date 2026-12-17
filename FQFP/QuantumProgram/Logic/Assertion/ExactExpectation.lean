@@ -35,7 +35,7 @@ variable {Store Cell : Type*} {H : Qudit}
 
 /-- The effect complementary to an assertion at each store. -/
 noncomputable def Assertion.compl (A : Assertion Store H) : Assertion Store H := fun σ =>
-  ⟨1 - (A σ : Operator H), sub_nonneg.mpr (A σ).2.2, sub_le_self _ (A σ).2.1⟩
+  ⟨1 - (A σ : Operator H), sub_nonneg.mpr (A σ).property.2, sub_le_self _ (A σ).property.1⟩
 
 /-- Complementing twice recovers the original effect. -/
 @[simp] theorem Assertion.compl_compl (A : Assertion Store H) : A.compl.compl = A :=

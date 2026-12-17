@@ -140,30 +140,14 @@ def initializeTo (p : Register H A) (τ : Density A) : QuantumChannel H H :=
 /-- Resetting the left factor retains the right marginal, including for entangled inputs. -/
 theorem initializeTo_left_apply (τ : Density A) (ρ : Operator (A ⊗ B)) :
     ((whole.left : Register (A ⊗ B) A).initializeTo τ).toSuperoperator ρ =
-      Operator.tensor τ.op (Operator.partialTraceLeft ρ) := by
-  let Φ := ((whole.left : Register (A ⊗ B) A).initializeTo τ).toSuperoperator
-  suffices h : Φ = (Operator.tensorBilinear A B τ.op).comp Operator.partialTraceLeft from
-    LinearMap.congr_fun h ρ
-  apply Operator.tensor_ext
-  intro X Y
-  change Superoperator.tensor (QuantumChannel.replacement A τ).toSuperoperator LinearMap.id
-    (Operator.tensor X Y) = Operator.tensor τ.op (Operator.partialTraceLeft (Operator.tensor X Y))
-  simp only [Superoperator.tensor_apply, QuantumChannel.replacement_apply, LinearMap.id_apply,
-    Operator.partialTraceLeft_tensor, Operator.tensor_smul_left, Operator.tensor_smul_right]
+      Operator.tensor τ.op (Operator.partialTraceLeft ρ) :=
+  QuantumChannel.replacement_tensor_apply τ (.id B) ρ
 
 /-- Resetting the right factor retains the left marginal at its original weight. -/
 theorem initializeTo_right_apply (τ : Density B) (ρ : Operator (A ⊗ B)) :
     ((whole.right : Register (A ⊗ B) B).initializeTo τ).toSuperoperator ρ =
-      Operator.tensor (Operator.partialTraceRight ρ) τ.op := by
-  let Φ := ((whole.right : Register (A ⊗ B) B).initializeTo τ).toSuperoperator
-  suffices h : Φ = ((Operator.tensorBilinear A B).flip τ.op).comp Operator.partialTraceRight from
-    LinearMap.congr_fun h ρ
-  apply Operator.tensor_ext
-  intro X Y
-  change Superoperator.tensor LinearMap.id (QuantumChannel.replacement B τ).toSuperoperator
-    (Operator.tensor X Y) = Operator.tensor (Operator.partialTraceRight (Operator.tensor X Y)) τ.op
-  simp only [Superoperator.tensor_apply, QuantumChannel.replacement_apply, LinearMap.id_apply,
-    Operator.partialTraceRight_tensor, Operator.tensor_smul_left, Operator.tensor_smul_right]
+      Operator.tensor (Operator.partialTraceRight ρ) τ.op :=
+  QuantumChannel.tensor_replacement_apply (.id A) τ ρ
 
 /-- Local action on a disjoint path preserves conjugation by any frame operator. -/
 theorem Disjoint.commute_conjugate {p : Register H A} {q : Register H B} (h : Disjoint p q)

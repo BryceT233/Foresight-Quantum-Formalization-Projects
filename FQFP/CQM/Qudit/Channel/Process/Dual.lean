@@ -69,7 +69,7 @@ orthonormal coordinates. No claim about general Frobenius algebra objects is mad
 def choiPositiveEquiv {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι ℂ H.state) :
     CPMap H K ≃ {Φ : Superoperator H K // (Superoperator.choi b Φ).IsPositive} where
   toFun f := ⟨f.toSuperoperator, f.completelyPositive.choi_positive b⟩
-  invFun f := ⟨f.1, (Superoperator.isCompletelyPositive_iff_choi_positive b f.1).mpr f.2⟩
+  invFun f := ⟨f.val, (Superoperator.isCompletelyPositive_iff_choi_positive b f.val).mpr f.property⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
@@ -173,8 +173,8 @@ lemma QuantumChannel.dual_one {H K : Qudit} (Φ : QuantumChannel H K) :
 /-- Pull a bounded effect on the output system back to the input system. -/
 def QuantumChannel.pullbackEffect {H K : Qudit} (Φ : QuantumChannel H K)
     (E : Set.Icc (0 : Operator K) 1) : Set.Icc (0 : Operator H) 1 :=
-  ⟨Φ.toCPMap.dual.toSuperoperator E, Φ.toCPMap.dual.map_nonneg E.2.1,
-    (Φ.toCPMap.dual.monotone E.2.2).trans_eq Φ.dual_one⟩
+  ⟨Φ.toCPMap.dual.toSuperoperator E, Φ.toCPMap.dual.map_nonneg E.property.1,
+    (Φ.toCPMap.dual.monotone E.property.2).trans_eq Φ.dual_one⟩
 
 namespace CPQudit
 

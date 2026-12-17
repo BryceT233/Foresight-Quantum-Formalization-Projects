@@ -58,7 +58,7 @@ private lemma coefficient_lieIterate_energy_base (α γ β : ℝ) :
   have hcubic : (X 0 : MvPolynomial (Fin 2) ℝ) ^ 2 * X 1 =
       monomial (Finsupp.single 0 2 + Finsupp.single 1 1) 1 := by
     simpa only [pow_one] using (pow_mul_pow_eq_monomial (R := ℝ) 2 1)
-  simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, mul_assoc, coeff_C_mul,
+  simp only [AddMonoidAlgebra.coeff_add, add_apply, mul_assoc, coeff_C_mul,
     hcubic, coeff_X_pow, coeff_monomial]
   simp [Finsupp.ext_iff, Fin.forall_fin_two]
 

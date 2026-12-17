@@ -427,7 +427,7 @@ private lemma sum_growthWeight_appendActions (w : CommutatorWord (Fin m)) (z γ 
     conjugationCoefficient, norm_div, norm_mul, norm_pow, Complex.norm_natCast, sum_const,
     card_univ, Fintype.card_fun, Fintype.card_fin, nsmul_eq_mul, Nat.cast_pow, Nat.cast_add,
     Real.exp_add, mul_pow, pow_add, ← hf]
-  rw [← mul_one (n : ℝ), Real.exp_nat_mul]
+  rw [← mul_one (n : ℝ), Real.exp_natCast_mul]
   have hn : (n.factorial : ℝ) ≠ 0 := by positivity
   field_simp
 
@@ -452,7 +452,7 @@ theorem hasSum_growthWeight_exp_conj_word (w : CommutatorWord (Fin m)) (z γ : �
     rw [div_le_iff₀ hrsub]
     linarith
   have hpow : (2 : ℝ) ^ w.degree ≤ Real.exp (3 * w.degree) := by
-    rw [mul_comm, Real.exp_nat_mul]
+    rw [Real.exp_mul_natCast]
     exact pow_le_pow_left₀ (by norm_num) (by linarith [Real.add_one_le_exp 3]) _
   calc
     _ = C * (1 / (1 - r)) ^ (w.degree + 1) := by rw [div_pow, one_pow]

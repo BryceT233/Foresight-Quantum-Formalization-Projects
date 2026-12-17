@@ -131,7 +131,7 @@ theorem validTot_pure_post_unique (σ : Store) {p : Command Store Cell H} {w u v
   let c := Configuration.mk (some p) s
   have hm : (s.mass : ℝ≥0∞) = 1 := by
     apply congrArg ((↑) : ℝ≥0 → ℝ≥0∞)
-    exact Subtype.ext (congrArg Complex.re (Density.pure w).trace_one)
+    exact NNReal.eq (congrArg Complex.re (Density.pure w).trace_one)
   have hw : ENNReal.ofReal (s.expectation (Assertion.pure w σ)) = 1 := by
     change ENNReal.ofReal (((Density.pure w).op * (Density.pure w).op).trace.re) = 1
     simp

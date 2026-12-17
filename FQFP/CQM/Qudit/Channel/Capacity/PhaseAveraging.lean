@@ -37,7 +37,7 @@ private def phaseDifference (i j : ι) : AddChar (ι → ZMod 3) ℂ :=
       map_add' := fun _ _ => by simp only [Pi.add_apply]; abel }
 
 private lemma phaseDifference_injective :
-    Function.Injective (fun p : {p : ι × ι // p.1 ≠ p.2} => phaseDifference p.1.1 p.1.2) := by
+    Function.Injective (fun p : {p : ι × ι // p.1 ≠ p.2} => phaseDifference p.val.1 p.val.2) := by
   classical
   rintro ⟨⟨i,j⟩, hij⟩ ⟨⟨k,l⟩, hkl⟩ h
   have eval (z : ι → ZMod 3) : z i - z j = z k - z l :=
@@ -102,13 +102,13 @@ finite random phase superposition. -/
 theorem expect_norm_sq_phase_interference [DecidableEq ι] {V : Type*}
     [NormedAddCommGroup V] [InnerProductSpace ℂ V] (v : ι → ι → V) :
     (𝔼 z : ι → ZMod 3, ‖∑ p : {p : ι × ι // p.1 ≠ p.2},
-      ZMod.stdAddChar (z p.1.1 - z p.1.2) • v p.1.1 p.1.2‖ ^ 2) =
-        ∑ p : {p : ι × ι // p.1 ≠ p.2}, ‖v p.1.1 p.1.2‖ ^ 2 := by
+      ZMod.stdAddChar (z p.val.1 - z p.val.2) • v p.val.1 p.val.2‖ ^ 2) =
+        ∑ p : {p : ι × ι // p.1 ≠ p.2}, ‖v p.val.1 p.val.2‖ ^ 2 := by
   change (𝔼 z, ‖∑ p : {p : ι × ι // p.1 ≠ p.2},
-    phaseDifference p.1.1 p.1.2 z • v p.1.1 p.1.2‖ ^ 2) = _
+    phaseDifference p.val.1 p.val.2 z • v p.val.1 p.val.2‖ ^ 2) = _
   exact expect_norm_sq_character_sum
-    (fun p : {p : ι × ι // p.1 ≠ p.2} => phaseDifference p.1.1 p.1.2)
-    phaseDifference_injective (fun p => v p.1.1 p.1.2)
+    (fun p : {p : ι × ι // p.1 ≠ p.2} => phaseDifference p.val.1 p.val.2)
+    phaseDifference_injective (fun p => v p.val.1 p.val.2)
 
 variable {B E : Qudit}
 
@@ -120,8 +120,8 @@ variable {B E : Qudit}
 private lemma phaseAmplitude_gram_sub [DecidableEq ι] (f : ι → B.state →ₗ[ℂ] E.state)
     (z : ι → ZMod 3) :
     phaseAmplitude f z ∘ₗ (phaseAmplitude f z).adjoint - ∑ i, f i ∘ₗ (f i).adjoint =
-      ∑ p : {p : ι × ι // p.1 ≠ p.2}, ZMod.stdAddChar (z p.1.1 - z p.1.2) •
-        (f p.1.1 ∘ₗ (f p.1.2).adjoint) := by
+      ∑ p : {p : ι × ι // p.1 ≠ p.2}, ZMod.stdAddChar (z p.val.1 - z p.val.2) •
+        (f p.val.1 ∘ₗ (f p.val.2).adjoint) := by
   classical
   let term (p : ι × ι) := ZMod.stdAddChar (z p.1 - z p.2) • (f p.1 ∘ₗ (f p.2).adjoint)
   have hgram : phaseAmplitude f z ∘ₗ (phaseAmplitude f z).adjoint = ∑ p, term p := by

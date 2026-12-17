@@ -226,7 +226,7 @@ noncomputable def layerSum {𝔸 : Type*} [NormedRing 𝔸] [Algebra ℝ 𝔸] {
     (B : 𝔸) (p : ℕ) : ℝ :=
   ∑ j : Fin s, ∑ q ∈ (finAntidiagonal (j + 1) p).filter (fun q => q (Fin.last j) ≠ 0),
     (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) *
-      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖
+      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B‖
 
 /-- Splitting `αCommConj` over `Fin (s + 1)` into the inner `Fin s` part (zero on the last
 layer) and the part with nonzero outermost multiplicity. -/
@@ -321,10 +321,10 @@ lemma norm_mul_commutatorRemainderTerm_le {s : ℕ} {𝔸 : Type*} [NormedRing �
     (hL : ‖L‖ ≤ Real.exp (|τ| * C)) :
     ‖L * (List.ofFn (fun k : Fin s => exp (τ • A k))).prod *
         commutatorRemainderTerm A B (-τ) j q‖ ≤
-      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
+      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) *
         |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (|τ| * (C + ∑ k : Fin s, ‖A k‖)) := by
-  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
+  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B
   let E := List.ofFn (fun k : Fin s => exp (τ • A k))
   let En := List.ofFn (fun k : Fin s => exp (-τ • A k))
   let N := List.ofFn (fun k : Fin s => ‖A k‖)
@@ -416,10 +416,10 @@ lemma norm_commutatorRemainderTerm_le {s} {𝔸 : Type*} [NormedRing 𝔸] [Norm
     (j : Fin s) (q : Fin (j + 1) → ℕ) (hq : q ∈ finAntidiagonal (j + 1) p)
     (hlast : q (Fin.last j) ≠ 0) :
     ‖commutatorRemainderTerm A B τ j q‖ ≤
-      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
+      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
           (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * ∑ i : Fin s, ‖A i‖) := by
-  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
+  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B
   let I := ∫ u in 0..τ, commutatorRemainderWeight q τ u • expSMulConj (A j) X u
   let c := (Nat.multinomial univ q : ℝ) * |τ| ^ p / (Nat.factorial p : ℝ)
   let E := Real.exp (((List.ofFn (fun i : Fin s => |τ| * ‖A i‖)).drop (j + 1)).sum)
@@ -452,7 +452,7 @@ lemma norm_mul_commutatorRemainder_le_of_term_bound {s} {𝔸 : Type*} [NormedRi
     (hterm : ∀ j : Fin s, ∀ q : Fin (j + 1) → ℕ,
       q ∈ (finAntidiagonal (j + 1) p).filter (fun q => q (Fin.last j) ≠ 0) →
         ‖M * commutatorRemainderTerm A B τ j q‖ ≤
-          ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
+          ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B‖ *
             (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
               (Nat.factorial p : ℝ) * F) :
     ‖M * commutatorRemainder A B p τ‖ ≤ αCommConj A B p * |τ| ^ p / (Nat.factorial p : ℝ) * F := by
@@ -491,10 +491,10 @@ theorem norm_commutatorRemainderTerm_le_of_le_one {s : ℕ}
     (hA : ∀ i (u : ℝ), ‖exp (u • A i)‖ ≤ 1) (j : Fin s) (q : Fin (j + 1) → ℕ)
     (hq : q ∈ finAntidiagonal (j + 1) p) (hlast : q (Fin.last j) ≠ 0) :
     ‖commutatorRemainderTerm A B t j q‖ ≤
-      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
+      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |t| ^ p /
           (Nat.factorial p : ℝ) := by
-  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B
+  let X := adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B
   let I := ∫ u in 0..t, commutatorRemainderWeight q t u • expSMulConj (A j) X u
   have hnorm : ‖commutatorRemainderTerm A B t j q‖ = ‖I‖ := by
     unfold commutatorRemainderTerm
@@ -550,7 +550,7 @@ lemma norm_commutatorRemainderTerm_le_of_skewAdjoint {s} {𝔸 : Type*} [NormedR
     (τ : ℝ) (hskew : ∀ i, star (A i) = -A i) (j : Fin s) (q : Fin (j + 1) → ℕ)
     (hq : q ∈ finAntidiagonal (j + 1) p) (hlast : q (Fin.last j) ≠ 0) :
     ‖commutatorRemainderTerm A B τ j q‖ ≤
-      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.2)) q B‖ *
+      ‖adSequence (A ∘ Fin.castLE (Nat.succ_le_of_lt j.isLt)) q B‖ *
         (Nat.multinomial (univ : Finset (Fin (j + 1))) q : ℝ) * |τ| ^ p /
           (Nat.factorial p : ℝ) :=
   norm_commutatorRemainderTerm_le_of_le_one A B p τ

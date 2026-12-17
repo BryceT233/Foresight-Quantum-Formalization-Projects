@@ -97,7 +97,7 @@ lemma norm_wordLinDiffShift_le {n : ℕ} (hn : 0 < n) (w : Fin n → κ) (a : κ
       refine (norm_sum_le _ _).trans (sum_le_sum fun i hi ↦ ?_)
       refine (norm_sum_le _ _).trans (sum_le_sum fun s hs ↦ ?_)
       obtain ⟨hs0, hs⟩ := mem_erase.mp hs
-      have hspos : 1 ≤ s.card := by simpa using card_pos.mpr (nonempty_iff_ne_empty.mpr hs0)
+      have hspos : 1 ≤ s.card := by simpa using card_pos.mpr (ne_empty_iff_nonempty.mp hs0)
       have hss := mem_powerset.mp hs
       have his : i ∉ s := fun h ↦ (mem_erase.mp (hss h)).1 rfl
       have hsn : s.card + 1 ≤ n := by

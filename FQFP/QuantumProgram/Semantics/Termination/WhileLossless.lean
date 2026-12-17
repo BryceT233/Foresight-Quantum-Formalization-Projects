@@ -124,14 +124,14 @@ theorem expectation_whileActivePre (n : ℕ) (s : CQState Store H) :
 theorem whileActiveMass_le_mass (n : ℕ) (s : CQState Store H) :
     whileActiveMass b p n s ≤ s.mass := by
   rw [← expectation_whileActivePre]
-  exact s.ofReal_expectation_le_mass ((whileActivePre b p n s.store).2.2)
+  exact s.ofReal_expectation_le_mass ((whileActivePre b p n s.store).property.2)
 
 /-- Entering a later iteration is a stronger test in the pointwise Löwner order. -/
 theorem antitone_whileActivePre : Antitone (whileActivePre b p) := by
   rw [funext (whileActivePre_eq_iterate b p)]
   apply (whileWpStep b p Assertion.zero).monotone.antitone_iterate_of_map_le
   rw [whileWpStep_zero]
-  exact Assertion.mask_mono (fun σ => (wp p (Assertion.identity.mand b) σ).2.2) (fun _ => id)
+  exact Assertion.mask_mono (wp p (Assertion.identity.mand b)).le_identity (fun _ => id)
 
 /-- The mass entering successive iterations decreases, including for bodies that lose trace. -/
 theorem antitone_whileActiveMass (s : CQState Store H) :
@@ -146,7 +146,7 @@ theorem expectedIterations_eq_sum_of_whileActiveMass_eq_zero {s : CQState Store 
     expectedIterations b p s = ∑ i ∈ Finset.range k, whileActiveMass b p i s := by
   apply tsum_eq_sum
   intro n hn
-  exact le_zero_iff.mp ((antitone_whileActiveMass b p s (by simpa using hn)).trans_eq h)
+  exact nonpos_iff_eq_zero.mp ((antitone_whileActiveMass b p s (by simpa using hn)).trans_eq h)
 
 /-- Total validity for the guarded identity means full trace return on every guarded input. -/
 theorem validTot_mand_identity_iff :
@@ -166,7 +166,7 @@ theorem lossless_whileDo_of_contraction {a : ℝ≥0} (ha : a < 1)
     (hbody : validTot (Assertion.identity.mand b) p Assertion.identity)
     (hc : LoopBodyContraction b p Assertion.identity a) : Lossless (.whileDo b p) :=
   (validTot_identity_iff _).mp <| validTot_conseq le_rfl
-    (validTot_while_of_contraction ha hbody hc) (fun σ => (Assertion.identity.mandNot b σ).2.2)
+    (validTot_while_of_contraction ha hbody hc) (Assertion.identity.mandNot b).le_identity
 
 /-- At each guard budget the trace already exited and the trace entering the next iteration
 account for all input mass, provided each guarded body invocation is lossless. -/

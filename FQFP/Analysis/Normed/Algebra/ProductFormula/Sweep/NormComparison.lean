@@ -43,12 +43,6 @@ private theorem sweepComparisonRadius_div_le_one_div_32 (m : ℕ) {q : ℕ} (hq 
   (div_le_self (sweepComparisonRadius_pos m).le (by exact_mod_cast hq)).trans
     (sweepComparisonRadius_le_one_div_32 m)
 
-/-- Cubic disk prefactor obtained from the two individual cell estimates. -/
-def sweepCellNormConstant (m : ℕ) : ℝ :=
-  let G := 4 * Real.exp (1 / 4)
-  let C := 2 * (2 * sweepCoefficientBase m) ^ 3
-  6 * m ^ 3 * Real.exp (4 * G) * G ^ 3 + C * Real.exp (2 * G + 8 * C)
-
 private theorem sweepCellNormConstant_pos (m : ℕ) : 0 < sweepCellNormConstant m := by
   dsimp [sweepCellNormConstant]
   positivity [sweepCoefficientBase_pos m]

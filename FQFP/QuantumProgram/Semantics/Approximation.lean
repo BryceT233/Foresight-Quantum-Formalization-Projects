@@ -299,8 +299,8 @@ theorem tendsto_Val {A : Store → Operator H} (hA : ∀ σ, (A σ).IsPositive) 
 /-- Every finite horizon bounds the limiting yield for an assertion. -/
 theorem PostH_add_nonterminatingMass_le_Val (B : Assertion Store H) (N : ℕ) :
     c.PostH B.toPositive + c.nonterminatingMass ≤ c.Val N (fun σ => B σ) :=
-  (c.antitone_Val (fun σ => (B σ).2.2)).le_of_tendsto
-    (c.tendsto_Val (fun σ => LinearMap.nonneg_iff_isPositive.mp (B σ).2.1)) N
+  (c.antitone_Val (fun σ => (B σ).property.2)).le_of_tendsto
+    (c.tendsto_Val B.isPositive) N
 
 /-- A lower bound at every horizon passes to the limit for any positive post-observable. -/
 theorem le_PostH_add_nonterminatingMass_of_forall_le_Val {A : Store → Operator H}
@@ -311,7 +311,7 @@ theorem le_PostH_add_nonterminatingMass_of_forall_le_Val {A : Store → Operator
 theorem iInf_Val (B : Assertion Store H) :
     (⨅ N, c.Val N (fun σ => B σ)) = c.PostH B.toPositive + c.nonterminatingMass :=
   le_antisymm (c.le_PostH_add_nonterminatingMass_of_forall_le_Val
-    (fun σ => LinearMap.nonneg_iff_isPositive.mp (B σ).2.1) (iInf_le _))
+    B.isPositive (iInf_le _))
     (le_iInf (c.PostH_add_nonterminatingMass_le_Val B))
 
 end Configuration

@@ -110,6 +110,12 @@ theorem phaseShift_mul (a b : ℝ) : phaseShift a * phaseShift b = phaseShift (a
 theorem phaseShift_pi : phaseShift Real.pi = pauliZ := by
   simp [phaseShift, pauliZ]
 
+/-- The computational basis diagonalizes Pauli Z. -/
+theorem pauliZ_basis (i : Fin 2) :
+    pauliZ.asHom.hom (ZBasis 2 i) = if i = 0 then ZBasis 2 i else -ZBasis 2 i := by
+  rw [← phaseShift_pi, phaseShift_basis]
+  split <;> simp
+
 private theorem mul_self_of_selfAdjoint_unitary {J : Qudit} {U : End J}
     (hU : IsSelfAdjoint U) [IsUnitary U.asHom] : U * U = 1 := by
   simpa only [hU.star_eq] using
@@ -258,6 +264,14 @@ theorem pauliX_controlled_pauliX (V : H ⟶ H) [IsUnitary V] :
     LinearMap.congr_fun (congrArg Hom.hom (IsUnitary.dagger_comp_eq_id V)) w
   fin_cases i <;> simp [controlled_basis, pauliX_basis, hv]
 
+/-- Two-qubit operators agree if they agree on all four computational basis vectors. -/
+theorem pair_basis_ext {A B : Operator (Qubit ⊗ Qubit)}
+    (h : ∀ i j, A (ZBasis 2 i ⊗ₜ[ℂ] ZBasis 2 j) = B (ZBasis 2 i ⊗ₜ[ℂ] ZBasis 2 j)) :
+    A = B := by
+  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
+  rintro ⟨i, j⟩
+  simpa only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply] using h i j
+
 /-- Controlled NOT permutes the computational basis by adding the control to the target mod two. -/
 def CNOT : Qubit ⊗ Qubit ⟶ Qubit ⊗ Qubit :=
   let b := (ZBasis 2).tensorProduct (ZBasis 2)
@@ -278,10 +292,8 @@ theorem CNOT_basis (a b : Fin 2) :
 /-- CNOT is precisely coherent control of the Pauli X gate. -/
 theorem CNOT_eq_controlled_pauliX : CNOT = controlled pauliX.asHom := by
   apply hom_ext
-  apply ((ZBasis 2).tensorProduct (ZBasis 2)).toBasis.ext
-  rintro ⟨a, b⟩
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply]
-  change CNOT.hom (ZBasis 2 a ⊗ₜ[ℂ] ZBasis 2 b) = controlled pauliX.asHom _
+  apply pair_basis_ext
+  intro a b
   rw [CNOT_basis, controlled_basis]
   fin_cases a <;> simp [pauliX_basis]
 
@@ -293,6 +305,17 @@ theorem CNOT_comp_self : CNOT ≫ CNOT = 𝟙 _ := by
 /-- The operator of controlled NOT squares to the identity. -/
 theorem CNOT_mul_self : CNOT.hom * CNOT.hom = 1 :=
   congrArg Hom.hom CNOT_comp_self
+
+/-- Moving a target Z through CNOT adds a Z on the control. -/
+theorem CNOT_semiconj_target_pauliZ :
+    SemiconjBy CNOT.hom (Operator.tensor 1 pauliZ.asHom.hom)
+      (Operator.tensor pauliZ.asHom.hom pauliZ.asHom.hom) := by
+  apply pair_basis_ext
+  intro i j
+  rw [mul_apply_eq_comp, mul_apply_eq_comp, CNOT_basis, Operator.tensor_apply,
+    Operator.tensor_apply]
+  fin_cases i <;> fin_cases j <;>
+    simp [pauliZ_basis, TensorProduct.tmul_neg, TensorProduct.neg_tmul, CNOT_basis]
 
 /-- Matrix in computational basis order 00, 01, 10, 11, with the first qubit controlling. -/
 theorem CNOT_matrix :

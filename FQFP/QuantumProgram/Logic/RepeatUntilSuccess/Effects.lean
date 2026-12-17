@@ -40,7 +40,7 @@ def dataEffect (ψ : UnitState Qubit) : Set.Icc (0 : Operator Memory) 1 :=
     change Operator.oneTensorHom Qubit Qubit E.val ≤ 1
     rw [← map_one (Operator.oneTensorHom Qubit Qubit), ← sub_nonneg, ← map_sub]
     exact LinearMap.nonneg_iff_isPositive.mpr
-      (Operator.isPositive_tensor LinearMap.isPositive_one (LinearMap.le_def.mp E.2.2))⟩
+      (Operator.isPositive_tensor LinearMap.isPositive_one (LinearMap.le_def.mp E.property.2))⟩
 
 /-- The target data projector in the successful ancilla sector. -/
 def targetEffect (V : Qubit ⟶ Qubit) [IsUnitary V] (ψ : UnitState Qubit) :

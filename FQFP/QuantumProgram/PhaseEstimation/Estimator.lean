@@ -69,7 +69,8 @@ private lemma idealStage_pure {e : ℝ} (v : UnitState H)
     dsimp [U]
     rwa [ideal_residual]
   simp only [hom_comp, LinearMap.comp_apply, hom_tensorHom, hom_id, hom_inv_leftUnitor,
-    LinearEquiv.coe_coe, TensorProduct.lid_symm_apply, ketArrow, hom_ofHom, hom_inv_associator]
+    LinearEquiv.coe_toLinearMap, TensorProduct.lid_symm_apply, ketArrow, hom_ofHom,
+    hom_inv_associator]
   have hin : TensorProduct.map (ket (phaseState 0).val)
       (LinearMap.id : Operator (H ⊗ R)) ((1 : ℂ) ⊗ₜ[ℂ] (v.val ⊗ₜ[ℂ] r.val)) =
         (phaseState 0).val ⊗ₜ[ℂ] (v.val ⊗ₜ[ℂ] r.val) := by

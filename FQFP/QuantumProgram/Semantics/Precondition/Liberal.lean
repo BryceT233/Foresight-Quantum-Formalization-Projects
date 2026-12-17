@@ -67,7 +67,7 @@ theorem wp_le_wlp (p : Command Store Cell H) (B : Assertion Store H) : wp p B �
 /-- The identity postcondition credits every input, including when the command diverges. -/
 @[simp] theorem wlp_identity (p : Command Store Cell H) :
     wlp p Assertion.identity = Assertion.identity :=
-  le_antisymm (fun σ => (wlp p Assertion.identity σ).2.2)
+  le_antisymm (wlp p Assertion.identity).le_identity
     (validPar_iff_le_wlp.mp (validPar_identity p))
 
 /-- Sequential composition pulls liberal preconditions back in reverse order. -/

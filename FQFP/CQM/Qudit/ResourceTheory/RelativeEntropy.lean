@@ -65,7 +65,7 @@ theorem exists_relativeEntropy_eq (F : FreeStateSet H) (ρ : Density H) :
   obtain ⟨σ, hσ, hm⟩ := hs.exists_isMinOn F.nonempty F.isCompact
   refine ⟨σ, hσ, ?_⟩
   rw [F.coe_relativeEntropy]
-  exact le_antisymm (le_iInf fun τ : F => hm τ.2) (iInf_le _ (⟨σ, hσ⟩ : F))
+  exact le_antisymm (le_iInf fun τ : F => hm τ.property) (iInf_le _ (⟨σ, hσ⟩ : F))
 
 /-- Relative entropy of resource vanishes exactly on free states. -/
 theorem relativeEntropy_eq_zero_iff (F : FreeStateSet H) (ρ : Density H) :
@@ -85,7 +85,7 @@ theorem relativeEntropy_map_le (F : FreeStateSet H) (G : FreeStateSet K) (Φ : Q
     G.relativeEntropy (Φ.map ρ) ≤ F.relativeEntropy ρ := by
   rw [← ENNReal.coe_le_coe, G.coe_relativeEntropy, F.coe_relativeEntropy]
   refine le_iInf fun σ : F => ?_
-  exact (iInf_le (fun τ : G => (Φ.map ρ).relativeEntropy τ) ⟨Φ.map σ, hΦ σ.2⟩).trans
+  exact (iInf_le (fun τ : G => (Φ.map ρ).relativeEntropy τ) ⟨Φ.map σ, hΦ σ.property⟩).trans
     (Φ.relativeEntropy_map_le ρ σ)
 
 end Qudit.FreeStateSet
@@ -118,7 +118,8 @@ theorem subadditive_relativeEntropy (F : FreeStateTheory H) (ρ : Density H) :
       simp only [FreeStateSet.coe_relativeEntropy, FreeStateSet.relativeEntropyInf]
       refine ENNReal.le_iInf_add_iInf fun (σ : F.free a) (τ : F.free b) => ?_
       let U := tensorCopiesAppend H (a + 1) (b + 1)
-      let ω : F.free (b + 1 + a) := ⟨((σ : Density _).tensor τ).map U, F.append_mem σ.2 τ.2⟩
+      let ω : F.free (b + 1 + a) :=
+        ⟨((σ : Density _).tensor τ).map U, F.append_mem σ.property τ.property⟩
       refine (iInf_le _ ω).trans ?_
       change (ρ.tensorCopies (b + 1 + (a + 1))).relativeEntropy
         (((σ : Density _).tensor τ).map U) ≤ _

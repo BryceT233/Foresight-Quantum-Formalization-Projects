@@ -127,7 +127,7 @@ theorem card_padicValNat_orderOf_le {G : Type*} [Group G] [IsCyclic G] [Fintype 
   have hdvd : p ^ t * ordCompl[p] (Fintype.card G) ∣ Fintype.card G := by
     calc p ^ t * ordCompl[p] (Fintype.card G)
         ∣ p ^ (Fintype.card G).factorization p * ordCompl[p] (Fintype.card G) :=
-          Nat.mul_dvd_mul (pow_dvd_pow p (by rw [hfac]; exact ht)) dvd_rfl
+          Nat.mul_dvd_mul (pow_dvd_pow p (by rwa [hfac])) dvd_rfl
       _ = Fintype.card G := Nat.ordProj_mul_ordCompl_eq_self _ p
   have hne : p ^ t * ordCompl[p] (Fintype.card G) ≠ 0 :=
     Nat.mul_ne_zero (pow_ne_zero _ hp.pos.ne') (Nat.ordCompl_pos p hn).ne'

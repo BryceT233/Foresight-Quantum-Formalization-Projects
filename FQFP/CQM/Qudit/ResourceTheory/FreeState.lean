@@ -86,12 +86,12 @@ lemma mix_mem (F : FreeStateSet H) {ρ σ : Density H} (hρ : ρ ∈ F) (hσ : �
 The parameter is the ratio of noise to the original state. -/
 def globalRobustness (F : FreeStateSet H) (ρ : Density H) : ℝ≥0 :=
   sInf {s | ∃ σ, ρ.mix (1 + (s : ℝ))⁻¹ (by positivity)
-    (inv_le_one_of_one_le₀ (le_add_of_nonneg_right s.2)) σ ∈ F}
+    (inv_le_one_of_one_le₀ (le_add_of_nonneg_right s.val_nonneg)) σ ∈ F}
 
 /-- A finite amount of noise suffices for every state. -/
 theorem exists_mix_mem (F : FreeStateSet H) (ρ : Density H) :
     ∃ (s : ℝ≥0) (τ : Density H), ρ.mix (1 + (s : ℝ))⁻¹ (by positivity)
-      (inv_le_one_of_one_le₀ (le_add_of_nonneg_right s.2)) τ ∈ F := by
+      (inv_le_one_of_one_le₀ (le_add_of_nonneg_right s.val_nonneg)) τ ∈ F := by
   obtain ⟨σ, hσ, hfull⟩ := F.exists_strictlyPositive
   let m := sInf (spectrum ℝ σ.op)
   have hm : 0 < m := σ.isStrictlyPositive_iff_sInf_realSpectrum_pos.mp hfull

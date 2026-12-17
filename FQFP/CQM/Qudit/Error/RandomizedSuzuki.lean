@@ -102,9 +102,7 @@ private lemma suzuki_bound_mul_steps (n L : ℕ) (z R : ℝ) (hR : R ≠ 0) :
       randomizedSuzukiErrorBound n L z R := by
   dsimp only [randomizedSuzukiErrorBound]
   rw [div_mul_eq_mul_div]
-  have he : Real.exp (2 * (z * L / R)) = Real.exp (z * L / R) ^ 2 := by
-    simpa only [Nat.cast_ofNat] using Real.exp_nat_mul (z * L / R) 2
-  rw [he]
+  rw [Real.exp_ofNat_mul]
   have hn : (n + 1) * 2 = 2 * n + 2 := by lia
   simp only [mul_pow, div_pow, ← pow_mul, hn]
   rw [show 2 * n + 2 = (2 * n + 1) + 1 by lia, pow_succ R (2 * n + 1), pow_succ R n]

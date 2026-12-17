@@ -58,8 +58,8 @@ private lemma countsWords_fixed {k : ℕ} {g : ℝ} (hg : 0 ≤ g)
 private lemma norm_observed_coeff (A : Fin Γ → Operator S) {V : Type}
     [NormedAddCommGroup V] [NormedSpace ℂ V] (f : Operator S →ₗ[ℂ] V) (q : ℕ) :
     ‖f (defectCoeff P A q)‖ ≤ defectWordMass P (f.restrictScalars ℝ) A q := by
-  have he := norm_map_additiveKernelCoeff_le P (f.restrictScalars ℝ) A q
-  simpa [defectCoeff, map_smul, ← Complex.coe_smul, norm_smul] using he
+  simpa [defectCoeff, map_smul, ← Complex.coe_smul, norm_smul] using
+    norm_map_additiveKernelCoeff_le P (f.restrictScalars ℝ) A q
 
 private theorem lowEnergyStepError_le_truncation {k : ℕ} {g : ℝ} (hk : 0 < k) (hg : 0 < g)
     (hb : (pooled K).Bounded k g) (hpos : ∀ i, ((pooled K).term i).IsPositive)
@@ -143,13 +143,13 @@ theorem lowEnergyStepError_le_fixedGroups {k p : ℕ} {g E δ t : ℝ} (hk : 0 <
     lowEnergyStepError P K E t ≤
       2 * b / ((p + 1) * (1 - Real.exp (-1))) * (2 * b * k * g * |t|) ^ p * F * |t| + δ := by
   intro b F
-  have hk' : (0 : ℝ) < k := by exact_mod_cast hk
-  have hN' : (0 : ℝ) < N := by exact_mod_cast hN
-  have hEF := le_fixedGroupCutoff (E := E) hk' hg.le hN'.le hδ
-  have hm : p ≤ lowEnergyTruncation p k N δ := (Nat.le_succ p).trans (le_max_left ..)
+  have hk' : (0 : ℝ) < k := Nat.cast_pos.mpr hk
+  have hEF := le_fixedGroupCutoff (E := E) hk' hg.le (Nat.cast_nonneg N) hδ
   apply (lowEnergyStepError_le_truncation P K hk hg hb hpos hne (fun q ↦ by positivity)
-    (countsWords_fixed P K hg.le hc hΥ) hp hm ho hEF (hE.trans hEF) t).trans
-  exact lowEnergyTaylorBound_fixed (by positivity) hk' hg (abs_nonneg t) hN' hE hδ ht
+    (countsWords_fixed P K hg.le hc hΥ) hp (lt_lowEnergyTruncation p k N δ).le ho hEF
+    (hE.trans hEF) t).trans
+  exact lowEnergyTaylorBound_fixed (by positivity) hk' hg (abs_nonneg t) (Nat.cast_pos.mpr hN)
+    hE hδ ht
 
 private theorem countsWords_general {k : ℕ} {g : ℝ} (hc : P.CoeffAbsLeOne) (hΥ : 1 ≤ Υ) :
     CountsWords P K k g (fun q ↦ 2 * Υ * (2 * Υ * k * g) ^ q * q.factorial) := by
@@ -175,10 +175,10 @@ theorem lowEnergyStepError_le_generalGroups {k p : ℕ} {g E δ t : ℝ} (hk : 0
   intro m F
   have hk' : (1 : ℝ) ≤ k := by exact_mod_cast hk
   have hN' : (1 : ℝ) ≤ N := by exact_mod_cast hN
-  have hEF := le_generalGroupCutoff (E := E) (by positivity : 0 ≤ (k : ℝ)) hg.le hN' hδ hδ'
-  have hm : p ≤ m := (Nat.le_succ p).trans (le_max_left ..)
+  have hEF := le_generalGroupCutoff (E := E) (Nat.cast_nonneg k) hg.le hN' hδ hδ'
   apply (lowEnergyStepError_le_truncation P K hk hg hb hpos hne (fun q ↦ by positivity)
-    (countsWords_general P K hc hΥ) hp hm ho hEF (hE.trans hEF) t).trans
+    (countsWords_general P K hc hΥ) hp (lt_lowEnergyTruncation p k N δ).le ho hEF
+    (hE.trans hEF) t).trans
   exact lowEnergyTaylorBound_general hp (Nat.cast_nonneg Υ) hk' hg (abs_nonneg t) hN' hE hδ hδ' ht
 
 end Qudit

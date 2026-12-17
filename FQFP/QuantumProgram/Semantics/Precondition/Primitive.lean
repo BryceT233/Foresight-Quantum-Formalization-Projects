@@ -66,14 +66,14 @@ theorem StraightLine.foldr_channelPre {ι : Type*} (act : ι → UnitaryProgram 
 noncomputable def Assertion.unitaryPre (A : Assertion Store H) {k : ℕ} (r : Store → Fin k → Cell)
     (U : ∀ σ, Function.Injective (r σ) → UnitaryProgram H) : Assertion Store H :=
   open Classical in fun σ => if h : Function.Injective (r σ) then
-    channelEffect (U σ h).toChannel (A σ) else ⟨0, le_rfl, (Assertion.identity σ).2.1⟩
+    channelEffect (U σ h).toChannel (A σ) else ⟨0, le_rfl, (Assertion.identity σ).property.1⟩
 
 /-- Pull outcome-dependent effects through an instrument and add their contributions. -/
 noncomputable def instrumentEffect {m : ℕ} (I : Instrument H H (Fin m))
     (E : Fin m → Set.Icc (0 : Operator H) 1) : Set.Icc (0 : Operator H) 1 :=
   ⟨∑ i, (I.branchCPMap i).dual.toSuperoperator (E i),
-    Finset.sum_nonneg fun i _ => (I.branchCPMap i).dual.map_nonneg (E i).2.1,
-    (Finset.sum_le_sum fun i _ => (I.branchCPMap i).dual.monotone (E i).2.2).trans_eq
+    Finset.sum_nonneg fun i _ => (I.branchCPMap i).dual.map_nonneg (E i).property.1,
+    (Finset.sum_le_sum fun i _ => (I.branchCPMap i).dual.monotone (E i).property.2).trans_eq
       I.toPOVM.sum_op⟩
 
 /-- An outcome-independent postcondition pulls back through the nonselective channel. -/
@@ -94,7 +94,8 @@ noncomputable def Assertion.measurePre (A : Assertion Store H) {k m : ℕ}
     (r : Store → Fin k → Cell) (I : ∀ σ, Function.Injective (r σ) → Instrument H H (Fin m))
     (upd : Fin m → Store → Store) : Assertion Store H :=
   open Classical in fun σ => if h : Function.Injective (r σ) then
-    instrumentEffect (I σ h) (fun i => A (upd i σ)) else ⟨0, le_rfl, (Assertion.identity σ).2.1⟩
+    instrumentEffect (I σ h) (fun i => A (upd i σ))
+  else ⟨0, le_rfl, (Assertion.identity σ).property.1⟩
 
 /-- The measurement precondition sums expectations at the updated branch stores. -/
 theorem CQState.expectation_measurePre (s : CQState Store H) {k m : ℕ} (r : Store → Fin k → Cell)

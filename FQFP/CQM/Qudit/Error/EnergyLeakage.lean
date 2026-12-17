@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Local.ImaginaryTime
 public import FQFP.CQM.Qudit.Error.LowEnergyCommutator
 import FQFP.Analysis.InnerProductSpace.TraceNorm
+import FQFP.Analysis.Normed.Algebra.Exponential
 import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-!
@@ -32,38 +33,41 @@ private lemma exp_smul_basis (hH : H.IsSymmetric) (s : ℝ) (i) :
   apply exp_apply_of_eigenvector
   simp [LinearMap.smul_apply, hH.apply_eigenvectorBasis, ← Complex.coe_smul, smul_smul]
 
-/-- On energies at most `E`, forward imaginary time grows at most as `exp (s * E)`. -/
-theorem norm_exp_mul_energyProjection_le (hH : H.IsSymmetric) (E : ℝ) {s : ℝ} (hs : 0 ≤ s) :
-    ‖exp (s • H) * energyProjection H hH E‖ ≤ Real.exp (s * E) := by
-  let a := hH.eigenvalues rfl
+-- Only the eigenvalues retained by the projection contribute to the norm.
+private lemma norm_exp_mul_projection_le (hH : H.IsSymmetric) (p : ℝ → Prop) [DecidablePred p]
+    {P : Operator S} {s C : ℝ} (hP : ∀ i, P (hH.eigenvectorBasis rfl i) =
+      if p (hH.eigenvalues rfl i) then hH.eigenvectorBasis rfl i else 0)
+    (hC : ∀ a, p a → s * a ≤ C) : ‖exp (s • H) * P‖ ≤ Real.exp C := by
   apply LinearMap.opNorm_le_of_diagonal (hH.eigenvectorBasis rfl) _
-    (fun i ↦ if a i ≤ E then (Real.exp (s * a i) : ℂ) else 0) (Real.exp_nonneg _)
+    (fun i ↦ if p (hH.eigenvalues rfl i) then (Real.exp (s * hH.eigenvalues rfl i) : ℂ)
+      else 0) (Real.exp_nonneg _)
   · intro i
-    rw [mul_apply_eq_comp,
-      energyProjection_apply_of_eigenvector hH (a := a i) (hH.apply_eigenvectorBasis rfl i)]
-    split_ifs <;> simp [exp_smul_basis, a]
+    rw [mul_apply_eq_comp, hP]
+    split <;> simp [exp_smul_basis]
   · intro i
     split_ifs with hi
     · rw [Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _)]
-      exact Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hi hs)
+      exact Real.exp_le_exp.mpr (hC _ hi)
     · simp [Real.exp_nonneg]
+
+/-- On energies at most `E`, forward imaginary time grows at most as `exp (s * E)`. -/
+theorem norm_exp_mul_energyProjection_le (hH : H.IsSymmetric) (E : ℝ) {s : ℝ} (hs : 0 ≤ s) :
+    ‖exp (s • H) * energyProjection H hH E‖ ≤ Real.exp (s * E) :=
+  norm_exp_mul_projection_le hH (· ≤ E)
+    (fun i ↦ energyProjection_apply_of_eigenvector hH (hH.apply_eigenvectorBasis rfl i) E)
+    (fun _ hi ↦ mul_le_mul_of_nonneg_left hi hs)
 
 /-- Above `F`, backward imaginary time decays at least as fast as `exp (-s * F)`. -/
 theorem norm_compl_energyProjection_mul_exp_le (hH : H.IsSymmetric) (F : ℝ) {s : ℝ} (hs : 0 ≤ s) :
     ‖(1 - energyProjection H hH F) * exp ((-s) • H)‖ ≤ Real.exp (-s * F) := by
-  let a := hH.eigenvalues rfl
-  apply LinearMap.opNorm_le_of_diagonal (hH.eigenvectorBasis rfl) _
-    (fun i ↦ if a i ≤ F then 0 else (Real.exp (-s * a i) : ℂ)) (Real.exp_nonneg _)
-  · intro i
-    simp only [mul_apply_eq_comp, exp_smul_basis, map_smul, LinearMap.sub_apply,
-      one_apply_eq_self,
-      energyProjection_apply_of_eigenvector hH (a := a i) (hH.apply_eigenvectorBasis rfl i)]
-    split_ifs <;> simp [a]
-  · intro i
-    split_ifs with hi
-    · simp [Real.exp_nonneg]
-    · rw [Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _)]
-      exact Real.exp_le_exp.mpr (mul_le_mul_of_nonpos_left (le_of_not_ge hi) (neg_nonpos.mpr hs))
+  have hc := (Commute.one_right H).sub_right (commute_energyProjection hH F)
+  rw [← (hc.smul_left (-s)).exp_left.eq]
+  refine norm_exp_mul_projection_le hH (F < ·) ?_
+    (fun _ hi ↦ mul_le_mul_of_nonpos_left hi.le (neg_nonpos.mpr hs))
+  intro i
+  rw [LinearMap.sub_apply, one_apply_eq_self,
+    energyProjection_apply_of_eigenvector hH (hH.apply_eigenvectorBasis rfl i)]
+  simp [← not_le, ite_not, sub_ite]
 
 /-- Spectral cost of crossing a gap, for any observable and any nonnegative imaginary time. -/
 theorem norm_energyLeakage_le_conjugation (hH : H.IsSymmetric) (O : Operator S) (E F : ℝ)
@@ -75,25 +79,28 @@ theorem norm_energyLeakage_le_conjugation (hH : H.IsSymmetric) (O : Operator S) 
   let R := exp (s • H) * energyProjection H hH E
   let : NormedAlgebra ℚ (Operator S) := .restrictScalars ℚ ℂ _
   have hc : exp ((-s) • H) * exp (s • H) = 1 := by
-    rw [neg_smul, ← exp_add_of_commute (Commute.refl _).neg_left, neg_add_cancel, exp_zero]
+    rw [neg_smul, TrotterError.exp_neg_mul_self]
   have hid : L * C * R = (1 - energyProjection H hH F) * O * energyProjection H hH E := by
     dsimp [L, C, R]
     simp only [mul_assoc, ← mul_assoc (exp ((-s) • H)) (exp (s • H)), hc, one_mul]
   rw [← hid]
   calc
-    _ ≤ ‖L‖ * ‖C‖ * ‖R‖ := (norm_mul_le ..).trans
-      (mul_le_mul_of_nonneg_right (norm_mul_le ..) (norm_nonneg _))
-    _ ≤ Real.exp (-s * F) * ‖C‖ * Real.exp (s * E) := by
-      gcongr
-      · exact norm_compl_energyProjection_mul_exp_le hH F hs
-      · exact norm_exp_mul_energyProjection_le hH E hs
-    _ = _ := by rw [show -s * (F - E) = -s * F + s * E by ring, Real.exp_add]; ring
+    _ ≤ Real.exp (-s * F) * ‖C‖ * Real.exp (s * E) :=
+      norm_mul_le_of_le (norm_mul_le_of_le (norm_compl_energyProjection_mul_exp_le hH F hs)
+        le_rfl) (norm_exp_mul_energyProjection_le hH E hs)
+    _ = _ := by rw [mul_right_comm, ← Real.exp_add, mul_sub, neg_mul s E, sub_neg_eq_add]
 
 end Qudit.Operator
 
 namespace TrotterError.Interaction
 
 variable {S : Qudit} {N : ℕ} {D : LocalAlgebras N (Operator S)}
+
+-- Separate the support size from the gap between the two energy cutoffs.
+private lemma leakage_exponent {k g : ℝ} (hk : 0 < k) (hg : 0 < g) (E F n : ℝ) :
+    -(F - E - 3 * g * n) / (4 * k * g) = 3 / 4 * (n / k) - (F - E) / (4 * k * g) := by
+  field_simp
+  ring
 
 /-- Exponential suppression of a local observable between two energy windows. -/
 theorem norm_energyLeakage_le (P : Interaction D) {k : ℕ} {g : ℝ}
@@ -114,10 +121,9 @@ theorem norm_energyLeakage_le (P : Interaction D) {k : ℕ} {g : ℝ}
   apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
   apply Real.exp_le_exp.mpr
   have hl : Real.log 2 ≤ 3 / 4 := by linarith [Real.log_two_lt_d9]
-  have h := mul_le_mul_of_nonneg_right hl (show 0 ≤ (X.card : ℝ) / k by positivity)
   dsimp [s]
-  field_simp at h ⊢
-  nlinarith [mul_le_mul_of_nonneg_right h hg.le]
+  rw [leakage_exponent hk' hg, neg_mul, inv_mul_eq_div, sub_eq_add_neg, add_comm]
+  exact add_le_add_left (mul_le_mul_of_nonneg_right hl (by positivity)) _
 
 /-- Summing the leakage of the individual nested brackets retains their local supports. -/
 theorem sum_norm_energyLeakage_nestedBracket_le {q k : ℕ} {g : ℝ} (H : Interaction D)
@@ -136,11 +142,11 @@ theorem sum_norm_energyLeakage_nestedBracket_le {q k : ℕ} {g : ℝ} (H : Inter
       apply (H.norm_energyLeakage_le hk hg hb ((nestedBracket P).supported i) E F hH).trans
       apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
       apply Real.exp_le_exp.mpr
-      have hc := card_support_nestedBracket_le P (fun j ↦ (hl j).1) i
-      have hc' : (((nestedBracket P).support i).card : ℝ) ≤ (q + 1) * k := by exact_mod_cast hc
       have hk' : (0 : ℝ) < k := by exact_mod_cast hk
-      field_simp
-      nlinarith [mul_le_mul_of_nonneg_left hc' hg.le]
+      rw [leakage_exponent hk' hg, mul_div_right_comm (3 : ℝ) (q + 1)]
+      gcongr
+      rw [div_le_iff₀ hk']
+      exact_mod_cast card_support_nestedBracket_le P (fun j ↦ (hl j).1) i
     _ ≤ _ := by
       rw [← sum_mul]
       exact mul_le_mul_of_nonneg_right (sum_norm_nestedBracket_le P hg.le hp hl hne)
