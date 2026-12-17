@@ -25,6 +25,7 @@ def main():
         ["lake", "exe", "runLinter"],
         ["lake", "exe", "lint-style"],
         ["lake", "env", "lean", "scripts/Integrity.lean"],
+        ["lake", "env", sys.executable, "tools/trotterzoo/check.py"],
     ]
     for command in commands:
         result = run(command)

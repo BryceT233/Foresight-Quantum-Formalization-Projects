@@ -113,7 +113,10 @@ import FQFP.CQM.Qudit.Channel.QDrift
 Run `python scripts/check.py` to reproduce CI. It verifies the Shor baseline,
 builds the library, runs both linters and invokes
 [`Integrity.lean`](scripts/Integrity.lean) to check public module coverage and
-audit transitive axiom dependencies.
+audit transitive axiom dependencies. CI also compiles the independent
+[statement audits](audit/README.md) with warnings treated as errors. They
+derive selected paper claims from library results and check the evidence
+behind TrotterZoo's Strengthened entries.
 
 Keep one-off Lean probes in `scratch/` and local regression tests in `FQFPTest/`.
 Git ignores both directories. A fresh clone can run all CI checks without them.

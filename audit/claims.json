@@ -1,0 +1,108 @@
+{
+  "commutator-local": {
+    "relation": "implies",
+    "scope": "The general additive estimate implies the explicit bound in §2 and the asymptotic estimate in Theorem 11. Separate proofs cover the multiplicative and skew-adjoint branches.",
+    "library": "TrotterError.norm_eval_sub_exp_le_commScaling",
+    "witness": "FQFP.Audit.additiveBound",
+    "support": [
+      "FQFP.Audit.stagedDefinitions",
+      "FQFP.Audit.interactionError",
+      "FQFP.Audit.multiplicativeBound",
+      "FQFP.Audit.commutatorScaling",
+      "FQFP.Audit.commutatorScaling_of_skewAdjoint"
+    ],
+    "improvements": [
+      {
+        "kind": "constant",
+        "description": "For the additive error the exponent coefficient drops from 2 to 1. The numerical upper bound decreases strictly for positive time, stage count, norm sum and commutator sum. The multiplicative estimate retains 2.",
+        "witness": "FQFP.Audit.additiveBound_strict"
+      }
+    ]
+  },
+  "suzuki-global-refined": {
+    "relation": "implies",
+    "scope": "At positive time the finite-step proof gives both bounds with the norm taken after adding the h⁴ and h⁶ midpoint contributions. The explicit remainder is O(h⁸) at fixed positive time.",
+    "library": "FQFP.BCH.norm_suzukiProduct_pow_sub_septic_midpoint_le_of_skewAdjoint",
+    "witness": "FQFP.Audit.suzukiRefinedBound",
+    "support": [
+      "FQFP.Audit.suzukiWeights",
+      "FQFP.Audit.suzukiConsistency",
+      "FQFP.Audit.suzukiRefinedRate"
+    ]
+  },
+  "random-mixing": {
+    "relation": "implies",
+    "scope": "The single-step mixing lemma follows by specializing the weights to positive probabilities and expanding the random channel. Both bounds use the full diamond norm.",
+    "library": "Qudit.QuantumChannel.diamondNorm_randomUnitary_sub_le",
+    "witness": "FQFP.Audit.randomUnitary_mixing",
+    "support": [
+      "FQFP.Audit.randomUnitary_mixing_iff",
+      "FQFP.Audit.randomUnitary_mixing_nonneg"
+    ],
+    "improvements": [
+      {
+        "kind": "assumptions",
+        "description": "The library permits zero weights on a fixed branch set. A two-branch example satisfies the relaxed assumptions and fails strict positivity. Deleting zero-weight branches preserves the channel.",
+        "witness": "FQFP.Audit.randomUnitary_mixing_weaker_assumptions"
+      }
+    ]
+  },
+  "qdrift-paths": {
+    "relation": "exact",
+    "scope": "For the channel formulation of the path expansion, with signed slice time s = −t/N, the explicit probabilities, angles and order of application agree definitionally.",
+    "library": "Qudit.toSuperoperator_qDriftStep_pow",
+    "witness": "FQFP.Audit.qDrift_paths"
+  },
+  "qdrift-one-step": {
+    "relation": "implies",
+    "scope": "The half-diamond estimate implies Campbell’s finite-step Eq. (B12) after changing the sign of the physical time.",
+    "library": "Qudit.half_diamondNorm_qDriftStep_sub_le",
+    "witness": "FQFP.Audit.qDrift_single_step",
+    "support": ["FQFP.Audit.sampledChannel_eq"],
+    "improvements": [
+      {
+        "kind": "constant",
+        "description": "The factor exp(2λs) drops out at every step size. The bound is strictly smaller for λ > 0 and s > 0. Both bounds vanish at zero time.",
+        "witness": "FQFP.Audit.qDrift_single_step_strict"
+      }
+    ]
+  },
+  "qdrift-repeated": {
+    "relation": "implies",
+    "scope": "For N ≥ 1 the full-time half-diamond bound implies the finite-N inequality in Eq. (B13).",
+    "library": "Qudit.half_diamondNorm_qDriftStep_pow_sub_le",
+    "witness": "FQFP.Audit.qDrift_repeated",
+    "support": ["FQFP.Audit.sampledChannel_eq"],
+    "improvements": [
+      {
+        "kind": "constant",
+        "description": "Removing exp(2λt/N) strictly improves the upper bound when λ and t are positive. The order in N remains 1/N.",
+        "witness": "FQFP.Audit.qDrift_repeated_strict"
+      }
+    ]
+  },
+  "low-energy-repeated": {
+    "relation": "equivalent",
+    "scope": "For the first inequality in Eq. (19), expanding the error functions and reversing both subtractions preserves the norms and keeps the projection on the input side.",
+    "library": "Qudit.lowEnergySimulationError_le",
+    "witness": "FQFP.Audit.lowEnergy_repeated",
+    "iff": "FQFP.Audit.lowEnergy_repeated_iff"
+  },
+  "suzuki-commutator": {
+    "relation": "implies",
+    "scope": "The eight ordered brackets and rational weights give Proposition J.1 for Hermitian A, B and t ≥ 0 by taking the generators −iA and −iB.",
+    "library": "FQFP.BCH.norm_suzukiProduct_sub_exp_le_weighted_of_skewAdjoint",
+    "witness": "FQFP.Audit.suzukiCommutatorBound",
+    "improvements": [
+      {
+        "kind": "scope",
+        "description": "Proposition J.1 assumes nonnegative time. The same eight weights apply at every real step with |h|⁵ in place of h⁵.",
+        "witness": "FQFP.Audit.suzukiCommutatorBound_broader_scope"
+      }
+    ]
+  },
+  "suzuki-cm": {
+    "relation": "review",
+    "scope": "The finite-sum enclosure alone does not establish how the integral constants compare. The strict improvement criterion still requires review."
+  }
+}
