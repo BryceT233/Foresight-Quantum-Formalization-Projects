@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
 import FQFP.CQM.NormalState.Finite
+import FQFP.CQM.NormalState.Oscillator
 import FQFP.CQM.Qudit.Error.MeasurementComparison
 
 /-! # Check the normalization and quantifiers in cross-system measurement bounds -/
@@ -60,5 +61,33 @@ theorem commutingCutoffDistance {E : Type*} [NormedAddCommGroup E]
       (U.starProjection ∘L ρ.op ∘L U.starProjection)).nuclearENorm.toReal / 2 =
         1 - (U.starProjection ∘L ρ.op).trace.re :=
   ρ.traceDistance_truncate_eq U hp hc
+
+/-- A single finite-dimensional simulation works for all real times and all finite
+measurements. The input need not commute with the Hamiltonian. -/
+theorem uniformSpectralSimulation {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℂ E] [CompleteSpace E] {κ : Type*} (D : EnergyBasis E κ)
+    (ρ : NormalState E) {ε : ℝ} (hε : 0 < ε) :
+    ∃ (S : Submodule ℂ E) (_ : FiniteDimensional ℂ S) (σ : NormalState S)
+      (V : ℝ → S →ₗᵢ[ℂ] S), ∀ (t : ℝ) (α : Type) [Fintype α] (M : NormalState.POVM E α),
+        (∑ i, |M.probability (ρ.map (D.selfAdjoint.evolve t)) i -
+          M.probability ((σ.map (V t)).map S.subtypeₗᵢ) i|) / 2 < ε := by
+  obtain ⟨s, hp, ht⟩ := (D.eventually_evolve_lt ρ
+    (tendsto_id (α := Finset κ) (x := atTop)) hε).exists
+  exact ⟨D.modes s, inferInstance, ρ.compress (D.modes s) hp, D.evolveModes s,
+    fun t _ _ M => (M.sum_abs_probability_sub_div_two_le_traceDistance _ _).trans_lt (ht t)⟩
+
+open HarmonicOscillator
+
+/-- On ℓ² the first N number states omit exactly the geometric tail. Compare directly
+with the stationary density, allowing the finite system to evolve for arbitrary time. -/
+theorem oscillatorThermalTail {Δ β : ℝ} (hd : 0 < Δ) (hb : 0 < β)
+    {N : ℕ} (hn : 0 < N) (t : ℝ) :
+    ((thermal numberBasis hd hb).op -
+      (simulated numberBasis hd hb hn t).op).nuclearENorm.toReal / 2 =
+        Real.exp (-β * Δ * N) := by
+  have h := traceDistance_simulated numberBasis hd hb hn t
+  unfold thermal at h
+  rw [EnergyBasis.gibbs_stationary] at h
+  exact h
 
 end FQFP.Audit

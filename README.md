@@ -65,6 +65,14 @@ records its sources and the upstream revision.
   For a projection commuting with the state, the distance equals the discarded probability.
   [Finite-dimensional compatibility](FQFP/CQM/NormalState/Finite.lean) connects this
   theory to qudit states and proves their approximation property.
+- [Hamiltonians](FQFP/CQM/NormalState/Hamiltonian.lean) use spectral integration for
+  real-time evolution and heat operators. For a [discrete spectrum](FQFP/CQM/NormalState/Gibbs.lean),
+  the heat operator is trace class exactly when the Boltzmann weights are summable.
+  Finite mode simulations approximate any normal input uniformly over all real times.
+  For the [harmonic oscillator](FQFP/CQM/NormalState/Oscillator.lean) with gap Δ and
+  inverse temperature β, retaining the first N levels gives thermal trace distance
+  `exp(-β Δ N)`. [Simulation bounds](FQFP/CQM/NormalState/Dynamics.lean) also account
+  for preparation, spatial, time-stepping, circuit and measurement errors.
 - [Algebra](FQFP/Algebra) develops the Baker-Campbell-Hausdorff (BCH)
   expansion and uses identities between noncommutative words to verify the
   commutator coefficients in the fourth-order Suzuki formula.

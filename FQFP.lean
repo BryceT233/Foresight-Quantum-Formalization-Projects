@@ -32,6 +32,7 @@ public import FQFP.Analysis.PDE.Carleman.SpatialDerivative
 public import FQFP.Analysis.PDE.Carleman.Truncation
 
 public import FQFP.CQM.NormalState.Finite
+public import FQFP.CQM.NormalState.Oscillator
 public import FQFP.CQM.Qudit.Channel.Capacity.Direct
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateConverse
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound

@@ -17,6 +17,9 @@ statement, its comparison or its status.
   trace norm and retains a uniform comparison budget in a normalized limit.
   It also checks the exact commuting cutoff formula and a single qudit
   approximation that works for every finite measurement of a normal state.
+  The spectral simulation check uses one finite state and one family of
+  evolutions for all times and measurements. The oscillator check compares
+  the evolved finite system with the stationary infinite thermal state.
   The Carleman and measurement checks are outside TrotterZoo.
 
 Run `python scripts/check.py` from the repository root. After `lake build FQFP`,

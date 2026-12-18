@@ -1,0 +1,244 @@
+/-
+Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: FQFP authors
+-/
+module
+
+public import FQFP.CQM.NormalState.Hamiltonian
+public import TauCeti.Analysis.InnerProductSpace.HilbertBasis.Projection
+public import TauCeti.Analysis.InnerProductSpace.LinearPMap.Spectral.Cutoff
+public import TauCeti.Analysis.InnerProductSpace.LinearPMap.Diagonal
+public import TauCeti.Analysis.InnerProductSpace.LinearPMap.Eigenbasis
+
+/-!
+# Discrete-spectrum thermal states
+
+An energy basis counts degeneracies by its indices. Summability of the Boltzmann weights
+is a separate hypothesis from a lower bound or compactness of the resolvent. The operator
+is constructed by spectral calculus, and the basis computes its trace and truncation error.
+-/
+
+@[expose] public noncomputable section
+
+open ContinuousLinearMap TauCeti.OperatorIdealFamily TauCeti.BoundedBorelFunction
+open Filter
+open scoped InnerProduct ENNReal Topology
+
+/-- A lower-bounded spectral decomposition of a possibly unbounded Hamiltonian. -/
+structure EnergyBasis (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (ι : Type*) where
+  /-- The Hamiltonian with its domain. -/
+  operator : H →ₗ.[ℂ] H
+  /-- Self-adjointness includes the domain equality. -/
+  selfAdjoint : IsSelfAdjoint operator
+  /-- Orthonormal eigenbasis. -/
+  basis : HilbertBasis ι ℂ H
+  /-- Energies including multiplicities. -/
+  energy : ι → ℝ
+  /-- Every basis vector lies in the domain and has the specified energy. -/
+  eigen : ∀ i, ∃ hi : basis i ∈ operator.domain,
+    operator ⟨basis i, hi⟩ = (energy i : ℂ) • basis i
+  /-- A common lower bound. -/
+  floor : ℝ
+  /-- No eigenvalue is affected by clipping below the floor. -/
+  lower : ∀ i, floor ≤ energy i
+
+namespace EnergyBasis
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+  {ι : Type*} (D : EnergyBasis H ι)
+
+/-- Real diagonal data determine the maximal self-adjoint multiplication operator. -/
+def diagonal (b : HilbertBasis ι ℂ H) (e : ι → ℝ) (m : ℝ) (hl : ∀ i, m ≤ e i) :
+    EnergyBasis H ι where
+  operator := b.diagonalPMap (fun i => (e i : ℂ))
+  selfAdjoint := b.isSelfAdjoint_diagonalPMap (by
+    change star (fun i => (e i : ℂ)) = _
+    ext i
+    simp)
+  basis := b
+  energy := e
+  eigen i := ⟨b.self_mem_diagonalPMap_domain _ i, b.diagonalPMap_apply_self _ i⟩
+  floor := m
+  lower := hl
+
+/-- A lower bound on eigenvalues suffices for the compact-resolvent construction. -/
+theorem exists_of_compactResolvent {A : H →ₗ.[ℂ] H} (ha : IsSelfAdjoint A)
+    (hc : A.HasCompactResolvent) (m : ℝ)
+    (hl : ∀ (x : A.domain) (r : ℝ), (x : H) ≠ 0 → A x = (r : ℂ) • (x : H) → m ≤ r) :
+    ∃ (κ : Type) (E : EnergyBasis H κ), E.operator = A ∧ E.floor = m := by
+  obtain ⟨κ, b, e, he⟩ := ha.exists_hilbertBasis_forall_apply_eq_smul_of_hasCompactResolvent hc
+  have hb (i : κ) : m ≤ e i := by
+    obtain ⟨hi, hi'⟩ := he i
+    exact hl ⟨_, hi⟩ _ (b.orthonormal.ne_zero i) hi'
+  exact ⟨κ, ⟨A, ha, b, e, he, m, hb⟩, rfl, rfl⟩
+
+/-- The unnormalized probability weight of one energy eigenvector. -/
+def weight (β : ℝ) (i : ι) := Real.exp (-β * D.energy i)
+
+/-- The partition sum, used with a summability witness. -/
+def partition (β : ℝ) := ∑' i, D.weight β i
+
+variable {β : ℝ}
+
+/-- The operator exponential acts by the Boltzmann weight. -/
+theorem heat_basis (hβ : 0 ≤ β) (i : ι) :
+    D.selfAdjoint.heat D.floor β hβ (D.basis i) = (D.weight β i : ℂ) • D.basis i := by
+  obtain ⟨hi, he⟩ := D.eigen i
+  exact D.selfAdjoint.heat_eigenvector hβ ⟨_, hi⟩ he (D.lower i)
+
+/-- Extended partition sum, also valid when the heat trace diverges. -/
+theorem positiveTrace_heat_eq_tsum (hβ : 0 ≤ β) :
+    (D.selfAdjoint.heat D.floor β hβ).positiveTrace =
+      ∑' i, ENNReal.ofReal (D.weight β i) := by
+  rw [(D.selfAdjoint.heat_positive D.floor β hβ).positiveTrace_eq_tsum D.basis]
+  refine tsum_congr fun i => ?_
+  rw [D.heat_basis hβ, inner_smul_right, inner_self_eq_norm_sq_to_K,
+    D.basis.orthonormal.1 i, RCLike.ofReal_one, one_pow, mul_one]
+  rfl
+
+/-- The finite partition function computes the positive trace, with multiplicities. -/
+theorem positiveTrace_heat (hβ : 0 ≤ β) (hs : Summable (D.weight β)) :
+    (D.selfAdjoint.heat D.floor β hβ).positiveTrace = ENNReal.ofReal (D.partition β) :=
+  (D.positiveTrace_heat_eq_tsum hβ).trans
+    (ENNReal.ofReal_tsum_of_nonneg (fun _ => (Real.exp_pos _).le) hs).symm
+
+/-- Summability is necessary and sufficient for the heat operator to be trace class. -/
+theorem heat_mem_iff (hβ : 0 ≤ β) :
+    D.selfAdjoint.heat D.floor β hβ ∈ NormalState.ideal H ↔ Summable (D.weight β) := by
+  refine (D.selfAdjoint.heat_positive _ _ hβ).mem_traceClass_iff_positiveTrace_ne_top.trans ?_
+  rw [D.positiveTrace_heat_eq_tsum hβ]
+  refine ⟨fun h => ?_, fun h => h.tsum_ofReal_ne_top⟩
+  exact (ENNReal.summable_toReal h).congr fun i => ENNReal.toReal_ofReal (Real.exp_pos _).le
+
+/-- The space generated by a finite selection of modes. -/
+abbrev modes (s : Finset ι) := Submodule.span ℂ (D.basis '' (s : Set ι))
+
+/-- The coordinate projection onto selected modes. -/
+theorem modes_projection (s : Finset ι) :
+    (D.modes s).starProjection = D.basis.projection (s : Set ι) :=
+  (D.basis.projection_eq_starProjection_of_finite _).symm
+
+/-- Any operator diagonal in this basis preserves every mode selection. -/
+theorem commute_modes (s : Finset ι) (T : H →L[ℂ] H) (c : ι → ℂ)
+    (ht : ∀ i, T (D.basis i) = c i • D.basis i) :
+    Commute (D.modes s).starProjection T := by
+  rw [modes_projection]
+  apply D.basis.ext_continuousLinearMap
+  intro i
+  by_cases hi : i ∈ s <;>
+    simp [mul_apply_eq_comp, ht, HilbertBasis.projection_apply_self, hi]
+
+/-- Every spectral truncation reduces real-time evolution. -/
+theorem commute_evolve_modes (s : Finset ι) (t : ℝ) :
+    Commute (D.modes s).starProjection (D.selfAdjoint.evolve t).toContinuousLinearMap := by
+  apply D.commute_modes s _ (fun i => expSymbol (-t) (D.energy i))
+  intro i
+  obtain ⟨hi, he⟩ := D.eigen i
+  exact D.selfAdjoint.evolve_eigenvector t ⟨_, hi⟩ he
+
+/-- Schrödinger evolution within the selected modes. -/
+def evolveModes (s : Finset ι) (t : ℝ) : D.modes s →ₗᵢ[ℂ] D.modes s :=
+  NormalState.restrictEvolution _ _ (D.commute_evolve_modes s t)
+
+/-- Compact resolvent makes every bounded-above energy window finite. -/
+def window (hc : D.operator.HasCompactResolvent) (R : ℝ) : Finset ι :=
+  (hc.finite_setOf_le D.basis D.eigen D.lower R).toFinset
+
+/-- The endpoint is included. -/
+@[simp] theorem mem_window (hc : D.operator.HasCompactResolvent) (R : ℝ) (i : ι) :
+    i ∈ D.window hc R ↔ D.energy i ≤ R := Set.Finite.mem_toFinset _
+
+/-- Increasing the energy threshold eventually includes any fixed finite set of modes. -/
+theorem tendsto_window (hc : D.operator.HasCompactResolvent) :
+    Tendsto (D.window hc) atTop atTop := by
+  apply tendsto_atTop_finset_of_monotone
+  · intro a b hab i hi
+    exact (D.mem_window hc b i).mpr (((D.mem_window hc a i).mp hi).trans hab)
+  · exact fun i => ⟨D.energy i, (D.mem_window hc _ _).mpr le_rfl⟩
+
+/-- Exhausting the modes approximates every initial state uniformly in real time. -/
+theorem eventually_evolve_lt (ρ : NormalState H) {α : Type*} {l : Filter α}
+    {s : α → Finset ι} (hs : Tendsto s l atTop) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ i in l, ∃ hp : 0 < ρ.retained (D.modes (s i)), ∀ t : ℝ,
+      (ρ.map (D.selfAdjoint.evolve t)).traceDistance
+        (((ρ.compress (D.modes (s i)) hp).map (D.evolveModes (s i) t)).map
+          (D.modes (s i)).subtypeₗᵢ) < ε := by
+  have h (x : H) : Tendsto (fun i => (D.modes (s i)).starProjection x) l (𝓝 x) := by
+    simp only [modes_projection]
+    exact D.basis.tendsto_projection_apply hs x
+  filter_upwards [ρ.eventually_traceDistance_truncate_lt h hε] with i hi
+  obtain ⟨hp, he⟩ := hi
+  exact ⟨hp, fun t => (NormalState.traceDistance_evolve_compress_eq _ _
+    (D.commute_evolve_modes (s i) t) ρ hp).trans_lt he⟩
+
+variable [Nonempty ι]
+
+/-- Nonempty spectrum and summability ensure strictly positive normalization. -/
+theorem partition_pos (hs : Summable (D.weight β)) : 0 < D.partition β := by
+  obtain ⟨i⟩ := ‹Nonempty ι›
+  exact hs.tsum_pos (fun _ => (Real.exp_pos _).le) i (Real.exp_pos _)
+
+/-- The canonical Gibbs state at nonnegative inverse temperature. -/
+def gibbs (hβ : 0 ≤ β) (hs : Summable (D.weight β)) : NormalState H :=
+  NormalState.normalize _ (D.selfAdjoint.heat_positive _ _ hβ) (D.partition_pos hs)
+    (D.positiveTrace_heat hβ hs)
+
+/-- Time evolution preserves the thermal state. -/
+theorem gibbs_stationary (hβ : 0 ≤ β) (hs : Summable (D.weight β)) (t : ℝ) :
+    (D.gibbs hβ hs).map (D.selfAdjoint.evolve t) = D.gibbs hβ hs :=
+  NormalState.map_normalize_heat _ _ _ hβ _ _ t
+
+/-- Normalized eigenvalues of the thermal density operator. -/
+theorem gibbs_basis (hβ : 0 ≤ β) (hs : Summable (D.weight β)) (i : ι) :
+    (D.gibbs hβ hs).op (D.basis i) = ((D.weight β i / D.partition β : ℝ) : ℂ) • D.basis i := by
+  simp only [gibbs, NormalState.normalize, smul_apply, heat_basis, smul_smul,
+    Complex.ofReal_mul, Complex.ofReal_inv, div_eq_inv_mul]
+
+/-- Thermal expectation of a bounded insertion, including nondiagonal observables. -/
+theorem hasSum_expectation (hβ : 0 ≤ β) (hs : Summable (D.weight β)) (T : H →L[ℂ] H) :
+    HasSum (fun i => ((D.weight β i / D.partition β : ℝ) : ℂ) *
+      inner ℂ (D.basis i) (T (D.basis i))) ((D.gibbs hβ hs).expectationComplex T) := by
+  have h := hasSum_inner_apply_trace D.basis
+    (comp_left_mem_finiteSubmodule T (D.gibbs hβ hs).traceClass_mem)
+  simpa only [comp_apply, gibbs_basis, map_smul, inner_smul_right,
+    NormalState.expectationComplex] using h
+
+/-- Probability of the selected modes is their fraction of the partition function. -/
+theorem retained_gibbs (hβ : 0 ≤ β) (hs : Summable (D.weight β)) (s : Finset ι) :
+    (D.gibbs hβ hs).retained (D.modes s) = (∑ i ∈ s, D.weight β i) / D.partition β := by
+  have h := D.hasSum_expectation hβ hs (D.modes s).starProjection
+  rw [NormalState.retained, NormalState.expectation, h.tsum_eq.symm,
+    tsum_eq_sum (s := s) (fun i hi => by
+      simp [modes_projection, HilbertBasis.projection_apply_self, hi]), Complex.re_sum,
+    Finset.sum_div]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  simp [modes_projection, HilbertBasis.projection_apply_self, hi,
+    D.basis.orthonormal.1 i]
+
+/-- Exact error of the normalized Gibbs truncation for any selected modes. -/
+theorem traceDistance_gibbs_truncate (hβ : 0 ≤ β) (hs : Summable (D.weight β)) (s : Finset ι)
+    (hp : 0 < (D.gibbs hβ hs).retained (D.modes s)) :
+    (D.gibbs hβ hs).traceDistance ((D.gibbs hβ hs).truncate (D.modes s) hp) =
+      1 - (∑ i ∈ s, D.weight β i) / D.partition β := by
+  rw [NormalState.traceDistance_truncate_eq _ _ hp
+    (D.commute_modes s _ _ (D.gibbs_basis hβ hs)), retained_gibbs]
+
+/-- Every nonempty selection retains positive thermal mass. -/
+theorem retained_pos (hβ : 0 ≤ β) (hs : Summable (D.weight β))
+    {s : Finset ι} (hne : s.Nonempty) : 0 < (D.gibbs hβ hs).retained (D.modes s) := by
+  rw [D.retained_gibbs hβ hs]
+  exact div_pos (Finset.sum_pos (fun _ _ => Real.exp_pos _) hne) (D.partition_pos hs)
+
+/-- Exact thermal simulation error for a finite system at arbitrary real time. -/
+theorem traceDistance_evolve_gibbs (hβ : 0 ≤ β) (hs : Summable (D.weight β))
+    {s : Finset ι} (hne : s.Nonempty) (t : ℝ) :
+    ((D.gibbs hβ hs).map (D.selfAdjoint.evolve t)).traceDistance
+      ((((D.gibbs hβ hs).compress (D.modes s) (D.retained_pos hβ hs hne)).map
+        (D.evolveModes s t)).map (D.modes s).subtypeₗᵢ) =
+          1 - (∑ i ∈ s, D.weight β i) / D.partition β :=
+  (NormalState.traceDistance_evolve_compress_eq _ _ (D.commute_evolve_modes s t) _ _).trans
+    (D.traceDistance_gibbs_truncate hβ hs s _)
+
+end EnergyBasis
