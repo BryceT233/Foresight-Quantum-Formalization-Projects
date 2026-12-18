@@ -15,6 +15,8 @@ statement, its comparison or its status.
   range of uniform convergence.
 * [Measurement.lean](Measurement.lean) checks total variation with the half
   trace norm and retains a uniform comparison budget in a normalized limit.
+  It also checks the exact commuting cutoff formula and a single qudit
+  approximation that works for every finite measurement of a normal state.
   The Carleman and measurement checks are outside TrotterZoo.
 
 Run `python scripts/check.py` from the repository root. After `lake build FQFP`,

@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.Error.TraceDistance
 public import FQFP.CQM.Qudit.Measurement.Process
+public import FQFP.Data.Finset.TotalVariation
 
 /-!
 # Comparing measurements on different systems
@@ -99,21 +100,9 @@ theorem abs_probability_sub_le_of_pullback (M : POVM H ι) (N : POVM K ι) (P : 
 distance. The event where the first probability is larger attains total variation. -/
 lemma sum_abs_probability_sub_div_two_le_traceDistance (M : POVM H ι) (ρ σ : Density H) :
     (∑ i, |M.probability ρ i - M.probability σ i|) / 2 ≤ ρ.traceDistance σ := by
-  let d := fun i => M.probability ρ i - M.probability σ i
-  let s := Finset.univ.filter fun i => 0 ≤ d i
-  have hzero : ∑ i, d i = 0 := by
-    simp only [d, Finset.sum_sub_distrib, sum_probability, sub_self]
-  have hs : ∑ i, |d i| = 2 * ∑ i ∈ s, d i := by
-    rw [← add_zero (∑ i, |d i|), ← hzero, ← Finset.sum_add_distrib, Finset.sum_filter,
-      Finset.mul_sum]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    by_cases hi : 0 ≤ d i
-    · rw [ite_eq_left hi, abs_of_nonneg hi, two_mul]
-    · rw [ite_eq_right hi, abs_of_neg (not_le.mp hi), neg_add_cancel, mul_zero]
-  change (∑ i, |d i|) / 2 ≤ _
-  rw [hs, mul_div_cancel_left₀ _ (by norm_num : (2 : ℝ) ≠ 0)]
-  refine (le_abs_self _).trans ?_
-  simpa only [d, Finset.sum_sub_distrib] using M.abs_sum_probability_sub_le_traceDistance ρ σ s
+  exact Finset.sum_abs_sub_div_two_le_of_event_bound
+    ((M.sum_probability ρ).trans (M.sum_probability σ).symm)
+    (M.abs_sum_probability_sub_le_traceDistance ρ σ)
 
 /-- For total variation, summing the effect discrepancies costs no factor depending on
 the number of outcomes in front of the trace distance. -/

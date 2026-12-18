@@ -31,6 +31,7 @@ public import FQFP.Analysis.ODE.CoordinateNonuniqueness
 public import FQFP.Analysis.PDE.Carleman.SpatialDerivative
 public import FQFP.Analysis.PDE.Carleman.Truncation
 
+public import FQFP.CQM.NormalState.Finite
 public import FQFP.CQM.Qudit.Channel.Capacity.Direct
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateConverse
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound
@@ -77,6 +78,7 @@ public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 
 public import FQFP.QuantumProgram.Circuit.CliffordT.Objective
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
+public import FQFP.QuantumProgram.Circuit.Fourier.DFT
 public import FQFP.QuantumProgram.Circuit.Fourier.Dynamic
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.Parametric.Objective

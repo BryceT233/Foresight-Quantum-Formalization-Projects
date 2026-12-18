@@ -1,7 +1,8 @@
 # Foresight Quantum Formalization Projects (FQFP)
 
 FQFP is a Lean 4 library developed by a research group at Shanghai Fuxi Quantum Technology Co., Ltd.
-It builds on Mathlib. The modules under `FQFP/` are organized by mathematical
+It builds on Mathlib and [TauCeti](https://github.com/TauCetiProject/TauCeti/tree/v4.37.0).
+The modules under `FQFP/` are organized by mathematical
 subject, following roughly the same layout as Mathlib.
 
 ## Project history
@@ -58,6 +59,12 @@ records its sources and the upstream revision.
   use channels into a common system to bound errors between systems of different
   dimensions. A vanishing uniform bound yields a normalized limiting distribution
   with the same error bound.
+- [Normal states](FQFP/CQM/NormalState) extend density operators and finite-outcome
+  measurements to arbitrary complex Hilbert spaces. Orthogonal projections converging
+  strongly to the identity give normalized truncations converging in trace distance.
+  For a projection commuting with the state, the distance equals the discarded probability.
+  [Finite-dimensional compatibility](FQFP/CQM/NormalState/Finite.lean) connects this
+  theory to qudit states and proves their approximation property.
 - [Algebra](FQFP/Algebra) develops the Baker-Campbell-Hausdorff (BCH)
   expansion and uses identities between noncommutative words to verify the
   commutator coefficients in the fourth-order Suzuki formula.
@@ -95,11 +102,14 @@ Elan selects the Lean version recorded in [`lean-toolchain`](lean-toolchain).
 git clone https://github.com/BryceT233/Foresight-Quantum-Formalization-Projects.git FQFP
 cd FQFP
 lake exe cache get
+lake cache get --package=TauCeti --mappings-only
 lake build FQFP
 ```
 
-The cache command downloads precompiled Mathlib files for the revision pinned in
-[`lake-manifest.json`](lake-manifest.json). The last command builds the FQFP library.
+The first cache command downloads Mathlib files for the revision pinned in
+[`lake-manifest.json`](lake-manifest.json). The optional second command lets Lake
+fetch TauCeti artifacts on demand. The build uses selected modules for trace ideals,
+projections and the [Fourier transform](FQFP/QuantumProgram/Circuit/Fourier/DFT.lean).
 
 FQFP’s theorems use only Lean’s standard axioms `propext`, `Classical.choice`,
 and `Quot.sound`. To inspect a result, save the following as `Example.lean` in
