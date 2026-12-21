@@ -71,14 +71,8 @@ def gate (T : LocalHamiltonianTerm D k) (s : ℝ) : UnitaryProgram (tensorMemory
 
 /-- Embedding the native gate realizes the exponential of the embedded generator. -/
 theorem toOperator_gate (T : LocalHamiltonianTerm D k) (s : ℝ) :
-    (T.gate s).toOperator = exp (((-Complex.I) * (s : ℂ)) • T.lifted) := by
-  let : NormedAlgebra ℚ (Operator (tensorMemory (D ∘ T.sites))) := .restrictScalars ℚ ℂ _
-  let : Algebra ℚ (Operator (tensorMemory D)) := (inferInstance : Algebra ℂ _).restrictScalars ℚ _
-  let F := orderedLift D T.sites
-  change F (exp (s • schrodingerGenerator T.op)) = _
-  rw [← Complex.coe_smul, schrodingerGenerator, smul_smul, mul_comm (s : ℂ),
-    map_exp F F.toAlgHom.toLinearMap.continuous_of_finiteDimensional, map_smul]
-  rfl
+    (T.gate s).toOperator = exp (((-Complex.I) * (s : ℂ)) • T.lifted) :=
+  map_hamiltonianGate (orderedLift D T.sites) T.op s
 
 end LocalHamiltonianTerm
 

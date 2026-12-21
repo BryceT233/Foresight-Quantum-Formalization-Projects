@@ -4,16 +4,39 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
 import FQFP.CQM.NormalState.Finite
+import FQFP.CQM.NormalState.FiniteMeasurement
 import FQFP.CQM.NormalState.Oscillator
+import FQFP.CQM.NormalState.OscillatorMeasurement
 import FQFP.CQM.Qudit.Error.MeasurementComparison
+import FQFP.QuantumProgram.Circuit.PauliString.Readout
 
-/-! # Check the normalization and quantifiers in cross-system measurement bounds -/
+/-! # Check measurement comparisons, isometric evolution and local Pauli tomography -/
 
 open Qudit Filter Topology
 
 namespace FQFP.Audit
 
 variable {H K S : Qudit} {ι : Type*} [Fintype ι]
+
+open QuantumProgram.PauliString in
+/-- Nine settings with four joint outcomes each distinguish any two-qubit output channels
+when the input ranges over all pure states. -/
+theorem twoQubitOutputTomography {Φ Ψ : QuantumChannel H (QuantumProgram.qubitMemory 2)}
+    (h : ∀ (v : UnitState H) (s : Fin 2 → Fin 3) (x : Fin 2 → Fin 2),
+      (readout s).probability (Φ.map (Density.pure v)) x =
+        (readout s).probability (Ψ.map (Density.pure v)) x) :
+    Φ = Ψ :=
+  tomographyComplete_univ.channel_ext_readout fun v s _ => h v s
+
+/-- Evolve a qudit, then read the compressed effects. This gives the entire ambient
+distribution under the composite isometry, without assuming that either map is onto. -/
+theorem embeddedQuditReadout {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    [CompleteSpace E] (ρ : Density H) (V : H.state →ₗᵢ[ℂ] K.state) (J : K.state →ₗᵢ[ℂ] E)
+    (M : NormalState.POVM E ι) (i : ι) :
+    (M.comapQudit J).probability (ρ.map (ofLinearIsometry V)) i =
+      M.probability (ρ.toNormalState.map (J.comp V)) i := by
+  rw [M.probability_comapQudit, ρ.toNormalState_map, NormalState.map_comp]
+  rfl
 
 /-- Even after summing all outcomes, the common system contributes half the trace norm
 of the state discrepancy, independently of the size of the outcome space. -/
@@ -89,5 +112,45 @@ theorem oscillatorThermalTail {Δ β : ℝ} (hd : 0 < Δ) (hb : 0 < β)
   unfold thermal at h
   rw [EnergyBasis.gibbs_stationary] at h
   exact h
+
+/-- A qudit measurement extends to an arbitrary ambient Hilbert space. On every
+embedded state all old probabilities are preserved and the extra outcome is impossible. -/
+theorem extendedQuditReadout {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    [CompleteSpace E] (M : POVM H ι) (V : H.state →ₗᵢ[ℂ] E) (ρ : Density H) :
+    let N := M.toNormalPOVM.extend V
+    N.probability (ρ.toNormalState.map V) none = 0 ∧
+      ∀ i, N.probability (ρ.toNormalState.map V) (some i) = M.probability ρ i :=
+  ⟨M.probability_toNormalPOVM_extend_map V ρ none,
+    fun i => M.probability_toNormalPOVM_extend_map V ρ (some i)⟩
+
+/-- For arbitrary inputs, the trace of the retained block gives the success probability.
+Conditional probabilities divide by the sum of all successful outcome probabilities.
+At zero retention every successful outcome has probability zero. -/
+theorem cutoffReadout {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    [CompleteSpace E] (ρ : NormalState E) (U : Submodule ℂ E)
+    [U.HasOrthogonalProjection] [CompleteSpace U] (M : NormalState.POVM U ι) :
+    let p := (U.starProjection ∘L ρ.op).trace.re
+    let q := (M.extend U.subtypeₗᵢ).probability ρ
+    q none = 1 - p ∧ (∑ i, q (some i)) = p ∧
+      (p = 0 → ∀ i, q (some i) = 0) ∧
+      ∀ (hp : 0 < p) (i : ι), q (some i) / (∑ j, q (some j)) =
+        M.probability (ρ.compress U hp) i := by
+  have hs := M.sum_probability_extend_subtype_some ρ
+  refine ⟨M.probability_extend_subtype_none ρ, hs,
+    M.probability_extend_subtype_some_of_retained_eq_zero ρ, fun hp i => ?_⟩
+  rw [hs]
+  exact M.probability_extend_subtype_some_div_retained ρ hp i
+
+/-- Any measurement on the first N number states detects the omitted thermal mass via
+the extra outcome. The total variation of all outcomes equals this mass at every time. -/
+theorem oscillatorMeasuredThermalTail {Δ β : ℝ} (hd : 0 < Δ) (hb : 0 < β)
+    {N : ℕ} (hn : 0 < N) (t : ℝ)
+    (M : NormalState.POVM ((spectrum numberBasis hd).modes (Finset.range N)) ι) :
+    let R := M.extend ((spectrum numberBasis hd).modes (Finset.range N)).subtypeₗᵢ
+    R.probability (thermal numberBasis hd hb) none = Real.exp (-β * Δ * N) ∧
+      (∑ i, |R.probability (thermal numberBasis hd hb) i -
+        R.probability (simulated numberBasis hd hb hn t) i|) / 2 = Real.exp (-β * Δ * N) :=
+  ⟨probability_extend_none_thermal numberBasis hd hb N M,
+    totalVariation_extend_simulated numberBasis hd hb hn t M⟩
 
 end FQFP.Audit

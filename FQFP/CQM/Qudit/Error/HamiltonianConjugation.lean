@@ -32,11 +32,7 @@ variable {H : Qudit}
 lemma tensorOneHom_hamiltonianRotation (K : selfAdjoint (Operator H)) (R : Qudit) (s : ℝ) :
     Operator.tensorOneHom H R (hamiltonianRotation K s).val =
       exp (s • Operator.tensorOneHom H R (hamiltonianGenerator K)) := by
-  let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
-  let : NormedAlgebra ℚ (Operator (H ⊗ R)) := .restrictScalars ℚ ℂ _
-  let T := Operator.tensorOneHom H R
-  rw [hamiltonianRotation_val, map_exp T T.toAlgHom.toLinearMap.continuous_of_finiteDimensional,
-    ← Complex.coe_smul, map_smul, Complex.coe_smul]
+  rw [hamiltonianRotation_val, StarAlgHom.map_exp, ← Complex.coe_smul, map_smul, Complex.coe_smul]
 
 /-- The amplified rotation acts by conjugation by the exponential of the extended generator. -/
 lemma amplify_hamiltonianRotation_apply (K : selfAdjoint (Operator H)) (R : Qudit)

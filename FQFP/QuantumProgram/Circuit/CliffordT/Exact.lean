@@ -125,11 +125,8 @@ abbrev flip (w : Fin 1 ↪ Fin n) (x : Word n) :=
   Function.update x (w 0) (x (w 0) + 1)
 
 private theorem x_basis (w : Fin 1 ↪ Fin n) (x : Word n) :
-    (Instruction.mk .x w).program.toOperator (ket x) = ket (flip w x) := by
-  change (StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX) (ket x) = _
-  rw [show StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX = _ from
-    orderedLift_site (fun _ => Qubit) w 0 Qubit.pauliX.asHom.hom]
-  exact site_x_basis _ _
+    (Instruction.mk .x w).program.toOperator (ket x) = ket (flip w x) :=
+  CliffordT.x_basis w x
 
 private theorem s_basis (w : Fin 1 ↪ Fin n) (x : Word n) :
     (Instruction.mk .s w).program.toOperator (ket x) =

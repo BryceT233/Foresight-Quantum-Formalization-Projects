@@ -63,98 +63,63 @@ private theorem commute_edges (j k : Fin e) : Commute (edgeZZ j) (edgeZZ k) :=
     ((commute_same_pauli _ _ _).mul_right (commute_same_pauli _ _ _))
 
 private theorem adjacent_zz (j : Fin e) :
-    adjacentOp Qubit e j pauliZZHamiltonian.val = edgeZZ j := by
-  let Z := Qubit.pauliZ.asHom.hom
-  have h : pauliZZHamiltonian.val =
-      Operator.tensor Z (1 : Operator Qubit) * Operator.tensor (1 : Operator Qubit) Z := by
-    apply TensorProduct.ext'
-    intros
-    rfl
-  rw [h, map_mul, adjacentOp_left, adjacentOp_right]
-  rfl
-
-private theorem lift_exp {S H : Qudit} (F : Operator S →⋆ₐ[ℂ] Operator H)
-    (c : ℂ) (A : Operator S) : F (exp (c • A)) = exp (c • F A) := by
-  let : NormedAlgebra ℚ (Operator S) := .restrictScalars ℚ ℂ _
-  let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
-  rw [map_exp F F.toAlgHom.toLinearMap.continuous_of_finiteDimensional, map_smul]
+    adjacentOp Qubit e j pauliZZHamiltonian.val = edgeZZ j :=
+  adjacentOp_tensor Qubit e j pauliZHamiltonian.val pauliZHamiltonian.val
 
 local notation "phase" => fun (δ : ℝ) => (-Complex.I) * (δ : ℂ)
 
 private theorem site_rotation (i : Fin (e + 1)) (c δ : ℝ) :
     (Gate.program (.rx i (2 * c * δ))).toOperator =
       exp (phase δ • ((c : ℂ) • siteX i)) := by
-  rw [Gate.toOperator_rx]
-  change siteOp Qubit e i
-    (exp ((2 * c * δ / 2) • ((-Complex.I) • pauliXHamiltonian.val))) = _
-  rw [← Complex.coe_smul, smul_smul, lift_exp, smul_smul]
-  congr 2
-  push_cast
-  ring
+  rw [Gate.toOperator_rx, smul_smul]
+  exact liftHamiltonianGate_eq_exp (siteOp Qubit e i) pauliXHamiltonian c δ
 
 private theorem edge_rotation (j : Fin e) (c δ : ℝ) :
     (program (edgeGates j (2 * c * δ))).toOperator =
       exp (phase δ • ((c : ℂ) • edgeZZ j)) := by
-  let F := adjacentOp Qubit e j
-  let R := endAlgEquiv Qubit (QuantumProgram.rz (2 * c * δ))
-  let C := Qubit.CNOT.hom
-  have ht := adjacentOp_right Qubit e j R
-  have h := congrArg F (cnot_rz_cnot_eq_exp_pauliZZ c δ)
-  rw [lift_exp, adjacent_zz] at h
-  simp only [program, edgeGates, List.map_cons, List.map_nil,
-    UnitaryProgram.toOperator_sequence, List.reverse_cons, List.reverse_nil,
-    List.nil_append, List.cons_append, List.prod_cons, List.prod_nil, mul_one,
-    Gate.toOperator_cnot, Gate.toOperator_rz]
-  change F C * (siteOp Qubit e j.succ R * F C) = _
-  rw [← ht, ← map_mul, ← map_mul, ← mul_assoc, smul_smul]
-  exact h
+  change StraightLine.denote Gate.program (edgeGates j (2 * c * δ)) = _
+  rw [edgeGates, StraightLine.denote_cons, StraightLine.denote_pair, Gate.toOperator_cnot,
+    Gate.toOperator_rz, smul_smul]
+  simpa only [map_mul, Operator.oneTensorHom_apply, adjacentOp_right, StarAlgHom.map_exp,
+    map_smul, adjacent_zz] using congrArg (adjacentOp Qubit e j) (cnot_rz_cnot_eq_exp_pauliZZ c δ)
 
 private theorem amplitude_empty :
     (program ([] : List (Gate e))).toOperator = 1 := rfl
 
-/-- A list of commuting local evolutions realizes the exponential of their sum. -/
+/-- Gates for commuting terms realize the exponential of the weighted Hamiltonian. -/
 private theorem amplitude_layer {m : ℕ} (gs : Fin m → List (Gate e))
-    (A : Fin m → Operator (tensorCopies Qubit (e + 1)))
-    (hgate : ∀ i, (program (gs i)).toOperator = exp (A i))
+    (A : Fin m → Operator (tensorCopies Qubit (e + 1))) (c : Fin m → ℝ) (δ : ℝ)
+    (hgate : ∀ i, (program (gs i)).toOperator = exp (phase δ • ((c i : ℂ) • A i)))
     (hc : ∀ i j, Commute (A i) (A j)) :
-    (program (List.ofFn gs).flatten).toOperator = exp (∑ i, A i) := by
+    (program (List.ofFn gs).flatten).toOperator = exp (phase δ • ∑ i, (c i : ℂ) • A i) := by
   let : NormedAlgebra ℚ (Operator (tensorCopies Qubit (e + 1))) :=
     .restrictScalars ℚ ℂ _
   induction m with
   | zero => simp [amplitude_empty]
   | succ m ih =>
     rw [List.ofFn_succ, List.flatten_cons, toOperator_append, hgate, Fin.sum_univ_succ,
-      add_comm (A 0), exp_add_of_commute]
-    · rw [ih (fun i => gs i.succ) (fun i => A i.succ) (fun i => hgate i.succ)
-        (fun i j => hc i.succ j.succ)]
-    · exact Commute.sum_left _ _ _ fun i _ => hc i.succ 0
-
-private theorem singleton_amplitude (g : Gate e) :
-    (program [g]).toOperator = g.program.toOperator := rfl
+      smul_add, add_comm (_ • _), exp_add_of_commute]
+    · rw [ih (fun i => gs i.succ) (fun i => A i.succ) (fun i => c i.succ)
+        (fun i => hgate i.succ) (fun i j => hc i.succ j.succ)]
+    · rw [Finset.smul_sum]
+      refine Commute.sum_left _ _ _ fun i _ => ?_
+      simp only [smul_smul]
+      exact ((hc i.succ 0).smul_left _).smul_right _
 
 /-- The native site rotations realize the full field exponential. -/
 theorem toOperator_fieldGates (h : Fin (e + 1) → ℝ) (δ : ℝ) :
     (program (fieldGates h δ)).toOperator = exp (phase δ • fieldHamiltonian h) := by
-  have fields := amplitude_layer (fun i => [Gate.rx i (2 * h i * δ)])
-    (fun i => phase δ • ((h i : ℂ) • siteX i))
-    (fun i => (singleton_amplitude _).trans (site_rotation i (h i) δ))
-    (fun i j => ((commute_same_pauli Qubit.pauliX.asHom.hom i j).smul_left
-      (h i : ℂ)).smul_right (h j : ℂ) |>.smul_left (phase δ) |>.smul_right (phase δ))
-  have hx : (List.ofFn (fun i => [Gate.rx i (2 * h i * δ)])).flatten =
-      List.ofFn (fun i => Gate.rx i (2 * h i * δ)) := by
-    rw [List.ofFn_comp' (fun i => Gate.rx i (2 * h i * δ)) (fun g => [g])]
-    rw [← List.flatMap_def, List.flatMap_singleton']
-  simpa only [fieldGates, hx, fieldHamiltonian, Finset.smul_sum] using fields
+  let g (i : Fin (e + 1)) := Gate.rx i (2 * h i * δ)
+  have fields := amplitude_layer (fun i => [g i]) siteX h δ
+    (fun i => site_rotation i (h i) δ) (commute_same_pauli Qubit.pauliX.asHom.hom)
+  rw [List.ofFn_comp' g (fun x => [x]), ← List.flatMap_def, List.flatMap_singleton'] at fields
+  exact fields
 
 /-- The parity gadgets realize the full interaction exponential. -/
 theorem toOperator_interactionGates (J : Fin e → ℝ) (δ : ℝ) :
-    (program (interactionGates J δ)).toOperator = exp (phase δ • interactionHamiltonian J) := by
-  have edges := amplitude_layer (fun j => edgeGates j (2 * J j * δ))
-    (fun j => phase δ • ((J j : ℂ) • edgeZZ j))
-    (fun j => edge_rotation j (J j) δ)
-    (fun i j => ((commute_edges i j).smul_left (J i : ℂ)).smul_right (J j : ℂ)
-      |>.smul_left (phase δ) |>.smul_right (phase δ))
-  simpa only [interactionGates, interactionHamiltonian, Finset.smul_sum] using edges
+    (program (interactionGates J δ)).toOperator = exp (phase δ • interactionHamiltonian J) :=
+  amplitude_layer (fun j => edgeGates j (2 * J j * δ)) edgeZZ J δ
+    (fun j => edge_rotation j (J j) δ) commute_edges
 
 /-- A physical slice applies the field exponential first and the interaction exponential second. -/
 theorem toOperator_slice (h : Fin (e + 1) → ℝ) (J : Fin e → ℝ) (δ : ℝ) :

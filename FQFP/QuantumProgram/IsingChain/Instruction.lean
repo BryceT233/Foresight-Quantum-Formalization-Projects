@@ -54,14 +54,8 @@ theorem liftHamiltonianGate_eq_exp {S : Qudit} (L : Operator Qubit →⋆ₐ[ℂ
     (P : selfAdjoint (Operator Qubit)) (c δ : ℝ) :
     L (hamiltonianGate (S := Qubit) P (2 * c * δ / 2)).toOperator =
       exp (((-Complex.I) * (δ : ℂ) * (c : ℂ)) • L P.val) := by
-  let : NormedAlgebra ℚ (Operator Qubit) := .restrictScalars ℚ ℂ _
-  let : NormedAlgebra ℚ (Operator S) := .restrictScalars ℚ ℂ _
-  change L (exp ((2 * c * δ / 2) • ((-Complex.I) • P.val))) = _
-  rw [map_exp L L.toAlgHom.toLinearMap.continuous_of_finiteDimensional, ← Complex.coe_smul,
-    smul_smul, map_smul]
-  congr 2
-  push_cast
-  ring
+  rw [map_hamiltonianGate, mul_assoc (2 : ℝ), mul_div_cancel_left₀ _ two_ne_zero,
+    Complex.ofReal_mul, mul_comm (c : ℂ), mul_assoc]
 
 /-- Computing parity, rotating its target, and uncomputing implements the ZZ exponential. -/
 theorem cnot_rz_cnot_eq_exp_pauliZZ (c δ : ℝ) :
@@ -122,8 +116,8 @@ theorem Gate.toOperator_rz (i : Fin (e + 1)) (θ : ℝ) :
 
 /-- CNOT acts by the adjacent-pair operator, with the control on the left. -/
 theorem Gate.toOperator_cnot (j : Fin e) :
-    (Gate.cnot j).program.toOperator = adjacentOp Qubit e j Qubit.CNOT.hom := by
-  exact orderedLift_adjacentOp (Gate.cnot j).operands.2 j
+    (Gate.cnot j).program.toOperator = adjacentOp Qubit e j Qubit.CNOT.hom :=
+  orderedLift_adjacentOp (Gate.cnot j).operands.2 j
     (Fin.ext (Nat.add_zero _)) rfl Qubit.CNOT.hom
 
 /-- Emit the compute-rotate-uncompute implementation of an edge rotation. -/

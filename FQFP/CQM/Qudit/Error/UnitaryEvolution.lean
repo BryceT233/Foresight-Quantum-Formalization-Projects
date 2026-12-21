@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.Exponential
 public import FQFP.CQM.Qudit.Error.TraceDistance
 public import Mathlib.Analysis.CStarAlgebra.Exponential
+import Mathlib.Analysis.CStarAlgebra.Spectrum
 
 /-!
 # Unitary evolution in the Hilbert operator algebra
@@ -27,6 +28,14 @@ conjugation. The norm is the Hilbert-space operator norm throughout.
 @[expose] public section
 
 open CategoryTheory CategoryTheory.DaggerCategory
+
+open scoped CStarAlgebra in
+/-- Unital star-algebra maps between complex C⋆-algebras preserve exponentials. -/
+lemma StarAlgHom.map_exp {A B : Type*} [CStarAlgebra A] [CStarAlgebra B]
+    (φ : A →⋆ₐ[ℂ] B) (x : A) : φ (NormedSpace.exp x) = NormedSpace.exp (φ x) := by
+  let : NormedAlgebra ℚ A := .restrictScalars ℚ ℂ _
+  let : NormedAlgebra ℚ B := .restrictScalars ℚ ℂ _
+  exact NormedSpace.map_exp φ (map_continuous φ) x
 
 namespace Qudit
 

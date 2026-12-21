@@ -9,6 +9,7 @@ Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
 AxQM/Concrete/Pauli.lean: single-site Pauli labels and trace pairing.
 AxQM/Concrete/PauliString.lean: trace orthogonality, basis and real expansion.
 AxQM/Concrete/PauliStringLocality.lean: support of a word.
+AxQM/Concrete/PauliTomography.lean: matrix reconstruction from the Pauli trace pairings.
 ToMathlib/Analysis/Matrix/HilbertSchmidt.lean: reality of the trace pairing.
 
 Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
@@ -189,6 +190,13 @@ theorem trace_pauliString_mul_eq_repr (M : Matrix (Fin n → Fin 2) (Fin n → F
     (pauliString g * M).trace = pauliBasis.repr M g * (2 : ℂ) ^ n := by
   have h := pauliString_trace_mul_sum_smul (fun h => pauliBasis.repr M h) g
   rwa [sum_repr_smul_pauliString] at h
+
+/-- Reconstruct any matrix from its Pauli trace pairings, including the identity term. -/
+theorem sum_trace_smul_pauliString (M : Matrix (Fin n → Fin 2) (Fin n → Fin 2) ℂ) :
+    ∑ g, ((pauliString g * M).trace / (2 : ℂ) ^ n) • pauliString g = M := by
+  have h : (2 : ℂ) ^ n ≠ 0 := pow_ne_zero n two_ne_zero
+  simp only [trace_pauliString_mul_eq_repr, mul_div_cancel_right₀ _ h]
+  exact sum_repr_smul_pauliString M
 
 /-- **Trace pairing with a Hermitian matrix is real**: `im tr(P_g M) = 0`. Both `P_g` and `M` are
 Hermitian, and `tr(A B)` is real for Hermitian `A, B` (the cyclic trace law). For a

@@ -15,12 +15,35 @@ statement, its comparison or its status.
   range of uniform convergence.
 * [Measurement.lean](Measurement.lean) checks total variation with the half
   trace norm and retains a uniform comparison budget in a normalized limit.
+  It checks that local Pauli readouts distinguish channels with two-qubit
+  outputs on all pure inputs, and that qudit evolution followed by compressed
+  measurement reproduces the ambient distribution.
   It also checks the exact commuting cutoff formula and a single qudit
   approximation that works for every finite measurement of a normal state.
   The spectral simulation check uses one finite state and one family of
-  evolutions for all times and measurements. The oscillator check compares
-  the evolved finite system with the stationary infinite thermal state.
-  The Carleman and measurement checks are outside TrotterZoo.
+  evolutions for all times and measurements. The extension checks cover
+  embedded qudits, positive retention and zero retention. For the oscillator,
+  the thermal tail equals both the failure probability and the total variation
+  distance from the finite simulation.
+* [QuantumInformation.lean](QuantumInformation.lean) expands the two suprema
+  in the product-state capacity theorem and checks achievability with the
+  requested message counts and vanishing maximum error. It also checks the
+  four-Toffoli circuit on basis vectors and on inputs with an entangled reference.
+* [Entanglement.lean](Entanglement.lean) checks local protocols with and without
+  the full classical record, including teleportation with a shared Bell pair.
+  It checks spectral mixing, both directions of Nielsen's criterion with unequal
+  local dimensions, the finite partial sum test and exact return of a catalyst.
+* [ErrorCorrection.lean](ErrorCorrection.lean) compares compressed error products
+  with exact recovery channels for subspaces and subsystems. It checks a common
+  recovery for the error span, syndrome independence, the repetition encoder,
+  both parity checks and recovery with a reference.
+* [MultiControl.lean](MultiControl.lean) checks the exact length and gate set
+  of the emitted instruction list, its action on each bit string and the return
+  of one borrowed wire on arbitrary joint inputs.
+* [Alberti.lean](Alberti.lean) separates the printed fidelity formula from
+  the corrected formula and checks each against its own evidence.
+
+The Carleman, measurement and quantum information checks are outside TrotterZoo.
 
 Run `python scripts/check.py` from the repository root. After `lake build FQFP`,
 the statement checks alone take one command.
@@ -29,13 +52,66 @@ the statement checks alone take one command.
 lake env python tools/trotterzoo/check.py
 ```
 
-The driver compiles the files in a temporary directory, checks all audit
-declarations for nonstandard axioms and traverses the proof terms. Adding an
+The driver first compiles [Integrity.lean](../scripts/Integrity.lean), then the audit
+files in the same temporary directory. It checks all audit declarations for
+nonstandard axioms and traverses the proof terms. Adding an
 audit file also requires importing it in [Verify.lean](../tools/trotterzoo/Verify.lean).
 Name the audit theorems directly under `FQFP.Audit` for
 [release replay](../tools/kernel/README.md). Nested helper lemmas are checked
 through their uses. CI checks that every catalog witness is registered.
 No website checkout or local regression files are needed for CI.
+
+## Quantum information
+
+The [statement index](quantum.md) links each claim to its audit proof and
+the library theorems used in that proof. Each entry in [quantum.json](quantum.json)
+records the scope and the relevant conventions for units, normalization,
+error or resource counting. The labels describe the stated scope only.
+
+| Status | Required evidence |
+| --- | --- |
+| `proved` | An audit theorem proving the stated result. |
+| `partial` | An audit theorem for the proved part and an explicit `gap` describing what remains. |
+| `refuted` | An audit proposition P for the original claim and a proof of ¬P derived from a counterexample. |
+| `corrected` | A separate proposition Q and a proof of Q under the same conventions as the refutation. |
+
+Keep the `corrected` record in the original entry's `correction` field.
+Use closed Lean definitions of type `Prop` for both `statement` fields,
+quantifying all parameters in the definitions. Lean checks the full proof types.
+The driver checks that the proof body reaches every named library theorem.
+The interpretation of the source and the accuracy of the prose still require review.
+
+### Signature levels
+
+Register every theorem directly under `FQFP.Audit` in the quantum index.
+The three separate topics in `Carleman.lean`, `ProductFormula.lean` and
+`Simulation.lean` are outside this index. Put local helpers in a nested namespace.
+Give each entry and each correction a `level` for its audit theorem and any
+separate proposition. The `library` object records a level for each cited
+theorem. The audit and its evidence may use different levels. For example,
+one can state a physical consequence of a concrete calculation.
+
+| Level | Scope |
+| --- | --- |
+| `physical` | Statements using physical objects and operations, independent of coordinates. |
+| `concrete` | Statements exposing a representation, such as a vector, basis, operator or reconstruction formula. |
+
+Use the same level wherever a declaration occurs. The driver rejects missing,
+unknown and conflicting levels. It checks all `physical` signatures, including
+implicit arguments, project type aliases and the definitions used to state an
+audit proposition. It follows library signatures without unfolding their operations.
+Theorem proofs can use any representation. On failure the diagnostic shows a path
+from the indexed declaration to the forbidden type or basis. The additional
+`highLevelAPI` list in [Integrity.lean](../scripts/Integrity.lean) protects
+interfaces that need this guarantee even outside the index.
+
+After editing the metadata or moving a declaration, regenerate the source links.
+CI checks the generated file. These entries participate in kernel replay and
+stay outside the TrotterZoo catalog.
+
+```sh
+lake env python tools/trotterzoo/check.py --write-index
+```
 
 ## Evidence for a paper claim
 

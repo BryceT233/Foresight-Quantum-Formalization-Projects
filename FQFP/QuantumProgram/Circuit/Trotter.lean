@@ -51,6 +51,13 @@ theorem toOperator_hamiltonianGate (h : selfAdjoint (Operator S)) (s : ℝ) :
     (hamiltonianGate h s).toOperator = (hamiltonianRotation h s).val :=
   (hamiltonianRotation_val h s).symm
 
+/-- Lifting a Hamiltonian gate exponentiates the lifted Hamiltonian for the same time. -/
+theorem map_hamiltonianGate {T : Qudit} (F : Operator S →⋆ₐ[ℂ] Operator T)
+    (h : selfAdjoint (Operator S)) (s : ℝ) :
+    F (hamiltonianGate h s).toOperator = exp ((-Complex.I * (s : ℂ)) • F h.val) := by
+  rw [toOperator_hamiltonianGate, hamiltonianRotation_val, hamiltonianGenerator, F.map_exp,
+    ← Complex.coe_smul, smul_smul, mul_comm (s : ℂ), map_smul]
+
 variable (h : Fin m → selfAdjoint (Operator S))
 
 /-- One Lie–Trotter slice applies the individual term evolutions in increasing index order. -/

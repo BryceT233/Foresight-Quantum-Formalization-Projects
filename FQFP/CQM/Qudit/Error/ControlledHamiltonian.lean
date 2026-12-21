@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.Error.UnitaryEvolution
 public import FQFP.CQM.Qudit.State.Pure.Qubit
+import Mathlib.Analysis.CStarAlgebra.Spectrum
 
 /-!
 # Hamiltonian evolution controlled by a qubit
@@ -111,28 +112,15 @@ lemma controlledHamiltonian_val (K : selfAdjoint (Operator H)) :
 /-- Supporting a Hamiltonian on the control-one subspace does not increase its norm. -/
 lemma norm_controlledHamiltonian_le (K : selfAdjoint (Operator H)) :
     ‖(controlledHamiltonian H K).val‖ ≤ ‖K.val‖ := by
-  let P := Operator.outer (ZBasis 2 1) (ZBasis 2 1)
-  let f := LinearMap.toContinuousLinearMap P
-  let g := LinearMap.toContinuousLinearMap K.val
-  have he : TensorProduct.mapL f g =
-      LinearMap.toContinuousLinearMap (Operator.tensor P K.val) := by
-    ext x : 1
-    exact TensorProduct.mapL_apply _ _ _
-  have hb := TensorProduct.norm_mapL_le f g
-  dsimp only [f, g] at he hb
-  rw [he, Operator.norm_toContinuousLinearMap, Operator.norm_toContinuousLinearMap,
-    Operator.norm_toContinuousLinearMap] at hb
-  have hp : ‖P‖ = 1 := by
-    change ‖InnerProductSpace.rankOne ℂ (ZBasis 2 1) (ZBasis 2 1)‖ = 1
-    simp [InnerProductSpace.norm_rankOne]
-  simpa only [controlledHamiltonian_val, hp, one_mul] using hb
+  change ‖blockDiagonalHom H (0, K.val)‖ ≤ _
+  exact (NonUnitalStarAlgHom.norm_apply_le (blockDiagonalHom H) (0, K.val)).trans_eq
+    (by simp [Prod.norm_def])
 
 /-- The rotation of the lifted term is coherent control of its full target rotation. -/
 lemma hamiltonianRotation_controlledHamiltonian (K : selfAdjoint (Operator H)) (s : ℝ) :
     (hamiltonianRotation (controlledHamiltonian H K) s).val =
       controlledOp (hamiltonianRotation K s).val := by
   let : NormedAlgebra ℚ (Operator H) := .restrictScalars ℚ ℂ _
-  let : NormedAlgebra ℚ (Operator (Qubit ⊗ H)) := .restrictScalars ℚ ℂ _
   let D := blockDiagonalHom H
   have h : s • hamiltonianGenerator (controlledHamiltonian H K) =
       D ((0, s • hamiltonianGenerator K) : Operator H × Operator H) := by
@@ -140,12 +128,11 @@ lemma hamiltonianRotation_controlledHamiltonian (K : selfAdjoint (Operator H)) (
     rw [← Complex.coe_smul, ← map_smul, ← map_smul]
     apply congrArg D
     simp [hamiltonianGenerator, Complex.coe_smul]
-  rw [hamiltonianRotation_val, h,
-    ← map_exp D D.toAlgHom.toLinearMap.continuous_of_finiteDimensional]
+  rw [hamiltonianRotation_val, h, ← D.map_exp]
   change D _ = D (1, (hamiltonianRotation K s).val)
   apply congrArg D
   apply Prod.ext
-  · rw [Prod.fst_exp]; exact exp_zero
+  · rw [Prod.fst_exp, exp_zero]
   · rw [Prod.snd_exp, hamiltonianRotation_val]
 
 end

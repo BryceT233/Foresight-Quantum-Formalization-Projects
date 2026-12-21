@@ -41,10 +41,6 @@ def siteOp (H : Qudit) (n : ℕ) (i : Fin (n + 1)) :
     Operator H →⋆ₐ[ℂ] Operator (tensorCopies H (n + 1)) :=
   registerSiteOp (fun _ => H) i
 
-private lemma siteOp_zero (H : Qudit) (n : ℕ) (A : Operator H) :
-    siteOp H n 0 A = Operator.tensor A (1 : Operator (tensorCopies H n)) := by
-  rfl
-
 /-- The product vector with the specified factor at each site of a nonempty register. -/
 def productVector (H : Qudit) (n : ℕ) (v : Fin (n + 1) → H.state) :
     (tensorCopies H (n + 1)).state :=
@@ -102,39 +98,43 @@ def adjacentOp (H : Qudit) : (n : ℕ) → Fin n →
   | n + 1, j => Fin.cases (firstPairOp H n)
       (fun k => (Operator.oneTensorHom H (tensorCopies H (n + 1))).comp (adjacentOp H n k)) j
 
+/-- A product on the first pair acts separately on the first two sites. -/
+theorem firstPairOp_tensor (H : Qudit) (n : ℕ) (A B : Operator H) :
+    firstPairOp H n (Operator.tensor A B) =
+      siteOp H (n + 1) 0 A * siteOp H (n + 1) (Fin.succ 0) B :=
+  (Superoperator.relabel_assoc_tensor A B (1 : Operator (tensorCopies H n))).trans
+    (LinearMap.rTensor_comp_lTensor _ A (siteOp H n 0 B)).symm
+
 /-- A first-pair operator acting only on the left endpoint is a one-site operator. -/
 theorem firstPairOp_left (H : Qudit) (n : ℕ) (A : Operator H) :
     firstPairOp H n (Operator.tensorOneHom H H A) = siteOp H (n + 1) 0 A := by
-  let K := tensorCopies H n
-  exact (Superoperator.relabel_assoc_tensor A (1 : Operator H) (1 : Operator K)).trans
-    (congrArg (Operator.tensor A) (map_one (Operator.tensorOneHom H K)))
+  rw [Operator.tensorOneHom_apply, firstPairOp_tensor, map_one, mul_one]
 
 /-- A first-pair operator acting only on the right endpoint is a one-site operator. -/
 theorem firstPairOp_right (H : Qudit) (n : ℕ) (A : Operator H) :
     firstPairOp H n (Operator.oneTensorHom H H A) = siteOp H (n + 1) (Fin.succ 0) A := by
-  change _ = Operator.tensor (1 : Operator H) (siteOp H n 0 A)
-  rw [siteOp_zero]
-  exact Superoperator.relabel_assoc_tensor (1 : Operator H) A (1 : Operator (tensorCopies H n))
+  rw [Operator.oneTensorHom_apply, firstPairOp_tensor, map_one, one_mul]
+
+/-- A product on an adjacent pair acts separately on its two endpoints. -/
+theorem adjacentOp_tensor (H : Qudit) (n : ℕ) (j : Fin n) (A B : Operator H) :
+    adjacentOp H n j (Operator.tensor A B) = siteOp H n j.castSucc A * siteOp H n j.succ B := by
+  induction n with
+  | zero => exact j.elim0
+  | succ n ih =>
+    cases j using Fin.cases with
+    | zero => exact firstPairOp_tensor H n A B
+    | succ j =>
+      exact (congrArg (Operator.oneTensorHom H _) (ih j)).trans (map_mul _ _ _)
 
 /-- Restricting an adjacent pair to its left endpoint selects that site. -/
 theorem adjacentOp_left (H : Qudit) (n : ℕ) (j : Fin n) (A : Operator H) :
     adjacentOp H n j (Operator.tensor A 1) = siteOp H n j.castSucc A := by
-  induction n with
-  | zero => exact j.elim0
-  | succ n ih =>
-    cases j using Fin.cases with
-    | zero => exact firstPairOp_left H n A
-    | succ j => exact congrArg (Operator.oneTensorHom H _) (ih j)
+  rw [adjacentOp_tensor, map_one, mul_one]
 
 /-- Restricting an adjacent pair to its right endpoint selects that site. -/
 theorem adjacentOp_right (H : Qudit) (n : ℕ) (j : Fin n) (A : Operator H) :
     adjacentOp H n j (Operator.tensor 1 A) = siteOp H n j.succ A := by
-  induction n with
-  | zero => exact j.elim0
-  | succ n ih =>
-    cases j using Fin.cases with
-    | zero => exact firstPairOp_right H n A
-    | succ j => exact congrArg (Operator.oneTensorHom H _) (ih j)
+  rw [adjacentOp_tensor, map_one, one_mul]
 
 end
 

@@ -40,7 +40,8 @@ theorem toOperator_cnot {n : ℕ} (r : Fin 2 ↪ Fin n) :
       (by rw [map_one, mul_one]))
     (orderedLift_firstPairOp_tensor r _ Qubit.pauliX.asHom.hom)
 
-private theorem site_projector_basis {n : ℕ} (i : Fin n) (b : Fin 2) (x : Fin n → Fin 2) :
+/-- A single-site basis projector selects precisely the words with the given bit. -/
+theorem site_projector_basis {n : ℕ} (i : Fin n) (b : Fin 2) (x : Fin n → Fin 2) :
     (Register.site (fun _ => Qubit) i).liftOperator (Operator.outer (ZBasis 2 b) (ZBasis 2 b))
       (registerBasis (ZBasis 2) n x) =
       (if x i = b then (1 : ℂ) else 0) • registerBasis (ZBasis 2) n x := by
@@ -74,6 +75,15 @@ theorem site_x_basis {n : ℕ} (i : Fin n) (x : Fin n → Fin 2) :
     simpa only [add_comm] using Qubit.pauliX_basis (x i)
   · simp [Function.update_of_ne h]
 
+/-- A native X updates exactly its target bit, with no phase change. -/
+theorem x_basis {n : ℕ} (w : Fin 1 ↪ Fin n) (x : Fin n → Fin 2) :
+    (Instruction.mk .x w).program.toOperator (registerBasis (ZBasis 2) n x) =
+      registerBasis (ZBasis 2) n (Function.update x (w 0) (x (w 0) + 1)) := by
+  change (StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX)
+    (registerBasis (ZBasis 2) n x) = _
+  rw [show StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX = _ from
+    orderedLift_site (fun _ => Qubit) w 0 Qubit.pauliX.asHom.hom, site_x_basis]
+
 /-- A native CNOT updates exactly its target basis bit, with no phase change. -/
 theorem cnot_basis {n : ℕ} (r : Fin 2 ↪ Fin n) (x : Fin n → Fin 2) :
     (Instruction.mk .cnot r).program.toOperator (registerBasis (ZBasis 2) n x) =
@@ -92,17 +102,10 @@ theorem cnot_basis {n : ℕ} (r : Fin 2 ↪ Fin n) (x : Fin n → Fin 2) :
 theorem denote_cnot_control_x_cnot {n : ℕ} (r : Fin 2 ↪ Fin n) :
     denote [⟨.cnot, r⟩, ⟨.x, Parametric.controlWire r⟩, ⟨.cnot, r⟩] =
       denote [⟨.x, Parametric.controlWire r⟩, ⟨.x, Parametric.targetWire r⟩] := by
-  have flip (w : Fin 1 ↪ Fin n) (x : Fin n → Fin 2) :
-      (Instruction.mk .x w).program.toOperator (registerBasis (ZBasis 2) n x) =
-        registerBasis (ZBasis 2) n (Function.update x (w 0) (x (w 0) + 1)) := by
-    change (StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX)
-      (registerBasis (ZBasis 2) n x) = _
-    rw [show StraightLine.singleSiteLift (fun _ => Qubit) w Qubit.pauliX = _ from
-      orderedLift_site (fun _ => Qubit) w 0 Qubit.pauliX.asHom.hom, site_x_basis]
   apply (registerBasis (ZBasis 2) n).toBasis.ext
   intro x
   simp only [OrthonormalBasis.coe_toBasis, denote_cons, denote_nil, one_mul, mul_apply_eq_comp,
-    cnot_basis, flip]
+    cnot_basis, x_basis]
   apply congrArg (registerBasis (ZBasis 2) n)
   change Function.update (Function.update (Function.update x (r 1) _) (r 0) _) (r 1) _ =
     Function.update (Function.update x (r 0) _) (r 1) _

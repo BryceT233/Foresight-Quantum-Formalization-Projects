@@ -197,17 +197,13 @@ private lemma denote_parityCircuit (g : Fin n → Fin 4) (t : Fin n) (a : ℝ)
       exp ((-Complex.I * (a : ℂ)) • (lift t Qubit.pauliZ * siteProduct g l)) := by
   induction l with
   | nil =>
-    let : NormedAlgebra ℚ (Operator Qubit) := .restrictScalars ℚ ℂ _
-    let : NormedAlgebra ℚ (Operator (RegisterSpace n)) := .restrictScalars ℚ ℂ _
     rw [parityCircuit, denote_rotationZ, siteProduct, mul_one]
     let F := (Register.site (fun _ => Qubit) t).liftOperator
     have hf (A : End Qubit) : lift t A = F A.asHom.hom :=
       orderedLift_site (fun _ => Qubit) (wire t) 0 _
     rw [hf, hf]
-    change F (exp ((2 * a / 2) • (-Complex.I • pauliZHamiltonian.val))) = _
-    rw [map_exp F F.toAlgHom.toLinearMap.continuous_of_finiteDimensional,
-      mul_div_cancel_left₀ a (two_ne_zero : (2 : ℝ) ≠ 0), ← Complex.coe_smul,
-      smul_smul, mul_comm (a : ℂ), map_smul]
+    change F (hamiltonianGate pauliZHamiltonian (2 * a / 2)).toOperator = _
+    rw [map_hamiltonianGate, mul_div_cancel_left₀ a two_ne_zero]
     rfl
   | cons i l ih =>
     obtain ⟨hi, hl⟩ := List.nodup_cons.mp hl
@@ -258,7 +254,8 @@ theorem denote_compile (g : Fin n → Fin 4) (a : ℝ) :
       1 (siteProduct g l) (-Complex.I * (a : ℂ)) (fun _ => Commute.one_right _)
       (fun U => commute_siteProduct g l fun j hj =>
         commute_lift (fun (h : t = j) => ht (h.symm ▸ hj)) U)
-      (by rw [one_mul]; exact denote_parityCircuit g t a l hl ht (fun j hj => hg j (by simp [hj])))
+      (by simpa only [one_mul] using
+        denote_parityCircuit g t a l hl ht (fun j hj => hg j (by simp [hj])))
     simpa only [one_mul, siteProduct] using e
 
 /-- Absorb the real Hamiltonian coefficient into the rotation angle. -/

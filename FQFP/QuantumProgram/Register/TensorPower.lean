@@ -39,14 +39,9 @@ theorem orderedLift_firstPairOp_tensor {n : ℕ} (r : Fin 2 ↪ Fin n) (A B : Op
     orderedLift (fun _ => H) r (firstPairOp H 0 (Operator.tensor A B)) =
       (Register.site (fun _ => H) (r 0)).liftOperator A *
         (Register.site (fun _ => H) (r 1)).liftOperator B := by
-  calc
-    _ = orderedLift (fun _ => H) r (Operator.tensor A (Operator.tensor B 1)) :=
-      congrArg (orderedLift (fun _ => H) r)
-        (Superoperator.relabel_assoc_tensor A B (1 : Operator (𝟙_ Qudit)))
-    _ = _ := (orderedLift_tensor (fun _ => H) r A (Operator.tensor B 1)).trans
-      (congrArg (_ * ·)
-        ((orderedLift_tensor (fun _ => H) ((Fin.succEmb 1).trans r) B 1).trans
-          (by rw [map_one, mul_one]; rfl)))
+  rw [firstPairOp_tensor, siteOp_eq_register_site, siteOp_eq_register_site,
+    ← orderedLift_site (fun _ => H) r 0 A, ← orderedLift_site (fun _ => H) r 1 B]
+  exact map_mul (orderedLift (fun _ => H) r) _ _
 
 /-- A gate on an ordered adjacent pair agrees with the physical pair embedding. -/
 theorem orderedLift_adjacentOp {e : ℕ} (r : Fin 2 ↪ Fin (e + 1)) (j : Fin e)
@@ -59,8 +54,6 @@ theorem orderedLift_adjacentOp {e : ℕ} (r : Fin 2 ↪ Fin (e + 1)) (j : Fin e)
   intro X Y
   change orderedLift (fun _ => H) r (firstPairOp H 0 (Operator.tensor X Y)) = _
   rw [orderedLift_firstPairOp_tensor, h₀, h₁, ← siteOp_eq_register_site, ← siteOp_eq_register_site]
-  nth_rw 1 [← adjacentOp_left H e j X, ← adjacentOp_right H e j Y]
-  exact (map_mul (adjacentOp H e j) _ _).symm.trans
-    (congrArg (adjacentOp H e j) (by rw [Operator.tensor_mul_tensor, mul_one, one_mul]))
+  exact (adjacentOp_tensor H e j X Y).symm
 
 end QuantumProgram

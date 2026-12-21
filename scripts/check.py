@@ -24,7 +24,7 @@ def main():
         ["lake", "build", "FQFP"],
         ["lake", "exe", "runLinter"],
         ["lake", "exe", "lint-style"],
-        ["lake", "env", "lean", "scripts/Integrity.lean"],
+        # Compiles scripts/Integrity.lean before checking the independent statements.
         ["lake", "env", sys.executable, "tools/trotterzoo/check.py"],
     ]
     for command in commands:

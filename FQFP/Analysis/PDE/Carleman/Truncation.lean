@@ -55,11 +55,7 @@ lemma hierarchyProjection_apply {m n N : ℕ} (Y : Hierarchy m n) (k : Fin (N + 
 lemma hierarchyExtension_apply {m n N : ℕ} (Z : TruncatedHierarchy m n N) (k : ℕ) :
     hierarchyExtension N Z k = if h : k < N + 1 then Z ⟨k, h⟩ else 0 := by
   simp only [hierarchyExtension, LinearMap.pi_apply]
-  by_cases h : k < N + 1
-  · rw [dite_eq_left h, dite_eq_left h]
-    rfl
-  · rw [dite_eq_right h, dite_eq_right h]
-    rfl
+  split_ifs <;> rfl
 
 @[simp]
 lemma hierarchyProjection_extension {m n N : ℕ} (Z : TruncatedHierarchy m n N) :
@@ -86,22 +82,7 @@ lemma mem_truncatedHierarchyDomain {m n N : ℕ}
       (∀ k (h : k + 1 < N + 1), Z ⟨k + 1, h⟩ ∈ blockDomain slotSlice S₁) ∧
         ∀ k (h : k + 2 < N + 1), Z ⟨k + 2, h⟩ ∈ blockDomain pairSlice S₂ := by
   change hierarchyExtension N Z ∈ hierarchyDomain S₁ S₂ ↔ _
-  rw [mem_hierarchyDomain]
-  simp only [hierarchyExtension_apply]
-  constructor
-  · rintro ⟨hL, hQ⟩
-    exact ⟨fun k h => by simpa [h] using hL k,
-      fun k h => by simpa [h] using hQ k⟩
-  · rintro ⟨hL, hQ⟩
-    constructor
-    · intro k
-      split_ifs with h
-      · exact hL k h
-      · exact Submodule.zero_mem _
-    · intro k
-      split_ifs with h
-      · exact hQ k h
-      · exact Submodule.zero_mem _
+  simp [mem_hierarchyDomain, hierarchyExtension_apply, dite_mem]
 
 lemma hierarchyProjection_mem_domain {m n N : ℕ}
     (S₁ : Submodule ℝ (SpatialField m n)) (S₂ : Submodule ℝ (MultipointField m n 2))
@@ -238,9 +219,7 @@ lemma hierarchyProjection_operator {m n N : ℕ}
   change hierarchyProjection N (hierarchyOperator S₁ S₂ c L Q Y) =
     hierarchyProjection N (hierarchyOperator S₁ S₂ c L Q _) +
       hierarchyProjection N (hierarchyOperator S₁ S₂ c L Q (Y - _))
-  rw [map_sub, map_sub]
-  simp only [LinearMap.comp_apply]
-  abel
+  simp only [map_sub, LinearMap.comp_apply, add_sub_cancel]
 
 /-- The constant level is stationary in the truncated system. -/
 lemma truncatedHierarchyOperator_zero {m n N : ℕ}
@@ -408,13 +387,9 @@ lemma hasDerivWithinAt_truncationError {m n N : ℕ}
       ((truncatedHierarchyOperator S₁ S₂ N c L Q
         (hierarchyProjectionDomain S₁ S₂ N ⟨Y t, hY⟩ - ⟨Z t, hZ⟩) +
           truncationResidual S₁ S₂ N Q ⟨Y t, hY⟩) i xs js) I t := by
-  have h := HasDerivWithinAt.sub
-    (hasDerivWithinAt_projectedHierarchy S₁ S₂ c L Q Y I t hY hderivY i xs js)
+  rw [map_sub, sub_add_eq_add_sub]
+  exact (hasDerivWithinAt_projectedHierarchy S₁ S₂ c L Q Y I t hY hderivY i xs js).sub
     (hderivZ i xs js)
-  convert h using 1
-  rw [map_sub]
-  simp only [Pi.add_apply, Pi.sub_apply]
-  ring
 
 /-- The finite-level error equation at an ordinary time-derivative point. -/
 lemma hasDerivAt_truncationError {m n N : ℕ}

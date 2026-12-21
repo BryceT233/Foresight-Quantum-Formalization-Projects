@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Analysis.InnerProductSpace.Gram
+public import FQFP.Analysis.InnerProductSpace.GramFamily
 public import FQFP.CQM.Qudit.Channel.Dilation.Complementary
 import FQFP.Analysis.InnerProductSpace.TensorProduct
 
@@ -42,19 +42,10 @@ first environment has dimension at most that of the second. -/
 theorem exists_isometry (d : Φ.Dilation E) (d' : Φ.Dilation F)
     (hdim : Module.finrank ℂ E.state ≤ Module.finrank ℂ F.state) :
     ∃ (J : E ⟶ F) (_ : IsIsometry J), d.toHom ≫ (𝟙 K ⊗ₘ J) = d'.toHom := by
-  classical
-  let f := Finsupp.linearCombination ℂ d.slice
-  let g := Finsupp.linearCombination ℂ d'.slice
   have hgram (p q : H.state × K.state) :
       inner ℂ (d.slice p) (d.slice q) = inner ℂ (d'.slice p) (d'.slice q) := by
     rw [inner_slice, inner_slice]
-  obtain ⟨V, hV⟩ := f.exists_linearIsometry_comp_eq g (by
-    intro x y
-    simp only [f, g, Finsupp.linearCombination_apply, Finsupp.sum, sum_inner, inner_sum,
-      inner_smul_left, inner_smul_right, hgram]) hdim
-  have hs (p : H.state × K.state) : V (d.slice p) = d'.slice p := by
-    simpa only [f, g, LinearMap.comp_apply, Finsupp.linearCombination_single, one_smul,
-      LinearIsometry.coe_toLinearMap] using LinearMap.congr_fun hV (Finsupp.single p 1)
+  obtain ⟨V, hs⟩ := exists_linearIsometry_of_inner_eq d.slice d'.slice hgram hdim
   refine ⟨ofLinearIsometry V, inferInstance, hom_ext ?_⟩
   apply LinearMap.ext
   intro x

@@ -31,10 +31,10 @@ public import FQFP.Analysis.ODE.CoordinateNonuniqueness
 public import FQFP.Analysis.PDE.Carleman.SpatialDerivative
 public import FQFP.Analysis.PDE.Carleman.Truncation
 
-public import FQFP.CQM.NormalState.Finite
-public import FQFP.CQM.NormalState.Oscillator
+public import FQFP.CQM.NormalState.FiniteMeasurement
+public import FQFP.CQM.NormalState.OscillatorMeasurement
 public import FQFP.CQM.Qudit.Channel.Capacity.Direct
-public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateConverse
+public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateCapacity
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound
 public import FQFP.CQM.Qudit.Channel.Degradation.Distinguishability
 public import FQFP.CQM.Qudit.Channel.EntanglementBreaking.RankOneKraus
@@ -50,17 +50,20 @@ public import FQFP.CQM.Qudit.Entropy.Holevo.PurePair
 public import FQFP.CQM.Qudit.Entropy.SandwichedRenyi.LimitAtTop
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Concavity
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.StrongSubadditivity
+public import FQFP.CQM.Qudit.Error.Alberti
 public import FQFP.CQM.Qudit.Error.MeasurementComparison
 public import FQFP.CQM.Qudit.Error.SimulationCost
+public import FQFP.CQM.Qudit.ErrorCorrection.Projector
+public import FQFP.CQM.Qudit.ErrorCorrection.Subsystem
 public import FQFP.CQM.Qudit.HilbCat
 public import FQFP.CQM.Qudit.Kernels
-public import FQFP.CQM.Qudit.Measurement.Adaptive
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Continuity
-public import FQFP.CQM.Qudit.Measurement.Transport
+public import FQFP.CQM.Qudit.ResourceTheory.Catalysis
+public import FQFP.CQM.Qudit.ResourceTheory.Entanglement
+public import FQFP.CQM.Qudit.ResourceTheory.SchmidtMajorization
 public import FQFP.CQM.Qudit.ResourceTheory.SteinsLemma
 public import FQFP.CQM.Qudit.State.BlochBall
 public import FQFP.CQM.Qudit.State.Composite.SchmidtSpectrum
-public import FQFP.CQM.Qudit.State.ConvexRoof.Attainment
 public import FQFP.CQM.Qudit.State.Pure.BargmannInvariant
 public import FQFP.CQM.RelCat.Teleportation
 
@@ -77,16 +80,19 @@ public import FQFP.Data.Fintype.Fibers
 
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 
+public import FQFP.QuantumProgram.Circuit.CliffordT.MultiControl
 public import FQFP.QuantumProgram.Circuit.CliffordT.Objective
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
 public import FQFP.QuantumProgram.Circuit.Fourier.DFT
 public import FQFP.QuantumProgram.Circuit.Fourier.Dynamic
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.Parametric.Objective
+public import FQFP.QuantumProgram.Circuit.PauliString.Readout
 public import FQFP.QuantumProgram.Circuit.PauliString.Simulation
 public import FQFP.QuantumProgram.Circuit.StraightLine.ErrorWitness
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter.Approximation
+public import FQFP.QuantumProgram.Examples.BitFlipRecovery
 public import FQFP.QuantumProgram.Examples.Fourier.Classical
 public import FQFP.QuantumProgram.Examples.Fourier.Uniform
 public import FQFP.QuantumProgram.Examples.Hadamard.ForList
@@ -104,7 +110,7 @@ public import FQFP.QuantumProgram.Examples.Shor.OrderEigenstate
 public import FQFP.QuantumProgram.Examples.StoppingPower.InPlaceAdder
 public import FQFP.QuantumProgram.Examples.StoppingPower.StreamSchedule
 public import FQFP.QuantumProgram.Examples.StoppingPower.UncomputeReplacement
-public import FQFP.QuantumProgram.Examples.Teleportation
+public import FQFP.QuantumProgram.Examples.TeleportationTranscript
 public import FQFP.QuantumProgram.Examples.TransverseFieldIsing
 public import FQFP.QuantumProgram.IsingChain.DynamicCircuit
 public import FQFP.QuantumProgram.IsingChain.StrangExamples

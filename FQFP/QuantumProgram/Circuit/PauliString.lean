@@ -15,8 +15,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.LinearAlgebra.Matrix.PauliString
-public import FQFP.QuantumProgram.Register.Permutation
+public import FQFP.QuantumProgram.Register.PauliString
 public import FQFP.QuantumProgram.Circuit.Trotter
 
 /-! # Pauli Hamiltonians on tensor registers and certified Lie–Trotter programs -/
@@ -28,26 +27,6 @@ open Qudit Qudit.PauliString NormedSpace
 namespace QuantumProgram.PauliString
 
 variable {n : ℕ}
-
-/-- The register used for an n-site Pauli operator. -/
-abbrev RegisterSpace (n : ℕ) := tensorMemory (fun _ : Fin n => Qubit)
-
-/-- Pauli product in the actual register basis, without flattening wire indices. -/
-def toOperator (g : Fin n → Fin 4) : Operator (RegisterSpace n) :=
-  let b := (registerBasis (ZBasis 2) n).toBasis
-  (pauliString g).toLin b b
-
-lemma adjoint_toOperator (g : Fin n → Fin 4) : (toOperator g).adjoint = toOperator g := by
-  let b := registerBasis (ZBasis 2) n
-  exact ((pauliString g).toLin_conjTranspose b b).symm.trans
-    (congrArg (Matrix.toLin b.toBasis b.toBasis) (pauliString_isHermitian g))
-
-/-- A real-weighted Pauli term, including the identity term for global phase. -/
-def term (g : Fin n → Fin 4) (a : ℝ) : selfAdjoint (Operator (RegisterSpace n)) :=
-  ⟨(a : ℂ) • toOperator g, by
-    change star ((a : ℂ) • toOperator g) = _
-    rw [star_smul, Complex.star_def, Complex.conj_ofReal, show star (toOperator g) = _ from
-      adjoint_toOperator g]⟩
 
 /-- Single Pauli rotation in the exponential gate model. -/
 def rotation (g : Fin n → Fin 4) (t : ℝ) : UnitaryProgram (RegisterSpace n) :=

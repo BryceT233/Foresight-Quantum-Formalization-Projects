@@ -1,0 +1,536 @@
+{
+  "alberti": {
+    "title": "Alberti's fidelity formula · Nielsen and Chuang, Problem 9.1, Eq. (9.145)",
+    "status": "refuted",
+    "convention": "Use root fidelity F(ρ,σ) = ‖√ρ √σ‖₁. Write I(ρ,σ) for the infimum of tr(ρP) tr(σP⁻¹) over positive definite P.",
+    "scope": "The printed identity F(ρ,σ) = I(ρ,σ) fails. A maximally mixed qubit paired with a pure qubit gives I = 1/2 and F = √(1/2).",
+    "statement": "FQFP.Audit.albertiOriginal",
+    "witness": "FQFP.Audit.refutesAlbertiOriginal",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.exists_sInf_lt_fidelity": "concrete"
+    },
+    "correction": {
+      "status": "corrected",
+      "scope": "F(ρ,σ)² = I(ρ,σ) for all finite-dimensional density operators, including singular states and noncommuting pairs.",
+      "statement": "FQFP.Audit.albertiCorrected",
+      "witness": "FQFP.Audit.provesAlbertiCorrected",
+      "level": "concrete",
+      "library": {
+        "Qudit.Density.fidelity_sq_eq_sInf": "concrete"
+      }
+    }
+  },
+  "teleportation": {
+    "title": "Teleportation by local operations and classical communication",
+    "status": "proved",
+    "convention": "Alice and Bob share one Bell pair before the protocol. Alice sends one of four classical labels to Bob.",
+    "scope": "For every input qubit state, each label occurs with probability 1/4 and the corrected state on Bob's side equals the input on every branch.",
+    "witness": "FQFP.Audit.teleportationByLocalOperations",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.probability_teleportationLOCC": "physical",
+      "QuantumProgram.teleportationLOCC_transforms": "physical"
+    }
+  },
+  "teleportation-reference": {
+    "title": "Teleportation with an untouched reference",
+    "status": "proved",
+    "convention": "The shared Bell pair is supplied before the local operations. The measurement record and Alice's empty register are discarded.",
+    "scope": "The resulting channel preserves the entire joint state of a qubit and any finite reference.",
+    "witness": "FQFP.Audit.teleportationPreservesReference",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.teleportationLOCC_tensor_map": "physical"
+    }
+  },
+  "teleportation-record": {
+    "title": "Teleportation with the classical record",
+    "status": "proved",
+    "convention": "Supply the Bell pair, remove Alice's empty register and encode the complete transcript in four orthogonal states.",
+    "scope": "The local protocol and the teleportation program give the same joint channel to the message register and Bob's output.",
+    "witness": "FQFP.Audit.teleportationWithRecord",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.teleportationLOCC_record_eq_program": "concrete"
+    }
+  },
+  "locc-transcript": {
+    "title": "Complete classical transcripts of local protocols",
+    "status": "proved",
+    "convention": "Each outcome of the instrument is a full path through a finite adaptive protocol tree.",
+    "scope": "Forgetting the outcome recovers the protocol channel. A postcondition holds exactly when it holds after conditioning on every positive-probability path.",
+    "witness": "FQFP.Audit.recordedLocalProtocol",
+    "level": "physical",
+    "library": {
+      "Qudit.LOCCProtocol.toChannel_toInstrument": "physical",
+      "Qudit.LOCCProtocol.ensures_iff_forall_transcript": "physical"
+    }
+  },
+  "locc-zero-label": {
+    "title": "A zero-probability continuation of a local protocol",
+    "status": "proved",
+    "convention": "Alice's two-outcome instrument reports the first label with certainty on a product input.",
+    "scope": "She can prepare a prescribed local state while leaving Bob's register intact, irrespective of the continuation on the second label.",
+    "witness": "FQFP.Audit.zeroWeightLabel",
+    "level": "physical",
+    "library": {
+      "Qudit.Instrument.probability_tensorRight": "physical",
+      "Qudit.Instrument.conditional_tensorRight": "physical"
+    }
+  },
+  "local-preparation": {
+    "title": "Preparation without a shared resource",
+    "status": "proved",
+    "convention": "Both parties start with empty registers. The classical transcript is forgotten, so different outcomes may prepare different states.",
+    "scope": "The attainable states are exactly the finite probability mixtures of bipartite product states.",
+    "witness": "FQFP.Audit.localPreparation",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.isSeparable_iff_exists_LOCC_preparation": "physical",
+      "Qudit.Density.isSeparable_iff_exists_mixture": "physical"
+    }
+  },
+  "bell-resource": {
+    "title": "Necessity of a resource to prepare the Bell pair",
+    "status": "proved",
+    "convention": "The input may contain classical correlations. The protocol is finite and may change local dimensions.",
+    "scope": "No protocol with a separable input can output the Bell state used in teleportation, even after forgetting the transcript.",
+    "witness": "FQFP.Audit.noLocalBellPreparation",
+    "level": "physical",
+    "library": {
+      "Qudit.LOCCProtocol.isSeparable_map": "physical",
+      "Qudit.bellDensity_partialTraceRight": "concrete"
+    }
+  },
+  "entanglement": {
+    "title": "Relative entropy of entanglement under local protocols",
+    "status": "proved",
+    "convention": "Relative entropy uses natural logarithms. A deterministic protocol returns the same target state on every branch of positive probability.",
+    "scope": "A finite deterministic LOCC transformation cannot increase the infimum of relative entropy over separable alternatives.",
+    "witness": "FQFP.Audit.localProtocolEntanglementBound",
+    "level": "physical",
+    "library": {
+      "Qudit.LOCCProtocol.Transforms.relativeEntropyEntanglement_le": "physical"
+    }
+  },
+  "robustness": {
+    "title": "Global robustness of entanglement",
+    "status": "proved",
+    "convention": "The noise ratio s means an input weight 1/(1+s). The noise state is arbitrary. Forget the classical transcript.",
+    "scope": "A finite LOCC channel cannot increase the infimum of noise ratios needed to make the state separable.",
+    "witness": "FQFP.Audit.localRobustnessBound",
+    "level": "physical",
+    "library": {
+      "Qudit.LOCCProtocol.entanglementRobustness_map_le": "physical"
+    }
+  },
+  "spectral-mixing": {
+    "title": "Spectral majorization and random unitary channels",
+    "status": "proved",
+    "convention": "Compare two density operators on the same finite system. For every k compare the sums of their k largest eigenvalues.",
+    "scope": "The spectrum of the first state is majorized by that of the second exactly when a finite mixture of unitaries maps the second state to the first.",
+    "witness": "FQFP.Audit.spectralMixing",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.majorize_iff_exists_randomUnitary": "concrete",
+      "majorize_iff_forall_largestKSum": "physical"
+    }
+  },
+  "locc-conversion": {
+    "title": "Pure-state LOCC conversion · Nielsen and Chuang, Theorem 12.15",
+    "status": "proved",
+    "convention": "Local dimensions may change. A finite protocol must return the target on every path of positive probability. Pad the squared Schmidt coefficients with zeros to a common length.",
+    "scope": "A deterministic conversion exists exactly when, for every k, the sum of the k largest squared Schmidt coefficients of the input is at most that of the target.",
+    "witness": "FQFP.Audit.pureStateConversion",
+    "level": "concrete",
+    "library": {
+      "Qudit.UnitState.loccConvertible_iff_largestKSum_schmidt": "concrete",
+      "Qudit.UnitState.loccConvertible_iff_majorize_schmidt": "concrete"
+    }
+  },
+  "finite-schmidt-test": {
+    "title": "Finite partial sum test for a pure output",
+    "status": "proved",
+    "convention": "Discard the classical record. Each partial sum counts any missing squared Schmidt coefficients as zeros.",
+    "scope": "A finite local protocol channel maps the pure input to the pure target exactly when the partial sum inequalities hold for k strictly below the target Schmidt rank.",
+    "witness": "FQFP.Audit.finiteSchmidtTest",
+    "level": "physical",
+    "library": {
+      "Qudit.UnitState.loccConvertible_iff_forall_lt_schmidtRank": "physical",
+      "Qudit.LOCCProtocol.transforms_pure_iff_map_eq": "physical"
+    }
+  },
+  "entanglement-catalysis": {
+    "title": "Entanglement catalysis with a shared qubit pair",
+    "status": "proved",
+    "convention": "The input and target have squared Schmidt weights (2/5, 2/5, 1/10, 1/10) and (1/2, 1/4, 1/4, 0). The catalyst has weights (3/5, 2/5).",
+    "scope": "The deterministic conversion is impossible alone. With the borrowed pair, a finite local protocol produces the target and returns the pair in a product with it on every possible path.",
+    "witness": "FQFP.Audit.entanglementCatalysis",
+    "level": "physical",
+    "library": {
+      "Qudit.Catalysis.not_loccConvertible": "physical",
+      "Qudit.Catalysis.loccConvertible_bipartiteTensor": "physical"
+    }
+  },
+  "locc-separable": {
+    "title": "Preservation of separability under deterministic local conversion",
+    "status": "proved",
+    "convention": "Consider deterministic conversions using finitely many local operations and classical messages.",
+    "scope": "A separable input must have a separable target. This necessary condition applies to mixed states as well.",
+    "witness": "FQFP.Audit.localProtocolPreservesSeparable",
+    "level": "physical",
+    "library": {
+      "Qudit.LOCCProtocol.Transforms.isSeparable": "physical"
+    }
+  },
+  "hsw": {
+    "title": "Product-state capacity · Nielsen and Chuang, Theorem 12.8",
+    "status": "proved",
+    "convention": "Rates are in nats per use. The encoder prepares product states, and a joint measurement may report failure.",
+    "scope": "The supremum of rates with vanishing maximum decoding error equals the supremum of single-use Holevo information over finite input ensembles.",
+    "witness": "FQFP.Audit.productInputCapacity",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.productStateCapacity_eq_holevoChi": "physical"
+    }
+  },
+  "hsw-direct": {
+    "title": "Reliable communication below the Holevo information",
+    "status": "proved",
+    "convention": "At length n the message count is ⌈exp(nR)⌉. Error is the maximum over messages.",
+    "scope": "For a fixed finite input ensemble, every nonnegative rate R strictly below its output Holevo information is achievable.",
+    "witness": "FQFP.Audit.reliableProductInputs",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.achievesProductStateRate_of_lt_holevoChi": "physical"
+    }
+  },
+  "measurement-comparison": {
+    "title": "Comparison of measurements on different systems",
+    "status": "proved",
+    "convention": "Total variation is half the sum of absolute differences. Trace distance uses half the trace norm.",
+    "scope": "For finite outcomes, the distance of the two output distributions is bounded by the trace distance after mapping both states into one system, plus the two sums of effect errors divided by two.",
+    "witness": "FQFP.Audit.measurementTotalVariation",
+    "level": "concrete",
+    "library": {
+      "Qudit.POVM.sum_abs_probability_sub_div_two_le_of_pullback": "concrete"
+    }
+  },
+  "measurement-limit": {
+    "title": "A normalized limit of measurement distributions",
+    "status": "proved",
+    "convention": "For sufficiently large n, compare level n to each subsequent system through a common channel output. Per-outcome error budgets tend to zero.",
+    "scope": "A single probability distribution is the pointwise limit. Eventually each outcome probability differs from its limit by at most the budget for that level.",
+    "witness": "FQFP.Audit.measurementLimit",
+    "level": "concrete",
+    "library": {
+      "Qudit.POVM.exists_probability_limit_of_pullback": "concrete"
+    }
+  },
+  "embedded-qudit-readout": {
+    "title": "Pulling a measurement back after qudit evolution",
+    "status": "proved",
+    "convention": "Both the qudit evolution and the embedding in the ambient Hilbert space are isometries.",
+    "scope": "Measuring the evolved qudit with the pulled-back measurement reproduces each ambient outcome probability under the composite isometry.",
+    "witness": "FQFP.Audit.embeddedQuditReadout",
+    "level": "concrete",
+    "library": {
+      "NormalState.POVM.probability_comapQudit": "concrete",
+      "Qudit.Density.toNormalState_map": "concrete"
+    }
+  },
+  "finite-measurement-approximation": {
+    "title": "One qudit approximation for every finite measurement",
+    "status": "proved",
+    "convention": "Fix a normal state on a small complex Hilbert space and a positive tolerance. Use half the sum of absolute differences for total variation.",
+    "scope": "There is a single embedded qudit state whose outcome distribution lies within the tolerance for every finite measurement on the ambient space.",
+    "witness": "FQFP.Audit.finiteStateMeasurementApproximation",
+    "level": "concrete",
+    "library": {
+      "NormalState.exists_qudit_approximation": "concrete",
+      "NormalState.POVM.sum_abs_probability_sub_div_two_le_traceDistance": "physical"
+    }
+  },
+  "commuting-cutoff": {
+    "title": "Trace distance for a commuting cutoff",
+    "status": "proved",
+    "convention": "Project onto a closed subspace with positive retained probability. The projection commutes with the density operator.",
+    "scope": "Half the trace norm of the difference from the normalized projected block equals the discarded probability.",
+    "witness": "FQFP.Audit.commutingCutoffDistance",
+    "level": "concrete",
+    "library": {
+      "NormalState.traceDistance_truncate_eq": "concrete"
+    }
+  },
+  "uniform-spectral-simulation": {
+    "title": "Uniform approximation of discrete spectral dynamics",
+    "status": "proved",
+    "convention": "Fix a lower-bounded energy basis, a normal input state and a positive tolerance.",
+    "scope": "One finite subspace, a state on it and a family of isometries approximate the output distributions within the tolerance for every real time and every finite measurement.",
+    "witness": "FQFP.Audit.uniformSpectralSimulation",
+    "level": "concrete",
+    "library": {
+      "EnergyBasis.eventually_evolve_lt": "concrete",
+      "NormalState.POVM.sum_abs_probability_sub_div_two_le_traceDistance": "physical"
+    }
+  },
+  "oscillator-thermal-tail": {
+    "title": "Trace distance to the thermal oscillator simulation",
+    "status": "proved",
+    "convention": "Use the number basis on ℓ² with positive gap Δ, inverse temperature β > 0 and the first N > 0 levels.",
+    "scope": "At every real time the evolved finite state has trace distance exp(−β Δ N) from the stationary infinite thermal state.",
+    "witness": "FQFP.Audit.oscillatorThermalTail",
+    "level": "concrete",
+    "library": {
+      "HarmonicOscillator.traceDistance_simulated": "concrete"
+    }
+  },
+  "extended-qudit-readout": {
+    "title": "Extending a qudit measurement by an isometry",
+    "status": "proved",
+    "convention": "Embed the qudit in a complex Hilbert space and give the orthogonal complement its own outcome.",
+    "scope": "Every embedded state preserves the probabilities of all original outcomes and gives the extra outcome probability zero.",
+    "witness": "FQFP.Audit.extendedQuditReadout",
+    "level": "concrete",
+    "library": {
+      "Qudit.POVM.probability_toNormalPOVM_extend_map": "concrete"
+    }
+  },
+  "cutoff-readout": {
+    "title": "Postselection on a retained subspace",
+    "status": "proved",
+    "convention": "Extend a finite-outcome measurement on a closed subspace. The retained probability p is the trace of the projected state.",
+    "scope": "The extra outcome has probability 1 − p. At p = 0 every other outcome has probability zero. For p > 0 their conditional law equals the measurement law on the normalized compression.",
+    "witness": "FQFP.Audit.cutoffReadout",
+    "level": "concrete",
+    "library": {
+      "NormalState.POVM.probability_extend_subtype_none": "physical",
+      "NormalState.POVM.sum_probability_extend_subtype_some": "physical",
+      "NormalState.POVM.probability_extend_subtype_some_of_retained_eq_zero": "physical",
+      "NormalState.POVM.probability_extend_subtype_some_div_retained": "physical"
+    }
+  },
+  "oscillator-measured-tail": {
+    "title": "Measuring the thermal tail of the harmonic oscillator",
+    "status": "proved",
+    "convention": "On ℓ² take positive gap Δ, inverse temperature β > 0 and the first N > 0 levels. Extend any finite measurement on those levels by one failure outcome.",
+    "scope": "At every real time, both the thermal failure probability and the total variation distance from the finite simulation equal exp(−β Δ N).",
+    "witness": "FQFP.Audit.oscillatorMeasuredThermalTail",
+    "level": "concrete",
+    "library": {
+      "HarmonicOscillator.probability_extend_none_thermal": "concrete",
+      "HarmonicOscillator.totalVariation_extend_simulated": "concrete"
+    }
+  },
+  "pauli-readout": {
+    "title": "Pauli readout of two-qubit channels",
+    "status": "proved",
+    "convention": "Nine local Pauli settings give four joint outcomes each. The probabilities are exact.",
+    "scope": "Two channels with two-qubit outputs agree if every pure input gives identical output distributions for every setting.",
+    "witness": "FQFP.Audit.twoQubitOutputTomography",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.PauliString.TomographyComplete.channel_ext_readout": "physical"
+    }
+  },
+  "error-correction": {
+    "title": "Knill–Laflamme error correction",
+    "status": "proved",
+    "convention": "The code projector P is the range projection of an isometric encoder. The noise has a finite trace-preserving Kraus family E.",
+    "scope": "There is a positive semidefinite matrix α with P Eᵢ† Eⱼ P = αᵢⱼ P exactly when a recovery channel restores the encoding as a channel on the logical system.",
+    "witness": "FQFP.Audit.errorCorrectionCriterion",
+    "level": "concrete",
+    "library": {
+      "Qudit.knillLaflamme_iff_projector": "concrete",
+      "Qudit.knillLaflamme_iff_exists_correcting_channel": "concrete"
+    }
+  },
+  "subsystem-criterion": {
+    "title": "Error correction on a logical subsystem",
+    "status": "proved",
+    "convention": "Encode the logical and gauge systems together. The logical space is nonzero and the noise has a finite trace-preserving Kraus family.",
+    "scope": "A decoder recovers exactly the logical marginal for every joint input if and only if all compressed error products have the form I ⊗ Bᵢⱼ with Bᵢⱼ acting only on the gauge.",
+    "witness": "FQFP.Audit.subsystemCriterion",
+    "level": "concrete",
+    "library": {
+      "Qudit.subsystemKnillLaflamme_iff_exists_decoder": "concrete"
+    }
+  },
+  "subsystem-reference": {
+    "title": "Recovering a logical subsystem with a reference",
+    "status": "proved",
+    "convention": "Tensor the entire encoding, noise and decoding process with the identity on an arbitrary finite reference.",
+    "scope": "A correct decoder returns precisely the input with the gauge traced out, including the correlations between the logical subsystem and the reference.",
+    "witness": "FQFP.Audit.subsystemWithReference",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.RecoversSubsystem.map_tensor_id": "physical"
+    }
+  },
+  "parallel-recovery": {
+    "title": "Parallel correction of independent noise",
+    "status": "proved",
+    "convention": "Each code admits its own recovery for its noise channel. The joint noise channel is the tensor product of the two channels.",
+    "scope": "Tensoring the two recoveries restores the joint encoding as a channel, even on entangled logical inputs.",
+    "witness": "FQFP.Audit.parallelRecovery",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.Corrects.tensor": "physical"
+    }
+  },
+  "common-recovery": {
+    "title": "A single recovery for the error span",
+    "status": "proved",
+    "convention": "The original error family satisfies the Knill–Laflamme equations. No normalization or linear independence of that family is assumed.",
+    "scope": "One channel corrects every trace-preserving noise process with a finite Kraus family drawn from the complex span of these errors.",
+    "witness": "FQFP.Audit.commonRecovery",
+    "level": "concrete",
+    "library": {
+      "Qudit.KnillLaflamme.exists_correcting_channel_of_mem_span": "concrete"
+    }
+  },
+  "unnormalized-correction": {
+    "title": "Linear recombination without trace preservation",
+    "status": "proved",
+    "convention": "Each product of a recovery branch and an error is scalar on the code. Allow any finite set of complex linear combinations of the errors.",
+    "scope": "On all logical input operators, noise followed by the same recovery gives a single nonnegative multiple of the encoding. The factor may be zero.",
+    "witness": "FQFP.Audit.unnormalizedCorrection",
+    "level": "concrete",
+    "library": {
+      "Qudit.CorrectsErrors.linearCombination": "concrete",
+      "Qudit.CorrectsErrors.exists_nonneg_smul": "concrete"
+    }
+  },
+  "syndrome-independence": {
+    "title": "Independence of the syndrome from the logical state",
+    "status": "proved",
+    "convention": "Measure a projective syndrome and apply its unitary correction. Assume that discarding the syndrome recovers the encoding exactly.",
+    "scope": "The joint output is the product of the encoded state and a classical record whose distribution is independent of the logical input.",
+    "witness": "FQFP.Audit.syndromeIndependence",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.ProjectiveRecovery.recorded_eq_tensor": "physical"
+    }
+  },
+  "repetition-code": {
+    "title": "Three-qubit repetition code",
+    "status": "proved",
+    "convention": "The encoder maps each logical basis state to the threefold repetition of its bit.",
+    "scope": "The identity and the three single-site X operators satisfy the Knill–Laflamme conditions together.",
+    "witness": "FQFP.Audit.repetitionCode",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.BitFlipCode.encode_basis": "concrete",
+      "QuantumProgram.BitFlipCode.error_zero": "concrete",
+      "QuantumProgram.BitFlipCode.error_succ": "concrete",
+      "QuantumProgram.BitFlipCode.knillLaflamme": "concrete"
+    }
+  },
+  "bit-flip-stabilizers": {
+    "title": "Stabilizers of the repetition code",
+    "status": "proved",
+    "convention": "The checks are Pauli Z products on the adjacent pairs of sites.",
+    "scope": "The two checks commute and their simultaneous +1 eigenspace equals the image of the encoder.",
+    "witness": "FQFP.Audit.bitFlipStabilizers",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.BitFlipCode.commute_stabilizer": "concrete",
+      "QuantumProgram.BitFlipCode.mem_range_encode_iff": "concrete"
+    }
+  },
+  "bit-flip-measurement": {
+    "title": "Sequential parity measurements",
+    "status": "proved",
+    "convention": "Read the parity of the first pair and then of the second pair. Relabel the two binary outcomes as one of four syndromes.",
+    "scope": "The resulting instrument agrees with the recovery program's measurement, including the state change in every branch.",
+    "witness": "FQFP.Audit.bitFlipMeasurement",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.BitFlipCode.measure_eq_bind_parities": "physical"
+    }
+  },
+  "bit-flip-record": {
+    "title": "Identifying each single bit flip",
+    "status": "proved",
+    "convention": "The error label is zero for no flip and one through three for a flip on a specified site.",
+    "scope": "The feedback program restores each encoded qubit state and records the error label with certainty.",
+    "witness": "FQFP.Audit.bitFlipRecord",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.BitFlipCode.recorded_flip": "physical"
+    }
+  },
+  "bit-flip-reference": {
+    "title": "Correcting coherent combinations with a reference",
+    "status": "proved",
+    "convention": "Each noise branch is in the complex span of the identity and the three single bit flips. The sum of the branches preserves trace.",
+    "scope": "After correction and discarding the syndrome, the joint state of the encoded qubit and any finite reference is restored exactly.",
+    "witness": "FQFP.Audit.bitFlipWithReference",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.BitFlipCode.corrects_span_withReference": "concrete",
+      "Qudit.QuantumChannel.Corrects.map_tensor_id": "physical"
+    }
+  },
+  "multi-control-cost": {
+    "title": "Native Toffoli count for multi-controlled X",
+    "status": "proved",
+    "convention": "For k ≥ 3 count the entire emitted list on k controls, a target and one borrowed qubit. Connectivity is unrestricted.",
+    "scope": "All instructions are Toffolis. There are four for k = 3, ten for k = 4 and exactly 8(k − 3) for k ≥ 5, including restoration of the borrowed qubit.",
+    "witness": "FQFP.Audit.multiControlCost",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.CliffordT.borrowedMultiControlledX_toffoli": "physical",
+      "QuantumProgram.CliffordT.borrowedMultiControlledX_length_eq": "physical",
+      "QuantumProgram.CliffordT.borrowedMultiControlledX_length": "physical",
+      "QuantumProgram.CliffordT.borrowedMultiControlledX_length_le": "physical"
+    }
+  },
+  "multi-control-basis": {
+    "title": "Action of the emitted instructions",
+    "status": "proved",
+    "convention": "Order the wires as k ≥ 3 controls, the target and a borrowed bit of either value.",
+    "scope": "The circuit flips the target exactly when all controls are one. It preserves all other bits and the phase of each basis vector.",
+    "witness": "FQFP.Audit.multiControlBasis",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.CliffordT.borrowedMultiControlledX_basis": "concrete"
+    }
+  },
+  "multi-control-reference": {
+    "title": "Coherent borrowing for arbitrary control counts",
+    "status": "proved",
+    "convention": "Take k ≥ 3 controls and an arbitrary joint state of the data, the borrowed qubit and any finite reference.",
+    "scope": "The implemented operator is the lift of the ideal multi-controlled X on the data. Its channel preserves the borrowed qubit and the reference, including their correlations with the data up to the ideal gate.",
+    "witness": "FQFP.Audit.multiControlWithReference",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.CliffordT.borrowedMultiControlledX_correct": "physical",
+      "QuantumProgram.CliffordT.borrowedMultiControlledX_withReference": "physical"
+    }
+  },
+  "borrowed-gate": {
+    "title": "Three-controlled X with a borrowed wire",
+    "status": "proved",
+    "convention": "Count native Toffoli instructions. The five wires hold three controls, the target and a borrowed bit, in that order.",
+    "scope": "Exactly four Toffoli instructions implement the specified circuit. On each basis input the target flips precisely when all controls are one. Every other bit is restored.",
+    "witness": "FQFP.Audit.borrowedGateAction",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.CliffordT.borrowedThreeControlledX_cost": "physical",
+      "QuantumProgram.CliffordT.borrowedThreeControlledX_correct": "physical"
+    }
+  },
+  "borrowed-reference": {
+    "title": "Coherent return of the borrowed wire",
+    "status": "proved",
+    "convention": "Equality is exact, including phase, for an arbitrary finite-dimensional reference.",
+    "scope": "Even on a joint input entangled with the reference, the four-gate circuit acts as the specified operation on the data and the identity elsewhere.",
+    "witness": "FQFP.Audit.borrowedGateWithReference",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.RealizesBorrowedSubroutine.withReference": "concrete"
+    }
+  }
+}

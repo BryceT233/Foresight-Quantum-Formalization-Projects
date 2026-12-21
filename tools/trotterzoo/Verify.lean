@@ -5,9 +5,15 @@ Authors: FQFP authors
 -/
 import FQFP
 import Lean
+import scripts.Integrity
+import audit.Alberti
 import audit.Carleman
+import audit.Entanglement
+import audit.ErrorCorrection
 import audit.Measurement
+import audit.MultiControl
 import audit.ProductFormula
+import audit.QuantumInformation
 import audit.Simulation
 
 /-!
@@ -69,6 +75,16 @@ private def checkComparison (row : String) : MetaM Unit := do
     Meta.forallTelescope b.type fun _ body => do
       unless (← Meta.zetaReduce body).isAppOf ``LT.lt do
         throwError "Expected a strict comparison at {witness}"
+  | [status, witness, statement] =>
+    unless status == "refuted" || status == "corrected" do
+      throwError "Invalid comparison {row}"
+    -- Require the entire closed proposition. A false special case is useful evidence
+    -- only after deriving the negation of the original universal statement from it.
+    let s ← getConstInfo statement.toName
+    unless s.type.isProp && s.levelParams.isEmpty do
+      throwError "Expected a closed proposition at {statement}"
+    let p := mkConst s.name
+    checkType witness [] (if status == "refuted" then mkNot p else p)
   | _ => throwError "Invalid comparison {row}"
 
 run_cmd do
@@ -76,6 +92,8 @@ run_cmd do
   let some dir ← IO.getEnv "FQFP_AUDIT_DIR" | throwError "Run tools/trotterzoo/check.py"
   let dir := System.FilePath.mk dir
   let roots := (← IO.FS.lines (dir / "roots.txt")).map String.toName
+  let physical := (← IO.FS.lines (dir / "physical.txt")).map String.toName
+  FQFPIntegrity.checkSignatures physical.toList
   for row in ← IO.FS.lines (dir / "comparisons.txt") do
     liftTermElabM (checkComparison row)
   let allowed : NameSet := .ofList [``propext, ``Classical.choice, ``Quot.sound]

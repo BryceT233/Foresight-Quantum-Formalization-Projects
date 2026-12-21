@@ -112,12 +112,10 @@ lemma spectralMeasurement_apply_basis (a : A.spectralValues)
 theorem spectralMeasurement_apply_of_eigenvector (a : A.spectralValues) {x : H.state}
     {b : ℝ} (hx : A.val x = (b : ℂ) • x) :
     A.spectralMeasurement.op a x = if b = a.val then x else 0 := by
-  have hb (i : Fin (Module.finrank ℂ H.state)) :
-      A.spectralMeasurement.op a (A.eigenbasis i) =
-        (if A.eigenvalue i = a.val then (1 : ℂ) else 0) • A.eigenbasis i := by
-    simp [spectralMeasurement_apply_basis, ← Subtype.val_inj, spectralLabel, ite_smul]
   simpa [ite_smul] using Operator.apply_of_eigenvector_of_eigenbasis A.eigenbasis
-    A.isSymmetric (fun t => if t = a.val then 1 else 0) A.apply_eigenbasis hb hx
+    (B := A.spectralMeasurement.op a) A.isSymmetric (fun t => if t = a.val then 1 else 0)
+    A.apply_eigenbasis (fun i => by
+      simp [spectralMeasurement_apply_basis, ← Subtype.val_inj, spectralLabel, ite_smul]) hx
 
 /-- Orthogonality and idempotence of the spectral effects. -/
 theorem spectralMeasurement_mul (a b : A.spectralValues) :
@@ -127,13 +125,8 @@ theorem spectralMeasurement_mul (a b : A.spectralValues) :
   intro i
   change A.spectralMeasurement.op a (A.spectralMeasurement.op b (A.eigenbasis i)) =
     (if a = b then A.spectralMeasurement.op a else 0) (A.eigenbasis i)
-  by_cases hb : A.spectralLabel i = b
-  · rw [spectralMeasurement_apply_basis, ite_eq_left hb, spectralMeasurement_apply_basis, hb]
-    split <;> simp_all [eq_comm, spectralMeasurement_apply_basis]
-  by_cases h : a = b
-  · subst a
-    simp [spectralMeasurement_apply_basis, hb]
-  simp [spectralMeasurement_apply_basis, hb, h]
+  by_cases hab : a = b <;> by_cases hb : A.spectralLabel i = b <;>
+    simp_all [spectralMeasurement_apply_basis, eq_comm]
 
 /-- Orthogonal resolution for use with projective measurement and repeatability laws. -/
 def spectralResolution : OrthogonalResolution H A.spectralValues where
@@ -158,46 +151,44 @@ theorem ofOrthogonalResolution_spectralResolution :
   apply POVM.ext
   rfl
 
+/-- Weighting the spectral effects by powers of the outcomes gives the corresponding
+power of the observable. -/
+theorem sum_pow_smul_spectralMeasurement (n : ℕ) :
+    ∑ a : A.spectralValues, a.val ^ n • A.spectralMeasurement.op a = A.val ^ n := by
+  apply A.eigenbasis.toBasis.ext
+  intro i
+  change (∑ a : A.spectralValues, a.val ^ n • A.spectralMeasurement.op a) (A.eigenbasis i) =
+    (A.val ^ n) (A.eigenbasis i)
+  rw [LinearMap.sum_apply, Finset.sum_eq_single_of_mem _ (Finset.mem_univ (A.spectralLabel i))]
+  · rw [LinearMap.smul_apply, spectralMeasurement_apply_basis, ite_eq_left rfl,
+      Operator.pow_apply_of_eigenvector (A.apply_eigenbasis i), ← Complex.ofReal_pow,
+      Complex.coe_smul]
+    rfl
+  · intro a _ ha
+    rw [LinearMap.smul_apply, spectralMeasurement_apply_basis, ite_eq_right (Ne.symm ha), smul_zero]
+
 /-- Spectral decomposition by distinct values. -/
 theorem sum_smul_spectralMeasurement :
     ∑ a : A.spectralValues, a.val • A.spectralMeasurement.op a = A.val := by
-  apply A.eigenbasis.toBasis.ext
-  intro i
-  change (∑ a : A.spectralValues, a.val • A.spectralMeasurement.op a) (A.eigenbasis i) = _
-  rw [LinearMap.sum_apply, Finset.sum_eq_single (A.spectralLabel i)]
-  · change (A.eigenvalue i) • A.spectralMeasurement.op (A.spectralLabel i) (A.eigenbasis i) =
-      A.val (A.eigenbasis i)
-    rw [spectralMeasurement_apply_basis, ite_eq_left rfl, apply_eigenbasis, Complex.coe_smul]
-  · intro a _ ha
-    rw [LinearMap.smul_apply, spectralMeasurement_apply_basis, ite_eq_right (Ne.symm ha), smul_zero]
-  · simp
+  simpa only [pow_one] using A.sum_pow_smul_spectralMeasurement 1
+
+/-- The spectral measurement recovers every natural moment of the observable. -/
+theorem expectation_pow_eq_sum (ρ : Density H) (n : ℕ) :
+    ρ.expectation (A.val ^ n) =
+      ∑ a : A.spectralValues, a.val ^ n * A.spectralMeasurement.probability ρ a := by
+  rw [← A.sum_pow_smul_spectralMeasurement, Density.expectation_sum]
+  exact Finset.sum_congr rfl fun _ _ => ρ.expectation_smul ..
 
 /-- The measured first moment equals the operator expectation. -/
 theorem expectation_eq_sum (ρ : Density H) :
     A.expectation ρ = ∑ a : A.spectralValues, a.val * A.spectralMeasurement.probability ρ a := by
-  unfold expectation
-  conv_lhs => rw [← A.sum_smul_spectralMeasurement]
-  rw [Density.expectation_sum]
-  exact Finset.sum_congr rfl fun _ _ => ρ.expectation_smul ..
+  simpa only [pow_one, expectation] using A.expectation_pow_eq_sum ρ 1
 
 /-- The same spectral measurement recovers the second moment. -/
 theorem secondMoment_eq_sum (ρ : Density H) :
     ρ.expectation (A.val ^ 2) =
-      ∑ a : A.spectralValues, a.val ^ 2 * A.spectralMeasurement.probability ρ a := by
-  have he : A.val ^ 2 = ∑ a : A.spectralValues, a.val ^ 2 • A.spectralMeasurement.op a := by
-    conv_lhs => rw [sq, ← A.sum_smul_spectralMeasurement]
-    rw [Finset.sum_mul]
-    apply Finset.sum_congr rfl
-    intro a _
-    rw [Finset.mul_sum, Finset.sum_eq_single a]
-    · rw [smul_mul_assoc, mul_smul_comm, spectralMeasurement_mul, ite_eq_left rfl,
-        smul_smul, sq]
-    · intro b _ h
-      rw [smul_mul_assoc, mul_smul_comm, spectralMeasurement_mul, ite_eq_right (Ne.symm h),
-        smul_zero, smul_zero]
-    · simp
-  rw [he, Density.expectation_sum]
-  exact Finset.sum_congr rfl fun _ _ => ρ.expectation_smul ..
+      ∑ a : A.spectralValues, a.val ^ 2 * A.spectralMeasurement.probability ρ a :=
+  A.expectation_pow_eq_sum ρ 2
 
 /-- Variance is the mean squared deviation of the spectral outcomes. -/
 theorem variance_eq_sum (ρ : Density H) :

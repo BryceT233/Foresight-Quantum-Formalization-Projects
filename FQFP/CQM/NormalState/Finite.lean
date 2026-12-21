@@ -9,21 +9,24 @@ public import FQFP.Analysis.InnerProductSpace.NuclearNorm
 public import FQFP.CQM.NormalState.Compression
 import TauCeti.Analysis.InnerProductSpace.Projection.Basic
 public import FQFP.CQM.Qudit.Error.TraceDistance
-public import FQFP.CQM.Qudit.Measurement.POVM
+public import FQFP.CQM.Qudit.Measurement.Steering
 
 /-!
 # Finite-dimensional normal states
 
-The equivalence preserves expectations, trace distance and finite measurement probabilities.
+The equivalence commutes with isometries and preserves expectations and trace distance.
+A finite measurement on an ambient Hilbert space pulls back to a qudit POVM with the
+same outcome probabilities on the embedded states.
 -/
 
 @[expose] public noncomputable section
 
+open CategoryTheory DaggerCategory
 open scoped ENNReal
 
 namespace Qudit
 
-variable {H : Qudit}
+variable {H K : Qudit}
 
 /-- A qudit density operator as a normal state. -/
 def Density.toNormalState (ρ : Density H) : NormalState H.state where
@@ -46,6 +49,12 @@ def densityEquivNormalState (H : Qudit) : Density H ≃ NormalState H.state wher
     trace_one := (ContinuousLinearMap.trace_eq_linearMap_trace ρ.op).symm.trans ρ.trace_one }
   left_inv ρ := by ext; rfl
   right_inv ρ := by ext; rfl
+
+/-- Conversion to a normal state commutes with isometric evolution. -/
+theorem Density.toNormalState_map (ρ : Density H) (f : H ⟶ K) [IsIsometry f] :
+    (ρ.map f).toNormalState = ρ.toNormalState.map (LIOfIsIsometry f) := by
+  apply NormalState.ext
+  rfl
 
 /-- The expected value of a qudit operator is unchanged by conversion. -/
 theorem Density.expectation_toNormalState (ρ : Density H) (A : Operator H) :
@@ -78,6 +87,48 @@ theorem POVM.probability_toNormalPOVM (M : POVM H ι) (ρ : Density H) (i : ι) 
   ρ.expectation_toNormalState _
 
 end Qudit
+
+namespace NormalState.POVM
+
+open ContinuousLinearMap
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+  {H : Qudit} {ι : Type*} [Fintype ι]
+
+/-- Compress each effect to the image of a qudit in a possibly infinite-dimensional space. -/
+def comapQudit (M : POVM E ι) (J : H.state →ₗᵢ[ℂ] E) : Qudit.POVM H ι where
+  op i := (adjoint J.toContinuousLinearMap ∘L M.effect i ∘L J.toContinuousLinearMap).toLinearMap
+  positive i := ((nonneg_iff_isPositive.mp (M.nonneg i)).adjoint_conj _).toLinearMap
+  sum_op := by
+    rw [← toLinearMap_sum, ← comp_finsetSum, ← finsetSum_comp, M.total, one_def, id_comp,
+      J.adjoint_comp_self]
+    rfl
+
+/-- The compressed measurement reproduces the Born law of the embedded state. -/
+theorem probability_comapQudit (M : POVM E ι) (J : H.state →ₗᵢ[ℂ] E) (ρ : Qudit.Density H)
+    (i : ι) :
+    (M.comapQudit J).probability ρ i = M.probability (ρ.toNormalState.map J) i := by
+  rw [probability, expectation_map]
+  exact (ρ.expectation_toNormalState ((M.comapQudit J).op i)).symm
+
+end NormalState.POVM
+
+namespace Qudit.POVM
+
+variable {H K : Qudit} {ι : Type*} [Fintype ι]
+
+/-- For a finite ambient system, compression agrees with the qudit pullback. -/
+theorem comapQudit_toNormalPOVM (M : POVM K ι) (f : H ⟶ K) [IsIsometry f] :
+    M.toNormalPOVM.comapQudit (LIOfIsIsometry f) = M.comap f := rfl
+
+/-- Evolve the normal state or pull back the qudit measurement with the same isometry. -/
+theorem probability_map_toNormalState (M : POVM K ι) (f : H ⟶ K) [IsIsometry f]
+    (ρ : Density H) (i : ι) :
+    M.toNormalPOVM.probability (ρ.toNormalState.map (LIOfIsIsometry f)) i =
+      (M.comap f).probability ρ i := by
+  rw [← NormalState.POVM.probability_comapQudit, comapQudit_toNormalPOVM]
+
+end Qudit.POVM
 
 /-- Every normal state on a small Hilbert space is a trace-distance limit of embedded
 qudit states. The proof uses the directed family of all finite spans, so the ambient

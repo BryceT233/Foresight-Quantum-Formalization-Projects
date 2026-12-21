@@ -16,6 +16,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.QuantumProgram.IsingChain.Instruction
+import FQFP.QuantumProgram.IsingChain.Evolution
 
 /-!
 # Two-qubit transverse-field Ising simulation
@@ -65,13 +66,6 @@ def terms (a b J : ℝ) : Fin 3 → selfAdjoint (Operator (tensorCopies Qubit 2)
 def step (a b J δ : ℝ) : UnitaryProgram (tensorCopies Qubit 2) :=
   IsingChain.program (IsingChain.slice ![a, b] ![J] δ)
 
-private theorem term_evolution (P : selfAdjoint (Operator (tensorCopies Qubit 2))) (c δ : ℝ) :
-    (hamiltonianGate (c • P) δ).toOperator =
-      exp (((-Complex.I) * (δ : ℂ) * (c : ℂ)) • P.val) := by
-  change exp (δ • ((-Complex.I) • (c • P.val))) = _
-  simp only [← Complex.coe_smul, smul_smul]
-  rw [mul_left_comm, mul_assoc]
-
 /-- Computing parity, rotating its target, and uncomputing implements the ZZ exponential. -/
 theorem controlledNot_rz_controlledNot (c δ : ℝ) :
     Qubit.CNOT.hom * Operator.oneTensorHom Qubit Qubit (endAlgEquiv Qubit (rz (2 * c * δ))) *
@@ -79,46 +73,24 @@ theorem controlledNot_rz_controlledNot (c δ : ℝ) :
       exp (((-Complex.I) * (δ : ℂ) * (c : ℂ)) • zz.val) :=
   cnot_rz_cnot_eq_exp_pauliZZ c δ
 
-private theorem map_pair_exp (A : Operator (Qubit ⊗ Qubit)) :
-    firstPairOp Qubit 0 (exp A) = exp (firstPairOp Qubit 0 A) := by
-  let : NormedAlgebra ℚ (Operator (Qubit ⊗ Qubit)) := .restrictScalars ℚ ℂ _
-  let : NormedAlgebra ℚ (Operator (tensorCopies Qubit 2)) := .restrictScalars ℚ ℂ _
-  let F : Operator (Qubit ⊗ Qubit) →⋆ₐ[ℂ] Operator (tensorCopies Qubit 2) := firstPairOp Qubit 0
-  change F (exp A) = exp (F A)
-  exact map_exp F F.toAlgHom.toLinearMap.continuous_of_finiteDimensional A
-
 /-- The five native gates implement one ordered Trotter step exactly. -/
 theorem toOperator_step (a b J δ : ℝ) :
     (step a b J δ).toOperator = (trotterStep (terms a b J) δ).toOperator := by
-  have hleft := liftHamiltonianGate_eq_exp (siteOp Qubit 1 0) pauliXHamiltonian a δ
-  have hright := liftHamiltonianGate_eq_exp (siteOp Qubit 1 1) pauliXHamiltonian b δ
-  have hzz := congrArg (firstPairOp Qubit 0) (controlledNot_rz_controlledNot J δ)
-  simp only [map_mul, map_pair_exp, map_smul, firstPairOp_right] at hzz
-  change (firstPairOp Qubit 0 Qubit.CNOT.hom) *
-      siteOp Qubit 1 1 (endAlgEquiv Qubit (rz (2 * J * δ))) *
-      (firstPairOp Qubit 0 Qubit.CNOT.hom) = _ at hzz
-  change siteOp Qubit 1 0 (endAlgEquiv Qubit (rx (2 * a * δ))) = _ at hleft
-  change siteOp Qubit 1 1 (endAlgEquiv Qubit (rx (2 * b * δ))) = _ at hright
-  let gates : List (IsingChain.Gate 1) :=
-    [.rx 0 (2 * a * δ), .rx 1 (2 * b * δ), .cnot 0, .rz 1 (2 * J * δ), .cnot 0]
-  have hstep : step a b J δ = IsingChain.program gates := rfl
-  have hnative := UnitaryProgram.toOperator_sequence (gates.map IsingChain.Gate.program)
-  change (IsingChain.program gates).toOperator = _ at hnative
-  rw [hstep, hnative]
-  have hlist : List.finRange 3 = [0, 1, 2] := by decide
-  simp only [gates, List.cons_append, List.nil_append,
-    List.map_cons, List.map_nil, UnitaryProgram.toOperator_sequence,
-    List.reverse_cons, List.reverse_nil, IsingChain.Gate.toOperator_rx,
-    IsingChain.Gate.toOperator_rz, IsingChain.Gate.toOperator_cnot, trotterStep, hlist,
-    List.prod_cons, List.prod_nil, mul_one]
-  change (firstPairOp Qubit 0 Qubit.CNOT.hom) *
-      (siteOp Qubit 1 1 (endAlgEquiv Qubit (rz (2 * J * δ))) *
-        (firstPairOp Qubit 0 Qubit.CNOT.hom * _)) = _
-  rw [← mul_assoc, ← mul_assoc, hzz, hright, hleft]
-  simp only [terms, Matrix.cons_val_zero, Matrix.cons_val_one,
-    Matrix.cons_val_two, Matrix.tail_cons, Matrix.head_cons]
-  rw [term_evolution zzRegister J δ, term_evolution xRight b δ, term_evolution xLeft a δ]
-  rfl
+  let : NormedAlgebra ℚ (Operator (tensorCopies Qubit 2)) := .restrictScalars ℚ ℂ _
+  have hzz : IsingChain.edgeZZ (0 : Fin 1) = zzRegister.val :=
+    (firstPairOp_tensor Qubit 0 pauliZHamiltonian.val pauliZHamiltonian.val).symm
+  -- Later gates multiply on the left, so the right field appears first in the product.
+  have hx : Commute xRight.val xLeft.val :=
+    commute_siteOp 1 (show (1 : Fin 2) ≠ 0 by decide) pauliXHamiltonian.val pauliXHamiltonian.val
+  rw [step, IsingChain.toOperator_slice, IsingChain.interactionHamiltonian, Fin.sum_univ_one,
+    hzz, IsingChain.fieldHamiltonian, Fin.sum_univ_two, smul_add, add_comm (_ • _),
+    exp_add_of_commute]
+  · rw [trotterStep, UnitaryProgram.toOperator_sequence_map,
+      show (List.finRange 3).reverse = [2, 1, 0] by decide]
+    simp [terms, toOperator_hamiltonianGate, hamiltonianRotation_val, hamiltonianGenerator,
+      mul_smul, smul_comm Complex.I, IsingChain.siteX, xLeft, xRight, pauliXHamiltonian]
+  · simp only [smul_smul]
+    exact (hx.smul_left _).smul_right _
 
 /-- Repeat the physical slice at time `t/n` for `n` steps. -/
 def circuit (a b J t : ℝ) (n : ℕ) : UnitaryProgram (tensorCopies Qubit 2) :=
@@ -128,11 +100,9 @@ def circuit (a b J t : ℝ) (n : ℕ) : UnitaryProgram (tensorCopies Qubit 2) :=
 theorem toOperator_circuit (a b J t : ℝ) (n : ℕ) :
     (circuit a b J t n).toOperator =
       (trotterProgram (S := tensorCopies Qubit 2) (terms a b J) t n).toOperator := by
-  let δ := t / n
-  have hs := toOperator_step a b J δ
-  refine (IsingChain.toOperator_replicate n _).trans
-    ((congrArg (fun U : Operator (tensorCopies Qubit 2) => U ^ n) hs).trans ?_)
-  simp [trotterProgram, UnitaryProgram.toOperator_sequence, δ]
+  refine (IsingChain.toOperator_replicate n _).trans ?_
+  simpa [step, trotterProgram, UnitaryProgram.toOperator_sequence] using
+    congrArg (· ^ n) (toOperator_step a b J (t / n))
 
 /-- Execute the two-site circuit as a sequence of native Hoare commands. -/
 def circuitCommand {Store : Type*} (a b J t : ℝ) (n : ℕ) :
