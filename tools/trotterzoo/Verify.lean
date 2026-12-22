@@ -99,7 +99,12 @@ private def proofConstants (value : Expr) : MetaM (Array Name) := do
     | .app f a => visit f; visit a
     | .lam _ _ b _ | .mdata _ b | .proj _ _ b => visit b
     | _ => pure ()
-  let body ← Core.betaReduce (← Meta.zetaReduce value)
+  -- Large generated coefficient tables can exceed the recursion limit in zetaReduce.
+  -- A closed term without lets or lambdas is already in beta-zeta normal form.
+  let body ← if (value.find? fun e => e.isLet || e.isLambda).isSome then
+    Core.betaReduce (← Meta.zetaReduce value)
+  else
+    pure value
   let (_, (_, names)) := (visit body).run ({}, {})
   return names.toList.toArray
 
@@ -121,6 +126,12 @@ run_cmd do
       throwError "Spurious proof dependency in {n}"
   unless (← liftTermElabM (proofConstants (mkConst cited))).contains cited do
     throwError "Lost a direct proof dependency"
+  -- Exercise the same deeply nested application shape as generated table data.
+  let mut nested := mkConst ``Nat.zero
+  for _ in [:2048] do
+    nested := mkApp (mkConst ``Nat.succ) nested
+  unless (← liftTermElabM (proofConstants nested)).contains ``Nat.zero do
+    throwError "Lost a dependency in a deeply nested expression"
 
 run_cmd do
   let env ← getEnv
