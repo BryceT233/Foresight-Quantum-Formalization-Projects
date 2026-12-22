@@ -97,19 +97,6 @@ private theorem sum_scaled_generator (H : Fin m → A) (τ : ℝ) :
   rw [List.sum_ofFn, Finset.smul_sum]
   exact Finset.sum_congr rfl fun i _ ↦ smul_comm (-Complex.I) (τ : ℂ) (H i)
 
-private theorem unitary_pow_error {B : Type*} [NormedRing B] [StarRing B] [CStarRing B]
-    (u v : unitary B) (n : ℕ) :
-    ‖((u ^ n : unitary B) : B) - (v ^ n : unitary B)‖ ≤ n * ‖(u : B) - v‖ := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [pow_succ, pow_succ]
-    calc
-      _ ≤ ‖((u ^ n : unitary B) : B) - (v ^ n : unitary B)‖ + ‖(u : B) - v‖ :=
-        unitary_mul_error ..
-      _ ≤ (n : ℝ) * ‖(u : B) - v‖ + ‖(u : B) - v‖ := add_le_add ih le_rfl
-      _ = _ := by push_cast; ring
-
 /-- Repeating the same block adds at most one copy of its norm error per interval. -/
 theorem norm_repeatedPolygonCircuit_sub_le_of_small (H : Fin m → A) (hH : ∀ i, star (H i) = H i)
     {q M : ℕ} (hq : 2 ≤ q) (hM : 0 < M) {t : ℝ} (ht : 0 ≤ t)
@@ -142,14 +129,9 @@ theorem norm_repeatedPolygonCircuit_sub_le_of_small (H : Fin m → A) (hH : ∀ 
     rw [skewAdjoint.mem_iff, star_smul, sum_skewAdjoint X (star_neg_I_smul_of_selfAdjoint hH)]
     simp⟩
   have hpow : exp ((t : ℂ) • ∑ i, X i) = (U : A) ^ M := by
-    change _ = exp _ ^ M
-    rw [← exp_nsmul, ← Nat.cast_smul_eq_nsmul (R := ℂ), smul_smul]
-    congr 2
-    dsimp only [τ]
-    push_cast
-    field_simp [show (M : ℂ) ≠ 0 by exact_mod_cast hM.ne']
+    exact TrotterError.exp_smul_eq_pow_of_div (∑ i, X i) t hM
   rw [hpow]
-  exact (unitary_pow_error (p.denote (exponentialGate ((-Complex.I) • K)
+  exact (CStarRing.norm_pow_sub_pow_le (p.denote (exponentialGate ((-Complex.I) • K)
     (star_neg_I_smul_of_selfAdjoint hK))) U M).trans
       (mul_le_mul_of_nonneg_left he (Nat.cast_nonneg _))
 

@@ -36,11 +36,7 @@ private lemma eval_flatMap_range {κ A : Type*} [Semiring A] [Algebra ℚ A]
     (scale : ℚ) (letters : κ → A) (f : ℕ → WordTable.Table κ) (m : ℕ) :
     eval scale letters ((List.range m).flatMap f) =
       ∑ i ∈ range m, eval scale letters (f i) := by
-  induction m with
-  | zero => simp [eval_nil]
-  | succ m ih =>
-    simp only [List.range_succ, List.flatMap_append, eval_append, List.flatMap_cons,
-      List.flatMap_nil, List.append_nil, sum_range_succ, ih]
+  simp only [eval_eq_coeffWordTable, CoeffWordTable.eval_flatMap_range]
 
 private def symmetricExpNumerator (n ij i : ℕ) : ℤ :=
   (420 ^ n / (i.factorial * (ij - i).factorial * (n - ij).factorial * 2 ^ (i + (n - ij))) : ℕ)

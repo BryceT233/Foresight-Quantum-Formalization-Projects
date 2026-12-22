@@ -13,13 +13,13 @@ Use root fidelity F(ρ,σ) = ‖√ρ √σ‖₁. Write I(ρ,σ) for the infimu
 
 - Statement (concrete) [`albertiOriginal`](../audit/Alberti.lean#L29)
 - Proof (concrete) [`refutesAlbertiOriginal`](../audit/Alberti.lean#L37)
-- Library (concrete) [`exists_sInf_lt_fidelity`](../FQFP/CQM/Qudit/Error/Alberti.lean#L209)
+- Library (concrete) [`exists_sInf_lt_fidelity`](../FQFP/CQM/Qudit/Error/Alberti.lean#L196)
 
 **corrected** — F(ρ,σ)² = I(ρ,σ) for all finite-dimensional density operators, including singular states and noncommuting pairs.
 
 - Statement (concrete) [`albertiCorrected`](../audit/Alberti.lean#L33)
 - Proof (concrete) [`provesAlbertiCorrected`](../audit/Alberti.lean#L42)
-- Library (concrete) [`fidelity_sq_eq_sInf`](../FQFP/CQM/Qudit/Error/Alberti.lean#L202)
+- Library (concrete) [`fidelity_sq_eq_sInf`](../FQFP/CQM/Qudit/Error/Alberti.lean#L189)
 
 ## Teleportation by local operations and classical communication
 

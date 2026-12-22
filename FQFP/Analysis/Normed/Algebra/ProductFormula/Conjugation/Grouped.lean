@@ -71,27 +71,11 @@ theorem norm_expSMulConj_sub_sum_le_of_le_one {𝔸 : Type*} [NormedRing 𝔸]
   have hpoly : (∑ q ∈ range p,
       (Nat.factorial q : ℝ)⁻¹ • adPow A q B * (x ^ q : 𝔸)) =
       ∑ q ∈ range p, (x ^ q / (Nat.factorial q : ℝ)) • adPow A q B := by
-    apply sum_congr rfl
-    intro q _
-    rw [← pow_smul_eq_smul_mul]
-    congr 1
-    ring
+    simp only [← pow_smul_eq_smul_mul, div_eq_mul_inv, mul_comm]
   rw [expSMulConj_taylor A B p x hp, hpoly, add_sub_cancel_left]
-  have h := norm_conj_smul_integral_le_of_norm_conj_le A (adPow A p B) p 0
-    (Nat.factorial (p - 1)) hp (by positivity) x ‖adPow A p B‖ (norm_nonneg _)
-    (fun u _ ↦ (norm_expSMulConj_eq_of_le_one A _ hA u).le)
-  have heq : (∫ u in 0..x,
-      expSMulConj A (adPow A p B) (x - u) *
-        ((u ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸)) =
-      ∫ u in 0..x, (((x - u) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : ℝ) •
-        expSMulConj A (adPow A p B) u := by
-    rw [← integral_smul_eq_integral_mul_sub]
-  rw [heq]
-  have hf : p.factorial = p * (p - 1).factorial := by
-    simpa only [Nat.sub_add_cancel hp] using Nat.factorial_succ (p - 1)
-  simpa only [pow_zero, mul_one, Nat.add_zero, hf,
-    ← Nat.cast_mul, mul_comm,
-    mul_div_assoc] using h
+  simpa only [mul_comm, mul_div_assoc] using
+    norm_integral_taylor_remainder_le (expSMulConj A (adPow A p B)) hp (τ := x)
+      (norm_nonneg _) (fun u _ ↦ (norm_expSMulConj_eq_of_le_one A _ hA u).le)
 
 /-- Reindexing the triangular Taylor sum by total degree. -/
 lemma sum_conj_taylor_eq {𝔸 : Type*} [AddCommGroup 𝔸] [Module ℝ 𝔸]

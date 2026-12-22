@@ -23,6 +23,7 @@ Real normed-space functions have equivalent smooth vanishing-order and power bou
 * `TrotterError.isBigO_norm_iff_iteratedDeriv_eq_zero`.
 * `TrotterError.taylorWithinEval_eq_zero_of_iteratedDeriv_eq_zero`.
 * `TrotterError.taylor_paper_scalar_eq`.
+* `TrotterError.taylor_integral_remainder_iteratedDeriv`.
 * `TrotterError.taylor_integral_remainder_iteratedDeriv_zero`.
 * `TrotterError.taylor_integral_remainder_iteratedDeriv_zero_paper`.
 -/
@@ -130,6 +131,27 @@ lemma taylor_paper_scalar_eq (p : ℕ) (t u : ℝ) :
   push_cast
   ring
 
+/-- Taylor's integral remainder for a smooth curve, using ordinary derivatives throughout.
+The oriented formula also holds when the endpoints coincide. -/
+theorem taylor_integral_remainder_iteratedDeriv
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {f : ℝ → E} {n : ℕ} (hf : ContDiff ℝ (n + 1 : ℕ) f) (a b : ℝ) :
+    f b - ∑ k ∈ range (n + 1), ((k.factorial : ℝ)⁻¹ * (b - a) ^ k) • iteratedDeriv k f a =
+      ∫ s in a..b, ((b - s) ^ n / (n.factorial : ℝ)) • iteratedDeriv (n + 1) f s := by
+  rcases eq_or_ne a b with rfl | hab
+  · simp [zero_pow_eq, Finset.sum_ite_eq']
+  have hu := uniqueDiffOn_uIcc hab
+  have he (k : ℕ) (hk : k ≤ n + 1) {s : ℝ} (hs : s ∈ Set.uIcc a b) :
+      iteratedDerivWithin k f (Set.uIcc a b) s = iteratedDeriv k f s :=
+    iteratedDerivWithin_eq_iteratedDeriv hu (hf.contDiffAt.of_le (mod_cast hk)) hs
+  have ht := taylor_integral_remainder (x₀ := a) (x := b) (n := n) hf.contDiffOn
+  rw [taylor_within_apply] at ht
+  refine Eq.trans ?_ (ht.trans ?_)
+  · congr 1
+    exact sum_congr rfl fun k hk =>
+      congrArg (_ • ·) (he k (mem_range.mp hk).le Set.left_mem_uIcc).symm
+  · exact intervalIntegral.integral_congr fun s hs => congrArg (_ • ·) (he _ le_rfl hs)
+
 /-- Taylor's theorem with integral remainder when the derivatives of orders zero through `p`
 vanish at `0`: `f t = ∫₀ᵗ ((t - s)^p / p!) • f⁽ᵖ⁺¹⁾(s) ds`. -/
 theorem taylor_integral_remainder_iteratedDeriv_zero
@@ -139,22 +161,9 @@ theorem taylor_integral_remainder_iteratedDeriv_zero
     (h0 : ∀ k ≤ p, iteratedDeriv k f 0 = 0) :
     f t = ∫ s in (0 : ℝ)..t,
       ((t - s) ^ p / (Nat.factorial p : ℝ)) • iteratedDeriv (p + 1) f s := by
-  by_cases ht : t = 0
-  · subst t
-    simpa using (h0 0 (Nat.zero_le p))
-  · have hud : UniqueDiffOn ℝ (Set.uIcc (0 : ℝ) t) := uniqueDiffOn_uIcc (Ne.symm ht)
-    have hpoly : taylorWithinEval f p (Set.uIcc (0 : ℝ) t) 0 t = 0 :=
-      taylorWithinEval_eq_zero_of_iteratedDeriv_eq_zero hf h0 ht
-    have hmain := taylor_integral_remainder (f := f) (x₀ := 0) (x := t) (n := p) hf.contDiffOn
-    have hf_t : f t = ∫ s in (0 : ℝ)..t,
-        ((t - s) ^ p / (Nat.factorial p : ℝ)) •
-          iteratedDerivWithin (p + 1) f (Set.uIcc (0 : ℝ) t) s := by
-      simpa [hpoly] using hmain
-    rw [hf_t]
-    apply intervalIntegral.integral_congr_uIoo
-    intro s hs
-    exact congrArg (fun y => ((t - s) ^ p / (Nat.factorial p : ℝ)) • y)
-      (iteratedDerivWithin_eq_iteratedDeriv hud hf.contDiffAt (Set.uIoo_subset_uIcc_self hs))
+  rw [← taylor_integral_remainder_iteratedDeriv hf 0 t]
+  exact (sub_eq_self.mpr (sum_eq_zero fun k hk => by
+    rw [h0 k (Nat.lt_succ_iff.mp (mem_range.mp hk)), smul_zero])).symm
 
 /-- Taylor's theorem with the integral remainder in the paper's substituted form
 (`s = u * t`): `f t = (p + 1) • ∫₀¹ (1 - u)^p * t^(p + 1) / (p + 1)! • f⁽ᵖ⁺¹⁾(u * t) du`. -/

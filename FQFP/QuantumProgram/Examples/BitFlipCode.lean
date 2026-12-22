@@ -58,9 +58,7 @@ theorem error_succ (i : Fin 3) :
 
 /-- Each of the four error operators is unitary. -/
 theorem error_mem_unitary (i : Fin 4) : error i ∈ unitary (Operator (qubitMemory 3)) :=
-  let e : End (qubitMemory 3) ≃⋆ₐ[ℂ] Operator (qubitMemory 3) :=
-    .ofAlgEquiv (endAlgEquiv _) endAlgEquiv_star
-  Unitary.map_mem e (correction i).denoteEnd_mem_unitary
+  (correction i).unitaryOperator.property
 
 /-- Action of a bit flip on an arbitrary computational basis word. -/
 theorem error_succ_basis (i : Fin 3) (x : Fin 3 → Fin 2) :

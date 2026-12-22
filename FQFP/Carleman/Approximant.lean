@@ -89,12 +89,52 @@ lemma carlemanLiftedApproximant_one
         ((truncTotal σ ℝ (N + 1)).rangeRestrict 1)) 0 s := by
     simpa only [htrunc, Derivation.map_one_eq_zero, map_zero] using
       carlemanLiftedApproximant_hasDerivAt_rangeRestrict F x₀ N s 1
-  calc
-    _ = carlemanLiftedApproximant F x₀ N 0
-        ((truncTotal σ ℝ (N + 1)).rangeRestrict 1) :=
-      is_const_of_deriv_eq_zero (fun s => (hderiv s).differentiableAt)
-        (fun s => (hderiv s).deriv) t 0
-    _ = 1 := by simp only [carlemanLiftedApproximant_initial_rangeRestrict, htrunc, map_one]
+  exact congrFun (eq_of_forall_hasDerivAt (v := fun _ => 0) hderiv
+    (fun s => hasDerivAt_const s 1) (t₀ := 0)
+    (by simp only [carlemanLiftedApproximant_initial_rangeRestrict, htrunc, map_one])) t
+
+section PowerCoordinate
+
+variable (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) (i : σ)
+
+/-- The lifted trajectory evaluated on the projected power `X i ^ k`. -/
+def carlemanPowerCoordinate (k : ℕ) : ℝ → ℝ :=
+  fun t => carlemanLiftedApproximant F x₀ N t ((truncTotal σ ℝ (N + 1)).rangeRestrict (X i ^ k))
+
+/-- Each retained power starts at the corresponding power of the initial state. -/
+lemma carlemanPowerCoordinate_initial {k : ℕ} (hk : k ≤ N) :
+    carlemanPowerCoordinate F x₀ N i k 0 = x₀ i ^ k := by
+  simp [carlemanPowerCoordinate, carlemanLiftedApproximant_initial_rangeRestrict,
+    truncTotal_X_pow, hk]
+
+/-- Powers above the truncation order vanish for all times. -/
+lemma carlemanPowerCoordinate_eq_zero {k : ℕ} (hk : N < k) (t : ℝ) :
+    carlemanPowerCoordinate F x₀ N i k t = 0 := by
+  rw [carlemanPowerCoordinate, truncTotal_rangeRestrict_eq_zero_of_isHomogeneous (N + 1)
+    (isHomogeneous_X_pow (R := ℝ) i k) hk, map_zero]
+
+/-- A component satisfying `xᵢ' = c xᵢ² - b xᵢ` gives a triangular system of power
+coordinates, regardless of the other components of the field. -/
+lemma carlemanPowerCoordinate_hasDerivAt_of_quadratic {b c : ℝ}
+    (hF : F i = c • X i ^ 2 - b • X i) {k : ℕ} (hk : k ≤ N) (t : ℝ) :
+    HasDerivAt (carlemanPowerCoordinate F x₀ N i k)
+      ((k : ℝ) * (c * carlemanPowerCoordinate F x₀ N i (k + 1) t -
+        b * carlemanPowerCoordinate F x₀ N i k t)) t := by
+  have hpow : mkDerivation ℝ F (X i ^ k) =
+      (k : ℝ) • (c • (X i : MvPolynomial σ ℝ) ^ (k + 1) - b • X i ^ k) := by
+    cases k with
+    | zero => simp
+    | succ k =>
+      rw [Derivation.leibniz_pow]
+      simp only [Nat.add_sub_cancel, mkDerivation_X, hF, smul_eq_mul]
+      rw [← Nat.cast_smul_eq_nsmul ℝ, mul_sub, mul_smul_comm, mul_smul_comm,
+        ← pow_add, ← pow_succ]
+  unfold carlemanPowerCoordinate
+  simpa only [truncTotal_X_pow, ite_eq_left (Nat.lt_succ_of_le hk),
+    hpow, map_sub, map_smul, smul_eq_mul] using
+    carlemanLiftedApproximant_hasDerivAt_rangeRestrict F x₀ N t (X i ^ k)
+
+end PowerCoordinate
 
 /-- Recover the state by reading the projected linear observables. -/
 def carlemanApproximant (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) :
@@ -102,19 +142,24 @@ def carlemanApproximant (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N 
   fun t i => carlemanLiftedApproximant F x₀ N t
     ((truncTotal σ ℝ (N + 1)).rangeRestrict (X i))
 
+/-- The first power recovers the state coordinate, including at truncation order zero. -/
+lemma carlemanPowerCoordinate_one (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ)
+    (i : σ) (t : ℝ) :
+    carlemanPowerCoordinate F x₀ N i 1 t = carlemanApproximant F x₀ N t i := by
+  rw [carlemanPowerCoordinate, pow_one, carlemanApproximant]
+
 lemma carlemanApproximant_initial
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) (hN : 1 ≤ N) :
     carlemanApproximant F x₀ N 0 = x₀ := by
   funext i
-  simp only [carlemanApproximant, carlemanLiftedApproximant_initial_rangeRestrict,
-    truncTotal_X (N + 1) (by lia), aeval_X]
+  rw [← carlemanPowerCoordinate_one, carlemanPowerCoordinate_initial _ _ _ _ hN, pow_one]
 
 lemma carlemanApproximant_zero_order
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (t : ℝ) :
     carlemanApproximant F x₀ 0 t = 0 := by
   funext i
-  have hp := truncTotal_rangeRestrict_eq_zero_of_isHomogeneous 1 (isHomogeneous_X ℝ i) le_rfl
-  simp only [carlemanApproximant, hp, map_zero, Pi.zero_apply]
+  rw [← carlemanPowerCoordinate_one]
+  exact carlemanPowerCoordinate_eq_zero F x₀ 0 i zero_lt_one t
 
 lemma carlemanApproximant_hasDerivAt
     (F : σ → MvPolynomial σ ℝ) (x₀ : σ → ℝ) (N : ℕ) (hN : 1 ≤ N)

@@ -8,6 +8,7 @@ module
 public import FQFP.Carleman.ScalarQuadratic
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import TauCeti.Topology.MetricSpace.Pseudo.Basic
 
 /-!
 # Global Carleman error for the damped equation `x' = c x² - b x`
@@ -45,13 +46,9 @@ lemma scaledTime_zero (b c : ℝ) : scaledTime b c 0 = 0 := by
 lemma solution_initial (a b c : ℝ) : solution a b c 0 = a := by
   simp [solution, scaledTime_zero]
 
-private lemma exp_mul_hasDerivAt (b t : ℝ) :
-    HasDerivAt (fun s => Real.exp (b * s)) (Real.exp (b * t) * b) t := by
-  simpa using ((hasDerivAt_id' t).const_mul b).exp
-
 lemma scaledTime_hasDerivAt (b c : ℝ) (hb : b ≠ 0) (t : ℝ) :
     HasDerivAt (scaledTime b c) (c * Real.exp (-b * t)) t := by
-  apply (((exp_mul_hasDerivAt (-b) t).const_sub 1).const_mul (c / b)).congr_deriv
+  apply (((hasDerivAt_const_mul (-b)).exp.const_sub 1).const_mul (c / b)).congr_deriv
   field_simp
 
 /-- The rescaled trajectory solves the original equation wherever the formula is regular. -/
@@ -59,42 +56,17 @@ lemma solution_hasDerivAt (a b c : ℝ) (hb : b ≠ 0) (t : ℝ)
     (ht : 1 - a * scaledTime b c t ≠ 0) :
     HasDerivAt (solution a b c) (c * solution a b c t ^ 2 - b * solution a b c t) t := by
   have h := (ScalarQuadratic.solution_hasDerivAt a _ ht).comp t (scaledTime_hasDerivAt b c hb t)
-  apply ((exp_mul_hasDerivAt (-b) t).mul h).congr_deriv
+  apply ((hasDerivAt_const_mul (-b)).exp.mul h).congr_deriv
   simp only [solution, Function.comp_apply]
   ring
 
-private def coordinate (a b c : ℝ) (N k : ℕ) (t : ℝ) : ℝ :=
-  carlemanLiftedApproximant (vectorField b c) (fun _ => a) N t
-    ((truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ k))
-
-private lemma derivation_X_pow (b c : ℝ) (k : ℕ) :
-    mkDerivation ℝ (vectorField b c) (X () ^ k) =
-      (k : ℝ) • (c • (X () : MvPolynomial Unit ℝ) ^ (k + 1) - b • X () ^ k) := by
-  cases k with
-  | zero => simp
-  | succ k =>
-    rw [Derivation.leibniz_pow]
-    simp only [Nat.add_sub_cancel, mkDerivation_X, vectorField, smul_eq_mul]
-    rw [← Nat.cast_smul_eq_nsmul ℝ, mul_sub, mul_smul_comm, mul_smul_comm,
-      ← pow_add, ← pow_succ]
+private abbrev coordinate (a b c : ℝ) (N : ℕ) :=
+  carlemanPowerCoordinate (vectorField b c) (fun _ => a) N ()
 
 private lemma coordinate_hasDerivAt (a b c : ℝ) (N k : ℕ) (hk : k ≤ N) (t : ℝ) :
     HasDerivAt (coordinate a b c N k)
-      ((k : ℝ) * (c * coordinate a b c N (k + 1) t - b * coordinate a b c N k t)) t := by
-  unfold coordinate
-  simpa only [truncTotal_X_pow, ite_eq_left (Nat.lt_succ_of_le hk), derivation_X_pow,
-    map_sub, map_smul, smul_eq_mul] using
-    carlemanLiftedApproximant_hasDerivAt_rangeRestrict (vectorField b c)
-      (fun _ => a) N t (X () ^ k)
-
-private lemma coordinate_initial (a b c : ℝ) (N k : ℕ) (hk : k ≤ N) :
-    coordinate a b c N k 0 = a ^ k := by
-  simp [coordinate, carlemanLiftedApproximant_initial_rangeRestrict, truncTotal_X_pow, hk]
-
-private lemma coordinate_top (a b c : ℝ) (N : ℕ) (t : ℝ) :
-    coordinate a b c N (N + 1) t = 0 := by
-  rw [coordinate, truncTotal_rangeRestrict_eq_zero_of_isHomogeneous (N + 1)
-    (isHomogeneous_X_pow (R := ℝ) () (N + 1)) le_rfl, map_zero]
+      ((k : ℝ) * (c * coordinate a b c N (k + 1) t - b * coordinate a b c N k t)) t :=
+  carlemanPowerCoordinate_hasDerivAt_of_quadratic (vectorField b c) (fun _ => a) N () rfl hk t
 
 private def rescaled (a b c : ℝ) (N k : ℕ) (t : ℝ) : ℝ :=
   Real.exp (k * b * t) * coordinate a b c N k t
@@ -102,7 +74,8 @@ private def rescaled (a b c : ℝ) (N k : ℕ) (t : ℝ) : ℝ :=
 private lemma rescaled_hasDerivAt (a b c : ℝ) (N k : ℕ) (hk : k ≤ N) (t : ℝ) :
     HasDerivAt (rescaled a b c N k)
       ((k : ℝ) * rescaled a b c N (k + 1) t * (c * Real.exp (-b * t))) t := by
-  apply ((exp_mul_hasDerivAt (k * b) t).mul (coordinate_hasDerivAt a b c N k hk t)).congr_deriv
+  apply ((hasDerivAt_const_mul (k * b)).exp.mul
+    (coordinate_hasDerivAt a b c N k hk t)).congr_deriv
   have h : Real.exp (((k + 1 : ℕ) : ℝ) * b * t) * Real.exp (-b * t) =
       Real.exp (k * b * t) := by
     rw [← Real.exp_add, Nat.cast_add, Nat.cast_one]
@@ -116,18 +89,17 @@ private lemma rescaled_eq (a b c : ℝ) (hb : b ≠ 0) (N k : ℕ) (hk : k ≤ N
   induction hk using Nat.decreasingInduction with
   | self =>
     funext t
-    simp only [rescaled, Function.comp_apply, coordinate_top, mul_zero]
+    simp only [rescaled, Function.comp_apply, coordinate,
+      carlemanPowerCoordinate_eq_zero _ _ _ _ (Nat.lt_succ_self N), mul_zero]
   | of_succ k hk ih =>
     have hk' : k ≤ N := Nat.le_of_lt_succ hk
-    have h₁ := rescaled_hasDerivAt a b c N k hk'
-    have h₂ (t : ℝ) := (coordinate_hasDerivAt a 0 1 N k hk' (scaledTime b c t)).comp t
-      (scaledTime_hasDerivAt b c hb t)
-    apply eq_of_fderiv_eq (fun t => (h₁ t).differentiableAt)
-      (fun t => (h₂ t).differentiableAt) _ 0
-    · simp [rescaled, scaledTime_zero, coordinate_initial a _ _ N k hk']
+    refine eq_of_forall_hasDerivAt (rescaled_hasDerivAt a b c N k hk') ?_ (t₀ := 0) ?_
     · intro t
-      rw [(h₁ t).hasFDerivAt.fderiv, (h₂ t).hasFDerivAt.fderiv, ih]
-      simp only [Function.comp_apply, one_mul, zero_mul, sub_zero]
+      rw [ih]
+      simpa only [Function.comp_apply, one_mul, zero_mul, sub_zero] using
+        (coordinate_hasDerivAt a 0 1 N k hk' (scaledTime b c t)).comp t
+          (scaledTime_hasDerivAt b c hb t)
+    · simp [rescaled, scaledTime_zero, coordinate, carlemanPowerCoordinate_initial _ _ _ _ hk']
 
 /-- Every retained monomial is a scaled coordinate of the undamped truncation. -/
 lemma carlemanLiftedApproximant_pow_eq (a b c : ℝ) (hb : b ≠ 0) (N k : ℕ)
@@ -141,7 +113,7 @@ lemma carlemanLiftedApproximant_pow_eq (a b c : ℝ) (hb : b ≠ 0) (N k : ℕ)
   have hF : vectorField 0 1 = ScalarQuadratic.vectorField := by
     funext i
     simp [vectorField, ScalarQuadratic.vectorField]
-  simp only [rescaled, coordinate, Function.comp_apply, hF] at h
+  simp only [rescaled, coordinate, carlemanPowerCoordinate, Function.comp_apply, hF] at h
   rw [← h, ← mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, one_mul]
 
 /-- The recovered state is an exponential times a finite geometric sum. -/
@@ -238,32 +210,23 @@ lemma tendstoUniformlyOn_carlemanApproximant (a b c : ℝ) (h : |a * c| < b) :
   have hlim : Tendsto (fun N : ℕ => |a| * (|a * c| / b) ^ N) atTop (𝓝 0) := by
     simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one
       (div_nonneg (abs_nonneg _) hb.le) ((div_lt_one hb).mpr h)).const_mul |a|
-  apply Metric.tendstoUniformlyOn_iff.mpr
-  intro ε hε
-  filter_upwards [hlim.eventually (gt_mem_nhds hε)] with N hN t ht
-  rw [Real.dist_eq]
-  exact (abs_solution_sub_carlemanApproximant_le a b c h N t ht).trans_lt hN
+  refine TauCeti.tendstoUniformlyOn_of_dist_le hlim (Eventually.of_forall fun N t ht => ?_)
+  rw [dist_comm, Real.dist_eq]
+  exact abs_solution_sub_carlemanApproximant_le a b c h N t ht
 
 /-- The finite-time geometric ratio gives the exact pointwise convergence criterion. -/
 lemma tendsto_carlemanApproximant_iff (a b c : ℝ) (hb : b ≠ 0) (t : ℝ)
     (ht : 1 - a * scaledTime b c t ≠ 0) :
     Tendsto (fun N => carlemanApproximant (vectorField b c) (fun _ => a) N t ()) atTop
       (𝓝 (solution a b c t)) ↔ |a * scaledTime b c t| < 1 := by
-  constructor
-  · intro h
-    by_cases ha : a = 0
-    · simp [ha]
-    have hs : solution a b c t ≠ 0 :=
-      mul_ne_zero (Real.exp_pos _).ne' (div_ne_zero ha ht)
-    apply tendsto_pow_atTop_nhds_zero_iff.mp
-    have hl := ((tendsto_const_nhds (x := solution a b c t)).sub h).div_const (solution a b c t)
-    simpa only [solution_sub_carlemanApproximant a b c hb _ t ht, mul_div_cancel_left₀ _ hs,
-      sub_self, zero_div] using hl
-  · intro h
-    have hl := (tendsto_pow_atTop_nhds_zero_iff.mpr h).const_mul (solution a b c t)
-    have hsub := (tendsto_const_nhds (x := solution a b c t)).sub hl
-    simpa only [← solution_sub_carlemanApproximant a b c hb _ t ht, sub_sub_cancel,
-      mul_zero, sub_zero] using hsub
+  by_cases ha : a = 0
+  · simp [ha, carlemanApproximant_eq_sum _ _ _ hb, solution, ScalarQuadratic.solution]
+  have hs : solution a b c t ≠ 0 :=
+    mul_ne_zero (Real.exp_pos _).ne' (div_ne_zero ha ht)
+  rw [← tendsto_const_sub_iff (solution a b c t), sub_self]
+  simpa only [solution_sub_carlemanApproximant a b c hb _ t ht, smul_eq_mul, mul_zero] using
+    (tendsto_const_smul_iff₀ (f := fun N : ℕ => (a * scaledTime b c t) ^ N)
+      (a := 0) (l := atTop) hs).trans tendsto_pow_atTop_nhds_zero_iff
 
 private lemma one_sub_mul_pow_le (x : ℝ) (hx : 0 ≤ x) (hx' : x ≤ 1) (N : ℕ) :
     (1 - x) * x ^ N ≤ 1 / (N + 1) := by
@@ -355,14 +318,11 @@ lemma tendstoUniformlyOn_carlemanApproximant_iff (a b c : ℝ) (hb : 0 < b) (h :
     · have hlim : Tendsto (fun N : ℕ => |a| / (N + 1)) atTop (𝓝 0) := by
         simpa only [mul_one_div, mul_zero] using
           (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).const_mul |a|
-      apply Metric.tendstoUniformlyOn_iff.mpr
-      intro ε hε
-      filter_upwards [hlim.eventually (gt_mem_nhds hε)] with N hN t ht
-      have hbound := abs_solution_sub_carlemanApproximant_le_of_mul_nonpos a b c hb
-        (heq.symm.le.trans (neg_nonpos.mpr hb.le)) N t ht
-      rw [← heq, abs_neg, abs_of_pos hb, div_self hb.ne', one_pow, mul_one] at hbound
-      rw [Real.dist_eq]
-      exact hbound.trans_lt hN
+      refine TauCeti.tendstoUniformlyOn_of_dist_le hlim (Eventually.of_forall fun N t ht => ?_)
+      rw [dist_comm, Real.dist_eq]
+      simpa only [← heq, abs_neg, abs_of_pos hb, div_self hb.ne', one_pow, mul_one] using
+        abs_solution_sub_carlemanApproximant_le_of_mul_nonpos a b c hb
+          (heq.symm.le.trans (neg_nonpos.mpr hb.le)) N t ht
     · exact tendstoUniformlyOn_carlemanApproximant a b c (abs_lt.mpr ⟨hlt, hr⟩)
 
 end Carleman.DampedQuadratic

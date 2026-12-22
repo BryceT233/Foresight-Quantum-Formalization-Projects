@@ -9,6 +9,7 @@ public import FQFP.Carleman.Approximant
 public import Mathlib.Analysis.SpecificLimits.Normed
 public import Mathlib.Topology.MetricSpace.UniformConvergence
 public import Mathlib.Analysis.Calculus.Deriv.Pow
+import TauCeti.Topology.MetricSpace.Pseudo.Basic
 
 /-!
 # The scalar quadratic equation `x' = x²`
@@ -31,36 +32,14 @@ def vectorField : Unit → MvPolynomial Unit ℝ := fun _ => X () ^ 2
 /-- The exact scalar solution, defined away from the pole in the ODE lemmas. -/
 def solution (a t : ℝ) : ℝ := a / (1 - a * t)
 
-private def liftedCoordinate (a : ℝ) (N k : ℕ) (t : ℝ) : ℝ :=
-  carlemanLiftedApproximant vectorField (fun _ => a) N t
-    ((truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ k))
-
-private lemma derivation_X_pow (k : ℕ) :
-    mkDerivation ℝ vectorField (X () ^ k) = (k : ℝ) • (X () : MvPolynomial Unit ℝ) ^ (k + 1) := by
-  cases k with
-  | zero => simp
-  | succ k =>
-    rw [Derivation.leibniz_pow]
-    simp only [Nat.add_sub_cancel, mkDerivation_X, vectorField, smul_eq_mul]
-    rw [← Nat.cast_smul_eq_nsmul ℝ]
-    simp only [Algebra.smul_def, algebraMap_eq]
-    rw [← pow_add]
-
-private lemma liftedCoordinate_initial (a : ℝ) (N k : ℕ) (hk : k ≤ N) :
-    liftedCoordinate a N k 0 = a ^ k := by
-  simp [liftedCoordinate, carlemanLiftedApproximant_initial_rangeRestrict, truncTotal_X_pow, hk]
-
-private lemma liftedCoordinate_eq_zero (a : ℝ) (N k : ℕ) (hk : N < k) (t : ℝ) :
-    liftedCoordinate a N k t = 0 := by
-  rw [liftedCoordinate, truncTotal_rangeRestrict_eq_zero_of_isHomogeneous (N + 1)
-    (isHomogeneous_X_pow (R := ℝ) () k) (by lia), map_zero]
+private abbrev liftedCoordinate (a : ℝ) (N : ℕ) :=
+  carlemanPowerCoordinate vectorField (fun _ => a) N ()
 
 private lemma liftedCoordinate_hasDerivAt (a : ℝ) (N k : ℕ) (hk : k ≤ N) (t : ℝ) :
     HasDerivAt (liftedCoordinate a N k) ((k : ℝ) * liftedCoordinate a N (k + 1) t) t := by
-  unfold liftedCoordinate
-  simpa only [truncTotal_X_pow, ite_eq_left (Nat.lt_succ_of_le hk), derivation_X_pow,
-    map_smul, smul_eq_mul] using
-    carlemanLiftedApproximant_hasDerivAt_rangeRestrict vectorField (fun _ => a) N t (X () ^ k)
+  simpa only [one_mul, zero_mul, sub_zero] using
+    carlemanPowerCoordinate_hasDerivAt_of_quadratic vectorField (fun _ => a) N ()
+      (b := 0) (c := 1) (by simp [vectorField]) hk t
 
 private def coordinatePolynomial (a : ℝ) (k r : ℕ) (t : ℝ) : ℝ :=
   ∑ j ∈ Finset.range (r + 1), (Nat.multichoose k j : ℝ) * a ^ (k + j) * t ^ j
@@ -105,18 +84,16 @@ private lemma liftedCoordinate_eq_polynomial (a : ℝ) (N k r : ℕ) (hkr : k + 
   have eq_of_deriv {k r : ℕ} (hk : k ≤ N)
       (hpoly : ∀ t, HasDerivAt (coordinatePolynomial a k r)
         ((k : ℝ) * liftedCoordinate a N (k + 1) t) t) :
-      liftedCoordinate a N k = coordinatePolynomial a k r := by
-    have hlift := liftedCoordinate_hasDerivAt a N k hk
-    apply eq_of_fderiv_eq (fun t => (hlift t).differentiableAt)
-      (fun t => (hpoly t).differentiableAt)
-    · intro t
-      rw [(hlift t).hasFDerivAt.fderiv, (hpoly t).hasFDerivAt.fderiv]
-    · exact (liftedCoordinate_initial a N k hk).trans (coordinatePolynomial_initial a k r).symm
+      liftedCoordinate a N k = coordinatePolynomial a k r :=
+    eq_of_forall_hasDerivAt (liftedCoordinate_hasDerivAt a N k hk) hpoly (t₀ := 0)
+      ((carlemanPowerCoordinate_initial vectorField (fun _ => a) N () hk).trans
+        (coordinatePolynomial_initial a k r).symm)
   induction r generalizing k with
   | zero =>
     apply eq_of_deriv (by lia)
     intro t
-    rw [coordinatePolynomial_zero, liftedCoordinate_eq_zero a N (k + 1) (by lia), mul_zero]
+    rw [coordinatePolynomial_zero, liftedCoordinate,
+      carlemanPowerCoordinate_eq_zero _ _ _ _ (by lia : N < k + 1), mul_zero]
     exact hasDerivAt_const t (a ^ k)
   | succ r ih =>
     apply eq_of_deriv (by lia)
@@ -127,9 +104,9 @@ private lemma liftedCoordinate_eq_polynomial (a : ℝ) (N k r : ℕ) (hkr : k + 
 lemma carlemanLiftedApproximant_pow_eq (a : ℝ) (N k r : ℕ) (hkr : k + r = N) (t : ℝ) :
     carlemanLiftedApproximant vectorField (fun _ => a) N t
         ((truncTotal Unit ℝ (N + 1)).rangeRestrict (X () ^ k)) =
-      ∑ j ∈ Finset.range (r + 1), ((k + j - 1).choose j : ℝ) * a ^ (k + j) * t ^ j :=
-  by simpa only [liftedCoordinate, coordinatePolynomial, Nat.multichoose_eq] using
-    congrFun (liftedCoordinate_eq_polynomial a N k r hkr) t
+      ∑ j ∈ Finset.range (r + 1), ((k + j - 1).choose j : ℝ) * a ^ (k + j) * t ^ j := by
+  simpa only [liftedCoordinate, carlemanPowerCoordinate, coordinatePolynomial,
+    Nat.multichoose_eq] using congrFun (liftedCoordinate_eq_polynomial a N k r hkr) t
 
 /-- Order `N` retains exactly the first `N` terms of the geometric expansion.
 The identity also covers the zero-order recovery convention. -/
@@ -139,9 +116,10 @@ lemma carlemanApproximant_eq_sum (a : ℝ) (N : ℕ) (t : ℝ) :
   cases N with
   | zero => simp [carlemanApproximant_zero_order]
   | succ N =>
-    simpa only [liftedCoordinate, carlemanApproximant, pow_one, coordinatePolynomial,
-      Nat.multichoose_one, Nat.cast_one, one_mul, pow_add, mul_pow, Finset.mul_sum, mul_assoc] using
-        congrFun (liftedCoordinate_eq_polynomial a (N + 1) 1 N (by lia)) t
+    simpa only [liftedCoordinate, carlemanPowerCoordinate_one, pow_one,
+      coordinatePolynomial, Nat.multichoose_one, Nat.cast_one, one_mul, pow_add, mul_pow,
+      Finset.mul_sum, mul_assoc] using
+      congrFun (liftedCoordinate_eq_polynomial a (N + 1) 1 N (by lia)) t
 
 @[simp] lemma solution_initial (a : ℝ) : solution a 0 = a := by
   simp [solution]
@@ -203,11 +181,9 @@ lemma tendstoUniformlyOn_carlemanApproximant (a T : ℝ) (hT : 0 ≤ T) (hq : |a
   have hlim : Tendsto (fun N : ℕ => |a| * (|a| * T) ^ N / (1 - |a| * T)) atTop (𝓝 0) := by
     simpa using ((tendsto_pow_atTop_nhds_zero_of_lt_one
       (mul_nonneg (abs_nonneg a) hT) hq).const_mul |a|).div_const (1 - |a| * T)
-  apply Metric.tendstoUniformlyOn_iff.mpr
-  intro ε hε
-  filter_upwards [hlim.eventually (gt_mem_nhds hε)] with N hN t ht
-  exact lt_of_le_of_lt (by simpa only [Real.dist_eq] using
-    abs_solution_sub_carlemanApproximant_le a T hT hq N t ht) hN
+  refine TauCeti.tendstoUniformlyOn_of_dist_le hlim (Eventually.of_forall fun N t ht => ?_)
+  rw [dist_comm, Real.dist_eq]
+  exact abs_solution_sub_carlemanApproximant_le a T hT hq N t ht
 
 /-- Pointwise convergence throughout the geometric expansion domain. -/
 lemma tendsto_carlemanApproximant (a t : ℝ) (ht : |a * t| < 1) :

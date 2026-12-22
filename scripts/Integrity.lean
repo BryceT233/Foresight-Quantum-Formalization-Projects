@@ -104,6 +104,12 @@ namespace FQFPIntegrity
 private def highLevelAPI : List Name := [
   ``Qudit.Density.isGLB_fidelity_sq,
   ``Qudit.Density.LOCCConvertible,
+  ``Qudit.Density.LOCCWithin,
+  ``Qudit.Density.ConvertsBlocks,
+  ``Qudit.Density.IsDistillationRate,
+  ``Qudit.Density.IsDilutionRate,
+  ``Qudit.Density.distillableEntanglement,
+  ``Qudit.Density.entanglementCost,
   ``Qudit.Density.Majorize,
   ``Qudit.Density.loccConvertible_pure_iff_majorize,
   ``Qudit.Density.loccConvertible_pure_iff_spectralExcess_le,

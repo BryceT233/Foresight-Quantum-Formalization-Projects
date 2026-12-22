@@ -44,18 +44,14 @@ theorem trans (h : Within act ε zs ys) (k : Within act δ ys xs) :
     Within act (ε + δ) zs xs := by
   exact_mod_cast (norm_sub_le_norm_sub_add_norm_sub _ (denote act ys) _).trans (add_le_add h k)
 
-private noncomputable def denotedUnitary (act : G → UnitaryProgram H) (xs : List G) :
-    unitary (Operator H) :=
-  let e : CategoryTheory.End H ≃⋆ₐ[ℂ] Operator H := .ofAlgEquiv (endAlgEquiv H) endAlgEquiv_star
-  ⟨denote act xs, Unitary.map_mem e (program act xs).denoteEnd_mem_unitary⟩
-
 /-- Errors of independently rewritten consecutive blocks add in execution order. -/
 theorem append (h : Within act ε ys xs) (k : Within act δ vs us) :
     Within act (ε + δ) (ys ++ vs) (xs ++ us) := by
   unfold Within
   rw [denote_append, denote_append, add_comm ε δ]
-  exact_mod_cast (TrotterError.unitary_mul_error (denotedUnitary act vs) (denotedUnitary act ys)
-    (denotedUnitary act us) (denotedUnitary act xs)).trans (add_le_add k h)
+  exact_mod_cast (TrotterError.unitary_mul_error
+    (program act vs).unitaryOperator (program act ys).unitaryOperator
+    (program act us).unitaryOperator (program act xs).unitaryOperator).trans (add_le_add k h)
 
 /-- An exact prefix and suffix preserve the local error budget. -/
 theorem inContext (h : Within act ε ys xs) (pre post : List G) :

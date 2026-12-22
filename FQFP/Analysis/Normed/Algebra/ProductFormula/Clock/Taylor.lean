@@ -7,11 +7,12 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.Stage
 public import Mathlib.Analysis.Calculus.Taylor
+import TauCeti.Analysis.Calculus.Taylor.Integral
 
 /-!
 # Taylor bounds along moving clock characteristics
 
-The terminal clock may move with the step. Taylor's integral remainder is applied
+The terminal clock may move with the step. The Taylor remainder bound is applied
 only in the duration, with the terminal clock fixed during differentiation.
 -/
 
@@ -23,38 +24,23 @@ open FQFP Filter Asymptotics
 open scoped Topology
 
 /-- A bound for the top derivative on the oriented segment controls the Taylor remainder
-for either sign of the duration. -/
+for either sign of the duration, without requiring completeness of the target space. -/
 theorem norm_sub_taylor_zero_le_of_iteratedDeriv_bound {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E]
-    [CompleteSpace E] (f : ℝ → E) (n : ℕ) (h : ℝ) (hf : ContDiff ℝ (n + 1 : ℕ) f) (C : ℝ)
+    [NormedSpace ℝ E] (f : ℝ → E) (n : ℕ) (h : ℝ) (hf : ContDiff ℝ (n + 1 : ℕ) f) (C : ℝ)
     (hC : ∀ t ∈ Set.uIcc 0 h, ‖iteratedDeriv (n + 1) f t‖ ≤ C) :
     ‖f h - ∑ k ∈ Finset.range (n + 1), ((k.factorial : ℝ)⁻¹ * h ^ k) • iteratedDeriv k f 0‖ ≤
       C * |h| ^ (n + 1) := by
-  by_cases hh : h = 0
-  · subst h
-    simp [zero_pow_eq, Finset.sum_ite_eq']
-  have hu := uniqueDiffOn_uIcc (Ne.symm hh)
-  have he (k : ℕ) (hk : k ≤ n + 1) (t : ℝ) (ht : t ∈ Set.uIcc 0 h) :
-      iteratedDerivWithin k f (Set.uIcc 0 h) t = iteratedDeriv k f t :=
-    iteratedDerivWithin_eq_iteratedDeriv hu (hf.contDiffAt.of_le (mod_cast hk)) ht
-  have ht := taylor_integral_remainder (x₀ := 0) (x := h) (n := n) hf.contDiffOn
-  rw [taylor_within_apply] at ht
-  simp only [sub_zero] at ht
-  have hsum : (∑ k ∈ Finset.range (n + 1), ((k.factorial : ℝ)⁻¹ * h ^ k) •
-      iteratedDerivWithin k f (Set.uIcc 0 h) 0) = _ := Finset.sum_congr rfl
-        (fun k hk ↦ congrArg (_ • ·) (he k (Finset.mem_range.mp hk).le 0 Set.left_mem_uIcc))
-  rw [hsum] at ht
-  rw [ht]
-  refine (intervalIntegral.norm_integral_le_of_norm_le_const (C := |h| ^ n * C) ?_).trans_eq ?_
-  · intro t hmem
-    have hm := Set.uIoc_subset_uIcc hmem
-    rw [norm_smul, Real.norm_eq_abs, abs_div, abs_pow,
-      abs_of_nonneg (Nat.cast_nonneg n.factorial : (0 : ℝ) ≤ n.factorial), he _ le_rfl _ hm]
-    apply mul_le_mul _ (hC t hm) (norm_nonneg _) (by positivity)
-    have hab : |h - t| ≤ |h| := by simpa using Set.abs_sub_right_of_mem_uIcc hm
-    exact (div_le_self (by positivity) (by exact_mod_cast n.factorial_pos)).trans
-      (pow_le_pow_left₀ (abs_nonneg _) hab _)
-  · simp [pow_succ]; ring
+  have hM : 0 ≤ C := (norm_nonneg _).trans (hC 0 Set.left_mem_uIcc)
+  have hbound := TauCeti.norm_map_add_sub_sum_iteratedFDeriv_le
+    (f := f) (x := 0) (y := h) (n := n) (M := C) (fun _ _ => hf.contDiffAt)
+    (fun t ht => by
+      rw [norm_iteratedFDeriv_eq_norm_iteratedDeriv]
+      apply hC
+      simpa [segment_eq_uIcc, AffineMap.lineMap_apply] using
+        lineMap_mem_segment ℝ 0 h (Set.Ioo_subset_Icc_self ht))
+  have hfac : (1 : ℝ) ≤ (n + 1).factorial := by exact_mod_cast (n + 1).factorial_pos
+  simpa [iteratedFDeriv_apply_eq_iteratedDeriv_mul_prod, smul_smul, Real.norm_eq_abs] using
+    hbound.trans (div_le_self (by positivity) hfac)
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
 attribute [local instance] clockRealAlgebra

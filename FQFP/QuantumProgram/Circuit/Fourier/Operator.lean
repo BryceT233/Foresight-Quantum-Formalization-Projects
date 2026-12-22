@@ -57,28 +57,41 @@ section
 
 variable [NeZero n]
 
+/-- A Hadamard followed by a ladder with prescribed rotation angles. -/
+def stageProgramWith (θ : ℕ → ℝ) (k : ℕ) : UnitaryProgram (Memory n) :=
+  (hadamardGate n k).seq (.gatePrefix (rungGateWith n θ k) (n - 1 - k))
+
 /-- The Hadamard of stage `k` followed by its controlled-phase ladder. -/
-def stageProgram (k : ℕ) : UnitaryProgram (Memory n) :=
-  (hadamardGate n k).seq (.gatePrefix (rungGate n k) (n - 1 - k))
+def stageProgram (k : ℕ) : UnitaryProgram (Memory n) := stageProgramWith n angle k
+
+/-- All stages with the same rung schedule followed by the final wire reversal. -/
+def circuitProgramWith (θ : ℕ → ℝ) : UnitaryProgram (Memory n) :=
+  (.gatePrefix (stageProgramWith n θ) n : UnitaryProgram (Memory n)).seq
+    (.gatePrefix (mirrorGate n) (n / 2))
 
 /-- All Fourier stages followed by all mirror swaps, in the counted program's execution order. -/
-def circuitProgram : UnitaryProgram (Memory n) :=
-  (.gatePrefix (stageProgram n) n : UnitaryProgram (Memory n)).seq
-    (.gatePrefix (mirrorGate n) (n / 2))
+def circuitProgram : UnitaryProgram (Memory n) := circuitProgramWith n angle
 
 /-- The amplitude operator obtained by composing the actual circuit gates. -/
 def qftCirOp : Operator (Memory n) := (circuitProgram n).toOperator
 
 variable {n} (x : Fin n → Fin 2)
 
+/-- Each stage completes one wire when its accumulated angle agrees with the desired phase. -/
+theorem stageProgramWith_apply (θ : ℕ → ℝ) (φ : Fin n → ℝ) (k : ℕ) (hk : k < n)
+    (hφ : partialAngleWith x θ k (n - 1 - k) = φ (control n k)) :
+    (stageProgramWith n θ k).toOperator (product (factorsWith x φ k)).val =
+      (product (factorsWith x φ (k + 1))).val := by
+  change (UnitaryProgram.gatePrefix (rungGateWith n θ k) _).toOperator
+    ((hadamardGate n k).toOperator (product (factorsWith x φ k)).val) = _
+  rw [hadamardGate_factorsWith x θ φ k hk, UnitaryProgram.toOperator_gatePrefix_apply _
+    (n - 1 - k) (fun t => (product (midWith x θ φ k t)).val) (rungGateWith_mid x θ φ k),
+    midWith_full x θ φ k hk hφ]
+
 /-- A whole stage advances the stage vector by one, including the last empty ladder. -/
 theorem stageProgram_apply (k : ℕ) (hk : k < n) :
-    (stageProgram n k).toOperator (stageState x k).val = (stageState x (k + 1)).val := by
-  change (UnitaryProgram.gatePrefix (rungGate n k) _).toOperator
-    ((hadamardGate n k).toOperator (stageState x k).val) = _
-  rw [hadamardGate_stageState x k hk, UnitaryProgram.toOperator_gatePrefix_apply _
-    (n - 1 - k) (fun t => (ladderState x k t).val) (rungGate_ladderState x k),
-    ladderState_full x k hk]
+    (stageProgram n k).toOperator (stageState x k).val = (stageState x (k + 1)).val :=
+  stageProgramWith_apply x angle (suffixAngle x) k hk (partialAngle_full x k hk)
 
 /-- The composite of all mirror gates reverses the factors of any product vector. -/
 theorem mirrorPrefix_product (v : Fin n → UnitState Qubit) :
@@ -89,16 +102,23 @@ theorem mirrorPrefix_product (v : Fin n → UnitState Qubit) :
   rw [reversalFactors_zero, reversalFactors_full] at hr
   exact hr
 
-/-- The coherent circuit sends each basis ket to its Fourier vector with the specified phase. -/
-theorem qftCirOp_basis : qftCirOp n (registerBasis (ZBasis 2) n x) = (fourierState x).val := by
-  have hs := UnitaryProgram.toOperator_gatePrefix_apply (stageProgram n) n
-    (fun k => (stageState x k).val) (stageProgram_apply x)
-  rw [stageState_zero, stageState_full] at hs
+/-- A basis input acquires the phases accumulated by each ladder, in reversed wire order. -/
+theorem circuitProgramWith_basis (θ : ℕ → ℝ) (φ : Fin n → ℝ)
+    (hφ : ∀ k < n, partialAngleWith x θ k (n - 1 - k) = φ (control n k)) :
+    (circuitProgramWith n θ).toOperator (registerBasis (ZBasis 2) n x) =
+      (product ((fun i => Qubit.phaseState (φ i)) ∘ Fin.rev)).val := by
+  have hs := UnitaryProgram.toOperator_gatePrefix_apply (stageProgramWith n θ) n
+    (fun k => (product (factorsWith x φ k)).val)
+    (fun k hk => stageProgramWith_apply x θ φ k hk (hφ k hk))
+  rw [factorsWith_zero, factorsWith_full] at hs
   rw [registerBasis_apply]
   change (UnitaryProgram.gatePrefix (mirrorGate n) _).toOperator
-    ((UnitaryProgram.gatePrefix (stageProgram n) n).toOperator _) = _
-  rw [hs]
-  exact mirrorPrefix_product _
+    ((UnitaryProgram.gatePrefix (stageProgramWith n θ) n).toOperator _) = _
+  rw [hs, mirrorPrefix_product]
+
+/-- The coherent circuit sends each basis ket to its Fourier vector with the specified phase. -/
+theorem qftCirOp_basis : qftCirOp n (registerBasis (ZBasis 2) n x) = (fourierState x).val :=
+  circuitProgramWith_basis x angle (suffixAngle x) (partialAngle_full x)
 
 /-- The mathematical DFT sends a computational basis vector to the same Fourier profile. -/
 theorem qftOp_basis : qftOp n (registerBasis (ZBasis 2) n x) = (fourierState x).val := by

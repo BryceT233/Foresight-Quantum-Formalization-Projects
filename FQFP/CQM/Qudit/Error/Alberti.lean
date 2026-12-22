@@ -33,22 +33,9 @@ open scoped ComplexOrder Topology
 
 namespace Qudit
 
-variable {H K : Qudit}
+variable {H : Qudit}
 
 namespace Density
-
-private lemma inner_extended (A B : Operator H) (x y : (H ⊗ K).state) :
-    inner ℂ (Operator.tensorOneHom H K A x) (Operator.tensorOneHom H K B y) =
-      inner ℂ x (Operator.tensorOneHom H K (star A * B) y) := by
-  rw [map_mul, map_star, LinearMap.star_eq_adjoint, mul_apply_eq_comp,
-    LinearMap.adjoint_inner_right]
-
-private lemma norm_extended_sq (A : Operator H) (ψ : UnitState (H ⊗ K)) :
-    ‖Operator.tensorOneHom H K A ψ.val‖ ^ 2 =
-      (pure ψ).partialTraceRight.expectation (star A * A) := by
-  rw [← inner_self_eq_norm_sq (𝕜 := ℂ), inner_extended, expectation_partialTraceRight,
-    expectation_pure]
-  rfl
 
 /-- Each invertible positive test gives an upper bound on the squared fidelity. -/
 public theorem fidelity_sq_le_expectation_mul_inverse (ρ σ : Density H) {P : Operator H}
@@ -64,7 +51,7 @@ public theorem fidelity_sq_le_expectation_mul_inverse (ρ σ : Density H) {P : O
     rw [← hrr, Ring.inverse_mul (Or.inl hr.isUnit)]
   have hcs := pow_le_pow_left₀ (norm_nonneg _) (norm_inner_le_norm (𝕜 := ℂ)
     (Operator.tensorOneHom H H R ψ.val) (Operator.tensorOneHom H H S φ.val)) 2
-  rw [mul_pow, norm_extended_sq, norm_extended_sq, inner_extended, hs.star_eq,
+  rw [mul_pow, norm_tensorOneHom_sq, norm_tensorOneHom_sq, Operator.inner_tensorOneHom, hs.star_eq,
     show star S = S from hs.ringInverse, hrr, hss,
     show R * S = 1 from Ring.mul_inverse_cancel _ hr.isUnit, map_one, one_apply_eq_self,
     h, hψ, hφ] at hcs

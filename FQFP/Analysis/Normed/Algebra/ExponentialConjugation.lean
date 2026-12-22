@@ -138,65 +138,12 @@ theorem expSMulConj_taylor {𝔸 : Type*} [NormedRing 𝔸]
       (∑ j ∈ Finset.range p, (Nat.factorial j : ℝ)⁻¹ • (adPow A j X) * (τ ^ j : 𝔸))
       + ∫ s in 0..τ, expSMulConj A (adPow A p X) (τ - s) *
           ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸) := by
-  let f : ℝ → 𝔸 := fun s => expSMulConj A X s
-  let Y : 𝔸 := adPow A p X
-  have hf : ContDiff ℝ ∞ f := contDiff_expSMulConj A X
-  by_cases hτ : τ = 0
-  · subst τ
-    simp only [expSMulConj, zero_smul, neg_zero, exp_zero, one_mul, mul_one,
-      intervalIntegral.integral_same, add_zero, smul_mul_assoc, map_zero]
-    exact (taylor_poly_zero A X p hp).symm
-  · have hud : UniqueDiffOn ℝ (Set.uIcc (0 : ℝ) τ) := uniqueDiffOn_uIcc (Ne.symm hτ)
-    have hfOn : ContDiffOn ℝ p f (Set.uIcc (0 : ℝ) τ) :=
-      (hf.contDiffOn.mono (Set.subset_univ _)).of_le (mod_cast le_top)
-    have hTaylor := taylor_integral_remainder (f := f) (x₀ := 0) (x := τ) (n := p - 1)
-      (by simpa [Nat.sub_add_cancel hp] using hfOn)
-    rw [Nat.sub_add_cancel hp] at hTaylor
-    have hTaylor' : f τ = taylorWithinEval f (p - 1) (Set.uIcc (0 : ℝ) τ) 0 τ
-        + ∫ s in 0..τ, ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) •
-            iteratedDerivWithin p f (Set.uIcc (0 : ℝ) τ) s := by
-      rw [← hTaylor]
-      abel
-    have hpoly : taylorWithinEval f (p - 1) (Set.uIcc (0 : ℝ) τ) 0 τ
-        = ∑ j ∈ Finset.range p, (Nat.factorial j : ℝ)⁻¹ • (adPow A j X) * (τ ^ j : 𝔸) := by
-      rw [taylor_within_apply, Nat.sub_add_cancel hp]
-      simp only [sub_zero]
-      apply Finset.sum_congr rfl
-      intro j _
-      rw [iteratedDerivWithin_eq_iteratedDeriv hud (hf.contDiffAt.of_le (mod_cast le_top))
-        (by simp)]
-      rw [iteratedDeriv_expSMulConj_zero, pow_smul_eq_smul_mul]
-    have hintegral : (∫ s in 0..τ, ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) •
-          iteratedDerivWithin p f (Set.uIcc (0 : ℝ) τ) s) =
-        ∫ s in 0..τ, expSMulConj A Y (τ - s) *
-          ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸) := by
-      calc
-        (∫ s in 0..τ, ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) •
-              iteratedDerivWithin p f (Set.uIcc (0 : ℝ) τ) s)
-            = ∫ s in 0..τ, ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) •
-                iteratedDeriv p f s := by
-                apply intervalIntegral.integral_congr_uIoo
-                intro s hs
-                change ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) •
-                    iteratedDerivWithin p f (Set.uIcc (0 : ℝ) τ) s =
-                  ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) • iteratedDeriv p f s
-                rw [iteratedDerivWithin_eq_iteratedDeriv hud
-                  (hf.contDiffAt.of_le (mod_cast le_top)) (Set.uIoo_subset_uIcc_self hs)]
-        _ = ∫ s in 0..τ, ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) •
-              expSMulConj A Y s := by
-                apply intervalIntegral.integral_congr_uIoo
-                intro s _
-                change ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) • iteratedDeriv p f s =
-                  ((τ - s) ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) • expSMulConj A Y s
-                rw [show iteratedDeriv p f s = expSMulConj A Y s by
-                  simpa [f, Y] using congr_fun (iteratedDeriv_expSMulConj A X p) s]
-        _ = ∫ s in 0..τ, expSMulConj A Y (τ - s) *
-              ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸) :=
-                integral_smul_eq_integral_mul_sub (fun s => expSMulConj A Y s) (p - 1) τ
-    change f τ = (∑ j ∈ Finset.range p, (Nat.factorial j : ℝ)⁻¹ • (adPow A j X) * (τ ^ j : 𝔸))
-      + ∫ s in 0..τ, expSMulConj A (adPow A p X) (τ - s) *
-          ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸)
-    rw [hTaylor', hpoly, hintegral]
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.one_le_iff_ne_zero.mp hp)
+  have ht := taylor_integral_remainder_iteratedDeriv (n := n)
+    (contDiff_infty.mp (contDiff_expSMulConj A X) (n + 1)) 0 τ
+  rw [← sub_eq_iff_eq_add', Nat.add_one_sub_one, ← integral_smul_eq_integral_mul_sub]
+  simp only [sub_zero, iteratedDeriv_expSMulConj_zero, pow_smul_eq_smul_mul] at ht
+  simpa only [iteratedDeriv_expSMulConj] using ht
 
 /-- The `p = 2` specialization of the single-layer Taylor expansion:
 `expSMulConj A X τ = X + ⁅A, X⁆ * τ + ∫₀^τ expSMulConj A (adPow A 2 X) (τ-s) * s`. -/
@@ -230,6 +177,15 @@ theorem norm_expSMulConj_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 
   simpa only [expSMulConj, neg_smul, norm_smul, Real.norm_eq_abs, mul_assoc] using
     norm_exp_mul_mul_exp_neg_le (t • A) Y
 
+/-- Uniform growth bound for conjugation between zero and `τ` in either orientation. -/
+lemma norm_expSMulConj_le_of_mem_uIoc {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
+    [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] (A X : 𝔸) {u τ : ℝ} (hu : u ∈ Set.uIoc (0 : ℝ) τ) :
+    ‖expSMulConj A X u‖ ≤ ‖X‖ * Real.exp (2 * |τ| * ‖A‖) := by
+  have habs : |u| ≤ |τ| := by
+    simpa using Set.abs_sub_left_of_mem_uIcc (Set.uIoc_subset_uIcc hu)
+  refine (norm_expSMulConj_le A X u).trans ?_
+  gcongr
+
 /-- Conjugation by the exponential of a skew-adjoint element preserves the norm. -/
 lemma norm_expSMulConj_eq_of_skewAdjoint {𝔸 : Type*} [NormedRing 𝔸]
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
@@ -249,50 +205,10 @@ theorem norm_expSMulConj_remainder_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAl
     ‖∫ s in 0..τ, expSMulConj A (adPow A p X) (τ - s) *
         ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸)‖
       ≤ ‖adPow A p X‖ * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * ‖A‖) := by
-  let Y : 𝔸 := adPow A p X
-  let C : ℝ := ‖Y‖ * Real.exp (2 * |τ| * ‖A‖)
-  have hC : 0 ≤ C := mul_nonneg (norm_nonneg Y) (Real.exp_nonneg _)
-  have hpoint : ∀ s ∈ Set.uIoc (0 : ℝ) τ,
-      ‖expSMulConj A Y (τ - s) * ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸)‖
-        ≤ C * (|s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) := by
-    intro s hs
-    have habs : |τ - s| ≤ |τ| :=
-      (by simpa [sub_zero] using Set.abs_sub_right_of_mem_uIcc (Set.uIoc_subset_uIcc hs))
-    have hsmul : expSMulConj A Y (τ - s) * ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸) =
-        (s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) • expSMulConj A Y (τ - s) :=
-      (smul_eq_mul_right (s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) (expSMulConj A Y (τ - s))).symm
-    have hnormY : ‖expSMulConj A Y (τ - s)‖ ≤ ‖Y‖ * Real.exp (2 * |τ| * ‖A‖) := by
-      refine (norm_expSMulConj_le A Y (τ - s)).trans ?_
-      have harg : 2 * |τ - s| * ‖A‖ ≤ 2 * |τ| * ‖A‖ :=
-        mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left habs (by norm_num)) (norm_nonneg A)
-      exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr harg) (norm_nonneg Y)
-    calc
-      ‖expSMulConj A Y (τ - s) * ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸)‖
-          = ‖(s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) • expSMulConj A Y (τ - s)‖ := by rw [hsmul]
-      _ = |s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)| * ‖expSMulConj A Y (τ - s)‖ := by
-            rw [norm_smul, Real.norm_eq_abs]
-      _ = (|s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) * ‖expSMulConj A Y (τ - s)‖ := by
-            rw [abs_div, abs_pow, abs_of_pos (by positivity : 0 < (Nat.factorial (p - 1) : ℝ))]
-      _ ≤ (|s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) *
-            (‖Y‖ * Real.exp (2 * |τ| * ‖A‖)) := by gcongr
-      _ = C * (|s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) := by dsimp [C]; ring
-  have hcont_g : Continuous (fun s : ℝ => C * (|s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ))) := by
-    fun_prop
-  calc
-    ‖∫ s in 0..τ, expSMulConj A Y (τ - s) * ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸)‖
-        ≤ |∫ s in 0..τ, C * (|s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ))| := by
-            refine intervalIntegral.norm_integral_le_abs_of_norm_le
-              (f := fun s => expSMulConj A Y (τ - s) *
-                ((s ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) : 𝔸))
-              (g := fun s => C * (|s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ))) ?_ ?_
-            · rw [ae_restrict_iff' measurableSet_uIoc]
-              filter_upwards with s hs
-              exact hpoint s hs
-            · exact hcont_g.intervalIntegrable 0 τ
-    _ = C * (|τ| ^ p / (Nat.factorial p : ℝ)) := by
-            rw [intervalIntegral.integral_const_mul, abs_mul, abs_of_nonneg hC,
-              abs_integral_abs_pow_div_factorial p τ hp]
-    _ = ‖Y‖ * |τ| ^ p / (Nat.factorial p : ℝ) * Real.exp (2 * |τ| * ‖A‖) := by dsimp [C]; ring
+  refine (norm_integral_taylor_remainder_le (expSMulConj A (adPow A p X)) hp (τ := τ)
+    (C := ‖adPow A p X‖ * Real.exp (2 * |τ| * ‖A‖)) (by positivity)
+    (fun _ hu => norm_expSMulConj_le_of_mem_uIoc A _ hu)).trans_eq ?_
+  ring
 
 /-- The single conjugation `expSMulConj A · τ` as an ℝ-linear endomorphism of `𝔸`. -/
 noncomputable def expSMulConjLin {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] (A : 𝔸)

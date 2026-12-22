@@ -27,6 +27,13 @@ trajectory theorem works in basis coordinates without imposing a norm on the obs
 @[expose] public section
 noncomputable section
 
+/-- Two trajectories with the same prescribed velocity agree if they meet at one time. -/
+lemma eq_of_forall_hasDerivAt {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+    {f g v : ℝ → V} (hf : ∀ t, HasDerivAt f (v t) t) (hg : ∀ t, HasDerivAt g (v t) t)
+    {t₀ : ℝ} (h₀ : f t₀ = g t₀) : f = g :=
+  eq_of_fderiv_eq (fun t => (hf t).differentiableAt) (fun t => (hg t).differentiableAt)
+    (fun t => (hf t).hasFDerivAt.fderiv.trans (hg t).hasFDerivAt.fderiv.symm) t₀ h₀
+
 namespace ContinuousLinearMap
 variable {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [CompleteSpace V]
 

@@ -261,6 +261,13 @@ lemma partialTraceLeft_outer_sum_basis {ι : Type*} [Fintype ι]
     comp_outer_comp_adjoint (H := H ⊗ H) (K := H ⊗ H) e.toLinearMap v v, hv]
   exact partialTraceRight_outer_sum_basis b
 
+/-- Two local actions pair through the product of the first adjoint and the second operator. -/
+lemma inner_tensorOneHom (A B : Operator H) (x y : (H ⊗ K).state) :
+    inner ℂ (tensorOneHom H K A x) (tensorOneHom H K B y) =
+      inner ℂ x (tensorOneHom H K (star A * B) y) := by
+  rw [map_mul, map_star, LinearMap.star_eq_adjoint, mul_apply_eq_comp,
+    LinearMap.adjoint_inner_right]
+
 end Operator
 
 namespace Density
@@ -348,6 +355,14 @@ lemma expectationComplex_partialTraceRight (ρ : Density (H ⊗ K)) (A : Operato
 lemma expectation_partialTraceRight (ρ : Density (H ⊗ K)) (A : Operator H) :
     ρ.partialTraceRight.expectation A = ρ.expectation (Operator.tensor A 1) :=
   congrArg Complex.re (ρ.expectationComplex_partialTraceRight A)
+
+/-- The squared norm after a local action is an expectation in the reduced state. -/
+lemma norm_tensorOneHom_sq (A : Operator H) (ψ : UnitState (H ⊗ K)) :
+    ‖Operator.tensorOneHom H K A ψ.val‖ ^ 2 =
+      (pure ψ).partialTraceRight.expectation (star A * A) := by
+  rw [← inner_self_eq_norm_sq (𝕜 := ℂ), Operator.inner_tensorOneHom, expectation_partialTraceRight,
+    expectation_pure]
+  rfl
 
 /-- Left reduction reproduces complex expectations of right-factor observables. -/
 lemma expectationComplex_partialTraceLeft (ρ : Density (H ⊗ K)) (A : Operator K) :

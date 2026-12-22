@@ -32,6 +32,7 @@ public import FQFP.CQM.NormalState.OscillatorMeasurement
 public import FQFP.CQM.Qudit.Channel.Capacity.Direct
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateCapacity
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound
+public import FQFP.CQM.Qudit.Channel.Compression
 public import FQFP.CQM.Qudit.Channel.Degradation.Distinguishability
 public import FQFP.CQM.Qudit.Channel.EntanglementBreaking.MeasurePrepare
 public import FQFP.CQM.Qudit.Channel.Holevo.Attainment
@@ -47,15 +48,16 @@ public import FQFP.CQM.Qudit.Entropy.SandwichedRenyi.LimitAtTop
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Concavity
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.StrongSubadditivity
 public import FQFP.CQM.Qudit.Error.Alberti
-public import FQFP.CQM.Qudit.Error.MeasurementComparison
 public import FQFP.CQM.Qudit.Error.SimulationCost
 public import FQFP.CQM.Qudit.ErrorCorrection.Projector
 public import FQFP.CQM.Qudit.ErrorCorrection.Subsystem
 public import FQFP.CQM.Qudit.HilbCat
 public import FQFP.CQM.Qudit.Kernels
+public import FQFP.CQM.Qudit.Measurement.Deferral
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Continuity
 public import FQFP.CQM.Qudit.ResourceTheory.Catalysis
 public import FQFP.CQM.Qudit.ResourceTheory.Entanglement
+public import FQFP.CQM.Qudit.ResourceTheory.EntanglementRates
 public import FQFP.CQM.Qudit.ResourceTheory.SchmidtMajorization
 public import FQFP.CQM.Qudit.ResourceTheory.SteinsLemma
 public import FQFP.CQM.Qudit.State.BlochBall
@@ -76,15 +78,15 @@ public import FQFP.Data.Fintype.Fibers
 
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 
-public import FQFP.QuantumProgram.Circuit.CliffordT.MultiControl
-public import FQFP.QuantumProgram.Circuit.CliffordT.Objective
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
+public import FQFP.QuantumProgram.Circuit.Fourier.Approximation
 public import FQFP.QuantumProgram.Circuit.Fourier.DFT
 public import FQFP.QuantumProgram.Circuit.Fourier.Dynamic
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.Parametric.Objective
 public import FQFP.QuantumProgram.Circuit.PauliString.Readout
-public import FQFP.QuantumProgram.Circuit.PauliString.Simulation
+public import FQFP.QuantumProgram.Circuit.PauliString.Synthesis
+public import FQFP.QuantumProgram.Circuit.Resources
 public import FQFP.QuantumProgram.Circuit.StraightLine.ErrorWitness
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter.Approximation

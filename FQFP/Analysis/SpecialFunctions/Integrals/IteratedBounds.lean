@@ -21,6 +21,7 @@ error estimates. The interval integral carries the orientation of its endpoints.
 * `abs_integral_mul_abs_integral_pow_div_factorial`: its two-sided norm companion.
 * `integral_abs_sub_pow_uIoc`: the beta integral used in commutator estimates.
 * `norm_intervalIntegral_le_of_le_abs_sub_pow`: a pointwise power bound for either time direction.
+* `norm_integral_taylor_remainder_le`: the factorial bound for a substituted Taylor integral.
 * `integral_smul_eq_integral_mul_sub`: the substituted Taylor remainder integral.
 * `norm_intervalIntegral_le_const_mul_abs_pow_div_factorial_mul`: integrate a
   factorial-polynomial norm bound.
@@ -142,6 +143,24 @@ lemma norm_intervalIntegral_le_of_le_abs_sub_pow {E : Type*} [NormedAddCommGroup
       rw [abs_integral_eq_integral_uIoc (f := fun u => C * |τ - u| ^ (q - 1))
         (fun _ => by positivity), integral_const_mul, integral_abs_sub_pow_uIoc q τ hq]
 
+/-- A power weight on an oriented interval integrates a uniform norm bound.
+The additional factor `τ ^ m / D` allows for lower-order Taylor coefficients. -/
+lemma norm_integral_sub_pow_mul_pow_smul_le {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (f : ℝ → E) (q m : ℕ) {D τ C : ℝ} (hq : 1 ≤ q) (hD : 0 < D) (hC : 0 ≤ C)
+    (hf : ∀ u ∈ Set.uIoc (0 : ℝ) τ, ‖f u‖ ≤ C) :
+    ‖∫ u in 0..τ, ((τ - u) ^ (q - 1) * τ ^ m / D) • f u‖ ≤
+      C * |τ| ^ (q + m) / ((q : ℝ) * D) := by
+  calc
+    _ ≤ (C * (|τ| ^ m / D)) * (|τ| ^ q / (q : ℝ)) := by
+      apply norm_intervalIntegral_le_of_le_abs_sub_pow _ (by positivity) hq
+      intro u hu
+      rw [norm_smul, Real.norm_eq_abs, abs_div, abs_mul, abs_pow, abs_pow, abs_of_pos hD]
+      exact (mul_le_mul_of_nonneg_left (hf u hu) (by positivity)).trans_eq (by ring)
+    _ = _ := by
+      rw [pow_add]
+      ring
+
 /-- `∫₀^τ |s|^(p-1)/(p-1)! ds = |τ|^p/p!` over the unordered interval, for `1 ≤ p`. -/
 lemma integral_abs_pow_sub_div_factorial_uIoc (p : ℕ) (τ : ℝ) (hp : 1 ≤ p) :
     (∫ s in Set.uIoc (0 : ℝ) τ, |s| ^ (p - 1) / (Nat.factorial (p - 1) : ℝ)) =
@@ -187,6 +206,19 @@ lemma integral_smul_eq_integral_mul_sub {𝔸 : Type*} [NormedRing 𝔸] [Normed
   simpa only [sub_sub_cancel, sub_self, sub_zero, Algebra.smul_def, Algebra.commutes] using
     intervalIntegral.integral_comp_sub_left (a := 0) (b := τ) (d := τ)
       (f := fun u => F (τ - u) * ((u ^ n / (Nat.factorial n : ℝ)) : 𝔸))
+
+/-- The substituted Taylor integral of a uniformly bounded function has the sharp
+factorial bound for either sign of the endpoint. -/
+lemma norm_integral_taylor_remainder_le {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
+    (f : ℝ → A) {p : ℕ} (hp : 1 ≤ p) {τ C : ℝ} (hC : 0 ≤ C)
+    (hf : ∀ u ∈ Set.uIoc 0 τ, ‖f u‖ ≤ C) :
+    ‖∫ s in 0..τ, f (τ - s) * ((s ^ (p - 1) / ((p - 1).factorial : ℝ)) : A)‖ ≤
+      C * |τ| ^ p / p.factorial := by
+  rw [← integral_smul_eq_integral_mul_sub]
+  simpa only [pow_zero, mul_one, Nat.add_zero, ← Nat.cast_mul,
+    Nat.mul_factorial_pred (Nat.one_le_iff_ne_zero.mp hp)] using
+    norm_integral_sub_pow_mul_pow_smul_le f p 0 (D := (p - 1).factorial) hp
+      (by positivity) hC hf
 
 /-- `∫₀¹ (1-u)^p du = 1/(p+1)`. -/
 lemma intervalIntegral_one_sub_pow (p : ℕ) :

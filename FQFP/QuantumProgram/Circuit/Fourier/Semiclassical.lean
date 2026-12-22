@@ -81,7 +81,7 @@ private lemma feedbackKet_coordinate (y : Fin n → Fin 2) (k : Fin n) (x : Fin 
   have hc : control n k.val = k := Fin.ext (Nat.mod_eq_of_lt k.isLt)
   have he := partialAngle_full y k.val k.isLt
   rw [hc] at he
-  unfold partialAngle at he
+  unfold partialAngle partialAngleWith at he
   rw [hc] at he
   rw [feedbackKet, hadamard_basis_phaseState, ← he]
   change inner ℂ _ ((phaseShift _).asHom (phaseState _).val) =

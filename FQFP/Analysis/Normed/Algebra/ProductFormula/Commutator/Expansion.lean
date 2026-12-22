@@ -48,22 +48,6 @@ lemma norm_integral_smul_conj_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra
   intro u hu
   exact (hpoint u hu).trans_eq (by ring)
 
-private lemma norm_integral_smul_le_of_norm_le {E : Type*}
-    [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (f : ℝ → E) (q m : ℕ) {D τ C : ℝ} (hq : 1 ≤ q) (hD : 0 < D) (hC : 0 ≤ C)
-    (hf : ∀ u ∈ Set.uIoc (0 : ℝ) τ, ‖f u‖ ≤ C) :
-    ‖∫ u in 0..τ, ((τ - u) ^ (q - 1) * τ ^ m / D) • f u‖ ≤
-      C * |τ| ^ (q + m) / ((q : ℝ) * D) := by
-  calc
-    _ ≤ (C * (|τ| ^ m / D)) * (|τ| ^ q / (q : ℝ)) := by
-      apply norm_intervalIntegral_le_of_le_abs_sub_pow _ (by positivity) hq
-      intro u hu
-      rw [norm_smul, Real.norm_eq_abs, abs_div, abs_mul, abs_pow, abs_pow, abs_of_pos hD]
-      exact (mul_le_mul_of_nonneg_left (hf u hu) (by positivity)).trans_eq (by ring)
-    _ = _ := by
-      rw [pow_add]
-      ring
-
 /-- The norm of the `expSMulConj` integral is bounded by `C · |τ|^(q+m) / (q · D)` whenever the
 conjugation is pointwise bounded by `C`. -/
 lemma norm_conj_smul_integral_le_of_norm_conj_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
@@ -71,15 +55,7 @@ lemma norm_conj_smul_integral_le_of_norm_conj_le {𝔸 : Type*} [NormedRing 𝔸
     (hconj : ∀ u ∈ Set.uIoc (0 : ℝ) τ, ‖expSMulConj A X u‖ ≤ C) :
     ‖∫ u in 0..τ, (((τ - u) ^ (q - 1) * τ ^ m / D) : ℝ) • (expSMulConj A X u)‖ ≤
       C * |τ| ^ (q + m) / ((q : ℝ) * D) :=
-  norm_integral_smul_le_of_norm_le (expSMulConj A X) q m hq hD hC hconj
-
-private lemma norm_expSMulConj_le_of_mem_uIoc {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
-    [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] (A X : 𝔸) {u τ : ℝ} (hu : u ∈ Set.uIoc (0 : ℝ) τ) :
-    ‖expSMulConj A X u‖ ≤ ‖X‖ * Real.exp (2 * |τ| * ‖A‖) := by
-  have habs : |u| ≤ |τ| := by
-    simpa using Set.abs_sub_left_of_mem_uIcc (Set.uIoc_subset_uIcc hu)
-  refine (norm_expSMulConj_le A X u).trans ?_
-  gcongr
+  norm_integral_sub_pow_mul_pow_smul_le (expSMulConj A X) q m hq hD hC hconj
 
 /-- The norm of the integral in one remainder summand is bounded by `‖X‖ · |τ|^(q+m) / (q · D) ·
 e^{2|τ|‖A‖}`. Here the integrand is `((τ-u)^(q-1) · τ^m / D) • (e^{uA} X e^{-uA})`. -/
@@ -124,7 +100,7 @@ lemma norm_absorbed_conj_smul_integral_le {𝔸 : Type*} [NormedRing 𝔸]
         (exp (τ • A) * expSMulConj A X u)‖ ≤
       ‖X‖ * |τ| ^ (q + m) / ((q : ℝ) * D) * Real.exp (τ * ‖A‖) := by
   simpa only [abs_neg, div_eq_mul_inv, mul_comm, mul_assoc, mul_left_comm] using
-    norm_integral_smul_le_of_norm_le (fun u => exp (τ • A) * expSMulConj A X u) q m
+    norm_integral_sub_pow_mul_pow_smul_le (fun u => exp (τ • A) * expSMulConj A X u) q m
       hq hD (by positivity : 0 ≤ ‖X‖ * Real.exp (τ * ‖A‖))
       (fun u hu => norm_exp_mul_expSMulConj_le A X τ u hτ (Set.uIoc_subset_uIcc hu))
 
@@ -309,7 +285,7 @@ private lemma norm_integral_commutatorRemainderWeight_smul_le {E : Type*} [Norme
     ‖∫ u in 0..t, commutatorRemainderWeight q t u • f u‖ ≤
       C * ((Nat.multinomial univ q : ℝ) * |t| ^ p / (Nat.factorial p : ℝ)) := by
   rw [← remainderTerm_coeff_eq_multinomial t hq hlast, ← mul_div_assoc]
-  exact norm_integral_smul_le_of_norm_le f _ _ (by lia) (by positivity) hC hf
+  exact norm_integral_sub_pow_mul_pow_smul_le f _ _ (by lia) (by positivity) hC hf
 
 /-- The telescoped remainder summand (with left context `L`): the norm of
 `L · (∏_k e^{τA_k}) · commutatorRemainderTerm A B (-τ) j q` telescopes to a single exponential

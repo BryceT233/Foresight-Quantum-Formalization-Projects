@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.Channel.Composite
 public import FQFP.QuantumProgram.Circuit.Basic
+import FQFP.Analysis.CStarAlgebra.UnitaryError
 
 /-!
 # Qudit semantics of unitary programs
@@ -46,6 +47,11 @@ noncomputable def toChannel (p : UnitaryProgram H) : QuantumChannel H H :=
 /-- The qudit operator acting on amplitudes of the whole memory. -/
 noncomputable def toOperator (p : UnitaryProgram H) : Qudit.Operator H :=
   endAlgEquiv H p.denoteEnd
+
+/-- The operator of a program bundled with its unitarity proof. -/
+noncomputable def unitaryOperator (p : UnitaryProgram H) : unitary (Operator H) :=
+  let e : End H ≃⋆ₐ[ℂ] Operator H := .ofAlgEquiv (endAlgEquiv H) endAlgEquiv_star
+  ⟨p.toOperator, Unitary.map_mem e p.denoteEnd_mem_unitary⟩
 
 /-- Lift a local unitary endomorphism through a unital star-algebra homomorphism. -/
 noncomputable def liftGate {S H : Qudit} (F : Operator S →⋆ₐ[ℂ] Operator H)
@@ -129,6 +135,19 @@ theorem toOperator_gatePrefix_apply (gate : ℕ → UnitaryProgram H) (m : ℕ) 
   | succ m ih =>
     rw [toOperator_gatePrefix_succ, mul_apply_eq_comp, ih (fun k hk => step k (by lia))]
     exact step m (by lia)
+
+/-- A separate error allowance for each executed gate. -/
+theorem gatePrefix_error_le (a b : ℕ → UnitaryProgram H) (m : ℕ) (d : ℕ → ℝ)
+    (h : ∀ i < m, ‖(a i).toOperator - (b i).toOperator‖ ≤ d i) :
+    ‖(gatePrefix a m).toOperator - (gatePrefix b m).toOperator‖ ≤
+      ∑ i ∈ Finset.range m, d i := by
+  induction m with
+  | zero => simp [toOperator_gatePrefix_zero]
+  | succ m ih =>
+    rw [toOperator_gatePrefix_succ, toOperator_gatePrefix_succ, Finset.sum_range_succ, add_comm]
+    exact (TrotterError.unitary_mul_error (a m).unitaryOperator (gatePrefix a m).unitaryOperator
+      (b m).unitaryOperator (gatePrefix b m).unitaryOperator).trans
+        (add_le_add (h m (by lia)) (ih fun i hi => h i (by lia)))
 
 /-- Sequential execution composes the two channels in execution order. -/
 theorem toChannel_seq (p q : UnitaryProgram H) :

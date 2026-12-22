@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import Mathlib.Analysis.ODE.Gronwall
+import TauCeti.Analysis.ODE.Gronwall.TwoSided
 
 /-!
 # Grönwall bounds for forced linear evolution
@@ -20,26 +21,10 @@ public import Mathlib.Analysis.ODE.Gronwall
 @[expose] public section
 noncomputable section
 
-open scoped BigOperators
-
 /-- A convenient zero-initial-data bound, also valid when the growth rate is zero. -/
 lemma gronwallBound_zero_le_mul_exp (K ε t : ℝ) (hK : 0 ≤ K) (hε : 0 ≤ ε) :
-    gronwallBound 0 K ε t ≤ ε * t * Real.exp (K * t) := by
-  by_cases hKzero : K = 0
-  · simp [gronwallBound, hKzero]
-  · have hKpos : 0 < K := lt_of_le_of_ne hK (Ne.symm hKzero)
-    rw [gronwallBound_of_K_ne_0 hKzero]
-    simp only [zero_mul, zero_add]
-    have hexp : Real.exp (K * t) - 1 ≤ (K * t) * Real.exp (K * t) := by
-      have h := mul_le_mul_of_nonneg_right (Real.add_one_le_exp (-(K * t)))
-        (Real.exp_nonneg (K * t))
-      rw [← Real.exp_add] at h
-      simp only [neg_add_cancel, Real.exp_zero] at h
-      nlinarith
-    calc
-      _ ≤ ε / K * ((K * t) * Real.exp (K * t)) :=
-        mul_le_mul_of_nonneg_left hexp (div_nonneg hε hK)
-      _ = ε * t * Real.exp (K * t) := by field_simp
+    gronwallBound 0 K ε t ≤ ε * t * Real.exp (K * t) :=
+  TauCeti.gronwallBound_zero_le_mul_exp hK hε
 
 namespace ContinuousLinearMap
 variable {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]

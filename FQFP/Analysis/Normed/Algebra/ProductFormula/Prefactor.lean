@@ -333,29 +333,9 @@ lemma norm_expSMulConj_taylor_remainder_le_of_skew {𝔸 : Type*} [NormedRing �
     [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] [StarRing 𝔸] [CStarRing 𝔸]
     [StarModule ℝ 𝔸] (A Y : 𝔸) (hA : star A = -A) (τ : ℝ) :
     ‖∫ s in 0..τ, expSMulConj A Y (τ - s) * (s : 𝔸)‖ ≤ ‖Y‖ * (|τ| ^ 2 / 2) := by
-  have hpoint : ∀ s ∈ Set.uIoc (0 : ℝ) τ,
-      ‖expSMulConj A Y (τ - s) * (s : 𝔸)‖ ≤ ‖Y‖ * |s| := by
-    intro s _
-    rw [← smul_eq_mul_right, norm_smul, Real.norm_eq_abs,
-      norm_expSMulConj_eq_of_skewAdjoint A Y hA, mul_comm]
-  have hcont_g : Continuous (fun s : ℝ => ‖Y‖ * |s|) := by fun_prop
-  calc
-    ‖∫ s in 0..τ, expSMulConj A Y (τ - s) * (s : 𝔸)‖
-        ≤ |∫ s in 0..τ, (‖Y‖ * |s|)| := by
-            refine intervalIntegral.norm_integral_le_abs_of_norm_le
-              (f := fun s => expSMulConj A Y (τ - s) * (s : 𝔸))
-              (g := fun s => ‖Y‖ * |s|) ?_ ?_
-            · rw [ae_restrict_iff' measurableSet_uIoc]
-              filter_upwards with s hs
-              exact hpoint s hs
-            · exact hcont_g.intervalIntegrable 0 τ
-    _ = ‖Y‖ * (|τ| ^ 2 / 2) := by
-        rw [intervalIntegral.integral_const_mul, abs_mul, abs_of_nonneg (norm_nonneg Y)]
-        have hbeta : |∫ s in 0..τ, (|s|)| = |τ| ^ 2 / 2 := by
-          have h := abs_integral_abs_pow_div_factorial 2 τ (by norm_num : 1 ≤ 2)
-          norm_num at h ⊢
-          exact h
-        rw [hbeta]
+  simpa [mul_div_assoc] using
+    norm_integral_taylor_remainder_le (expSMulConj A Y) (p := 2) (by decide) (τ := τ)
+      (norm_nonneg Y) (fun u _ => (norm_expSMulConj_eq_of_skewAdjoint A Y hA u).le)
 
 /-- The second-order kernel bound (prefactor.tex:82–85, anti-Hermitian-generator form):
 `‖𝒯₂(τ)‖ ≤ (τ²/4) ‖adPow B 2 A‖ + (τ²/8) ‖adPow A 2 B‖`. -/

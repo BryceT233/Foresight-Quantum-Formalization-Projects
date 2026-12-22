@@ -132,4 +132,33 @@ theorem depth_le_scheduleDepth {xs : List (Gate × ℕ)} (h : IsSchedule operand
     exact fits_mono operands ((gateSupport operands g).piecewise_le_piecewise
       (fun _ => hle) le_rfl) ht
 
+/-- The earliest schedule uses at most one layer per selected instruction when
+every omitted instruction has empty support. -/
+theorem depth_le_countP (select : Gate → Bool)
+    (h : ∀ g, select g = false → gateSupport operands g = ∅) (gs : List Gate) :
+    depth operands gs ≤ gs.countP select := by
+  suffices ∀ (b : ℕ) (last : Fin n → ℕ), (∀ i, last i ≤ b) →
+      scheduleDepth (earliestScheduleFrom operands last gs) ≤ b + gs.countP select by
+    simpa only [depth, earliestSchedule, Nat.zero_add] using this 0 (fun _ => 0) (fun _ => le_rfl)
+  induction gs with
+  | nil => exact fun _ _ _ => Nat.zero_le _
+  | cons g gs ih =>
+    intro b last hb
+    cases hg : select g with
+    | false =>
+      rw [earliestScheduleFrom, h g hg]
+      simpa [scheduleDepth, List.countP_cons, hg] using ih b last hb
+    | true =>
+      let s := gateSupport operands g
+      let t := s.sup fun i => last i + 1
+      have ht : t ≤ b + 1 := Finset.sup_le fun i _ => Nat.succ_le_succ (hb i)
+      have hs : ∀ i, s.piecewise (fun _ => t) last i ≤ b + 1 := by
+        intro i
+        rw [Finset.piecewise]
+        split
+        · exact ht
+        · exact (hb i).trans (Nat.le_succ _)
+      rw [List.countP_cons, ite_eq_left hg, ← Nat.add_assoc, Nat.add_right_comm]
+      exact max_le (ht.trans (Nat.le_add_right _ _)) (ih _ _ hs)
+
 end QuantumProgram.StraightLine
