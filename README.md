@@ -19,12 +19,11 @@ in complete normed algebras and gives explicit bounds on the remainder.
 [Lean-Trotter][trotter] proves convergence rates and error bounds for the
 Lie-Trotter product formula, Strang splitting, and the fourth-order Suzuki formula.
 
-We then began formalizing the main results of *Trotter Error
-Bounds in Lean 4 with a Cancellation-Aware Analysis of the Fourth-Order Suzuki
-Formula*. [TrotterZoo][trotterzoo] tracks which product-formula results we
-have formalized in FQFP. Its [catalog][trotter-catalog] lists the assumptions
-and status of each result alongside the source paper and the corresponding
-Lean declarations, where available.
+This work grew into [TrotterZoo][trotterzoo], described in
+[*TrotterZoo: A Lean 4 Library for Product Formulas*][trotterzoo-paper]
+by Bingyu Xia, Jue Xu, and Yue Wang. Its [catalog][trotter-catalog] links
+product-formula results to their assumptions, formalization status, source
+papers, and corresponding Lean declarations in FQFP.
 
 We adapted the basic quantum information interfaces in [`FQFP/CQM/Qudit`](FQFP/CQM/Qudit)
 from [Physlib’s `QuantumInfo` library][quantuminfo]. The core interfaces in
@@ -42,125 +41,11 @@ records its sources and the upstream revision.
 [bch]: https://github.com/Jue-Xu/Lean-BCH
 [trotter]: https://github.com/Jue-Xu/Lean-Trotter
 [trotterzoo]: https://github.com/BryceT233/TrotterZoo
+[trotterzoo-paper]: https://arxiv.org/abs/2611.27359
 [trotter-catalog]: https://brycet233.github.io/TrotterZoo/
 [quantuminfo]: https://github.com/leanprover-community/physlib/tree/master/QuantumInfo
 [qfv]: https://github.com/qedia/quantum-formal-verification
 [fqc]: https://github.com/google-deepmind/formal-quantum-computation/tree/main
-
-## Library structure
-
-- [CategoryTheory](FQFP/CategoryTheory) covers dagger categories, monoidal
-  structure, states, and measurements as foundations for categorical quantum
-  mechanics. The category of relations gives a concrete model.
-- [CQM](FQFP/CQM) formalizes quantum teleportation and finite-dimensional
-  quantum information. The qudit modules cover states, measurements, and
-  quantum channels and their dilations. They also give bounds involving
-  fidelity, trace distance, and entropy. [Measurement comparisons](FQFP/CQM/Qudit/Error/MeasurementComparison.lean)
-  use channels into a common system to bound errors between systems of different
-  dimensions. A vanishing uniform bound yields a normalized limiting distribution
-  with the same error bound.
-- [Local operations and classical communication](FQFP/CQM/Qudit/ResourceTheory/LOCC.lean)
-  are finite protocol trees. Deterministic conversion requires the same target
-  on every branch of positive probability. A [transcript](FQFP/CQM/Qudit/ResourceTheory/LOCCTranscript.lean)
-  records the entire path as one instrument outcome. Forgetting the record
-  recovers the protocol channel. With the transcript discarded,
-  [separable states](FQFP/CQM/Qudit/ResourceTheory/Entanglement.lean) are exactly
-  the states preparable from empty registers. Local protocols cannot increase
-  relative entropy of entanglement or global robustness on the unread output.
-  [Teleportation](FQFP/QuantumProgram/Examples/TeleportationLOCC.lean) uses one
-  shared Bell pair and one of four classical messages, preserving correlations
-  with an arbitrary finite reference. The [recorded protocol](FQFP/QuantumProgram/Examples/TeleportationTranscript.lean)
-  also agrees with the teleportation program on the joint message and output.
-- [Spectral majorization](FQFP/CQM/Qudit/State/Majorization.lean) characterizes
-  mixtures of unitary images. [Nielsen's criterion](FQFP/CQM/Qudit/ResourceTheory/SchmidtMajorization.lean)
-  decides deterministic pure-state conversion by finite LOCC, even when local
-  dimensions change. For each k below the target Schmidt rank, the sum of the k
-  largest squared Schmidt coefficients of the input must be at most that of
-  the target. An [entanglement catalyst](FQFP/CQM/Qudit/ResourceTheory/Catalysis.lean)
-  enables an otherwise impossible conversion and returns uncorrelated with the target.
-- [Alberti's formula](FQFP/CQM/Qudit/Error/Alberti.lean) identifies the squared
-  fidelity with an infimum over positive definite tests. The proof includes
-  singular and noncommuting states. A pair of qubit states shows why the
-  square is needed with FQFP's root fidelity convention.
-- [Product-state capacity](FQFP/CQM/Qudit/Channel/Capacity/ProductStateCapacity.lean)
-  proves the Holevo–Schumacher–Westmoreland theorem for independent channel uses
-  with product inputs and collective decoding. A finite-block bound controls the
-  average error. Discarding high-error messages gives vanishing maximum error at
-  every nonnegative rate below the single-use Holevo information, in nats per use.
-- [Quantum error correction](FQFP/CQM/Qudit/ErrorCorrection/Channel.lean)
-  characterizes exact recovery by the Knill–Laflamme conditions. One recovery
-  works for every channel with Kraus operators in the span of the correctable
-  errors. Recoveries compose in sequence and in parallel. For a
-  [logical subsystem](FQFP/CQM/Qudit/ErrorCorrection/Subsystem.lean), the decoder
-  may discard a gauge subsystem while preserving all logical correlations.
-  The [three-qubit repetition code](FQFP/QuantumProgram/Examples/BitFlipRecovery.lean)
-  corrects the identity and the three single bit flips. Its program measures
-  [two commuting Z parities](FQFP/QuantumProgram/Examples/BitFlipStabilizer.lean)
-  and uses their outcomes to select the correction.
-- [Reversible bit programs](FQFP/QuantumProgram/Circuit/CliffordT/Reversible.lean)
-  lift to exact quantum operators when each instruction preserves basis phases.
-  The [multi-controlled X generator](FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean)
-  returns a list of native Toffoli instructions on k controls, a target and one
-  [borrowed qubit](FQFP/QuantumProgram/Logic/Register/BorrowedAncilla.lean).
-  It emits 4 gates for k = 3, 10 for k = 4 and 8(k − 3) for k ≥ 5.
-  The list includes all gates that restore the borrowed qubit, even when it
-  starts entangled with a reference. These counts assume unrestricted placement
-  and exclude hardware routing and decomposition of a Toffoli.
-- [Pauli tomography](FQFP/QuantumProgram/Circuit/PauliString/Readout.lean)
-  reconstructs the density operator of a qubit register from exact expectations.
-  Each local choice of X, Y or Z gives a joint measurement, including on
-  entangled states. For a nonempty register, covering every nonidentity Pauli
-  word requires all `3 ^ n` settings. Agreement of the output distributions on
-  every pure input determines a channel.
-- [Normal states](FQFP/CQM/NormalState) extend density operators and finite-outcome
-  measurements to arbitrary complex Hilbert spaces. Orthogonal projections converging
-  strongly to the identity give normalized truncations converging in trace distance.
-  For a projection commuting with the state, the distance equals the discarded probability.
-  [Finite-dimensional compatibility](FQFP/CQM/NormalState/Finite.lean) connects this
-  theory to qudit states and proves their approximation property. Conversion
-  commutes with isometries. Pulling an ambient measurement back to the qudit
-  preserves every outcome probability on embedded states.
-  [Extending a measurement](FQFP/CQM/NormalState/MeasurementExtension.lean)
-  adds one outcome for the orthogonal complement. Its probability is the
-  discarded mass. Conditioning on success gives the measurement distribution
-  of the compressed state whenever the retained mass is positive.
-- [Hamiltonians](FQFP/CQM/NormalState/Hamiltonian.lean) use spectral integration for
-  real-time evolution and heat operators. For a [discrete spectrum](FQFP/CQM/NormalState/Gibbs.lean),
-  the heat operator is trace class exactly when the Boltzmann weights are summable.
-  Finite mode simulations approximate any normal input uniformly over all real times.
-  For the [harmonic oscillator](FQFP/CQM/NormalState/Oscillator.lean) with gap Δ and
-  inverse temperature β, retaining the first N levels gives thermal trace distance
-  `exp(-β Δ N)`. Every [extended measurement on these levels](FQFP/CQM/NormalState/OscillatorMeasurement.lean)
-  attains this distance in total variation at every time.
-  [Simulation bounds](FQFP/CQM/NormalState/Dynamics.lean) also account
-  for preparation, spatial, time-stepping, circuit and measurement errors.
-- [Algebra](FQFP/Algebra) develops the Baker-Campbell-Hausdorff (BCH)
-  expansion and uses identities between noncommutative words to verify the
-  commutator coefficients in the fourth-order Suzuki formula.
-- [Analysis](FQFP/Analysis) proves bounds on the BCH remainder and the error
-  in Trotter-Suzuki product formulas. These include estimates that account for
-  cancellation in the fourth-order formula. See the [Trotter error formalization](https://brycet233.github.io/TrotterError/).
-- [Carleman](FQFP/Carleman) studies finite truncations of the Carleman
-  linearization of polynomial ODEs. It gives conditional error bounds, solves
-  two scalar quadratic models, and studies polynomial closure for a two-mode
-  Burgers system. For the [damped equation](FQFP/Carleman/DampedQuadratic.lean)
-  `x′ = c x² − b x` with `x(0) = a`, `b > 0` and `ac ≤ b`, the truncations converge
-  uniformly on the forward half-line exactly when `−b ≤ ac < b`.
-
-Import `FQFP` for the whole library. For fewer dependencies, import individual
-modules such as `FQFP.Algebra.Lie.BCH.Coefficients`,
-`FQFP.Analysis.Normed.Algebra.ProductFormula.ErrorBounds`, or
-`FQFP.CategoryTheory.Dagger.Basic`.
-
-`FQFP.lean` is the only umbrella file. It directly imports each project module
-that no other project module publicly imports. When adding a module, follow
-only `public import` edges to decide whether it needs an entry. The integrity
-check reports missing exports and redundant direct imports. Existing names
-in the `FQFP.BCH` and `TrotterError` namespaces remain available.
-
-Place new shared results under the mathematical subject they extend. Keep the
-algebraic foundations independent of this project's analysis and application
-modules.
 
 ## Build and use
 

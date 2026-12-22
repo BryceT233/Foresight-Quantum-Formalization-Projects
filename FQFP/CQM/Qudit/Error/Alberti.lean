@@ -80,9 +80,8 @@ public theorem fidelity_eq_re_trace_sqrt (ρ σ : Density H) :
       LinearMap.star_eq_adjoint, Operator.adjoint_sqrt, Operator.adjoint_sqrt,
       ← mul_assoc, mul_assoc ρ.op.sqrt σ.op.sqrt σ.op.sqrt,
       Operator.sqrt_mul_sqrt _ σ.positive]
-  rw [he]
-  exact (congrArg Complex.re (Complex.eq_coe_norm_of_nonneg
-    (Operator.sqrt_positive (ρ.op.sqrt * σ.op * ρ.op.sqrt)).trace_nonneg)).symm
+  rw [he, eq_comm, Complex.re_eq_norm]
+  exact (Operator.sqrt_positive (ρ.op.sqrt * σ.op * ρ.op.sqrt)).trace_nonneg
 
 end Density
 
@@ -106,24 +105,26 @@ private lemma exists_balanced_test (A B : Operator H)
   have ht : IsStrictlyPositive T := IsStrictlyPositive.sqrt _ hRBR
   have hp : IsStrictlyPositive P := IsStrictlyPositive.conjugate_of_isUnit_of_isSelfAdjoint
     T S hs.isUnit (IsSelfAdjoint.of_nonneg hs.nonneg) ht
-  have hrs : R * S = 1 := Ring.mul_inverse_cancel _ hr.isUnit
-  have hsr : S * R = 1 := Ring.inverse_mul_cancel _ hr.isUnit
   have hrr : R * R = A := CFC.sqrt_mul_sqrt_self _ hA.nonneg
   have htt : T * T = R * B * R := CFC.sqrt_mul_sqrt_self _ hRBR.nonneg
-  have hpr : P * R = S * T := by rw [show P = S * T * S from rfl, mul_assoc, hsr, mul_one]
-  have hrp : R * P = T * S := by
-    rw [show P = S * T * S from rfl, ← mul_assoc, ← mul_assoc, hrs, one_mul]
-  have he : P * A * P = B := by
-    rw [← hrr, ← mul_assoc P R R, mul_assoc (P * R) R P, hpr, hrp, ← mul_assoc,
-      mul_assoc S T, htt, ← mul_assoc S, ← mul_assoc S, hsr, one_mul, mul_assoc, hrs, mul_one]
+  have hbal : R * P * R = T := by
+    dsimp only [P, S]
+    rw [mul_assoc R, Ring.inverse_mul_cancel_right _ _ hr.isUnit,
+      Ring.mul_inverse_cancel_left _ _ hr.isUnit]
+  -- Conjugating by R turns P A P = B into (R P R)² = T².
+  have hPAP : P * A * P = B := by
+    apply hr.isUnit.mul_left_cancel
+    apply hr.isUnit.mul_right_cancel
+    rw [← htt, ← hbal, ← hrr]
+    simp only [mul_assoc]
   have htr : trace (P * A) = trace T := by
-    rw [← hrr, ← mul_assoc, hpr, trace, LinearMap.trace_mul_comm, ← mul_assoc, hrs, one_mul]
+    rw [← hrr, ← mul_assoc, trace, LinearMap.trace_mul_cycle, hbal]
   refine ⟨P, hp, htr, ?_⟩
-  have hi : Ring.inverse P * B = A * P := by
-    rw [← he, ← mul_assoc _ (P * A) P, ← mul_assoc _ P A, Ring.inverse_mul_cancel _ hp.isUnit,
-      one_mul]
-  rw [hi, trace, LinearMap.trace_mul_comm]
-  exact htr
+  calc
+    trace (Ring.inverse P * B) = trace (A * P) := by
+      rw [← hPAP, mul_assoc P A P, Ring.inverse_mul_cancel_left _ _ hp.isUnit]
+    _ = trace (P * A) := LinearMap.trace_mul_comm ℂ A P
+    _ = trace T := htr
 
 private lemma tendsto_regularized (A B : Operator H) (hA : 0 ≤ A) (hB : 0 ≤ B) :
     Tendsto (fun t : ℝ => (sqrt ((A + t • 1).sqrt * (B + t • 1) * (A + t • 1).sqrt)).trace.re ^ 2)
@@ -166,13 +167,13 @@ public theorem isLeast_fidelity_sq (hρ : IsStrictlyPositive ρ.op) (hσ : IsStr
     IsLeast (ρ.inverseExpectationProducts σ) (ρ.fidelity σ ^ 2) := by
   obtain ⟨P, hP, h₁, h₂⟩ := Operator.exists_balanced_test ρ.op σ.op hρ hσ
   refine ⟨⟨P, hP, ?_⟩, ρ.fidelity_sq_mem_lowerBounds σ⟩
-  rw [expectation, expectation, expectationComplex, expectationComplex, h₁, h₂,
-    fidelity_eq_re_trace_sqrt, sq]
+  simp only [expectation, expectationComplex, h₁, h₂, fidelity_eq_re_trace_sqrt, sq]
 
-private lemma expectation_le_regularized {P : Operator H} (hP : 0 ≤ P) {t : ℝ} (ht : 0 < t) :
-    ρ.expectation P ≤ (P * (ρ.op + t • 1)).trace.re :=
-  Complex.re_le_re ((LinearMap.nonneg_iff_isPositive.mp hP).trace_mul_le_trace_mul_left
-    (le_add_of_nonneg_right (smul_nonneg ht.le zero_le_one)))
+private lemma expectation_mem_Icc_regularized {P : Operator H} (hP : 0 ≤ P) {t : ℝ} (ht : 0 < t) :
+    ρ.expectation P ∈ Set.Icc 0 (P * (ρ.op + t • 1)).trace.re := by
+  have hp := LinearMap.nonneg_iff_isPositive.mp hP
+  exact ⟨ρ.expectation_nonneg hp, Complex.re_le_re (hp.trace_mul_le_trace_mul_left
+    (le_add_of_nonneg_right (smul_nonneg ht.le zero_le_one)))⟩
 
 private lemma strict_regularized {t : ℝ} (ht : 0 < t) :
     IsStrictlyPositive (ρ.op + t • 1) :=
@@ -191,12 +192,11 @@ public theorem isGLB_fidelity_sq :
   filter_upwards [self_mem_nhdsWithin] with t ht
   obtain ⟨P, hP, h₁, h₂⟩ := Operator.exists_balanced_test _ _
     (ρ.strict_regularized ht) (σ.strict_regularized ht)
-  have hle := ρ.expectation_le_regularized hP.nonneg ht
-  refine (hb ⟨P, hP, rfl⟩).trans ?_
-  refine (mul_le_mul hle (σ.expectation_le_regularized hP.ringInverse.nonneg ht)
-    (σ.expectation_nonneg (LinearMap.nonneg_iff_isPositive.mp hP.ringInverse.nonneg))
-    ((ρ.expectation_nonneg (LinearMap.nonneg_iff_isPositive.mp hP.nonneg)).trans hle)).trans_eq ?_
-  rw [h₁, h₂, sq]
+  obtain ⟨hρ₀, hρ⟩ := ρ.expectation_mem_Icc_regularized hP.nonneg ht
+  obtain ⟨hσ₀, hσ⟩ := σ.expectation_mem_Icc_regularized hP.ringInverse.nonneg ht
+  have hprod := mul_le_mul hρ hσ hσ₀ (hρ₀.trans hρ)
+  rw [h₁, h₂, ← sq] at hprod
+  exact (hb ⟨P, hP, rfl⟩).trans hprod
 
 /-- Alberti's formula with the unsquared fidelity convention of this library. -/
 public theorem fidelity_sq_eq_sInf :
@@ -209,8 +209,7 @@ This refutes the formula with the square missing from the left-hand side. -/
 public theorem exists_sInf_lt_fidelity :
     ∃ ρ σ : Density Qubit, sInf {z : ℝ | ∃ P : Operator Qubit, IsStrictlyPositive P ∧
       ρ.expectation P * σ.expectation (Ring.inverse P) = z} < ρ.fidelity σ := by
-  have hd : Module.finrank ℂ Qubit.state = 2 := by
-    rw [Module.finrank_eq_card_basis (ZBasis 2).toBasis, Fintype.card_fin]
+  have hd : Module.finrank ℂ Qubit.state = 2 := finrank_std 2
   let ρ := maximallyMixed Qubit (hd.trans_ne (by decide))
   let v := UnitState.ofBasis (ZBasis 2) 0
   have he : ρ.expectation (pure v).op = 1 / 2 := by
