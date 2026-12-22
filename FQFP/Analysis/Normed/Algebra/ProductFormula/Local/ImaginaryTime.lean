@@ -105,7 +105,7 @@ theorem norm_exp_conj_le_of_supported [CompleteSpace A] (P : Interaction D)
       ring
     · simp
   have h := hasSum_dysonTerm_commutatorAction (fun _ ↦ P.total) continuous_const 0 s O
-  simp only [dysonTerm_const_real, timeOrderedExp_const_real, sub_zero, zero_sub,
+  simp only [dysonTerm_const_real, timeOrderedExp_const, sub_zero, zero_sub,
     smul_apply] at h
   convert h.norm_le_of_bounded (hseries.mul_left ‖O‖) (fun n ↦ ?_) using 1
   · simp [z, a, div_eq_mul_inv]

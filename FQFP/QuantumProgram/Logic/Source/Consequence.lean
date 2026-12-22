@@ -58,19 +58,21 @@ theorem validTot_sourceConseq {A A' B' B : SourceAssertion Store H} {p : Command
 
 /-- Zero effects can conceal a failed classical implication between two total assertions. -/
 theorem masked_le_not_source_entails_classical (H : Qudit) :
-    ∃ A B : SourceAssertion Unit H, A.toAssn ≤ B.toAssn ∧ ¬ A.Entails B := by
-  let zero := SourceEffect.total (Assertion.zero (Store := Unit) (H := H))
-  refine ⟨⟨fun _ => True, zero⟩, ⟨fun _ => False, zero⟩, ?_, fun h => h.1 () trivial⟩
-  change Assertion.zero.mask _ ≤ Assertion.zero.mask _
-  rw [Assertion.zero_mask, Assertion.zero_mask]
+    let A : SourceAssertion Unit H := ⟨fun _ => True, .total Assertion.zero⟩
+    let B : SourceAssertion Unit H := ⟨fun _ => False, .total Assertion.zero⟩
+    A.toAssn ≤ B.toAssn ∧ ¬ A.Entails B :=
+  ⟨(Assertion.zero_mask _).le.trans (Assertion.zero_le _), fun h => h.1 () trivial⟩
 
 /-- With the same true classical condition, zero effects can conceal different domains. -/
 theorem masked_le_not_source_entails_defined (H : Qudit) :
-    ∃ A B : SourceAssertion Unit H, A.toAssn ≤ B.toAssn ∧ ¬ A.Entails B := by
-  let A : SourceAssertion Unit H := ⟨fun _ => True, .total Assertion.zero⟩
-  let B : SourceAssertion Unit H := ⟨fun _ => True, ⟨fun _ => False, Assertion.zero⟩⟩
-  refine ⟨A, B, ?_, fun h => (h.2 () trivial).1.mp trivial⟩
-  change Assertion.zero.mask _ ≤ Assertion.zero.mask _
-  rw [Assertion.zero_mask, Assertion.zero_mask]
+    let A : SourceAssertion Unit H := ⟨fun _ => True, .total Assertion.zero⟩
+    let B : SourceAssertion Unit H := ⟨fun _ => True, ⟨fun _ => False, Assertion.zero⟩⟩
+    A.toAssn ≤ B.toAssn ∧ ¬ A.Entails B :=
+  ⟨(Assertion.zero_mask _).le.trans (Assertion.zero_le _), fun h => (h.2 () trivial).1.mp trivial⟩
+
+/-- Pointwise order after masking does not imply source entailment. -/
+theorem masked_le_not_source_entails (H : Qudit) :
+    ∃ A B : SourceAssertion Unit H, A.toAssn ≤ B.toAssn ∧ ¬ A.Entails B :=
+  ⟨_, _, masked_le_not_source_entails_classical H⟩
 
 end QuantumProgram

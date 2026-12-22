@@ -6,8 +6,8 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.BigOperators.Group.Finset.Powerset
-public import FQFP.Algebra.Word.Basic
 public import FQFP.Algebra.Word.Table
+import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # Finite Taylor expansions of ordered word tables

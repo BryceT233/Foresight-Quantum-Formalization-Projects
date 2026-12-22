@@ -10,10 +10,10 @@ public import FQFP.Analysis.Normed.Algebra.BCH.Truncation
 import FQFP.Algebra.Lie.BCH.Compatibility.LowDegree
 
 /-!
-# Order-5 BCH remainder
+# BCH remainders of orders four and five
 
-The homogeneous truncation through degree 4 has error at most
-`35 s^5 / (2 - exp s)` for `s = ‖a‖ + ‖b‖ < log 2`.
+For `s = ‖a‖ + ‖b‖ < log 2`, the error after truncation through degree `n - 1` is at most
+`K * s ^ n / (2 - exp s)`. The respective constants are 16 and 35.
 -/
 
 @[expose] public noncomputable section
@@ -24,6 +24,14 @@ namespace FQFP.BCH
 
 variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
   [CompleteSpace 𝔸]
+
+/-- The order-4 BCH remainder has coefficient `16` throughout the convergence ball. -/
+theorem norm_bch_quartic_remainder_le (a b : 𝔸) (hab : ‖a‖ + ‖b‖ < Real.log 2) :
+    ‖bch a b - (a + b) - (2 : ℚ)⁻¹ • (a * b - b * a) -
+      bchCubicTerm a b‖ ≤
+      16 * (‖a‖ + ‖b‖) ^ 4 / (2 - Real.exp (‖a‖ + ‖b‖)) := by
+  simpa only [← bch_cubic_truncation_eq_sum_positivePowerTrunc a b, sub_add_eq_sub_sub] using
+    norm_bch_sub_sum_positivePowerTrunc_le a b 4 (K := 16) hab (by norm_num [sum_range_succ])
 
 /-- The order-5 BCH remainder has coefficient `35` throughout the convergence ball. -/
 theorem norm_bch_quintic_remainder_le (a b : 𝔸) (hab : ‖a‖ + ‖b‖ < Real.log 2) :

@@ -94,39 +94,15 @@ lemma renyiSandwich_map_isometry (ρ σ : Density H) {s : ℝ} (hs : s ≠ 0)
     op_map, LinearMap.adjoint_comp,
     LinearMap.adjoint_adjoint, LinearMap.comp_apply, hom_adjoint_apply_of_isIsometry]
 
-private lemma sum_rpow_eigenvalues_conj {A : Operator H} (hA : A.IsPositive)
-    (V : H ⟶ K) [IsIsometry V] {α : ℝ} (hα : α ≠ 0) :
-    ∀ {B : Operator K} (hB : B.IsPositive), B = V.hom ∘ₗ A ∘ₗ V.hom.adjoint →
-      ∑ i, (hB.isSymmetric.eigenvalues rfl i) ^ α =
-        ∑ i, (hA.isSymmetric.eigenvalues rfl i) ^ α := by
-  rintro _ hB rfl
-  let a := stdOrthonormalBasis ℂ H.state
-  let b := stdOrthonormalBasis ℂ K.state
-  let M := LinearMap.toMatrix a.toBasis b.toBasis V.hom
-  let N := LinearMap.toMatrix b.toBasis a.toBasis (A ∘ₗ V.hom.adjoint)
-  let f (z : ℂ) := z.re ^ α
-  have he := congrArg (fun p : Polynomial ℂ => (p.roots.map f).sum) (M.charpoly_mul_comm' N)
-  have hm : (M * N).charpoly = (V.hom ∘ₗ A ∘ₗ V.hom.adjoint).charpoly := by
-    dsimp only [M, N]
-    rw [← LinearMap.toMatrix_comp, LinearMap.charpoly_toMatrix]
-  have hn : (N * M).charpoly = A.charpoly := by
-    rw [← LinearMap.toMatrix_comp, LinearMap.charpoly_toMatrix, LinearMap.comp_assoc,
-      hom_adjoint_comp_of_isIsometry, LinearMap.comp_id]
-  simp [Polynomial.roots_mul, Matrix.charpoly_monic, Polynomial.Monic.ne_zero] at he
-  simpa only [Polynomial.roots_X_pow, Multiset.map_add,
-    Multiset.sum_add, Multiset.map_nsmul, Multiset.map_singleton, Multiset.sum_nsmul,
-    Multiset.sum_singleton, f, Complex.zero_re, Real.zero_rpow hα, nsmul_zero, zero_add, hm, hn,
-    (hA.conj_adjoint V.hom).isSymmetric.roots_charpoly_eq_eigenvalues rfl,
-    hA.isSymmetric.roots_charpoly_eq_eigenvalues rfl, Multiset.map_map, Finset.sum,
-    Function.comp_def, RCLike.ofReal_eq_complex_ofReal, Complex.ofReal_re] using he
-
 /-- The sandwiched trace functional is unchanged by an isometric embedding at order `α > 1`. -/
 lemma sandwichedTraceFunctional_map_isometry (ρ σ : Density H) {α : ℝ} (hα : 1 < α)
     (V : H ⟶ K) [IsIsometry V] :
     (ρ.map V).sandwichedTraceFunctional (σ.map V) α = ρ.sandwichedTraceFunctional σ α := by
   have hs : 0 < 1 - α⁻¹ := sub_pos.mpr (inv_lt_one_of_one_lt₀ hα)
-  exact sum_rpow_eigenvalues_conj (ρ.renyiSandwich_positive σ _) V (zero_lt_one.trans hα).ne'
-    ((ρ.map V).renyiSandwich_positive (σ.map V) _) (ρ.renyiSandwich_map_isometry σ hs.ne' V)
+  exact Operator.sum_eigenvalues_conj (ρ.renyiSandwich_positive σ _).isSymmetric V
+    ((ρ.map V).renyiSandwich_positive (σ.map V) _).isSymmetric
+    (ρ.renyiSandwich_map_isometry σ hs.ne' V) (fun x => x ^ α)
+    (Real.zero_rpow (zero_lt_one.trans hα).ne')
 
 /-- Relative entropy of order `α > 1` is invariant under a common isometric embedding. -/
 lemma sandwichedRenyiRelativeEntropy_map_isometry (ρ σ : Density H) (α : Set.Ioi (1 : ℝ))
@@ -171,39 +147,24 @@ lemma sandwichedTraceFunctional_eq_rpow_sum_of_common_eigenbasis {ι : Type*} [F
   rw [sandwichedTraceFunctional_eq_sum_of_common_eigenbasis ρ σ α b p q hp hq]
   apply Finset.sum_congr rfl
   intro i _
-  let t := -(1 - α⁻¹) / 2
   have hα₀ : 0 < α := zero_lt_one.trans hα
-  change (q i ^ t * (p i * q i ^ t)) ^ α = _
-  rcases (hq₀ i).eq_or_lt with he | hqpos
-  · have ht : t < 0 := div_neg_of_neg_of_pos
-      (neg_lt_zero.mpr (sub_pos.mpr (inv_lt_one_of_one_lt₀ hα))) (by norm_num)
-    rw [← he, Real.zero_rpow ht.ne, mul_zero, mul_zero, Real.zero_rpow hα₀.ne',
-      Real.zero_rpow (sub_neg.mpr hα).ne, mul_zero]
-  · rw [mul_left_comm, ← Real.rpow_add hqpos, Real.mul_rpow (hp₀ i) (Real.rpow_nonneg hqpos.le _),
-      ← Real.rpow_mul hqpos.le]
-    have he : (t + t) * α = 1 - α := by
-      dsimp [t]
-      field_simp [hα₀.ne']
-      ring
-    rw [he]
+  have he : -(1 - α⁻¹) / 2 * 2 * α = 1 - α := by
+    field_simp
+    ring
+  rw [mul_left_comm, ← sq, ← Real.rpow_two, ← Real.rpow_mul (hq₀ i),
+    Real.mul_rpow (hp₀ i) (Real.rpow_nonneg (hq₀ i) _), ← Real.rpow_mul (hq₀ i), he]
 
 /-- Identical densities have unit sandwiched trace functional at every order above one. -/
 lemma sandwichedTraceFunctional_self (ρ : Density H) {α : ℝ} (hα : 1 < α) :
     ρ.sandwichedTraceFunctional ρ α = 1 := by
-  rw [sandwichedTraceFunctional_eq_sum_of_common_eigenbasis ρ ρ α ρ.eigenbasis
-    ρ.eigenvalue ρ.eigenvalue ρ.apply_eigenbasis ρ.apply_eigenbasis]
-  conv_rhs => rw [← ρ.sum_eigenvalue]
+  rw [sandwichedTraceFunctional_eq_rpow_sum_of_common_eigenbasis ρ ρ hα ρ.eigenbasis
+    ρ.eigenvalue ρ.eigenvalue ρ.apply_eigenbasis ρ.apply_eigenbasis
+    ρ.eigenvalue_nonneg ρ.eigenvalue_nonneg]
+  refine Eq.trans ?_ ρ.sum_eigenvalue
   apply Finset.sum_congr rfl
   intro i _
-  have ha := zero_lt_one.trans hα
-  by_cases hz : ρ.eigenvalue i = 0
-  · simp [hz, Real.zero_rpow ha.ne']
-  have hp := (ρ.eigenvalue_nonneg i).lt_of_ne' hz
-  nth_rw 2 [← Real.rpow_one (ρ.eigenvalue i)]
-  rw [← Real.rpow_add hp, ← Real.rpow_add hp, ← Real.rpow_mul hp.le]
-  convert Real.rpow_one (ρ.eigenvalue i) using 2
-  field_simp
-  ring
+  rw [mul_comm, ← Real.rpow_add' (ρ.eigenvalue_nonneg i) (by simp : 1 - α + α ≠ 0),
+    sub_add_cancel, Real.rpow_one]
 
 /-- Identical states have zero sandwiched Rényi relative entropy, including singular states. -/
 @[simp]

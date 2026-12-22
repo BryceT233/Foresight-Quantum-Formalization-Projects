@@ -29,7 +29,7 @@ bound against a supported comparison state controls the excess above a second th
 
 @[expose] public noncomputable section
 
-open scoped ComplexOrder ENNReal
+open scoped ComplexOrder
 
 namespace Qudit.Density
 
@@ -95,31 +95,6 @@ private lemma probability_of_pinching (ρ σ : Density H) (b : OrthonormalBasis 
     (POVM.ofBasis b).probability ρ i = (POVM.ofBasis b).probability (σ.pinching.map ρ) i :=
   (ρ.expectation_pinching_of_commute σ _ (basis_projection_commute b σ hq i)).symm
 
-private def basisTest (b : OrthonormalBasis ι ℂ H.state) (s : Finset ι) :
-    Set.Icc (0 : Operator H) 1 := by
-  refine ⟨∑ i ∈ s, Operator.outer (b i) (b i),
-    LinearMap.nonneg_iff_isPositive.mpr (LinearMap.isPositive_sum _ fun i _ =>
-      Operator.isPositive_outer (b i)), ?_⟩
-  have hs : ∑ i, Operator.outer (b i) (b i) = (1 : Operator H) := by
-    simpa using Operator.sum_outer_basis b (1 : Operator H)
-  rw [← hs]
-  refine Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _) fun i _ _ => ?_
-  exact LinearMap.nonneg_iff_isPositive.mpr (Operator.isPositive_outer _)
-
-private lemma expectation_basisTest (b : OrthonormalBasis ι ℂ H.state) (s : Finset ι)
-    (ρ : Density H) : ρ.expectation (basisTest b s) = ∑ i ∈ s, (POVM.ofBasis b).probability ρ i :=
-  ρ.expectation_sum s _
-
-private lemma basis_probability_le_smul (b : OrthonormalBasis ι ℂ H.state)
-    {ρ σ : Density H} {c : ℝ} (hc : ρ.op ≤ c • σ.op) (i : ι) :
-    (POVM.ofBasis b).probability ρ i ≤ c * (POVM.ofBasis b).probability σ i := by
-  have h := (LinearMap.le_def.mp hc).re_inner_nonneg_right (b i)
-  change 0 ≤ (inner ℂ (b i) ((c • σ.op - ρ.op) (b i))).re at h
-  rw [LinearMap.sub_apply, LinearMap.smul_apply, inner_sub_right,
-    RCLike.real_smul_eq_coe_smul (K := ℂ), inner_smul_right, Complex.sub_re, Complex.mul_re] at h
-  simpa only [POVM.probability_ofBasis, RCLike.ofReal_eq_complex_ofReal, Complex.ofReal_re,
-    Complex.ofReal_im, zero_mul, sub_zero, sub_nonneg] using h
-
 private lemma probability_pos_of_strict (σ : Density H) (hσ : IsStrictlyPositive σ.op)
     (b : OrthonormalBasis ι ℂ H.state) (i : ι) : 0 < (POVM.ofBasis b).probability σ i := by
   rw [POVM.probability_ofBasis]
@@ -165,39 +140,29 @@ private lemma sum_likelihood_le (p L : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hs :
       simp only [Finset.filter_mem_eq_inter, Finset.univ_inter, ← Finset.mul_sum]
     _ ≤ _ := by nlinarith [mul_le_mul_of_nonneg_left hprob (sub_nonneg.mpr hlo)]
 
-private lemma sum_comparison_moment_le (ρ τ σ : Density H) (b : OrthonormalBasis ι ℂ H.state)
-    (p q : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hq : ∀ i, 0 < q i)
-    (hpb : ∀ i, (POVM.ofBasis b).probability ρ i = p i)
-    (hqb : ∀ i, (POVM.ofBasis b).probability τ i = q i)
+private lemma sum_comparison_moment_le (ρ τ σ : Density H) (M : POVM H ι)
+    (hq : ∀ i, 0 < M.probability τ i)
     (α : Set.Ioi (1 : ℝ)) (hac : ρ.AbsolutelyContinuous σ)
     {C hi : ℝ} (hC : 0 < C) (hdom : σ.op ≤ C • τ.op) :
+    let p := M.probability ρ
+    let q := M.probability τ
     ∑ i, p i * Real.exp ((α.val - 1) * (Real.log (p i) - Real.log (q i) - hi)) ≤
       Real.exp ((α.val - 1) *
         ((ρ.sandwichedRenyiRelativeEntropy σ α).toReal + Real.log C - hi)) := by
-  let Φ := QuantumChannel.dephase b
-  let r := (POVM.ofBasis b).probability σ
+  intro p q
+  let r := M.probability σ
+  have hp (i) : 0 ≤ p i := M.probability_nonneg ρ i
   have hα := α.property
   have hα₀ : 0 < α.val := zero_lt_one.trans hα
-  have hrd (i) : r i ≤ C * q i := by
-    rw [← hqb i]
-    exact basis_probability_le_smul b hdom i
-  have hpEig (i) : (Φ.map ρ).op (b i) = (p i : ℂ) • b i := by
-    rw [← hpb i]
-    exact QuantumChannel.map_dephase_apply_basis b ρ i
-  have hrEig := QuantumChannel.map_dephase_apply_basis b σ
-  have hzp := (absolutelyContinuous_iff_of_eigenbasis (Φ.map ρ) (Φ.map σ) b p r
-    hpEig hrEig).mp (Φ.absolutelyContinuous_map hac)
-  have htrace := Φ.sandwichedTraceFunctional_map_le ρ σ hα hac
-  rw [sandwichedTraceFunctional_eq_rpow_sum_of_common_eigenbasis _ _ hα b p r hpEig hrEig
-    hp ((POVM.ofBasis b).probability_nonneg σ)] at htrace
+  have htrace := M.renyiSum_le_sandwichedTraceFunctional ρ σ hα hac
   have hpoint (i) :
       p i * Real.exp ((α.val - 1) * (Real.log (p i) - Real.log (q i) - hi)) ≤
         Real.exp ((α.val - 1) * (Real.log C - hi)) * (p i ^ α.val * r i ^ (1 - α.val)) := by
     rcases (hp i).eq_or_lt with hz | hpp
     · simp [← hz, Real.zero_rpow hα₀.ne']
-    · have hrp : 0 < r i := ((POVM.ofBasis b).probability_nonneg σ i).lt_of_ne'
-        fun hr => hpp.ne' (hzp i hr)
-      have hlog := Real.log_le_log hrp (hrd i)
+    · have hrp : 0 < r i := (M.probability_nonneg σ i).lt_of_ne'
+        fun hr => hpp.ne' (hac.probability_eq_zero M i hr)
+      have hlog := Real.log_le_log hrp (M.probability_le_mul_of_le_smul hdom i)
       rw [Real.log_mul hC.ne' (hq i).ne'] at hlog
       calc
         _ = Real.exp (Real.log (p i) +
@@ -212,10 +177,7 @@ private lemma sum_comparison_moment_le (ρ τ σ : Density H) (b : OrthonormalBa
   let Q := ρ.sandwichedTraceFunctional σ α
   have hQ : 1 ≤ Q := ρ.one_le_sandwichedTraceFunctional σ hα hac
   have hd : Real.log Q = (α.val - 1) * (ρ.sandwichedRenyiRelativeEntropy σ α).toReal := by
-    rw [sandwichedRenyiRelativeEntropy, ite_eq_left hac]
-    change Real.log Q = (α.val - 1) * (ENNReal.ofReal (Real.log Q / (α.val - 1))).toReal
-    rw [ENNReal.toReal_ofReal (div_nonneg (Real.log_nonneg hQ) (sub_nonneg.mpr hα.le)),
-      mul_div_cancel₀ _ (sub_pos.mpr hα).ne']
+    rw [toReal_sandwichedRenyiRelativeEntropy ρ σ α hac, mul_div_cancel₀ _ (sub_pos.mpr hα).ne']
   calc
     _ ≤ ∑ i, Real.exp ((α.val - 1) * (Real.log C - hi)) * (p i ^ α.val * r i ^ (1 - α.val)) :=
       Finset.sum_le_sum fun i _ => hpoint i
@@ -241,19 +203,22 @@ theorem relativeEntropyReal_pinching_le_of_test_and_renyi
         ((ρ.sandwichedRenyiRelativeEntropy η α).toReal + Real.log C - hi)) / (α.val - 1) := by
   let ω := τ.pinching.map ρ
   obtain ⟨b, p, q, hpb, hqb⟩ := exists_common_basis ω τ (τ.commute_pinching ρ.op).symm
-  have heq (i) : (POVM.ofBasis b).probability τ i = q i :=
-    probability_eq_eigenvalue b τ hqb i
-  have hep (i) : (POVM.ofBasis b).probability ρ i = p i :=
+  let M := POVM.ofBasis b
+  have heq (i) : M.probability τ i = q i := probability_eq_eigenvalue b τ hqb i
+  have hep (i) : M.probability ρ i = p i :=
     (probability_of_pinching ρ τ b hqb i).trans (probability_eq_eigenvalue b ω hpb i)
-  have hp (i) : 0 ≤ p i := hep i ▸ (POVM.ofBasis b).probability_nonneg ρ i
-  have hq (i) : 0 < q i := heq i ▸ probability_pos_of_strict τ hτ b i
-  have hsum : ∑ i, p i = 1 := by simpa only [hep] using (POVM.ofBasis b).sum_probability ρ
+  have hpos := probability_pos_of_strict τ hτ b
+  have hp (i) : 0 ≤ p i := hep i ▸ M.probability_nonneg ρ i
+  have hq (i) : 0 < q i := heq i ▸ hpos i
+  have hsum : ∑ i, p i = 1 := by simpa only [hep] using M.sum_probability ρ
   let L i := Real.log (p i) - Real.log (q i)
   let S := Finset.univ.filter (fun i => 0 < p i ∧ lo ≤ L i)
-  let T := basisTest b S
-  have htp : ρ.expectation T = ∑ i ∈ S, p i := by rw [expectation_basisTest]; simp only [hep]
+  let T : Set.Icc (0 : Operator H) 1 := ⟨_, M.sum_op_mem_Icc S⟩
+  have hT (ξ : Density H) : ξ.expectation T = ∑ i ∈ S, M.probability ξ i :=
+    ξ.expectation_sum S M.op
+  have htp : ρ.expectation T = ∑ i ∈ S, p i := by simpa only [hep] using hT ρ
   have htq : σ.expectation T ≤ C * Real.exp (-lo) := by
-    rw [expectation_basisTest]
+    rw [hT]
     calc
       _ ≤ ∑ i ∈ S, C * (Real.exp (-lo) * p i) := by
         apply Finset.sum_le_sum
@@ -263,7 +228,7 @@ theorem relativeEntropyReal_pinching_le_of_test_and_renyi
           q i = Real.exp (Real.log (q i)) := (Real.exp_log (hq i)).symm
           _ ≤ Real.exp (-lo + Real.log (p i)) := Real.exp_le_exp.mpr (by dsimp [L] at hiL; linarith)
           _ = _ := by rw [Real.exp_add, Real.exp_log hpi]
-        exact (basis_probability_le_smul b hσ i).trans
+        exact (M.probability_le_mul_of_le_smul hσ i).trans
           (mul_le_mul_of_nonneg_left ((heq i).symm ▸ hqexp) hC.le)
       _ ≤ _ := by
         rw [← Finset.mul_sum, ← Finset.mul_sum]
@@ -281,9 +246,9 @@ theorem relativeEntropyReal_pinching_le_of_test_and_renyi
     exact htest.not_ge ((show (ρ.optimalTypeIIError ε {σ} : ℝ) ≤ σ.expectation T from he).trans htq)
   change ω.relativeEntropyReal τ ≤ _
   rw [relativeEntropyReal_eq_sum_of_eigenbasis ω τ b p q hpb hqb]
+  have hm := sum_comparison_moment_le ρ τ η M hpos α hac (hi := hi) hC hη
+  simp only [hep, heq] at hm
   exact (sum_likelihood_le p L hp hsum (sub_pos.mpr α.property) hlo hmass).trans
-    (add_le_add_right (div_le_div_of_nonneg_right
-      (sum_comparison_moment_le ρ τ η b p q hp hq hep heq α hac hC hη)
-      (sub_nonneg.mpr α.property.le)) _)
+    (add_le_add_right (div_le_div_of_nonneg_right hm (sub_nonneg.mpr α.property.le)) _)
 
 end Qudit.Density

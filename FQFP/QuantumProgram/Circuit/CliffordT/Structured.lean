@@ -6,7 +6,6 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.CliffordT.CnotCancellation
-public import FQFP.QuantumProgram.Circuit.Structured
 
 /-!
 # Structured native blocks
@@ -63,12 +62,8 @@ theorem toOperator_optimized (c : BlockCircuit n) : c.toOperator true = c.toOper
 
 /-- Repetition and sequencing preserve every selected gate-count inequality. -/
 theorem count_optimized_le (select : Instruction n → Bool) (c : BlockCircuit n) :
-    c.count true select ≤ c.count false select := by
-  induction c with
-  | skip => exact le_rfl
-  | gate b => exact (cancelCnots_spec select b).countP_le
-  | seq p q hp hq => exact Nat.add_le_add hp hq
-  | «repeat» k p hp => exact Nat.mul_le_mul_left k hp
+    c.count true select ≤ c.count false select :=
+  c.weightedCost_mono fun b => (cancelCnots_spec select b).countP_le
 
 /-- A sequence of blocks has the sum of their costs. -/
 theorem count_ofBlocks (optimized : Bool) (select : Instruction n → Bool)

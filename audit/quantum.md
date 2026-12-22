@@ -28,8 +28,8 @@ Alice and Bob share one Bell pair before the protocol. Alice sends one of four c
 **proved** — For every input qubit state, each label occurs with probability 1/4 and the corrected state on Bob's side equals the input on every branch.
 
 - Proof (physical) [`teleportationByLocalOperations`](../audit/Entanglement.lean#L61)
-- Library (physical) [`probability_teleportationLOCC`](../FQFP/QuantumProgram/Examples/TeleportationLOCC.lean#L89)
-- Library (physical) [`teleportationLOCC_transforms`](../FQFP/QuantumProgram/Examples/TeleportationLOCC.lean#L111)
+- Library (physical) [`probability_teleportationLOCC`](../FQFP/QuantumProgram/Examples/TeleportationLOCC.lean#L92)
+- Library (physical) [`teleportationLOCC_transforms`](../FQFP/QuantumProgram/Examples/TeleportationLOCC.lean#L114)
 
 ## Teleportation with an untouched reference
 
@@ -38,7 +38,7 @@ The shared Bell pair is supplied before the local operations. The measurement re
 **proved** — The resulting channel preserves the entire joint state of a qubit and any finite reference.
 
 - Proof (physical) [`teleportationPreservesReference`](../audit/Entanglement.lean#L71)
-- Library (physical) [`teleportationLOCC_tensor_map`](../FQFP/QuantumProgram/Examples/TeleportationLOCC.lean#L145)
+- Library (physical) [`teleportationLOCC_tensor_map`](../FQFP/QuantumProgram/Examples/TeleportationLOCC.lean#L148)
 
 ## Teleportation with the classical record
 
@@ -47,7 +47,7 @@ Supply the Bell pair, remove Alice's empty register and encode the complete tran
 **proved** — The local protocol and the teleportation program give the same joint channel to the message register and Bob's output.
 
 - Proof (concrete) [`teleportationWithRecord`](../audit/Entanglement.lean#L113)
-- Library (concrete) [`teleportationLOCC_record_eq_program`](../FQFP/QuantumProgram/Examples/TeleportationTranscript.lean#L57)
+- Library (concrete) [`teleportationLOCC_record_eq_program`](../FQFP/QuantumProgram/Examples/TeleportationLOCC.lean#L192)
 
 ## Complete classical transcripts of local protocols
 
@@ -297,7 +297,7 @@ Encode the logical and gauge systems together. The logical space is nonzero and 
 **proved** — A decoder recovers exactly the logical marginal for every joint input if and only if all compressed error products have the form I ⊗ Bᵢⱼ with Bᵢⱼ acting only on the gauge.
 
 - Proof (concrete) [`subsystemCriterion`](../audit/ErrorCorrection.lean#L32)
-- Library (concrete) [`subsystemKnillLaflamme_iff_exists_decoder`](../FQFP/CQM/Qudit/ErrorCorrection/Subsystem.lean#L167)
+- Library (concrete) [`subsystemKnillLaflamme_iff_exists_decoder`](../FQFP/CQM/Qudit/ErrorCorrection/Subsystem.lean#L225)
 
 ## Recovering a logical subsystem with a reference
 

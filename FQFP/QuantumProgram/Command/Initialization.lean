@@ -17,7 +17,6 @@ module
 
 public import FQFP.QuantumProgram.Register.OrderedChannel
 import FQFP.CQM.Qudit.Channel.Degradation.Basic
-import FQFP.CQM.Qudit.Channel.EntanglementBreaking.RankOneKraus
 
 /-!
 # Initialization of finite sets of sites

@@ -234,6 +234,14 @@ lemma measurePrepare_basis (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state)
   QuantumChannel.ext (LinearMap.ext fun A =>
     (M.measurePrepare_apply _ A).trans (M.outcomeChannel_apply b A).symm)
 
+/-- The register basis diagonalizes the output with the Born probabilities as eigenvalues. -/
+lemma map_outcomeChannel_apply_basis (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state)
+    (ρ : Density H) (i : ι) :
+    ((M.outcomeChannel b).map ρ).op (b i) = (M.probability ρ i : ℂ) • b i := by
+  rw [← measurePrepare_basis, map_measurePrepare]
+  exact Ensemble.op_mix_ofPure_ofBasis_apply b
+    (M.prepareEnsemble (fun j => Density.pure (UnitState.ofBasis b j)) ρ).distribution i
+
 /-- Reading a classical outcome after the measurement channel recovers the original effect. -/
 lemma outcomeChannel_comp_effect (M : POVM H ι) (b : OrthonormalBasis ι ℂ C.state) (i : ι) :
     (M.outcomeChannel b).toCPMap ≫ (ofBasis b).effect i = M.effect i := by

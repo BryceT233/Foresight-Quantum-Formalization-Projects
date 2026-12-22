@@ -6,7 +6,7 @@ Authors: FQFP authors
 import FQFP.CQM.Qudit.ResourceTheory.Entanglement
 import FQFP.CQM.Qudit.ResourceTheory.Catalysis
 import FQFP.CQM.Qudit.ResourceTheory.SchmidtMajorization
-import FQFP.QuantumProgram.Examples.TeleportationTranscript
+import FQFP.QuantumProgram.Examples.TeleportationLOCC
 
 /-! # Check the resource assumptions and observable consequences of local protocols -/
 

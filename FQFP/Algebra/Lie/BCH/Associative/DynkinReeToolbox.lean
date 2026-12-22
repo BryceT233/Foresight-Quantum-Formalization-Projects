@@ -7,7 +7,7 @@ module
 
 public import FQFP.Algebra.Lie.BCH.Associative.Terms
 public import FQFP.Algebra.Word.PositivePower
-public import FQFP.RingTheory.PowerSeries.Noncommutative.Coefficients
+import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.Module.Torsion.Field
 import Mathlib.Tactic.Module
 import Mathlib.Tactic.NoncommRing

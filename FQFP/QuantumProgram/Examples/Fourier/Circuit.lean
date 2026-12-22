@@ -5,8 +5,10 @@ Authors: Qedia contributors
 -/
 
 /-
-Qhl source for the reversal loop and its composition with the Fourier stages.
+Qhl sources for the reversal loop, its composition with the Fourier stages,
+the Fourier operator and the basis-input circuit triple.
 qedia/quantum-formal-verification @ 3dfe80b893e2ab949a0428a2e18c06153b310bd0
+Qhl/Register/Fourier.lean
 Qhl/Examples/QFTTriple.lean
 
 Copyright 2026 Qedia contributors.
@@ -14,7 +16,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
-public import FQFP.QuantumProgram.Circuit.Fourier.Reversal
+public import FQFP.QuantumProgram.Circuit.Fourier.Amplitude
 public import FQFP.QuantumProgram.Examples.Fourier.Iteration
 
 /-!
@@ -23,11 +25,15 @@ public import FQFP.QuantumProgram.Examples.Fourier.Iteration
 After the Fourier stages, a counted loop swaps pairs from the outside in.
 The reversal rule works for any product of qubit states. Composing the two loops
 places the phase of the suffix beginning at wire `i.rev` on output wire `i`.
+
+The output factors of the counted Fourier circuit give the normalized, positive-exponent
+discrete Fourier transform in big-endian order. The integer prefix discarded by each
+suffix angle contributes only whole turns to its phase.
 -/
 
 @[expose] public section
 
-open Qudit
+open Qudit Complex
 
 namespace QuantumProgram.FourierIteration
 
@@ -107,6 +113,27 @@ theorem validTot_circuit :
   have d := (sourceDeriv_circuit x).sound
   rw [CQAssertion.toAssn_ofEffect_true] at d
   exact d
+
+/-! ## Computational basis amplitudes -/
+
+/-- Source total correctness with the normalized DFT state as the postcondition. -/
+theorem sourceDeriv_fourierState :
+    SourceDerivTot (.ofEffect (Assertion.pure (product fun i => UnitState.ofBasis (ZBasis 2)
+      (x i))) fun _ => True) (circuit n) (.ofEffect (Assertion.pure (fourierState x))
+        fun _ => True) :=
+  .conseq (fun _ h => ⟨h, le_rfl⟩) (sourceDeriv_circuit x) (fun _ _ => ⟨trivial, le_rfl⟩)
+
+/-- The counted circuit derives the Fourier triple on every computational basis input. -/
+theorem derivTot_fourierState :
+    DerivTot (Assertion.pure (product fun i => UnitState.ofBasis (ZBasis 2) (x i))) (circuit n)
+      (Assertion.pure (fourierState x)) := by
+  simpa only [CQAssertion.toAssn_ofEffect_true] using (sourceDeriv_fourierState x).toDerivTot
+
+/-- The Fourier triple holds for every initial classical store. -/
+theorem validTot_fourierState :
+    validTot (Assertion.pure (product fun i => UnitState.ofBasis (ZBasis 2) (x i))) (circuit n)
+      (Assertion.pure (fourierState x)) :=
+  (derivTot_fourierState x).sound
 
 end
 

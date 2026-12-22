@@ -5,9 +5,9 @@ Authors: FQFP authors
 -/
 module
 
-public import Mathlib.Algebra.Algebra.Basic
-public import Mathlib.Algebra.BigOperators.Fin
-public import FQFP.Algebra.Word.Compatibility
+public import FQFP.Algebra.Word.CoeffTable
+public import Mathlib.Algebra.Module.Rat
+import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # Integer certificates for noncommutative polynomial identities
@@ -30,6 +30,9 @@ on representatives, and their evaluation laws supply their mathematical semantic
 
 ## Main results
 
+* `FQFP.WordTable.collapse_eq_coeffWordTable` identifies the two coefficient-collection operations.
+* `FQFP.WordTable.eval_eq_coeffWordTable` expresses scaled integer evaluation using general
+  coefficient tables.
 * `eval_mul`, `eval_smul`, `eval_pow`: evaluation respects the table operations.
 * `eval_of_length`: a homogeneous table has one common scaling denominator.
 * `eval_smul_of_length`: homogeneous tables scale by their common word length.
@@ -41,7 +44,98 @@ on representatives, and their evaluation laws supply their mathematical semantic
 
 namespace FQFP.WordTable
 
+/-- A finite integer coefficient table on the alphabet `α`. -/
+abbrev Table (α : Type*) := CoeffWordTable.Table ℤ α
+
 variable {α 𝔸 : Type*} [Semiring 𝔸] [Algebra ℚ 𝔸]
+
+/-- Evaluate each word in order, weighted by its coefficient divided by the scale
+raised to its length. -/
+noncomputable def eval (scale : ℚ) (letters : α → 𝔸) (t : Table α) : 𝔸 :=
+  (t.map fun p => ((p.2 : ℚ) / scale ^ p.1.length) • (p.1.map letters).prod).sum
+
+/-- The identity table of the empty word. -/
+def unit : Table α := CoeffWordTable.unit
+
+/-- **Row-wise product of two tables**: cartesian product of the rows, word concatenation,
+integer coefficient product. -/
+def mul (s t : Table α) : Table α :=
+  CoeffWordTable.mul s t
+
+/-- Multiply every coefficient by an integer. -/
+def smul (c : ℤ) (t : Table α) : Table α := CoeffWordTable.smul c t
+
+/-- The `n`-fold product of a table with itself. -/
+def pow (t : Table α) : ℕ → Table α
+  | 0 => unit
+  | n + 1 => mul (pow t n) t
+
+/-- Insert a row, adding its coefficient to the first occurrence of the same word. -/
+def addRow [DecidableEq α] (p : List α × ℤ) (t : Table α) : Table α :=
+  CoeffWordTable.addRow p t
+
+/-- Merge every row of a table into an accumulator, one row at a time. -/
+def collapseAux [DecidableEq α] (t acc : Table α) : Table α :=
+  CoeffWordTable.collapseAux t acc
+
+/-- Collect the coefficients of equal words, retaining the order of first occurrence.
+
+Zero coefficients are retained. Computation uses the supplied decidable equality on the
+alphabet and integer addition; no comparison of rational coefficients is needed. -/
+def collapse [DecidableEq α] (t : Table α) : Table α := CoeffWordTable.collapse t
+
+/-! ## Compatibility with general coefficient tables -/
+
+section Compatibility
+
+/-- The two unit tables are the same list. -/
+lemma unit_eq_coeffWordTable {κ : Type*} :
+    (unit : Table κ) = CoeffWordTable.unit (R := ℤ) := rfl
+
+/-- Integer table multiplication is the specialization of coefficient multiplication. -/
+lemma mul_eq_coeffWordTable {κ : Type*} (s t : Table κ) :
+    mul s t = CoeffWordTable.mul s t := rfl
+
+/-- Integer coefficient scaling agrees in both representations. -/
+lemma smul_eq_coeffWordTable {κ : Type*} (c : ℤ) (t : Table κ) :
+    smul c t = CoeffWordTable.smul c t := rfl
+
+/-- Row insertion agrees as a list, including the position and value of a merged row. -/
+lemma addRow_eq_coeffWordTable {κ : Type*} [DecidableEq κ] (p : List κ × ℤ) (t : Table κ) :
+    addRow p t = CoeffWordTable.addRow p t := rfl
+
+/-- Collection into an accumulator agrees as a list, not just after evaluation. -/
+lemma collapseAux_eq_coeffWordTable {κ : Type*} [DecidableEq κ] (t acc : Table κ) :
+    collapseAux t acc = CoeffWordTable.collapseAux t acc := rfl
+
+/-- Collection preserves the same row order and zero coefficients in both representations. -/
+lemma collapse_eq_coeffWordTable {κ : Type*} [DecidableEq κ] (t : Table κ) :
+    collapse t = CoeffWordTable.collapse t := rfl
+
+variable {κ A : Type*} [Semiring A] [Algebra ℚ A]
+
+/-- Scaling each letter incorporates its word-length denominator, also at scale zero. -/
+lemma smul_prod_scaled_letters (scale : ℚ) (letters : κ → A) (w : List κ) (c : ℤ) :
+    (c : ℚ) • (w.map fun k ↦ scale⁻¹ • letters k).prod =
+      ((c : ℚ) / scale ^ w.length) • (w.map letters).prod := by
+  rw [prod_map_smul, smul_smul, div_eq_mul_inv, inv_pow]
+
+/-- Scaled integer evaluation is coefficient evaluation on inversely scaled letters. -/
+lemma eval_eq_coeffWordTable (scale : ℚ) (letters : κ → A) (t : Table κ) :
+    eval scale letters t =
+      CoeffWordTable.eval (Int.castRingHom ℚ) (fun k ↦ scale⁻¹ • letters k) t := by
+  simp only [eval, CoeffWordTable.eval]
+  congr 1
+  apply List.map_congr_left
+  intro p hp
+  exact (smul_prod_scaled_letters scale letters p.1 p.2).symm
+
+/-- At scale one, both evaluations use the same letter assignment. -/
+lemma eval_one_eq_coeffWordTable (letters : κ → A) (t : Table κ) :
+    eval 1 letters t = CoeffWordTable.eval (Int.castRingHom ℚ) letters t := by
+  simpa only [inv_one, one_smul] using eval_eq_coeffWordTable 1 letters t
+
+end Compatibility
 
 /-! ### Coefficient arithmetic
 

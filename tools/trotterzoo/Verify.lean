@@ -87,6 +87,41 @@ private def checkComparison (row : String) : MetaM Unit := do
     checkType witness [] (if status == "refuted" then mkNot p else p)
   | _ => throwError "Invalid comparison {row}"
 
+-- A lambda repeats its argument type inside the value. Traverse only term positions
+-- after eliminating local definitions, including unused `have` proofs. Keep the
+-- original constants separately for the complete declaration graph.
+private def proofConstants (value : Expr) : MetaM (Array Name) := do
+  let rec visit (e : Expr) : StateM (Std.HashSet Expr × NameSet) Unit := do
+    if (← get).1.contains e then return
+    modify fun (seen, names) => (seen.insert e, names)
+    match e with
+    | .const n _ => modify fun (seen, names) => (seen, names.insert n)
+    | .app f a => visit f; visit a
+    | .lam _ _ b _ | .mdata _ b | .proj _ _ b => visit b
+    | _ => pure ()
+  let body ← Core.betaReduce (← Meta.zetaReduce value)
+  let (_, (_, names)) := (visit body).run ({}, {})
+  return names.toList.toArray
+
+private theorem typeOnly (_h : Qudit.Qubit.T_mul_self = Qudit.Qubit.T_mul_self) : True :=
+  True.intro
+
+private theorem unusedProof : True := by
+  have _h := Qudit.Qubit.T_mul_self
+  exact True.intro
+
+private theorem ignoredArgument : True :=
+  (fun _ => True.intro) Qudit.Qubit.T_mul_self
+
+run_cmd do
+  let cited := ``Qudit.Qubit.T_mul_self
+  for n in [``typeOnly, ``unusedProof, ``ignoredArgument] do
+    let some v := (← getConstInfo n).value? (allowOpaque := true) | throwError "Missing body {n}"
+    if (← liftTermElabM (proofConstants v)).contains cited then
+      throwError "Spurious proof dependency in {n}"
+  unless (← liftTermElabM (proofConstants (mkConst cited))).contains cited do
+    throwError "Lost a direct proof dependency"
+
 run_cmd do
   let env ← getEnv
   let some dir ← IO.getEnv "FQFP_AUDIT_DIR" | throwError "Run tools/trotterzoo/check.py"
@@ -129,13 +164,16 @@ run_cmd do
       (deps.filter fun d => d != n && (projectModule? env d).isSome).qsort Name.lt
     let types := localNames ci.type.getUsedConstants
     -- In particular, value? without allowOpaque misses the bodies of theorems.
-    let values := localNames <| match ci.value? (allowOpaque := true) with
-      | some v => v.getUsedConstants
-      | none => #[]
+    let (values, proofs) ← match ci.value? (allowOpaque := true) with
+      | some v => do
+        let values := localNames v.getUsedConstants
+        let proofs ← liftTermElabM (proofConstants v)
+        pure (values, localNames proofs)
+      | none => pure (#[], #[])
     pending := types.toList ++ values.toList ++ pending
     let mut fields := [("name", toJson n.toString), ("module", toJson m.toString),
       ("kind", toJson (declarationKind ci)), ("typeDeps", toJson (types.map toString)),
-      ("valueDeps", toJson (values.map toString))]
+      ("valueDeps", toJson (values.map toString)), ("proofDeps", toJson (proofs.map toString))]
     if isRoot.contains n then
       let axioms ← collectAxioms n
       unless axioms.all allowed.contains do throwError "Unexpected axioms for {n}: {axioms}"

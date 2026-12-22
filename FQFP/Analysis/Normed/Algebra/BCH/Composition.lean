@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.BCH.Commutator
-public import FQFP.Analysis.Normed.Algebra.BCH.RemainderNonic
+public import FQFP.Analysis.Normed.Algebra.BCH.HigherDegreeRemainder
 import FQFP.Analysis.Normed.Algebra.BCH.TermBounds
 import Mathlib.Analysis.Complex.ExponentialBounds
 

@@ -391,7 +391,7 @@ theorem hasSum_exp_conj_word (H : Fin m → A) (z γ : ℂ) (w : CommutatorWord 
       (exp (z • ∑ i, H i) * (γ • w.eval H) * exp (-(z • ∑ i, H i))) := by
   let G := z • ∑ i, H i
   have hs := hasSum_dysonTerm_commutatorAction (fun _ => G) continuous_const 0 1 (γ • w.eval H)
-  simp only [timeOrderedExp_const_real, sub_zero, one_smul, zero_sub, neg_smul] at hs
+  simp only [timeOrderedExp_const, sub_zero, one_smul, zero_sub, neg_smul] at hs
   convert hs using 1
   funext n
   rw [dysonTerm_const_real, sub_zero, one_pow, smul_apply, commutatorAction_pow_apply_sum,

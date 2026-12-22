@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Word.SuzukiSepticData
-public import FQFP.Algebra.Word.CentralBinaryTable
+public import FQFP.Algebra.Word.CentralTable
 public import FQFP.Algebra.Word.SuzukiCubicTable
 
 /-!

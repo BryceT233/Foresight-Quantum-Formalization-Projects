@@ -10,16 +10,19 @@ public import FQFP.Analysis.Normed.Algebra.BCH.Symmetric
 public import FQFP.Analysis.Normed.Algebra.BCH.TermBounds
 
 /-!
-# Symmetric BCH through degree five
+# Symmetric BCH through degree seven
 
 The logarithm of the symmetric exponential product has only its linear, cubic, and quintic
 components through degree six. The finite coefficient identity and the analytic logarithm
-tail give a seventh-order remainder with coefficient `413`.
+tail give a seventh-order remainder with coefficient `413`. Including the septic term
+cancels the error through degree eight, leaving a ninth-order bound with coefficient `1720`.
 
 ## Main results
 
 * `norm_symmetricBchCubicTerm_le`, `norm_symmetricBchQuinticTerm_le`: polynomial bounds.
 * `norm_symmetric_bch_quintic_sub_poly_le` bounds the seventh-order remainder.
+* `norm_symmetricBchSepticTerm_le`: the homogeneous polynomial norm bound.
+* `norm_symmetric_bch_septic_sub_poly_le` bounds the ninth-order remainder.
 -/
 
 @[expose] public noncomputable section
@@ -57,6 +60,12 @@ theorem norm_symmetricBchQuinticTerm_le (a b : A) :
   WordTable.norm_smul_eval_one_pair_le _ symmetricBchQuinticTermTable a b (by decide)
     symmetricBchQuinticTermTable_length (by decide +kernel)
 
+/-- The septic symmetric correction is bounded by the seventh power of the total input norm. -/
+theorem norm_symmetricBchSepticTerm_le (a b : A) :
+    ‖symmetricBchSepticTerm a b‖ ≤ (‖a‖ + ‖b‖) ^ 7 :=
+  WordTable.norm_smul_eval_one_pair_le _ symmetricBchSepticTermTable a b (by decide)
+    symmetricBchSepticTermTable_length (by decide +kernel)
+
 end PolynomialBounds
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A]
@@ -70,5 +79,15 @@ theorem norm_symmetric_bch_quintic_sub_poly_le (a b : A) (hab : ‖a‖ + ‖b�
   simpa only [sub_add_eq_sub_sub] using
     norm_symmetricBch_sub_le_of_sum_eq a b hab 7 (C := 413)
       (sum_logCoeff_positivePowerTrunc_eq_symmetric a b) (by norm_num [sum_range_succ])
+
+/-- The sum of the first eight nonzero logarithm coefficient norms is `761/280`.
+Rounding `(761/280) * 2^8 + 2^10` up gives the coefficient `1720`. -/
+theorem norm_symmetric_bch_septic_sub_poly_le (a b : A) (hab : ‖a‖ + ‖b‖ < 1 / 4) :
+    ‖symmetricBch a b - (a + b) - symmetricBchCubicTerm a b - symmetricBchQuinticTerm a b -
+      symmetricBchSepticTerm a b‖ ≤ 1720 * (‖a‖ + ‖b‖) ^ 9 := by
+  simpa only [sub_add_eq_sub_sub] using
+    norm_symmetricBch_sub_le_of_sum_eq a b hab 9 (C := 1720)
+      (sum_logCoeff_positivePowerTrunc_eq_symmetric_septic a b)
+      (by norm_num [Finset.sum_range_succ])
 
 end FQFP.BCH

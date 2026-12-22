@@ -45,9 +45,14 @@ def teleportationSetup : Qubit ⟶ Qubit ⊗ (Qubit ⊗ Qubit) :=
   attachTeleportationResource Qubit (ketArrow (bellPreparation.denoteHom zeroZero)) ≫
     (β_ (Qubit ⊗ Qubit) Qubit).hom
 
+/-- The circuit prepares the normalized Bell resource with Bob's qubit first. -/
+theorem teleportationSetup_eq :
+    teleportationSetup = attachTeleportationResource Qubit bellState ≫
+      (β_ (Qubit ⊗ Qubit) Qubit).hom := by
+  rw [teleportationSetup, preparedBellKet_eq]
+
 instance : IsIsometry teleportationSetup := by
-  unfold teleportationSetup
-  rw [preparedBellKet_eq]
+  rw [teleportationSetup_eq]
   infer_instance
 
 /-- Prepare the ancillas, measure Alice's pair, write the label and correct Bob's qubit
@@ -69,11 +74,11 @@ private theorem bellContraction (i : Fin 4) :
     qubitBellEffects_eq_braArrow]
   rfl
 
-private theorem bellContraction_setup (i : Fin 4) :
+/-- Projecting the measured pair onto a Bell vector gives the uncorrected Kraus operator. -/
+theorem bellContraction_setup (i : Fin 4) :
     ((TensorProduct.mk ℂ Qubit.state (Qubit ⊗ Qubit).state).flip (bellBasis i)).adjoint ∘ₗ
       teleportationSetup.hom = teleportationMeasurementKraus i := by
-  rw [teleportationSetup, hom_comp, ← LinearMap.comp_assoc, bellContraction, ← hom_comp,
-    preparedBellKet_eq]
+  rw [teleportationSetup_eq, hom_comp, ← LinearMap.comp_assoc, bellContraction, ← hom_comp]
   simp only [teleportationMeasurementKraus, teleportationBranch, Category.comp_id]
 
 /-- Before measurement, each Bell component carries Bob's inverse correction with amplitude ½. -/
@@ -99,30 +104,23 @@ theorem teleportationSetup_eq_sum_bell (x : Qubit.state) :
   refine hinner.symm.trans ?_
   simp [inner_sum, inner_smul_right, TensorProduct.inner_tmul, bellBasis.inner_eq_ite]
 
-private theorem bellReadout_branch (i : Fin 4) :
-    (Instrument.read Qubit bellBasis).branch i ∘ₗ
-      (QuantumChannel.ofIsometry teleportationSetup).toSuperoperator =
-        teleportationMeasurement.branch i := by
-  change Superoperator.conjugate _ ∘ₗ Superoperator.conjugate teleportationSetup.hom =
-    Superoperator.conjugate (teleportationMeasurementKraus i)
-  rw [← Superoperator.conjugate_comp, bellContraction_setup]
+/-- The feed-forward program implements the corrected instrument on all four branches. -/
+theorem teleportationProgram_toInstrument :
+    teleportationProgram.toInstrument = teleportationInstrument := by
+  apply Instrument.ext
+  funext i
+  apply CPQudit.hom_ext
+  change (QuantumChannel.ofIsometry (corrections i)).toSuperoperator ∘ₗ
+    (Superoperator.conjugate
+      ((TensorProduct.mk ℂ Qubit.state (Qubit ⊗ Qubit).state).flip (bellBasis i)).adjoint ∘ₗ
+        Superoperator.conjugate teleportationSetup.hom) = teleportationInstrument.branch i
+  rw [← Superoperator.conjugate_comp, bellContraction_setup, teleportationInstrument_branch,
+    teleportationBranchMap_eq_comp_measurement]
 
 /-- The output with its classical label agrees with the corrected teleportation instrument. -/
 theorem teleportationProgram_eq_record :
     teleportationProgram.recordedChannel = teleportationInstrument.record (ZBasis 4) := by
-  rw [FeedForwardProgram.recordedChannel, teleportationInstrument_record]
-  change (QuantumChannel.controlled (ZBasis 4)
-    (fun i => QuantumChannel.ofIsometry (corrections i))).comp _ = _
-  congr 1
-  apply QuantumChannel.ext
-  apply LinearMap.ext
-  intro A
-  change ((Instrument.read Qubit bellBasis).record (ZBasis 4)).toSuperoperator
-    ((QuantumChannel.ofIsometry teleportationSetup).toSuperoperator A) = _
-  simp only [Instrument.record_apply]
-  exact Finset.sum_congr rfl fun i _ =>
-    congrArg (fun B => Operator.tensor B (Operator.outer (ZBasis 4 i) (ZBasis 4 i)))
-      (LinearMap.congr_fun (bellReadout_branch i) A)
+  rw [← FeedForwardProgram.record_toInstrument, teleportationProgram_toInstrument]
 
 /-- Outcome `i` overwrites the classical register and carries one quarter of the input operator. -/
 theorem teleportationProgram_runBranch (s : CQState (Fin 4) Qubit) (i : Fin 4) :

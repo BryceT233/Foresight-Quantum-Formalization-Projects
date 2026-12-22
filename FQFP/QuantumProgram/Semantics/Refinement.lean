@@ -30,7 +30,7 @@ Copyright 2026 Qedia contributors.
 -/
 module
 
-public import FQFP.QuantumProgram.Semantics.Output.WhileFixedPoint
+public import FQFP.QuantumProgram.Semantics.Output.While
 public import FQFP.QuantumProgram.Semantics.Output.Process
 public import FQFP.QuantumProgram.Semantics.Precondition.Liberal
 import Mathlib.Analysis.Normed.Module.Normalize

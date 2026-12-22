@@ -336,14 +336,6 @@ lemma Density.toMatrix_partialTraceLeft_pure [DecidableEq κ] (ψ : UnitState (H
   intro k _
   rw [← starRingEnd_apply, inner_conj_symm ψ.val (b k ⊗ₜ[ℂ] c j)]
 
-private lemma nonzero_roots_mul_comm [DecidableEq ι] [DecidableEq κ]
-    (A : Matrix ι κ ℂ) (B : Matrix κ ι ℂ) :
-    (A * B).charpoly.roots.filter (· ≠ 0) = (B * A).charpoly.roots.filter (· ≠ 0) := by
-  have h := congrArg (fun p : Polynomial ℂ => p.roots.filter (· ≠ 0))
-    (A.charpoly_mul_comm' B)
-  simpa [Polynomial.roots_mul, Matrix.charpoly_monic, Polynomial.Monic.ne_zero,
-    Multiset.filter_nsmul, Multiset.filter_singleton] using h
-
 /-- The two marginals of a pure state have identical nonzero spectra, including multiplicities.
 Their zero eigenvalues can have different multiplicities when the subsystem dimensions differ. -/
 lemma Density.nonzeroEigenvalues_partialTraceRight_eq_partialTraceLeft
@@ -357,7 +349,7 @@ lemma Density.nonzeroEigenvalues_partialTraceRight_eq_partialTraceLeft
   rw [← roots_charpoly_toMatrix_filter_ne_zero _ b, ← roots_charpoly_toMatrix_filter_ne_zero _ c,
     toMatrix_partialTraceRight_pure ψ b c, toMatrix_partialTraceLeft_pure ψ b c,
     Matrix.charpoly_transpose]
-  exact nonzero_roots_mul_comm _ _
+  exact Matrix.nonzero_roots_charpoly_mul_comm _ _
 
 /-- The marginal nonzero spectra agree for any density operator known to be pure. -/
 lemma Density.IsPure.nonzeroEigenvalues_partialTraceRight_eq_partialTraceLeft

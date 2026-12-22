@@ -13,6 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 AUDIT = ROOT / "audit"
+PAPER_MODULES = {"audit.ProductFormula", "audit.Simulation"}
 LEAN = ["lean", "-DwarningAsError=true"]
 SUFFIX = {"constant": "strict", "assumptions": "weaker_assumptions",
           "scope": "broader_scope", "rate": "faster_rate"}
@@ -57,9 +58,20 @@ def unique_fields(pairs):
     """Reject duplicate theorem names as well as duplicate index keys and fields."""
     fields = {}
     for key, value in pairs:
-        require(key not in fields, f"Duplicate quantum index key {key}")
+        require(key not in fields, f"Duplicate audit index key {key}")
         fields[key] = value
     return fields
+
+
+def check_registration(targets, witnesses, indexed):
+    """Check both directions, keeping the paper and quantum registries separate."""
+    paper = {name for module, name in targets if module in PAPER_MODULES}
+    quantum = {name for module, name in targets
+               if module not in PAPER_MODULES and module != "audit.Carleman"}
+    for path, expected, actual in [("claims.json", paper, witnesses),
+                                   ("quantum.json", quantum, indexed)]:
+        require(not expected - actual, f"Missing from audit/{path}: {sorted(expected - actual)}")
+        require(not actual - expected, f"Unexpected in audit/{path}: {sorted(actual - expected)}")
 
 
 def quantum_evidence(index):
@@ -154,9 +166,11 @@ def reachable(nodes, roots, *, include_types=False):
         name = pending.pop()
         if name not in seen:
             seen.add(name)
-            pending.extend(nodes[name]["valueDeps"])
             if include_types:
+                pending.extend(nodes[name]["valueDeps"])
                 pending.extend(nodes[name]["typeDeps"])
+            else:
+                pending.extend(nodes[name]["proofDeps"])
     return seen
 
 
@@ -204,6 +218,8 @@ def read_catalog(site):
 def refresh(site, catalog, entries, nodes, roots, claims):
     # Keep the exported graph restricted to the site's own roots.
     nodes = {name: nodes[name] for name in reachable(nodes, roots, include_types=True)}
+    for node in nodes.values():
+        node.pop("proofDeps")
     for name in nodes.keys() - roots:
         for field in ("signature", "axioms", "line"):
             nodes[name].pop(field, None)
@@ -244,7 +260,9 @@ def refresh(site, catalog, entries, nodes, roots, claims):
 
 def run_audits(directory, site=None, *, write_index=False):
     """Keep the compiled audit modules available for optional kernel replay."""
-    claims = json.loads((AUDIT / "claims.json").read_text(encoding="utf-8"))
+    claims = json.loads((AUDIT / "claims.json").read_text(encoding="utf-8"),
+                        object_pairs_hook=unique_fields)
+    require(isinstance(claims, dict) and claims, "Empty or invalid paper index")
     witnesses = {name for claim in claims.values() for name in evidence_names(claim)}
     roots = witnesses | {claim["library"] for claim in claims.values() if "library" in claim}
     if site:
@@ -256,17 +274,11 @@ def run_audits(directory, site=None, *, write_index=False):
                        object_pairs_hook=unique_fields)
     quantum, comparisons, levels = quantum_evidence(index)
     indexed = {row["witness"] for row in quantum.values()}
-    witnesses.update(indexed)
     nodes = extract(directory, roots | levels.keys(), claims, comparisons, levels)
+    targets = json.loads((directory / "theorems.json").read_text(encoding="utf-8"))
+    check_registration(targets, witnesses, indexed)
     check_claims(nodes, claims)
     check_claims(nodes, quantum)
-    targets = json.loads((directory / "theorems.json").read_text(encoding="utf-8"))
-    missing = witnesses - {name for _, name in targets}
-    require(not missing, f"Unregistered audit theorems: {missing}")
-    # The paper catalog and the Carleman estimates have their own scopes.
-    separate = {"audit.Carleman", "audit.ProductFormula", "audit.Simulation"}
-    unlisted = {name for module, name in targets if module not in separate} - indexed
-    require(not unlisted, f"Add quantum statements to audit/quantum.json: {sorted(unlisted)}")
     path = AUDIT / "quantum.md"
     markdown = quantum_markdown(index, nodes)
     if write_index:

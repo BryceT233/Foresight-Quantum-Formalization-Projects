@@ -99,6 +99,12 @@ lemma op_le_one (M : POVM H ι) (i : ι) : M.op i ≤ 1 := by
   rw [← M.sum_op]
   exact Finset.single_le_sum (fun j _ => M.op_nonneg j) (Finset.mem_univ i)
 
+/-- The sum of the effects of any event is itself a valid test. -/
+lemma sum_op_mem_Icc (M : POVM H ι) (s : Finset ι) :
+    ∑ i ∈ s, M.op i ∈ Set.Icc (0 : Operator H) 1 :=
+  ⟨Finset.sum_nonneg fun i _ => M.op_nonneg i,
+    (Finset.sum_le_univ_sum_of_nonneg M.op_nonneg).trans_eq M.sum_op⟩
+
 /-- The mixed-state Born probability of an outcome. -/
 def probability (M : POVM H ι) (ρ : Density H) (i : ι) : ℝ :=
   ρ.expectation (M.op i)
@@ -117,6 +123,13 @@ lemma probability_nonneg (M : POVM H ι) (ρ : Density H) (i : ι) :
 /-- Born probabilities are at most one. -/
 lemma probability_le_one (M : POVM H ι) (ρ : Density H) (i : ι) :
     M.probability ρ i ≤ 1 := ρ.expectation_le_one (M.op_le_one i)
+
+/-- Operator domination bounds the probability of every outcome by the same factor. -/
+lemma probability_le_mul_of_le_smul (M : POVM H ι) {ρ σ : Density H} {c : ℝ}
+    (h : ρ.op ≤ c • σ.op) (i : ι) : M.probability ρ i ≤ c * M.probability σ i := by
+  have ht := Complex.re_le_re ((M.positive i).trace_mul_le_trace_mul_left h)
+  rw [mul_smul_comm, ← smul_mul_assoc] at ht
+  exact ht.trans_eq (σ.expectation_smul c (M.op i))
 
 /-- A finite POVM produces a normalized probability distribution on every density state. -/
 lemma sum_probability (M : POVM H ι) (ρ : Density H) : ∑ i, M.probability ρ i = 1 := by

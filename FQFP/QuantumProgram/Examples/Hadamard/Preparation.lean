@@ -16,7 +16,6 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.QuantumProgram.Examples.Hadamard.Subregister
-import FQFP.CQM.Qudit.Channel.Choi
 
 /-!
 # Parallel Hadamard preparation

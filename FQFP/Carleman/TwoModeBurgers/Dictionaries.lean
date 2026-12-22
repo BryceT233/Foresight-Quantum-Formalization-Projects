@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Carleman.TwoModeBurgers.Monomials
+public import FQFP.Carleman.TwoModeBurgers.Algebra
 public import FQFP.RingTheory.MvPolynomial.Trunc
 public import Mathlib.Algebra.MonoidAlgebra.Module
 

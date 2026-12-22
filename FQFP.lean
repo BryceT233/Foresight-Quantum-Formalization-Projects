@@ -10,17 +10,13 @@ public import FQFP.Algebra.Lie.BCH.Compatibility.SymmetricQuintic
 public import FQFP.Algebra.Lie.BCH.SuzukiGradedSemantics
 
 public import FQFP.Analysis.InnerProductSpace.TensorProduct
+public import FQFP.Analysis.Normed.Algebra.BCH.LowDegreeRemainder
 public import FQFP.Analysis.Normed.Algebra.BCH.NestedRemainder
 public import FQFP.Analysis.Normed.Algebra.BCH.QuinticMixedBounds
-public import FQFP.Analysis.Normed.Algebra.BCH.RemainderOctic
-public import FQFP.Analysis.Normed.Algebra.BCH.RemainderQuartic
-public import FQFP.Analysis.Normed.Algebra.BCH.RemainderQuintic
-public import FQFP.Analysis.Normed.Algebra.BCH.RemainderSeptic
-public import FQFP.Analysis.Normed.Algebra.BCH.RemainderSextic
 public import FQFP.Analysis.Normed.Algebra.BCH.SepticBounds
 public import FQFP.Analysis.Normed.Algebra.BCH.SexticBounds
 public import FQFP.Analysis.Normed.Algebra.BCH.SymmetricLieBounds
-public import FQFP.Analysis.Normed.Algebra.BCH.SymmetricSeptic
+public import FQFP.Analysis.Normed.Algebra.BCH.SymmetricRemainder
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Convergence
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.QuinticPrefactor
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.SepticConstants
@@ -37,12 +33,12 @@ public import FQFP.CQM.Qudit.Channel.Capacity.Direct
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateCapacity
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound
 public import FQFP.CQM.Qudit.Channel.Degradation.Distinguishability
-public import FQFP.CQM.Qudit.Channel.EntanglementBreaking.RankOneKraus
+public import FQFP.CQM.Qudit.Channel.EntanglementBreaking.MeasurePrepare
 public import FQFP.CQM.Qudit.Channel.Holevo.Attainment
 public import FQFP.CQM.Qudit.Channel.NoBroadcasting
 public import FQFP.CQM.Qudit.Channel.NoCloning
 public import FQFP.CQM.Qudit.Channel.Process.Compact
-public import FQFP.CQM.Qudit.Classical.BlockCode
+public import FQFP.CQM.Qudit.Classical.Code
 public import FQFP.CQM.Qudit.Classical.CopyableState
 public import FQFP.CQM.Qudit.Classical.Entropy
 public import FQFP.CQM.Qudit.Classical.QuantumChannel
@@ -95,10 +91,11 @@ public import FQFP.QuantumProgram.Circuit.Trotter.Approximation
 public import FQFP.QuantumProgram.Examples.BitFlipRecovery
 public import FQFP.QuantumProgram.Examples.Fourier.Classical
 public import FQFP.QuantumProgram.Examples.Fourier.Uniform
+public import FQFP.QuantumProgram.Examples.GateTeleportation
 public import FQFP.QuantumProgram.Examples.Hadamard.ForList
 public import FQFP.QuantumProgram.Examples.Hadamard.Preparation
 public import FQFP.QuantumProgram.Examples.MixedFieldIsing
-public import FQFP.QuantumProgram.Examples.RUS.ZeroBound
+public import FQFP.QuantumProgram.Examples.RUS.BoundedSource
 public import FQFP.QuantumProgram.Examples.RankedCounter
 public import FQFP.QuantumProgram.Examples.Shor.Baseline
 public import FQFP.QuantumProgram.Examples.Shor.DoublingStages
@@ -110,7 +107,7 @@ public import FQFP.QuantumProgram.Examples.Shor.OrderEigenstate
 public import FQFP.QuantumProgram.Examples.StoppingPower.InPlaceAdder
 public import FQFP.QuantumProgram.Examples.StoppingPower.StreamSchedule
 public import FQFP.QuantumProgram.Examples.StoppingPower.UncomputeReplacement
-public import FQFP.QuantumProgram.Examples.TeleportationTranscript
+public import FQFP.QuantumProgram.Examples.TeleportationLOCC
 public import FQFP.QuantumProgram.Examples.TransverseFieldIsing
 public import FQFP.QuantumProgram.IsingChain.DynamicCircuit
 public import FQFP.QuantumProgram.IsingChain.StrangExamples

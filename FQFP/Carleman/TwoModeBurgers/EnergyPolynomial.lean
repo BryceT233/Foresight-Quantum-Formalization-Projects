@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Carleman.TwoModeBurgers.EnergyLeading
+public import FQFP.Carleman.TwoModeBurgers.Closure
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Algebra.Polynomial.Derivation
 

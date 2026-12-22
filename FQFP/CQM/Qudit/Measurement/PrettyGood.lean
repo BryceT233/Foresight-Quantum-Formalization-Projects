@@ -6,8 +6,9 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Measurement.POVM
-import FQFP.CQM.Qudit.State.OperatorNorm
-import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
+public import FQFP.CQM.Qudit.State.OperatorNorm
+public import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
+public import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.Basic
 import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.Order
 
 /-!
@@ -85,39 +86,70 @@ private lemma decoder_error_le (ρ : Density H) (hS : 0 ≤ S) (h₁ : S ≤ 1) 
   linarith only [hsum, hsum', hle, ρ.expectation_conjugate_le hT X,
     ρ.expectation_mono (le_sqrt_of_test hS h₁ hSD)]
 
+variable {ι : Type*} [Fintype ι]
+
+private lemma regularizedTotal_pos (A : ι → Operator H) (hA : ∀ i, 0 ≤ A i)
+    {δ : ℝ} (hδ : 0 < δ) : IsStrictlyPositive (δ • (1 : Operator H) + ∑ i, A i) :=
+  IsStrictlyPositive.of_le (IsStrictlyPositive.smul hδ isStrictlyPositive_one)
+    (le_add_of_nonneg_right (Finset.sum_nonneg fun i _ => hA i))
+
+/-- Normalize the effects together with a failure effect `δ • 1`. The construction only
+requires positivity, even if the sum of the original effects has a kernel. -/
+@[expose] public noncomputable def regularizedPrettyGood (A : ι → Operator H)
+    (hA : ∀ i, 0 ≤ A i) {δ : ℝ} (hδ : 0 < δ) : POVM H (Option ι) :=
+  let D := δ • (1 : Operator H) + ∑ i, A i
+  let X := Ring.inverse (CFC.sqrt D)
+  let B (i : Option ι) := i.elim (δ • (1 : Operator H)) A
+  { op := fun i => star X * B i * X
+    positive := by
+      intro i
+      have hB : 0 ≤ B i := by
+        cases i with
+        | none => exact smul_nonneg hδ.le zero_le_one
+        | some i => exact hA i
+      exact LinearMap.nonneg_iff_isPositive.mp (star_left_conjugate_nonneg hB X)
+    sum_op := by
+      have hD := regularizedTotal_pos A hA hδ
+      have hX : CFC.sqrt D * X = 1 :=
+        Ring.mul_inverse_cancel _ (IsStrictlyPositive.sqrt D hD).isUnit
+      rw [← Finset.sum_mul, ← Finset.mul_sum, Fintype.sum_option]
+      change star X * D * X = 1
+      rw [(normalize hD.nonneg hX).1, hX] }
+
+/-- Born probability for a decoded label or the failure outcome `none`. -/
+public theorem probability_regularizedPrettyGood (A : ι → Operator H) (hA : ∀ i, 0 ≤ A i)
+    {δ : ℝ} (hδ : 0 < δ) (ρ : Density H) (i : Option ι) :
+    (regularizedPrettyGood A hA hδ).probability ρ i =
+      let X := Ring.inverse (CFC.sqrt (δ • (1 : Operator H) + ∑ j, A j))
+      ρ.expectation (star X * i.elim (δ • (1 : Operator H)) A * X) := rfl
+
+/-- Hayashi–Nagaoka bound for a regularized decoder. Only the selected test needs
+to be bounded by the identity. All other outcomes, including failure, count as errors. -/
+public theorem regularizedPrettyGood_error_le [DecidableEq ι] (A : ι → Operator H)
+    (hA : ∀ i, 0 ≤ A i) {δ : ℝ} (hδ : 0 < δ) (i : ι) (h₁ : A i ≤ 1) (ρ : Density H) :
+    1 - (regularizedPrettyGood A hA hδ).probability ρ (some i) ≤
+      2 * (1 - ρ.expectation (A i)) + 4 * (δ + ∑ j ∈ Finset.univ.erase i, ρ.expectation (A j)) := by
+  let D := δ • (1 : Operator H) + ∑ j, A j
+  let T := δ • (1 : Operator H) + ∑ j ∈ Finset.univ.erase i, A j
+  have hT : 0 ≤ T := add_nonneg (smul_nonneg hδ.le zero_le_one) (Finset.sum_nonneg fun j _ => hA j)
+  have htotal : A i + T = D := by
+    unfold T D
+    rw [add_left_comm, Finset.add_sum_erase _ A (Finset.mem_univ i)]
+  have hD := regularizedTotal_pos A hA hδ
+  have hX := Ring.mul_inverse_cancel _ (IsStrictlyPositive.sqrt D hD).isUnit
+  have h := decoder_error_le ρ (hA i) h₁ hT htotal hX
+  unfold T at h
+  rw [ρ.expectation_add, ρ.expectation_smul, ρ.expectation_one, mul_one, ρ.expectation_sum] at h
+  exact h
+
 /-- A single regularized square-root measurement decodes each test on every input state.
 The outcome `none` denotes failure. The error includes all outcomes except `some i`. -/
 public theorem exists_decoder {ι : Type*} [Fintype ι] [DecidableEq ι] (A : ι → Operator H)
     (hA : ∀ i, 0 ≤ A i) (h₁ : ∀ i, A i ≤ 1) {δ : ℝ} (hδ : 0 < δ) :
     ∃ M : POVM H (Option ι), ∀ (i : ι) (ρ : Density H),
       1 - M.probability ρ (some i) ≤ 2 * (1 - ρ.expectation (A i)) +
-        4 * (δ + ∑ j ∈ Finset.univ.erase i, ρ.expectation (A j)) := by
-  let D : Operator H := δ • (1 : Operator H) + ∑ i, A i
-  have hδI : IsStrictlyPositive (δ • (1 : Operator H)) :=
-    IsStrictlyPositive.smul hδ isStrictlyPositive_one
-  have hD : IsStrictlyPositive D :=
-    IsStrictlyPositive.of_le hδI (le_add_of_nonneg_right (Finset.sum_nonneg fun i _ => hA i))
-  obtain ⟨X, hX, _⟩ := isUnit_iff_exists.mp (IsStrictlyPositive.sqrt D hD).isUnit
-  have hnorm : star X * D * X = 1 := by rw [(normalize hD.nonneg hX).1, hX]
-  let B (i : Option ι) : Operator H := i.elim (δ • (1 : Operator H)) A
-  have hB : ∀ i, 0 ≤ B i
-    | none => hδI.nonneg
-    | some i => hA i
-  have hsum : ∑ i, star X * B i * X = 1 := by
-    rw [← Finset.sum_mul, ← Finset.mul_sum, Fintype.sum_option]
-    exact hnorm
-  refine ⟨⟨fun i => star X * B i * X, fun i => LinearMap.nonneg_iff_isPositive.mp
-    (star_left_conjugate_nonneg (hB i) X), hsum⟩, ?_⟩
-  intro i ρ
-  let T : Operator H := δ • (1 : Operator H) + ∑ j ∈ Finset.univ.erase i, A j
-  have hT : 0 ≤ T := add_nonneg hδI.nonneg (Finset.sum_nonneg fun j _ => hA j)
-  have htotal : A i + T = D := by
-    unfold T D
-    rw [add_left_comm, Finset.add_sum_erase _ A (Finset.mem_univ i)]
-  have h := decoder_error_le ρ (hA i) (h₁ i) hT htotal hX
-  unfold T at h
-  rw [ρ.expectation_add, ρ.expectation_smul, ρ.expectation_one, mul_one, ρ.expectation_sum] at h
-  exact h
+        4 * (δ + ∑ j ∈ Finset.univ.erase i, ρ.expectation (A j)) :=
+  ⟨regularizedPrettyGood A hA hδ, fun i => regularizedPrettyGood_error_le A hA hδ i (h₁ i)⟩
 
 end POVM
 

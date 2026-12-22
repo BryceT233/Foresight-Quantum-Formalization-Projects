@@ -77,6 +77,38 @@ import FQFP.CQM.Qudit.Channel.QDrift
 #print axioms Qudit.qDriftStep_eq_ofUnitary_of_single
 ```
 
+<details>
+<summary>Updating imports after module consolidation</summary>
+
+Declaration names are unchanged. If you import individual modules, keep the
+`FQFP.` prefix and the module group, then replace the old suffix with the new one.
+For example, `import FQFP.Algebra.Word.Table` now includes the definitions
+and compatibility lemmas. Files that use `import FQFP` need no changes.
+
+| Module group under `FQFP` | Previous suffixes | Current suffix |
+| --- | --- | --- |
+| `Algebra.Word` | `CentralBinaryTable` | [`CentralTable`](FQFP/Algebra/Word/CentralTable.lean) |
+| `Algebra.Word` | `Table.Defs`, `Compatibility` | [`Table`](FQFP/Algebra/Word/Table.lean) |
+| `Analysis.Normed.Algebra.BCH` | `RemainderQuartic`, `RemainderQuintic` | [`LowDegreeRemainder`](FQFP/Analysis/Normed/Algebra/BCH/LowDegreeRemainder.lean) |
+| `Analysis.Normed.Algebra.BCH` | `RemainderSextic`, `RemainderSeptic`, `RemainderOctic`, `RemainderNonic` | [`HigherDegreeRemainder`](FQFP/Analysis/Normed/Algebra/BCH/HigherDegreeRemainder.lean) |
+| `Analysis.Normed.Algebra.BCH` | `SymmetricQuintic`, `SymmetricSeptic` | [`SymmetricRemainder`](FQFP/Analysis/Normed/Algebra/BCH/SymmetricRemainder.lean) |
+| `Analysis.Normed.Algebra.ProductFormula.Sweep` | `CellCoefficients`, `CellRemainder` | [`CellMatching`](FQFP/Analysis/Normed/Algebra/ProductFormula/Sweep/CellMatching.lean) |
+| `Analysis.Normed.Algebra.ProductFormula.Sweep` | `WordBound` | [`PhysicalWords`](FQFP/Analysis/Normed/Algebra/ProductFormula/Sweep/PhysicalWords.lean) |
+| `Analysis.Normed.Algebra.ProductFormula.Symmetric` | `SepticCenteredLocalError` | [`SepticLocalError`](FQFP/Analysis/Normed/Algebra/ProductFormula/Symmetric/SepticLocalError.lean) |
+| `CQM.Qudit.Channel.EntanglementBreaking` | `RankOneKraus` | [`MeasurePrepare`](FQFP/CQM/Qudit/Channel/EntanglementBreaking/MeasurePrepare.lean) |
+| `CQM.Qudit.Classical` | `BlockCode` | [`Code`](FQFP/CQM/Qudit/Classical/Code.lean) |
+| `CQM.Qudit.ErrorCorrection` | `SubsystemNecessity` | [`Subsystem`](FQFP/CQM/Qudit/ErrorCorrection/Subsystem.lean) |
+| `Carleman.TwoModeBurgers` | `EnergyLeading` | [`Closure`](FQFP/Carleman/TwoModeBurgers/Closure.lean) |
+| `Carleman.TwoModeBurgers` | `Monomials` | [`Algebra`](FQFP/Carleman/TwoModeBurgers/Algebra.lean) |
+| `QuantumProgram.Examples.Fourier` | `Amplitude`, `Operator` | [`Circuit`](FQFP/QuantumProgram/Examples/Fourier/Circuit.lean) |
+| `QuantumProgram.Examples.Fourier` | `InverseCorrectness` | [`Inverse`](FQFP/QuantumProgram/Examples/Fourier/Inverse.lean) |
+| `QuantumProgram.Examples.RUS` | `HeraldedBlock` | [`SingleQubit`](FQFP/QuantumProgram/Examples/RUS/SingleQubit.lean) |
+| `QuantumProgram.Examples.RUS` | `ZeroBound` | [`BoundedSource`](FQFP/QuantumProgram/Examples/RUS/BoundedSource.lean) |
+| `QuantumProgram.Examples` | `TeleportationTranscript` | [`TeleportationLOCC`](FQFP/QuantumProgram/Examples/TeleportationLOCC.lean) |
+| `QuantumProgram.Semantics.Output` | `WhileFixedPoint` | [`While`](FQFP/QuantumProgram/Semantics/Output/While.lean) |
+
+</details>
+
 ## Checks
 
 Run `python scripts/check.py` to reproduce CI. It verifies the Shor baseline,

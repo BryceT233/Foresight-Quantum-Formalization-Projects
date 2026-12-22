@@ -171,12 +171,9 @@ lemma abs_probability_map_sub_le (M : POVM H ι) (ρ : Density H) (U V : H ⟶ H
 lemma abs_sum_probability_sub_le_traceDistance (M : POVM H ι) (ρ σ : Density H)
     (s : Finset ι) : |(∑ i ∈ s, M.probability ρ i) - ∑ i ∈ s, M.probability σ i| ≤
       ρ.traceDistance σ := by
-  have h₀ : 0 ≤ ∑ i ∈ s, M.op i := Finset.sum_nonneg fun i _ => M.op_nonneg i
-  have h₁ : ∑ i ∈ s, M.op i ≤ 1 := by
-    rw [← M.sum_op]
-    exact Finset.sum_le_univ_sum_of_nonneg fun i => M.op_nonneg i
+  have h := M.sum_op_mem_Icc s
   simpa only [probability, ← Density.expectation_sum] using
-    ρ.abs_expectation_sub_le_traceDistance σ h₀ h₁
+    ρ.abs_expectation_sub_le_traceDistance σ h.1 h.2
 
 end POVM
 

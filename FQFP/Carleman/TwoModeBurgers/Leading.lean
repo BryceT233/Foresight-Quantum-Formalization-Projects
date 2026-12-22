@@ -5,7 +5,7 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.Carleman.TwoModeBurgers.Monomials
+public import FQFP.Carleman.TwoModeBurgers.Algebra
 
 /-!
 # Leading coefficients of two-mode Lie iterates

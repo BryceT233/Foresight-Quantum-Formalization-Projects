@@ -66,11 +66,15 @@ def identity (n : ℕ) : State n where
 def State.apply (s : State n) (op : Exact.Op n) : State n :=
   { s with xs := s.xs.map (update · op), zs := s.zs.map (update · op) }
 
-/-- Perform an elimination operation and prepend its inverse to the output. -/
+/-- Perform a Clifford elimination step and prepend its inverse to the output.
+Unsupported instructions leave both the generator images and the circuit unchanged. -/
 def State.step (s : State n) (g : Instruction n) : State n :=
-  let t := ((Exact.lower g).getD []).foldl State.apply s
-  let inv := if g.isGate .s then [g, g, g] else [g]
-  { t with circuit := inv ++ s.circuit }
+  match Exact.lower g with
+  | none => s
+  | some ops =>
+    let t := ops.foldl State.apply s
+    let inv := if g.isGate .s then [g, g, g] else [g]
+    { t with circuit := inv ++ s.circuit }
 
 /-- Add a controlled bit, ignoring diagonal entries during elimination. -/
 def State.cx (s : State n) (i j : Fin n) : State n :=
@@ -117,9 +121,9 @@ structure Limits where
 def fits (limits : Limits) (gs : List (Instruction n)) : Bool :=
   2 * n + gs.countP (Instruction.isGate .h) ≤ limits.maxPathBits
 
-/-- Check each shorter proposal independently, including its global phase. -/
+/-- Compare a shorter proposal, including its global phase, only if both circuits fit. -/
 def accept (limits : Limits) (gs ys : List (Instruction n)) :=
-  if ys.length < gs.length && fits limits ys && Exact.check ys gs then ys else gs
+  if ys.length < gs.length && fits limits gs && fits limits ys && Exact.check ys gs then ys else gs
 
 theorem denote_accept (limits : Limits) (gs ys : List (Instruction n)) :
     denote (accept limits gs ys) = denote gs := by

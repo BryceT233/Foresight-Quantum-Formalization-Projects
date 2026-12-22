@@ -8,6 +8,7 @@ module
 public import FQFP.QuantumProgram.Command.Measurement
 public import FQFP.QuantumProgram.Circuit.Unitary
 public import FQFP.CQM.Qudit.Measurement.ClassicalRegister
+public import FQFP.CQM.Qudit.Measurement.Sequential
 
 /-!
 # Measurement followed by classical feed-forward
@@ -41,17 +42,32 @@ noncomputable def runBranch (s : CQState (Fin m) H) (i : Fin m) : CQState (Fin m
   let measured := measurementBranch p.measure (fun label _ => label) (s.map p.prepare) i
   measured.map (p.onResult measured.store).toChannel
 
+/-- Keep the measured label together with the output of its unitary continuation. -/
+noncomputable def toInstrument : Instrument H K (Fin m) :=
+  (p.measure.preprocess p.prepare).postprocess fun i => (p.onResult i).toChannel
+
 /-- Execute the program as a channel with an explicit classical output register. -/
 noncomputable def recordedChannel : QuantumChannel H (K ⊗ std m) :=
   (QuantumChannel.controlled (ZBasis m) (fun i => (p.onResult i).toChannel)).comp
     ((p.measure.record (ZBasis m)).comp p.prepare)
 
+/-- Recording the instrument implements the program's explicit classical control. -/
+theorem record_toInstrument : p.toInstrument.record (ZBasis m) = p.recordedChannel := by
+  rw [toInstrument, Instrument.record_postprocess, recordedChannel]
+  congr 1
+  apply QuantumChannel.ext
+  apply LinearMap.ext
+  intro A
+  change _ = (p.measure.record (ZBasis m)).toSuperoperator (p.prepare.toSuperoperator A)
+  rw [Instrument.record_apply, Instrument.record_apply]
+  rfl
+
 /-- Reading a block of the output recovers the same operator as executing that branch. -/
 theorem read_recordedChannel (s : CQState (Fin m) H) (i : Fin m) :
     (Instrument.read K (ZBasis m)).branch i (p.recordedChannel.toSuperoperator s.op) =
-      (p.runBranch s i).op :=
-  p.measure.read_controlled_record (ZBasis m) (fun j => (p.onResult j).toChannel)
-    (p.prepare.toSuperoperator s.op) i
+      (p.runBranch s i).op := by
+  rw [← p.record_toInstrument, Instrument.read_record]
+  rfl
 
 end FeedForwardProgram
 

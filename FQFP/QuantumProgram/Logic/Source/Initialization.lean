@@ -18,7 +18,6 @@ module
 public import FQFP.QuantumProgram.Command.Initialization
 public import FQFP.QuantumProgram.Logic.PredicateGuard
 public import FQFP.QuantumProgram.Logic.Iteration.For
-import FQFP.CQM.Qudit.Measurement.ClassicalRegister
 
 /-!
 # Source derivations for finite-block initialization

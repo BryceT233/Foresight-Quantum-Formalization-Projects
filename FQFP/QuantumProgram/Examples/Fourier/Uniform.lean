@@ -15,7 +15,8 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
-public import FQFP.QuantumProgram.Examples.Fourier.Operator
+public import FQFP.QuantumProgram.Circuit.Fourier.Operator
+public import FQFP.QuantumProgram.Examples.Fourier.Circuit
 
 /-!
 # The counted Fourier circuit on the uniform superposition

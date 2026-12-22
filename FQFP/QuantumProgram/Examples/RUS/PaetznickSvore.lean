@@ -14,7 +14,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
-public import FQFP.QuantumProgram.Examples.RUS.HeraldedBlock
+public import FQFP.QuantumProgram.Examples.RUS.SingleQubit
 public import FQFP.QuantumProgram.Examples.BellPreparation
 
 /-!

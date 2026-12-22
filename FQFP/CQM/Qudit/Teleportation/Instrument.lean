@@ -6,7 +6,8 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.Process.Causal
-public import FQFP.CQM.Qudit.Measurement.ClassicalRegister
+public import FQFP.CQM.Qudit.Classical.Distribution
+public import FQFP.CQM.Qudit.Measurement.Independent
 public import FQFP.CQM.Qudit.Teleportation.Channel
 
 /-!
@@ -80,10 +81,19 @@ lemma teleportationInstrument_branch (i : Fin 4) :
     teleportationInstrument.branch i = teleportationBranchMap i :=
   (teleportationBranchMap_eq_comp_measurement i).symm
 
+/-- Corrected teleportation implements the identity with an independent uniform Bell label. -/
+lemma teleportationInstrument_implements :
+    teleportationInstrument.ImplementsWithWeights (.id Qubit)
+      (Convexity.StdSimplex.uniform (Fin 4)) := by
+  intro i A
+  rw [teleportationInstrument_branch, teleportationBranchMap_apply]
+  norm_num
+  rfl
+
 /-- Every corrected outcome has probability one quarter, for arbitrary mixed input. -/
 lemma probability_teleportationInstrument (ρ : Density Qubit) (i : Fin 4) :
     teleportationInstrument.probability ρ i = 1 / 4 := by
-  rw [Instrument.probability, teleportationInstrument_branch, trace_teleportationBranchMap]
+  rw [teleportationInstrument_implements.probability]
   norm_num
 
 /-- The uncorrected measurement already has the same four equiprobable results. -/
@@ -97,16 +107,12 @@ lemma probability_teleportationMeasurement (ρ : Density Qubit) (i : Fin 4) :
 lemma conditional_teleportationInstrument (ρ : Density Qubit) (i : Fin 4)
     (hp : 0 < teleportationInstrument.probability ρ i) :
     teleportationInstrument.conditional ρ i hp = ρ := by
-  apply teleportationInstrument.conditional_eq_of_branch_eq_smul ρ i hp
-  rw [teleportationInstrument_branch, teleportationBranchMap_apply]
+  rw [teleportationInstrument_implements.conditional, QuantumChannel.map_id]
 
 /-- Forgetting the observed Bell result gives the existing teleportation channel. -/
 lemma teleportationInstrument_toChannel :
     teleportationInstrument.toChannel = teleportationChannel := by
-  apply QuantumChannel.ext
-  change ∑ i, teleportationInstrument.branch i = _
-  simp only [teleportationInstrument_branch]
-  rfl
+  rw [teleportationInstrument_implements.toChannel, teleportationChannel_eq_id]
 
 /-- Explicit measurement, classical recording, and controlled correction implement teleportation. -/
 lemma teleportationInstrument_record :

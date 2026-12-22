@@ -87,9 +87,7 @@ lemma dysonTerm_const_real [CompleteSpace A] (G : A) (a : ℝ) (n : ℕ) (b : �
     dysonTerm (fun _ => G) a n b = ((b - a) ^ n / n.factorial) • G ^ n := by
   rw [dysonTerm_const G a n b, smul_pow, smul_smul, div_eq_mul_inv, mul_comm]
 
-/-- A constant generator gives the ordinary exponential in the ambient real Banach algebra. -/
-lemma timeOrderedExp_const_real [CompleteSpace A] (G : A) (a b : ℝ) :
-    timeOrderedExp (fun _ => G) a b = NormedSpace.exp ((b - a) • G) :=
-  timeOrderedExp_const G a b
+@[deprecated (since := "2026-12-22")]
+alias timeOrderedExp_const_real := timeOrderedExp_const
 
 end TrotterError

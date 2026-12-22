@@ -186,6 +186,19 @@ def conjugate (f : H.state →ₗ[ℂ] K.state) : Superoperator H K where
 lemma conjugate_apply (f : H.state →ₗ[ℂ] K.state) (A : Operator H) :
     conjugate f A = f ∘ₗ A ∘ₗ f.adjoint := rfl
 
+/-- Conjugation by tensor insertion appends the outer product of the inserted vector. -/
+lemma conjugate_tensorInsertion {C : Qudit} (v : C.state) (A : Operator H) :
+    conjugate ((TensorProduct.mk ℂ H.state C.state).flip v) A =
+      Operator.tensor A (Operator.outer v v) := by
+  apply TensorProduct.ext'
+  intro x y
+  change ((TensorProduct.mk ℂ H.state C.state).flip v)
+    (A (((TensorProduct.mk ℂ H.state C.state).flip v).adjoint (x ⊗ₜ y))) =
+      A x ⊗ₜ (inner ℂ v y • v)
+  rw [adjoint_tensorInsertion_apply, map_smul]
+  change (inner ℂ v y • A x) ⊗ₜ v = A x ⊗ₜ (inner ℂ v y • v)
+  exact TensorProduct.smul_tmul _ _ _
+
 /-- Taking the trace of a conjugation inserts the adjoint square on the input space. -/
 lemma trace_conjugate (f : H.state →ₗ[ℂ] K.state) (A : Operator H) :
     (conjugate f A).trace = Operator.trace ((f.adjoint ∘ₗ f) * A) :=

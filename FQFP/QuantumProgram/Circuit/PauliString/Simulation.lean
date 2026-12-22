@@ -55,6 +55,25 @@ theorem singleCount_expand (g : ι → Fin n → Fin 4) (c : ι → ℝ) (p : St
   rw [StructuredCircuit.countP_expand]
   exact congrArg (fun price => p.weightedCost price) (funext fun x => (compile_cost _ _).2.1)
 
+/-- Each executed Pauli term costs at most the budget for weight `k`, in any structured plan. -/
+theorem expand_cost_le (g : ι → Fin n → Fin 4) (c : ι → ℝ) (p : StructuredCircuit (ι × ℝ))
+    (k : ℕ) (hk : ∀ i, weight (g i) ≤ k) :
+    let xs := p.expand (emit g c)
+    let steps := p.weightedCost (fun _ => (1 : ℕ))
+    cnotCount xs ≤ steps * (2 * (k - 1)) ∧
+    xs.countP isSingle ≤ steps * (4 * k + 1) ∧
+    xs.length ≤ steps * (2 * (k - 1) + (4 * k + 1) + 1) := by
+  have hc (i : ι) := Nat.mul_le_mul_left 2 (Nat.sub_le_sub_right (hk i) 1)
+  have hs (i : ι) := (singleCost_le (g i)).trans
+    (Nat.add_le_add_right (Nat.mul_le_mul_left 4 (hk i)) 1)
+  dsimp only
+  rw [cnotCount_expand, singleCount_expand, StructuredCircuit.length_expand]
+  refine ⟨p.weightedCost_le_of_forall (fun x => hc x.1),
+    p.weightedCost_le_of_forall (fun x => hs x.1), p.weightedCost_le_of_forall ?_⟩
+  intro x
+  rw [emit, (compile_cost _ _).2.2]
+  exact Nat.add_le_add_right (Nat.add_le_add (hc x.1) (hs x.1)) 1
+
 /-- One ordered pass through the indices at the specified time per term. -/
 def orderedSlice (s : ℝ) (l : List ι) : StructuredCircuit (ι × ℝ) :=
   l.foldr (fun i p => .seq (.gate (i, s)) p) .skip
@@ -117,18 +136,9 @@ theorem trotterGates_cost_le (t : ℝ) (r k : ℕ) (hk : ∀ i, weight (g i) ≤
     cnotCount xs ≤ r * (m * (2 * (k - 1))) ∧
     xs.countP isSingle ≤ r * (m * (4 * k + 1)) ∧
     xs.length ≤ r * (m * (2 * (k - 1) + (4 * k + 1) + 1)) := by
-  obtain ⟨hc, hs, he⟩ := trotterGates_cost g c t r
-  have bound (p : Fin m → ℕ) (b : ℕ) (h : ∀ i, p i ≤ b) :
-      r * ∑ i, p i ≤ r * (m * b) := by
-    apply Nat.mul_le_mul_left
-    simpa using Finset.sum_le_sum (s := Finset.univ) (fun i _ => h i)
-  have hc' := hc.trans_le (bound _ (2 * (k - 1))
-    (fun i => Nat.mul_le_mul_left _ (Nat.sub_le_sub_right (hk i) 1)))
-  have hs' := hs.trans_le (bound _ (4 * k + 1) (fun i =>
-    (singleCost_le _).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 4 (hk i)) 1)))
-  refine ⟨hc', hs', ?_⟩
-  rw [he, mul_add m, mul_one, mul_add m, mul_add r, mul_add r]
-  exact Nat.add_le_add_right (Nat.add_le_add hc' hs') _
+  simpa only [trotterGates, weightedCost_trotterPlan, Finset.sum_const, Finset.card_univ,
+    Fintype.card_fin, smul_eq_mul, mul_one, mul_assoc] using
+    expand_cost_le g c (trotterPlan m t r) k hk
 
 /-- The selected elementary circuit approximates the specified sum. No independence,
 distinctness or nonzero coefficient assumption on the Pauli terms is needed. -/

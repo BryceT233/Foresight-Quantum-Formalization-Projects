@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.Cell
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.WordBound
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.PhysicalWords
 public import FQFP.Analysis.ODE.HolomorphicEvolution
 public import Mathlib.Topology.Algebra.Star.Unitary
 

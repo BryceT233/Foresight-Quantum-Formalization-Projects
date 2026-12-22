@@ -14,6 +14,7 @@ Authors: FQFP authors
 -/
 import FQFP
 import Lean
+import Mathlib.Analysis.CStarAlgebra.CStarMatrix
 
 /-! # Check public coverage, dependency boundaries and transitive axiom dependencies -/
 
@@ -168,11 +169,27 @@ private def highLevelAPI : List Name := [
   ``QuantumProgram.RealizesBorrowedSubroutine.toChannel_eq]
 
 private def rawRepresentation (n : Name) : Bool :=
-  [``Matrix, ``Vector, ``EuclideanSpace, ``PiLp, ``LinearMap, ``ContinuousLinearMap, ``Module.End,
+  [``Matrix, ``CStarMatrix, ``Vector, ``EuclideanSpace, ``PiLp,
+   ``LinearMap, ``ContinuousLinearMap, ``Module.End,
    ``Module.Basis, ``OrthonormalBasis, ``HilbertBasis, ``LinearPMap,
    ``Qudit.state, ``Qudit.Operator, ``Qudit.ZBasis,
    ``Qudit.ithKet, ``QuantumProgram.registerBasis, ``QuantumProgram.qubitWordBasis].any
     (·.isPrefixOf n)
+
+-- Recognize the expanded forms of finite complex matrices and Lp vectors.
+-- A single finite index can also label physical outcomes, so leave ordinary
+-- indexed families and unrelated uses of WithLp alone.
+private def signatureConstants (e : Expr) : Array Name := Id.run do
+  let complexRow := fun (t : Expr) =>
+    t.isForall && t.bindingDomain!.isAppOf ``Fin && t.bindingBody!.isConstOf ``Complex
+  let deps := e.getUsedConstants
+  unless deps.contains ``Fin && deps.contains ``Complex do return deps
+  if (e.find? fun t => t.isForall && t.bindingDomain!.isAppOf ``Fin &&
+      complexRow t.bindingBody!).isSome then
+    return deps.push ``Matrix
+  if (e.find? fun t => t.isAppOfArity ``WithLp 2 && complexRow t.appArg!).isSome then
+    return deps.push ``PiLp
+  return deps
 
 -- Follow elaborated signatures, including implicit arguments and polymorphic type aliases.
 -- Independent audits may state a proposition using a local definition. Inspect its content
@@ -185,12 +202,12 @@ private def signatureDependencies (env : Environment) (n : Name) : Array Name :=
     audit := (`audit).isPrefixOf m
     unless audit || (`FQFP).isPrefixOf m do return #[]
   let some ci := env.find? n | return #[]
-  let deps := ci.type.getUsedConstants
+  let deps := signatureConstants ci.type
   if let .defnInfo d := ci then
     let codomain := d.type.getForallBody
     let isAlias := codomain.isSort && !codomain.isProp
     if (audit || isAlias) && n != ``Qudit.UnitState && n != ``Qudit.Observable then
-      return deps ++ d.value.getUsedConstants
+      return deps ++ signatureConstants d.value
   return deps
 
 private def representationPath (env : Environment) (n : Name) : Option (List Name) :=
@@ -212,6 +229,16 @@ private theorem exposesMatrix (x : HiddenMatrix) : x = x := rfl
 
 private def hiddenStatement : Prop := ∀ x : HiddenMatrix, x = x
 
+private abbrev HiddenCStarMatrix := CStarMatrix (Fin 2) (Fin 2) ℂ
+
+private theorem exposesCStarMatrix (x : HiddenCStarMatrix) : x = x := rfl
+
+private theorem exposesCoordinates {n : ℕ} (x : Fin n → Fin n → ℂ) : x = x := rfl
+
+private theorem exposesVector {n : ℕ} (x : WithLp 2 (Fin n → ℂ)) : x = x := rfl
+
+private theorem indexedFamily (x : Fin 2 → ℂ) : x = x := rfl
+
 private theorem proofUsesMatrix : True :=
   (fun _ : HiddenMatrix => True.intro) 0
 
@@ -222,10 +249,12 @@ run_cmd do
     throwError "Expected to detect a matrix behind a type alias"
   unless check ``hiddenStatement == some [``hiddenStatement, ``HiddenMatrix, ``Matrix] do
     throwError "Expected to inspect a named audit proposition"
-  for n in [``Qudit.Density.op, ``Qudit.ket, ``QuantumProgram.PauliString.readoutBasis,
+  for n in [``exposesCStarMatrix, ``exposesCoordinates, ``exposesVector,
+      ``Qudit.Density.op, ``Qudit.ket, ``QuantumProgram.PauliString.readoutBasis,
       ``HarmonicOscillator.numberBasis, ``EnergyBasis.operator] do
     if (check n).isNone then throwError "Expected to detect raw representation in {n}"
   if (check ``proofUsesMatrix).isSome then throwError "Inspected a theorem proof"
+  if (check ``indexedFamily).isSome then throwError "Rejected an indexed scalar family"
   checkSignatures highLevelAPI
 
 end FQFPIntegrity

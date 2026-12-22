@@ -14,8 +14,8 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 -/
 module
 
-public import FQFP.QuantumProgram.Examples.Fourier.Operator
-public import FQFP.QuantumProgram.Logic.Iteration.CountedUnitary
+public import FQFP.QuantumProgram.Circuit.Fourier.Operator
+public import FQFP.QuantumProgram.Examples.Fourier.Circuit
 
 /-!
 # Total correctness of the counted Fourier circuit on superpositions

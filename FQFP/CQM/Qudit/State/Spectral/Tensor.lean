@@ -16,6 +16,8 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.State.Spectral.Basic
+import FQFP.CQM.Qudit.Scalar
+import FQFP.CQM.Qudit.State.TensorPower
 import FQFP.Data.Fintype.Fibers
 import Mathlib.LinearAlgebra.Eigenspace.Charpoly
 
@@ -84,6 +86,32 @@ theorem sInf_realSpectrum_tensor (ρ : Density H) (σ : Density K) :
   rintro _ ⟨a, ha, b, hb, rfl⟩
   exact mul_le_mul (hi.2 ha) (hj.2 hb) (σ.eigenvalue_nonneg j)
     ((ρ.eigenvalue_nonneg i).trans (hi.2 ha))
+
+/-- Appending a pure ancilla on the right preserves all nonzero eigenvalues. -/
+theorem nonzeroEigenvalues_tensor_pure (ρ : Density H) (ψ : UnitState K) :
+    (ρ.tensor (pure ψ)).nonzeroEigenvalues = ρ.nonzeroEigenvalues := by
+  let : IsIsometry (ketArrow ψ.val) := (isIsometry_ketArrow_iff _).2 ψ.norm_eq_one
+  have hψ : tensorUnit.map (ketArrow ψ.val) = pure ψ := by
+    rw [tensorUnit, map_pure]
+    apply congrArg pure
+    apply Subtype.ext
+    change (1 : ℂ) • ψ.val = ψ.val
+    exact one_smul _ _
+  have hρ : ρ.tensor tensorUnit = ρ.map (ρ_ H).inv := ρ.tensorCopies_one_eq_map
+  rw [← hψ, ← ρ.map_id, ← map_tensor, nonzeroEigenvalues_map_isometry, map_id, hρ,
+    nonzeroEigenvalues_map_isometry]
+
+/-- Appending a pure ancilla on the left preserves all nonzero eigenvalues. -/
+theorem nonzeroEigenvalues_pure_tensor (ψ : UnitState H) (ρ : Density K) :
+    ((pure ψ).tensor ρ).nonzeroEigenvalues = ρ.nonzeroEigenvalues := by
+  have h : (ρ.tensor (pure ψ)).map (β_ K H).hom = (pure ψ).tensor ρ := by
+    apply Density.ext
+    rw [op_map, op_tensor, op_tensor]
+    change (TensorProduct.commIsometry ℂ K.state H.state).toLinearMap ∘ₗ _ ∘ₗ
+      (TensorProduct.commIsometry ℂ K.state H.state).toLinearMap.adjoint = _
+    rw [LinearIsometryEquiv.adjoint_toLinearMap_eq_symm]
+    exact LinearMap.comm_conj_map _ _
+  rw [← h, nonzeroEigenvalues_map_isometry, nonzeroEigenvalues_tensor_pure]
 
 /-- Unitary transport preserves the eigenvalue multiset, including the multiplicity of zero. -/
 theorem eigenvalues_map_unitary (ρ : Density H) (U : H ⟶ K) [IsUnitary U] :

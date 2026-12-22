@@ -23,7 +23,6 @@ module
 public import FQFP.Analysis.SpecialFunctions.Entropy
 public import FQFP.CQM.Qudit.State.Pure
 public import FQFP.CQM.Qudit.State.Spectral.FunctionalCalculus
-import FQFP.CQM.Qudit.State.Spectral.Tensor
 
 /-!
 # Von Neumann entropy
@@ -38,7 +37,7 @@ The conventions agree with physlib's `QuantumInfo/Entropy/VonNeumann.lean`.
 * `Qudit.Density.vonNeumannEntropy`: von Neumann entropy in nats, including singular densities.
 * `Qudit.Density.vonNeumannEntropy_le_log_finrank`: the dimension bound on entropy.
 * `Qudit.Density.vonNeumannEntropy_pure`: pure states have zero entropy.
-* `Qudit.Density.vonNeumannEntropy_map_unitary`: invariance under unitary transport.
+* `Qudit.Density.vonNeumannEntropy_map_isometry`: invariance under isometric embeddings.
 -/
 
 @[expose] public section
@@ -117,12 +116,16 @@ lemma vonNeumannEntropy_mix_ofBasis {ι : Type*} [Fintype ι]
   vonNeumannEntropy_eq_sum_of_eigenbasis _ b p.weights
     (Ensemble.op_mix_ofPure_ofBasis_apply b p)
 
+/-- Isometric embeddings preserve entropy, even when the target dimension is larger. -/
+lemma vonNeumannEntropy_map_isometry (ρ : Density H) (V : H ⟶ K) [IsIsometry V] :
+    (ρ.map V).vonNeumannEntropy = ρ.vonNeumannEntropy :=
+  vonNeumannEntropy_eq_of_nonzeroEigenvalues_eq _ _ (ρ.nonzeroEigenvalues_map_isometry V)
+
 /-- Unitary transport between isomorphic systems preserves entropy. -/
 @[simp]
 lemma vonNeumannEntropy_map_unitary (ρ : Density H) (U : H ⟶ K) [IsUnitary U] :
-    (ρ.map U).vonNeumannEntropy = ρ.vonNeumannEntropy := by
-  apply vonNeumannEntropy_eq_of_nonzeroEigenvalues_eq
-  simp only [nonzeroEigenvalues, ρ.eigenvalues_map_unitary U]
+    (ρ.map U).vonNeumannEntropy = ρ.vonNeumannEntropy :=
+  ρ.vonNeumannEntropy_map_isometry U
 
 /-- Von Neumann entropy is the trace of the spectral function `x ↦ -x log x`. -/
 lemma vonNeumannEntropy_eq_trace_spectralMap (ρ : Density H) :

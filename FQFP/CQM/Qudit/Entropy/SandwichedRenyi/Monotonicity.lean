@@ -62,18 +62,10 @@ private lemma sandwich_eq_factor (ρ σ : Density H) (a : ℝ) :
 private lemma traceFunctional_eq_sum_gram (ρ σ : Density H) (a : ℝ) :
     ρ.sandwichedTraceFunctional σ a =
       ∑ i, ((factor ρ σ a).isPositive_adjoint_comp_self.isSymmetric.eigenvalues rfl i) ^ a := by
-  let T := factor ρ σ a
-  let b := (stdOrthonormalBasis ℂ H.state).toBasis
-  have hc : (ρ.renyiSandwich σ (1 - a⁻¹)).charpoly = (T.adjoint ∘ₗ T).charpoly := by
-    rw [sandwich_eq_factor]
-    change (T ∘ₗ T.adjoint).charpoly = _
-    rw [← LinearMap.charpoly_toMatrix _ b, ← LinearMap.charpoly_toMatrix (T.adjoint ∘ₗ T) b,
-      LinearMap.toMatrix_comp b b b, LinearMap.toMatrix_comp b b b, Matrix.charpoly_mul_comm]
-  have he := congrArg (fun p : Polynomial ℂ => (p.roots.map (fun z => z.re ^ a)).sum) hc
-  simpa only [(ρ.renyiSandwich_positive σ _).isSymmetric.roots_charpoly_eq_eigenvalues rfl,
-    T.isPositive_adjoint_comp_self.isSymmetric.roots_charpoly_eq_eigenvalues rfl, Multiset.map_map,
-    Finset.sum, Function.comp_def, RCLike.ofReal_eq_complex_ofReal, Complex.ofReal_re,
-    sandwichedTraceFunctional, T] using he
+  have he := (ρ.renyiSandwich_positive σ (1 - a⁻¹)).isSymmetric.eigenvalues_eq_eigenvalues_iff
+    rfl (factor ρ σ a).isPositive_adjoint_comp_self.isSymmetric rfl
+  have hc := congrArg LinearMap.charpoly (sandwich_eq_factor ρ σ a)
+  simp only [sandwichedTraceFunctional, he.mpr (hc.trans (LinearMap.charpoly_comp_comm _ _ rfl))]
 
 private def overlap (ρ σ : Density H) (v : H.state) (i : Fin (Module.finrank ℂ H.state)) : ℝ :=
   ‖inner ℂ (σ.eigenbasis i) (ρ.op.sqrt v)‖ ^ 2

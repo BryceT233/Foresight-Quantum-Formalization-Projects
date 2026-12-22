@@ -58,7 +58,10 @@ nonstandard axioms and traverses the proof terms. Adding an
 audit file also requires importing it in [Verify.lean](../tools/trotterzoo/Verify.lean).
 Name the audit theorems directly under `FQFP.Audit` for
 [release replay](../tools/kernel/README.md). Nested helper lemmas are checked
-through their uses. CI checks that every catalog witness is registered.
+through their uses. Both statement indexes must be nonempty and have unique
+JSON keys. In `ProductFormula.lean` and `Simulation.lean`, every direct audit
+theorem must appear in `claims.json` as a witness, supporting theorem,
+equivalence or improvement. CI checks this correspondence in both directions.
 No website checkout or local regression files are needed for CI.
 
 ## Quantum information
@@ -99,7 +102,10 @@ one can state a physical consequence of a concrete calculation.
 Use the same level wherever a declaration occurs. The driver rejects missing,
 unknown and conflicting levels. It checks all `physical` signatures, including
 implicit arguments, project type aliases and the definitions used to state an
-audit proposition. It follows library signatures without unfolding their operations.
+audit proposition. It recognizes `CStarMatrix`, `Fin m → Fin n → ℂ` and
+`WithLp p (Fin n → ℂ)` as coordinate representations. A single indexed family
+`Fin n → ℂ` alone does not determine the intended interpretation.
+It follows library signatures without unfolding their operations.
 Theorem proofs can use any representation. On failure the diagnostic shows a path
 from the indexed declaration to the forbidden type or basis. The additional
 `highLevelAPI` list in [Integrity.lean](../scripts/Integrity.lean) protects
@@ -119,7 +125,10 @@ lake env python tools/trotterzoo/check.py --write-index
 scope reviewed. Let P be the independently written target and Q the statement
 of the cited library theorem. Use a named Lean theorem as the witness.
 A direct application, an equivalence or a proof using a sharper bound can all
-establish P. A citation in a type alone does not count as using a proof.
+establish P. The evidence check follows proof terms after reducing local
+definitions and lambda applications. Binder types and unused local proofs
+do not establish a dependency. Reviewers assess the mathematical relevance
+of each dependency. The published graph retains the original type and body edges.
 
 | Relation | Evidence and interpretation |
 | --- | --- |

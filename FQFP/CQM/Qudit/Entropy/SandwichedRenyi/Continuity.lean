@@ -83,24 +83,22 @@ lemma Operator.isGreatest_sum_rpow_diagonal {A : Operator H} (hA : A.IsPositive)
 
 namespace Density
 
-private lemma continuous_sandwich_power_apply (σ : Density H) :
-    Continuous (fun z : Set.Ioi (1 : ℝ) × H.state =>
-      σ.spectralMap (fun x => x ^ (-(1 - z.1.val⁻¹) / 2)) z.2) := by
-  have he : Continuous (fun a : Set.Ioi (1 : ℝ) => -(1 - a.val⁻¹) / 2) := by
-    fun_prop (disch := exact fun a => (zero_lt_one.trans a.property).ne')
-  simp only [spectralMap, LinearMap.sum_apply, LinearMap.smul_apply, Operator.outer_apply]
-  apply continuous_finsetSum
-  intro i _
-  have hc : Continuous (fun a : Set.Ioi (1 : ℝ) => σ.eigenvalue i ^ (-(1 - a.val⁻¹) / 2)) := by
-    by_cases h : σ.eigenvalue i = 0
-    · have hz (a : Set.Ioi (1 : ℝ)) : (0 : ℝ) ^ (-(1 - a.val⁻¹) / 2) = 0 :=
-        Real.zero_rpow (div_ne_zero (neg_ne_zero.mpr (sub_pos.mpr
-          (inv_lt_one_of_one_lt₀ a.property)).ne') (by norm_num))
-      simp only [h, hz]
-      exact continuous_const
-    · exact (Real.continuous_const_rpow h).comp he
-  exact (Complex.continuous_ofReal.comp (hc.comp continuous_fst)).smul
-    ((continuous_const.inner continuous_snd).smul continuous_const)
+/-- The sandwich varies continuously in operator norm away from exponent zero.
+This includes singular references, since zero raised to a nonzero power stays zero. -/
+lemma continuousAt_renyiSandwich (ρ σ : Density H) {s : ℝ} (hs : s ≠ 0) :
+    ContinuousAt (ρ.renyiSandwich σ) s := by
+  have hw : ContinuousAt (fun t : ℝ => σ.spectralMap (fun x => x ^ (-t / 2))) s := by
+    simp only [ContinuousAt, spectralMap]
+    apply tendsto_finsetSum
+    intro i _
+    have he : ContinuousAt (fun t : ℝ => -t / 2) s := by fun_prop
+    have hp := Real.continuousAt_const_rpow' (a := σ.eigenvalue i)
+      (show -s / 2 ≠ 0 by simpa using hs)
+    exact (Complex.continuous_ofReal.continuousAt.comp
+      (hp.comp_of_eq he rfl)).smul continuousAt_const
+  unfold renyiSandwich
+  simp only [adjoint_spectralMap]
+  exact hw.mul ((continuousAt_const (y := ρ.op)).mul hw)
 
 /-- The sandwiched trace functional is continuous in the order on the interval above one,
 including when the reference has a kernel. -/
@@ -108,10 +106,12 @@ theorem continuousOn_sandwichedTraceFunctional (ρ σ : Density H) :
     ContinuousOn (ρ.sandwichedTraceFunctional σ) (Set.Ioi 1) := by
   rw [continuousOn_iff_continuous_domRestrict]
   let A (a : Set.Ioi (1 : ℝ)) := ρ.renyiSandwich σ (1 - a.val⁻¹)
-  have hA : Continuous (fun z : Set.Ioi (1 : ℝ) × H.state => A z.1 z.2) := by
-    simp only [A, renyiSandwich, adjoint_spectralMap, LinearMap.comp_apply]
-    exact (continuous_sandwich_power_apply σ).comp (continuous_fst.prodMk
-      (ρ.op.continuous_of_finiteDimensional.comp (continuous_sandwich_power_apply σ)))
+  have hA : Continuous A := by
+    have hs : Continuous (fun a : Set.Ioi (1 : ℝ) => 1 - a.val⁻¹) := by
+      fun_prop (disch := exact fun a => (zero_lt_one.trans a.property).ne')
+    exact continuous_iff_continuousAt.mpr fun a =>
+      (ρ.continuousAt_renyiSandwich σ (sub_pos.mpr
+        (inv_lt_one_of_one_lt₀ a.property)).ne').comp_of_eq (hs.continuousAt (x := a)) rfl
   let f (a : Set.Ioi (1 : ℝ)) (v : Fin (Module.finrank ℂ H.state) → H.state) :=
     ∑ j, (inner ℂ (v j) (A a (v j))).re ^ a.val
   have hf : Continuous ↿f := by
@@ -121,7 +121,9 @@ theorem continuousOn_sandwichedTraceFunctional (ρ σ : Density H) :
     intro j _
     have hv := (continuous_apply j).comp
       (continuous_snd (X := Set.Ioi (1 : ℝ)) (Y := Fin (Module.finrank ℂ H.state) → H.state))
-    exact (Complex.continuous_re.comp (hv.inner (hA.comp (continuous_fst.prodMk hv)))).rpow
+    have hAv := ((Operator.continuousLinearMapEquiv H).continuous.comp
+      (hA.comp continuous_fst)).clm_apply hv
+    exact (Complex.continuous_re.comp (hv.inner hAv)).rpow
       (continuous_subtypeVal.comp continuous_fst) (fun z => .inr (zero_lt_one.trans z.1.property))
   exact ((isCompact_orthonormal H _).continuous_sSup hf).congr fun a =>
     (Operator.isGreatest_sum_rpow_diagonal (ρ.renyiSandwich_positive σ _) a.property.le).csSup_eq

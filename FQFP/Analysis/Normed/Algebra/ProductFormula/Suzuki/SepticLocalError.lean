@@ -7,7 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.SepticCoefficients
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.LocalError
-public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.SepticCenteredLocalError
+public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.SepticLocalError
 
 /-!
 # Refined Suzuki local bounds retaining the seventh-degree polynomial

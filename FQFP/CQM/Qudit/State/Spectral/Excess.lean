@@ -114,23 +114,24 @@ theorem Ensemble.spectralExcess_mix_le_of_forall (e : Ensemble H ι) {t r : ℝ}
 
 namespace Density
 
+/-- Nonnegative thresholds give the same excess for states with the same nonzero spectrum. -/
+theorem spectralExcess_eq_of_nonzeroEigenvalues_eq {ρ : Density H} {σ : Density K}
+    (h : ρ.nonzeroEigenvalues = σ.nonzeroEigenvalues) {t : ℝ} (ht : 0 ≤ t) :
+    ρ.spectralExcess t = σ.spectralExcess t := by
+  have hf : max (0 - t) 0 = 0 := by simp [ht]
+  simp only [spectralExcess, sum_eigenvalue_eq_sum_nonzeroEigenvalues _ (fun x => max (x - t) 0)
+    hf, h]
+
 /-- Isometric embeddings add only zero eigenvalues. -/
 theorem spectralExcess_map (ρ : Density H) (V : H ⟶ K) [IsIsometry V] {t : ℝ} (ht : 0 ≤ t) :
-    (ρ.map V).spectralExcess t = ρ.spectralExcess t := by
-  let f (x : ℝ) := max (x - t) 0
-  have hf : f 0 = 0 := by simp [f, ht]
-  have he {A : Qudit} (σ : Density A) : σ.spectralExcess t = (σ.spectralMap f).trace.re := by
-    simp [spectralExcess, spectralMap, f, Operator.trace_outer, Complex.re_sum]
-  rw [he, he, spectralMap_map_isometry ρ f hf V]
-  rw [Operator.trace, LinearMap.trace_comp_comm', LinearMap.comp_assoc,
-    hom_adjoint_comp_of_isIsometry, LinearMap.comp_id]
+    (ρ.map V).spectralExcess t = ρ.spectralExcess t :=
+  spectralExcess_eq_of_nonzeroEigenvalues_eq (ρ.nonzeroEigenvalues_map_isometry V) ht
 
 /-- Either marginal of a pure state gives the same excess at every nonnegative level. -/
 theorem spectralExcess_partialTrace_eq {ρ : Density (H ⊗ K)} (hρ : ρ.IsPure) {t : ℝ} (ht : 0 ≤ t) :
-    ρ.partialTraceRight.spectralExcess t = ρ.partialTraceLeft.spectralExcess t := by
-  have hf : max (0 - t) 0 = 0 := by simp [ht]
-  simp only [spectralExcess, sum_eigenvalue_eq_sum_nonzeroEigenvalues _ (fun x => max (x - t) 0)
-    hf, hρ.nonzeroEigenvalues_partialTraceRight_eq_partialTraceLeft]
+    ρ.partialTraceRight.spectralExcess t = ρ.partialTraceLeft.spectralExcess t :=
+  spectralExcess_eq_of_nonzeroEigenvalues_eq
+    hρ.nonzeroEigenvalues_partialTraceRight_eq_partialTraceLeft ht
 
 end Density
 

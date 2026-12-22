@@ -21,6 +21,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.State.Ensemble
+public import FQFP.LinearAlgebra.Charpoly.NonzeroRoots
 
 /-!
 # Spectral ensembles
@@ -42,7 +43,7 @@ singular states and zero eigenvalues. This is the coordinate-free counterpart of
 @[expose] public section
 
 open scoped BigOperators TensorProduct
-open CategoryTheory MonoidalCategory
+open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace Qudit.Density
 
@@ -157,17 +158,20 @@ lemma sum_eigenvalue_eq_of_eigenbasis {ι : Type*} [Fintype ι] (ρ : Density H)
 def nonzeroEigenvalues (ρ : Density H) : Multiset ℝ :=
   (Finset.univ.val.map ρ.eigenvalue).filter (· ≠ 0)
 
+private lemma sum_eq_sum_nonzero {ι : Type*} [Fintype ι] (w : ι → ℝ) (f : ℝ → ℝ)
+    (hf : f 0 = 0) :
+    ∑ i, f (w i) = (((Finset.univ.val.map w).filter (· ≠ 0)).map f).sum := by
+  classical
+  simp only [Multiset.filter_map, Multiset.map_map]
+  change (∑ i, f (w i)) = ∑ i ∈ Finset.univ.filter (fun i => w i ≠ 0), f (w i)
+  exact (Finset.sum_subset (Finset.filter_subset _ _) fun i hi h => by
+    simp only [Finset.mem_filter, hi, true_and, not_not] at h
+    rw [h, hf]).symm
+
 /-- A spectral sum of a function vanishing at zero uses only the nonzero spectrum. -/
 lemma sum_eigenvalue_eq_sum_nonzeroEigenvalues (ρ : Density H) (f : ℝ → ℝ)
-    (hf : f 0 = 0) : ∑ i, f (ρ.eigenvalue i) = (ρ.nonzeroEigenvalues.map f).sum := by
-  classical
-  simp only [nonzeroEigenvalues, Multiset.filter_map, Multiset.map_map]
-  change (∑ i, f (ρ.eigenvalue i)) =
-    ∑ i ∈ Finset.univ.filter (fun i => ρ.eigenvalue i ≠ 0), f (ρ.eigenvalue i)
-  rw [Finset.sum_filter]
-  apply Finset.sum_congr rfl
-  intro i _
-  by_cases hi : ρ.eigenvalue i = 0 <;> simp [hi, hf]
+    (hf : f 0 = 0) : ∑ i, f (ρ.eigenvalue i) = (ρ.nonzeroEigenvalues.map f).sum :=
+  sum_eq_sum_nonzero ρ.eigenvalue f hf
 
 /-- The eigenbasis labels with strictly positive eigenvalues. -/
 abbrev PositiveEigenIndex (ρ : Density H) :=
@@ -231,14 +235,43 @@ lemma op_eq_sum_positiveEigenvalue_smul_outer (ρ : Density H) :
   · have hz : ρ.eigenvalue i = 0 := le_antisymm (le_of_not_gt hi) (ρ.eigenvalue_nonneg i)
     simp only [hz, Complex.ofReal_zero, zero_smul]
 
+private lemma roots_eq_map_nonzero {A : Operator H} (hA : A.IsSymmetric) :
+    A.charpoly.roots.filter (· ≠ 0) =
+      ((Finset.univ.val.map (hA.eigenvalues rfl)).filter (· ≠ 0)).map Complex.ofReal := by
+  classical
+  rw [hA.roots_charpoly_eq_eigenvalues rfl]
+  change (Finset.univ.val.map (Complex.ofReal ∘ hA.eigenvalues rfl)).filter (· ≠ 0) = _
+  rw [← Multiset.map_map]
+  simp only [Multiset.filter_map, Function.comp_def, Complex.ofReal_ne_zero]
+
 /-- The nonzero characteristic roots are the complex images of the nonzero eigenvalues. -/
 lemma roots_charpoly_filter_ne_zero (ρ : Density H) :
-    ρ.op.charpoly.roots.filter (· ≠ 0) = ρ.nonzeroEigenvalues.map Complex.ofReal := by
-  classical
-  rw [ρ.positive.isSymmetric.roots_charpoly_eq_eigenvalues rfl]
-  change (Finset.univ.val.map (Complex.ofReal ∘ ρ.eigenvalue)).filter (· ≠ 0) = _
-  rw [← Multiset.map_map]
-  simp only [Multiset.filter_map, nonzeroEigenvalues, Function.comp_def, Complex.ofReal_ne_zero]
+    ρ.op.charpoly.roots.filter (· ≠ 0) = ρ.nonzeroEigenvalues.map Complex.ofReal :=
+  roots_eq_map_nonzero ρ.positive.isSymmetric
+
+/-- Isometric conjugation preserves nonzero eigenvalues with multiplicity. -/
+lemma _root_.Qudit.Operator.nonzeroEigenvalues_conj {K : Qudit} {A : Operator H}
+    (hA : A.IsSymmetric) (V : H ⟶ K) [IsIsometry V] {B : Operator K} (hB : B.IsSymmetric)
+    (h : B = V.hom ∘ₗ A ∘ₗ V.hom.adjoint) :
+    (Finset.univ.val.map (hB.eigenvalues rfl)).filter (· ≠ 0) =
+      (Finset.univ.val.map (hA.eigenvalues rfl)).filter (· ≠ 0) := by
+  apply Multiset.map_injective Complex.ofReal_injective
+  rw [← roots_eq_map_nonzero hB, ← roots_eq_map_nonzero hA, h,
+    LinearMap.nonzero_roots_charpoly_comp_comm, LinearMap.comp_assoc,
+    hom_adjoint_comp_of_isIsometry, LinearMap.comp_id]
+
+/-- Spectral sums ignoring zero are invariant under isometric conjugation, without normalization. -/
+lemma _root_.Qudit.Operator.sum_eigenvalues_conj {K : Qudit} {A : Operator H}
+    (hA : A.IsSymmetric) (V : H ⟶ K) [IsIsometry V] {B : Operator K} (hB : B.IsSymmetric)
+    (h : B = V.hom ∘ₗ A ∘ₗ V.hom.adjoint) (f : ℝ → ℝ) (hf : f 0 = 0) :
+    ∑ i, f (hB.eigenvalues rfl i) = ∑ i, f (hA.eigenvalues rfl i) := by
+  rw [sum_eq_sum_nonzero _ f hf, sum_eq_sum_nonzero _ f hf,
+    Operator.nonzeroEigenvalues_conj hA V hB h]
+
+/-- An isometric embedding only adds zero eigenvalues. -/
+lemma nonzeroEigenvalues_map_isometry {K : Qudit} (ρ : Density H) (V : H ⟶ K) [IsIsometry V] :
+    (ρ.map V).nonzeroEigenvalues = ρ.nonzeroEigenvalues :=
+  Operator.nonzeroEigenvalues_conj ρ.positive.isSymmetric V (ρ.map V).positive.isSymmetric rfl
 
 /-- The nonzero characteristic roots of any orthonormal coordinate matrix give the spectrum. -/
 lemma roots_charpoly_toMatrix_filter_ne_zero {ι : Type*} [Fintype ι] [DecidableEq ι]

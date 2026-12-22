@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.RingTheory.PowerSeries.Noncommutative.ExponentialListCoefficients
-public import FQFP.Algebra.Word.CentralBinaryTable
+public import FQFP.Algebra.Word.CentralTable
 public import FQFP.Algebra.Word.PositivePower
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Suzuki.Palindromic
 public import FQFP.Algebra.Lie.BCH.SuzukiTerms

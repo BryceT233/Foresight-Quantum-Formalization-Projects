@@ -51,25 +51,9 @@ private lemma tendsto_sandwich_norm_atTop (ρ σ : Density H) :
     Tendsto (fun a : Set.Ioi (1 : ℝ) =>
       ‖ρ.renyiSandwich σ (1 - a.val⁻¹)‖) atTop
       (𝓝 ‖ρ.renyiSandwich σ 1‖) := by
-  let W (s : ℝ) := σ.spectralMap (fun x => x ^ (-s / 2))
   have hs : Tendsto (fun a : Set.Ioi (1 : ℝ) => 1 - a.val⁻¹) atTop (𝓝 1) := by
     simpa using tendsto_const_nhds.sub tendsto_inv_order
-  have hw : Tendsto (fun a : Set.Ioi (1 : ℝ) => W (1 - a.val⁻¹)) atTop (𝓝 (W 1)) := by
-    simp only [W, spectralMap]
-    apply tendsto_finsetSum
-    intro i _
-    apply Filter.Tendsto.smul _ tendsto_const_nhds
-    apply Complex.continuous_ofReal.continuousAt.tendsto.comp
-    have he := hs.neg.div_const 2
-    by_cases hi : σ.eigenvalue i = 0
-    · simp only [hi, Real.zero_rpow (by norm_num : -(1 : ℝ) / 2 ≠ 0)]
-      apply tendsto_const_nhds.congr
-      intro a
-      exact (Real.zero_rpow (div_ne_zero (neg_ne_zero.mpr (sub_pos.mpr
-        (inv_lt_one_of_one_lt₀ a.property)).ne') (by norm_num))).symm
-    · exact (Real.continuous_const_rpow hi).continuousAt.tendsto.comp he
-  simp only [renyiSandwich, adjoint_spectralMap]
-  exact (hw.mul (tendsto_const_nhds (x := ρ.op) |>.mul hw)).norm
+  exact ((ρ.continuousAt_renyiSandwich σ one_ne_zero).tendsto.comp hs).norm
 
 private lemma norm_rpow_bounds [Nontrivial H.state] (A : Operator H) (hA : A.IsPositive)
     {p : ℝ} (hp : 0 < p) :

@@ -87,25 +87,6 @@ lemma flaggedMixture_apply_tmul (b : OrthonormalBasis ι ℂ C.state)
 
 end Density
 
-namespace Superoperator
-
-variable {H C : Qudit}
-
-/-- Appending a pure state is conjugation by tensor insertion, hence is completely positive. -/
-lemma conjugate_tensorInsertion (v : C.state) (A : Operator H) :
-    conjugate ((TensorProduct.mk ℂ H.state C.state).flip v) A =
-      Operator.tensor A (Operator.outer v v) := by
-  apply TensorProduct.ext'
-  intro x y
-  change ((TensorProduct.mk ℂ H.state C.state).flip v)
-    (A (((TensorProduct.mk ℂ H.state C.state).flip v).adjoint (x ⊗ₜ y))) =
-      A x ⊗ₜ (inner ℂ v y • v)
-  rw [adjoint_tensorInsertion_apply, map_smul]
-  change (inner ℂ v y • A x) ⊗ₜ v = A x ⊗ₜ (inner ℂ v y • v)
-  exact TensorProduct.smul_tmul _ _ _
-
-end Superoperator
-
 namespace Instrument
 
 variable {H K L C : Qudit} {ι : Type*} [Fintype ι]
