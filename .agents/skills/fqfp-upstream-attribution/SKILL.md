@@ -1,35 +1,67 @@
 ---
 name: fqfp-upstream-attribution
-description: 将第三方 Lean 定义、定理、证明或 API 移植到 FQFP，或核查已有移植的署名时，按实际使用的上游版本保留版权、作者及修改说明。
+description: Port third-party Lean definitions, proofs, or APIs into FQFP, add source credits, or audit existing ports. Use for code adaptations, borrowed proof ideas, mathematical references, copyright, licenses, and NOTICE files.
 ---
 
-# FQFP 上游署名
+# Verify sources and attribution in FQFP
 
-首次移植时就写入署名。核查旧文件时，逐个把本地声明与迁移记录、上游源码对应起来。改名、拆分模块或改用 FQFP 的算子表示后，仍要保留所吸收内容的来源。只有主题相似、引用同一篇论文或导入已署名的本地模块时，保留本地署名。证据不足的对应关系在核查结果中说明。
+For an audit, report evidence and gaps without changing files. For a port, record the
+source as you incorporate the code. When adding missing header credits, preserve the
+existing Lean body in the working tree.
 
-## 文件头
+## Map local declarations to sources
 
-- 核对实际使用的上游提交。在 Lean 文件开头、`module` 或首条 `import` 之前，用注释记录上游仓库、完整提交 SHA、源文件路径，以及本地采用的定义、定理或证明思路。
-- 上游有文件级署名时，逐字保留其版权行、许可证说明和完整 `Authors:` 行，包括年份、姓名拼写、标点和顺序。保留已有本地贡献者的署名，将其与上游原文分开。
-- 上游只在仓库层面署名时，从该提交的 README、LICENSE 或 NOTICE 核实并引用原文。沿用已声明的集体名称；个人姓名和版权年份均须有来源。
-- 一个本地模块吸收多个上游文件时，将各源路径与各自的声明配对。版权和作者声明完全相同的来源可以共用一组署名。上游文件拆到多个本地模块时，每个含移植内容的模块都保留适用的声明。
-- 项目自身的版权和集体作者署名使用以下文本。已有具名作者时保留姓名，只替换项目的集体作者署名。
+For each local file and declaration, record the source, how it was used, and the supporting
+evidence. Start with the root `README.md`, file headers, module documentation, `audit/`,
+and migration history. Identify the upstream revision actually used. Read the source files,
+copyright headers, README, LICENSE, and applicable NOTICE at that full commit SHA. The
+current default branch cannot establish historical credits.
+
+| Use | What to record |
+| --- | --- |
+| Copying, porting, closely adapting a formalization, or following an identifiable central construction or proof strategy | Give the repository, full commit SHA, source paths, key declarations, and local counterparts. Explain what was retained and changed. Check the original copyright and author text. |
+| Independent formalization based on a paper, textbook, lecture notes, or discussion | Cite a specific section or item in module or declaration documentation. Explain any differences in conventions. Retain local code authorship when only the mathematics was borrowed. |
+| Routine library calls, imports of credited local modules, or related work on the same topic | Keep local credits. A shared topic or citation alone does not establish a port. |
+
+After a rename, file split, or change of operator representation, trace origins through
+declaration order, distinctive notation, and key proof steps. Map each source separately.
+Sources with identical credits may share a credit block. After a split, retain the relevant
+credits in every file containing adapted material. When revisions are unclear, sources are
+inaccessible, or evidence conflicts, report what is confirmed, what is missing, and how to
+verify it. Never guess a name, year, or commit.
+
+## Write the header
+
+Use Lean block comments before `module` or the first import. Preserve the upstream copyright
+line, license statement, and complete `Authors:` line verbatim, including order and punctuation.
+Keep local contributors separate from upstream text. If upstream credits exist only at the
+repository level, verify the collective name at the relevant revision.
+
+Use the following FQFP copyright and collective author lines. Keep named authors and replace
+only the project's collective credit.
 
 ```text
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Authors: FQFP authors
 ```
 
-- 对 Shanghai Fuxi Quantum Technology Co., Ltd. 在 2026 年修改的文件，在上述来源说明中单列以下修改说明，整份文件只写一次。
+For files modified by the company in 2026, include this line once in the source comment.
 
 ```text
 Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 ```
 
-## 仓库中的实例
+## Local examples
 
-- **Physlib / QuantumInfo** 使用逐文件署名。`FQFP/CQM/Qudit/State/Pure.lean` 分别记录 `MState.lean` 和 `Ensemble.lean` 的版权人与作者名单。
-- **Qedia / Qhl** 的迁移版本在 README 中统一声明 `Copyright 2026 Qedia contributors.`。`FQFP/QuantumProgram` 中从该版本移植的文件统一使用以下文件头。随后在独立的来源注释中保留上游版权原文、源文件路径及适用的 `Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026` 修改说明。可参见 `FQFP/QuantumProgram/Measurement.lean`。后续迁移从对应版本重新核对。
+- **Physlib.** `FQFP/CQM/Qudit/State/Pure.lean` preserves separate credits for `MState.lean`
+  and `Ensemble.lean`.
+- **AxQMLib.** `FQFP/LinearAlgebra/Matrix/PauliString.lean` pairs each source path with its
+  contribution. Also check the applicable upstream text in the root `NOTICE`.
+- **Qedia.** `FQFP/QuantumProgram/Command/Measurement.lean` uses commit
+  `3dfe80b893e2ab949a0428a2e18c06153b310bd0`. For Qhl ports from this revision, FQFP uses
+  the header below. A separate source comment preserves `Copyright 2026 Qedia contributors.`,
+  the repository, commit, source paths, and applicable modification notice. Verify other
+  revisions independently.
 
 ```lean
 /-
@@ -39,8 +71,16 @@ Authors: Qedia contributors
 -/
 ```
 
-## 验证
+## Verify the result
 
-核对上游许可证及适用于所移植内容的 NOTICE。对于 Apache 2.0，确保分发内容含有完整许可证正文及适用的 NOTICE 声明；FQFP 的根目录 `LICENSE` 已收录完整的 Apache 2.0 文本。
-
-只补署名时，以修改前的工作区文件为基准，逐字节比对文件头之后的 Lean 正文，覆盖未提交和未跟踪文件。逐项复核上游路径、原始署名和修改说明，并运行 `lake exe lint-style`。需要提交时按仓库 `AGENTS.md` 执行完整检查。
+1. Check the license and NOTICE for each source. For Apache 2.0 ports, confirm that the
+   distribution includes the full license and applicable notices. Check the coverage of
+   the root `LICENSE` and `NOTICE`.
+2. For header-only edits, read the original working tree bytes of every target before editing,
+   including staged, unstaged, and untracked files. Identify the first byte to preserve and
+   save the entire suffix from that point. After editing, locate the same body boundary and
+   compare that suffix byte for byte, including line endings and trailing whitespace. Review
+   the header diff as well. A comparison with HEAD alone misses local edits.
+3. After header changes, run `lake exe lint-style`. When preparing a commit, follow the full
+   sequence in the root `AGENTS.md`, which includes that check. Report verified sources,
+   required corrections, open questions, and actual check results.
