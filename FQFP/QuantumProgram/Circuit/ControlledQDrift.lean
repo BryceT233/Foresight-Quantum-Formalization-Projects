@@ -109,6 +109,32 @@ theorem half_diamondNorm_qDriftHalfAngleGates_sub_le (hh : ∀ i, 0 ≤ h i)
   simpa only [UnitaryProgram.toChannel_eq_of_toOperator_eq
     (denote_qDriftHalfAngleGates K h Q hQ t _)] using hp
 
+include hQ in
+/-- The half-angle compiler meets the half-diamond tolerance on the mixture. Each sampled
+list implements its own controlled path exactly, using two rotations and two auxiliary
+operations per draw. The rounding bound uses the original Hamiltonian strengths. -/
+theorem qDriftHalfAngleGates_precision_and_cost (hh : ∀ i, 0 ≤ h i)
+    (hK : ∀ i, ‖(K i).val‖ ≤ 1) (t : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    let n := qDriftSteps (∑ i, h i) t ε
+    let gates := fun ω : Fin n → ι => qDriftHalfAngleGates K h Q t ω
+    let Φ := ∑ ω : Fin n → ι, (qDriftPathWeight h ω : ℂ) •
+      (StraightLine.program ControlledRotationGate.program (gates ω)).toChannel.toSuperoperator
+    let U := hamiltonianRotation (∑ i, h i • K i) t
+    (Φ - (ofIsometry (controlled (unitaryHom U))).toSuperoperator).diamondNorm / 2 ≤ ε ∧
+      (n : ℝ) ≤ 2 * ((∑ i, h i) * t) ^ 2 / ε + 1 ∧
+      ∀ ω, StraightLine.denote ControlledRotationGate.program (gates ω) =
+          controlledOp (qDriftPathUnitary K h t ω).val ∧
+        (gates ω).length = 4 * n ∧
+        (gates ω).countP ControlledRotationGate.isRotation = 2 * n ∧
+        (gates ω).countP (fun g => !g.isRotation) = 2 * n := by
+  intro n gates Φ U
+  refine ⟨half_diamondNorm_qDriftHalfAngleGates_sub_le K h Q hQ hh hK t hε,
+    qDriftSteps_le hε, fun ω => ⟨?_, ?_, qDriftHalfAngleGates_counts K h Q t ω⟩⟩
+  · exact (denote_qDriftHalfAngleGates K h Q hQ t ω).trans
+      ((toOperator_sequence_qDriftGates _ h t ω).trans (qDriftPathUnitary_controlled K h t ω))
+  · simp [gates, qDriftHalfAngleGates, List.length_flatMap, Function.comp_def,
+      ControlledRotationGate.halfAngle, List.ofFn_const, Nat.mul_comm]
+
 end
 
 end QuantumProgram

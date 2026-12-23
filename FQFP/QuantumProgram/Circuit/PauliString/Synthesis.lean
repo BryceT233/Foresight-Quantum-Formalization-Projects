@@ -98,6 +98,26 @@ theorem depth_le_cnot_add_single (xs : List (Instruction n)) :
   | cons g xs ih =>
     cases g <;> simp [List.countP_cons, select, Instruction.isCnot, isSingle] at ih ⊢ <;> lia
 
+/-- For a supplied Pauli sum, the commutator-based step count gives the requested
+operator error. The same instruction list has exact support-dependent gate counts
+and a depth bound excluding zero-wire scalar phases. -/
+theorem trotterGates_precision_and_cost {m : ℕ} (g : Fin m → Fin n → Fin 4)
+    (c : Fin m → ℝ) (t : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    let h := fun i => term (g i) (c i)
+    let r := trotterSteps h t ε
+    let xs := trotterGates g c t r
+    let nc := r * ∑ i, 2 * (weight (g i) - 1)
+    let ns := r * ∑ i, singleCost (g i)
+    denote xs = (trotterProgram h t r).toOperator ∧
+      ‖denote xs - NormedSpace.exp ((-Complex.I * (t : ℂ)) • ∑ i, (h i).val)‖ ≤ ε ∧
+      cnotCount xs = nc ∧ xs.countP isSingle = ns ∧ xs.length = nc + ns + r * m ∧
+      StraightLine.depth Instruction.operands xs ≤ nc + ns := by
+  intro h r xs nc ns
+  obtain ⟨hc, hs, hl⟩ := trotterGates_cost g c t r
+  refine ⟨denote_trotterGates g c t r, trotterGates_error_le g c t hε, hc, hs, ?_, ?_⟩
+  · rwa [hc, hs] at hl
+  · exact (depth_le_cnot_add_single xs).trans_eq (congrArg₂ (· + ·) hc hs)
+
 /-- One Pauli expansion for all tolerances. The same list meets the accuracy, length
 and parallel depth bounds, even for the scalar unitary on an empty register. -/
 theorem exists_unitary_synthesis (U : unitary (Operator (RegisterSpace n))) :

@@ -53,6 +53,11 @@ def PhaseAngle.isFullTurn (a : PhaseAngle) : Bool :=
     | none => false
     | some q => decide (q = (⌊q / 2⌋ : ℤ) * 2)
 
+/-- A zero quarter-turn residue suffices for the full-turn test. -/
+theorem PhaseAngle.isFullTurn_of_quarterTurns {a : PhaseAngle} (h : a.quarterTurns? = some 0) :
+    a.isFullTurn = true := by
+  simp [isFullTurn, h]
+
 theorem PhaseAngle.exp_of_isFullTurn {a : PhaseAngle} (h : a.isFullTurn = true) :
     exp (a.value * I) = 1 := by
   unfold isFullTurn at h

@@ -82,6 +82,7 @@ public import FQFP.QuantumProgram.Circuit.Fourier.DFT
 public import FQFP.QuantumProgram.Circuit.Fourier.Dynamic
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.Parametric.Objective
+public import FQFP.QuantumProgram.Circuit.Parametric.PhaseError
 public import FQFP.QuantumProgram.Circuit.PauliString.Readout
 public import FQFP.QuantumProgram.Circuit.PauliString.Synthesis
 public import FQFP.QuantumProgram.Circuit.Resources
@@ -96,6 +97,7 @@ public import FQFP.QuantumProgram.Examples.Hadamard.ForList
 public import FQFP.QuantumProgram.Examples.Hadamard.Preparation
 public import FQFP.QuantumProgram.Examples.MixedFieldIsing
 public import FQFP.QuantumProgram.Examples.RUS.BoundedSource
+public import FQFP.QuantumProgram.Examples.RUS.Quantitative
 public import FQFP.QuantumProgram.Examples.RankedCounter
 public import FQFP.QuantumProgram.Examples.Shor.Baseline
 public import FQFP.QuantumProgram.Examples.Shor.DoublingStages

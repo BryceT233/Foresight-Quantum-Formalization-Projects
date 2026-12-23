@@ -7,6 +7,7 @@ module
 
 public import FQFP.QuantumProgram.Circuit.CnotSynthesis
 public import FQFP.QuantumProgram.Circuit.StraightLine.Search
+import FQFP.QuantumProgram.Circuit.Parametric.Period
 
 /-!
 # Exact resynthesis of CNOT–phase blocks
@@ -51,10 +52,7 @@ private theorem factor_fuse (a b : PhaseAngle) (v : Fin 2) :
 
 private theorem factor_full_turn {a : PhaseAngle} (h : a.quarterTurns? = some 0) (v : Fin 2) :
     factor a v = 1 := by
-  have he : Qubit.phaseShift a.value = 1 := by simp [PhaseAngle.phaseShift_of_quarterTurns h]
-  have hd := congrArg (fun u => endToMatrix 2 u 1 1) he
-  simp [Qubit.phaseShift, endToMatrix_matrixToEnd] at hd
-  simp [factor, hd]
+  simp [factor, PhaseAngle.exp_of_isFullTurn (PhaseAngle.isFullTurn_of_quarterTurns h)]
 
 private noncomputable def weight (x : Fin n → Fin 2) : List (Term n) → ℂ
   | [] => 1

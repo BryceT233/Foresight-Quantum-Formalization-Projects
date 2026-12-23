@@ -238,9 +238,8 @@ private theorem contractPhase?_spec (g : Instruction n) (xs ys : List (Instructi
     StraightLine.RefinesCost Instruction.program Instruction.isCnot ys (g :: xs) := by
   apply contractPhase?_rel (g := g) (xs := xs) (ys := ys) (hit := hit)
   · intro a w tail ha
-    have hid : (Instruction.phaseGate a w).program.toOperator = 1 := by
-      change StraightLine.singleSiteLift (fun _ => Qudit.Qubit) w (Qudit.Qubit.phaseShift _) = 1
-      simp [PhaseAngle.phaseShift_of_quarterTurns ha]
+    have hid := Instruction.toOperator_of_isFullTurn (g := .phaseGate a w)
+      (PhaseAngle.isFullTurn_of_quarterTurns ha)
     exact ⟨by simp [StraightLine.denote_cons, hid], by simp, by simp [Instruction.isCnot]⟩
   · intro a r tail ha
     have hz : Qudit.Qubit.phaseShift a.value = Qudit.Qubit.pauliZ := by

@@ -40,15 +40,15 @@ theorem outputKernel_compile_remove_globalPhase {Store : Type*} [DecidableEq Sto
     (θ : ℝ) (pre post : List (Instruction n)) :
     (compile (Store := Store) (pre ++ [.globalPhase θ] ++ post)).outputKernel =
       (compile (Store := Store) (pre ++ post)).outputKernel := by
-  refine StraightLine.outputKernel_compile_eq_of_denote_eq_smul (D := fun _ => Qubit)
+  apply StraightLine.outputKernel_compile_eq_of_toChannel_eq (D := fun _ => Qubit)
     (operands := Instruction.operands) Instruction.localProgram (fun _ I => I)
-    (Complex.norm_exp_ofReal_mul_I θ) ?_
-  have hphase : denote [.globalPhase θ] =
-      Complex.exp ((θ : ℂ) * Complex.I) • denote ([] : List (Instruction n)) := by
-    simpa only [denote, StraightLine.denote_singleton, StraightLine.denote_nil] using
-      (toOperator_globalPhase (n := n) θ)
+  have hphase : (StraightLine.program Instruction.program [.globalPhase (n := n) θ]).toChannel =
+      (StraightLine.program Instruction.program []).toChannel := by
+    refine UnitaryProgram.toChannel_eq_iff_exists_phase.mpr
+      ⟨_, Complex.norm_exp_ofReal_mul_I θ, ?_⟩
+    exact (StraightLine.denote_singleton Instruction.program _).trans (toOperator_globalPhase θ)
   simpa only [List.append_nil] using
-    StraightLine.denote_replace_smul Instruction.program hphase pre post
+    StraightLine.toChannel_replace Instruction.program hphase pre post
 
 /-- Compiling an optimized circuit preserves the output kernel for any classical store. -/
 theorem outputKernel_compile_optimize {Store : Type*} [DecidableEq Store]

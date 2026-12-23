@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.StraightLine
+public import FQFP.QuantumProgram.Circuit.Equivalence
 public import FQFP.QuantumProgram.Circuit.Dynamic
 public import FQFP.QuantumProgram.Logic.Register.WeakestPrecondition
 public import FQFP.QuantumProgram.Semantics.Refinement
@@ -85,9 +86,6 @@ theorem outputKernel_compile_eq_of_denote_eq_smul [DecidableEq Store] {xs ys : L
     ((DynamicCircuit.ofList xs).compile localGate readout).outputKernel =
       ((DynamicCircuit.ofList ys).compile localGate readout).outputKernel := by
   apply outputKernel_compile_eq_of_toChannel_eq localGate readout
-  apply QuantumChannel.ext
-  change Superoperator.conjugate (denote (instruction localGate) xs) =
-    Superoperator.conjugate (denote (instruction localGate) ys)
-  rw [h, Superoperator.conjugate_smul_of_norm_eq_one _ c hc]
+  exact UnitaryProgram.toChannel_eq_iff_exists_phase.mpr ⟨c, hc, h⟩
 
 end QuantumProgram.StraightLine

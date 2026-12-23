@@ -5,8 +5,8 @@ Authors: FQFP authors
 -/
 module
 
+public import FQFP.QuantumProgram.Circuit.StraightLine
 public import FQFP.QuantumProgram.Circuit.StraightLine.Pass
-import FQFP.Analysis.CStarAlgebra.UnitaryError
 
 /-!
 # Operator-norm budgets for straight-line optimization
@@ -59,6 +59,24 @@ theorem inContext (h : Within act ε ys xs) (pre post : List G) :
   simpa using (((of_exact (act := act) (xs := pre) rfl).append h).append
     (of_exact (act := act) (xs := post) rfl))
 
+/-- Expand two implementations of one plan, charging the certified error of each block
+as often as it runs. The budget can be computed without building either list. -/
+theorem expand {Gate : Type*} (c : StructuredCircuit Gate) {new old : Gate → List G}
+    {price : Gate → ℚ≥0} (h : ∀ g, Within act (price g) (new g) (old g)) :
+    Within act (c.weightedCost price) (c.expand new) (c.expand old) := by
+  unfold Within
+  rw [denote_expand act old]
+  exact (denote_expand_error_le act new (fun g => program act (old g))
+    (fun g => price g) h c).trans_eq
+      (c.map_weightedCost (NNRat.castHom ℝ).toAddMonoidHom price).symm
+
+/-- Repeating a replacement charges its certified budget once per copy. -/
+theorem replicate (h : Within act ε ys xs) (k : ℕ) :
+    Within act (k * ε) (List.replicate k ys).flatten (List.replicate k xs).flatten := by
+  rw [← nsmul_eq_mul]
+  exact expand (.repeat k (.gate ())) (new := fun _ => ys) (old := fun _ => xs)
+    (price := fun _ => ε) (fun _ => h)
+
 end Within
 
 /-- A candidate and its certified upper bound relative to the source circuit. -/
@@ -73,6 +91,12 @@ structure Approximation (act : G → UnitaryProgram H) (xs : List G) where
 namespace Approximation
 
 variable {xs : List G}
+
+/-- Assemble certified block replacements into one candidate for the entire plan. -/
+def expand {Gate : Type*} (c : StructuredCircuit Gate) (emit : Gate → List G)
+    (a : ∀ g, Approximation act (emit g)) : Approximation act (c.expand emit) :=
+  ⟨c.expand (fun g => (a g).gates), c.weightedCost (fun g => (a g).used),
+    Within.expand c (fun g => (a g).sound)⟩
 
 /-- Lift an exact pass result at zero cost. -/
 def exactResult (ys : List G) (h : denote act ys = denote act xs) : Approximation act xs :=

@@ -23,22 +23,15 @@ open TrotterError NormedSpace
 attribute [local instance] sweepCellRealAlgebra
 
 /-- Multiply every signed gate time by the duration of a simulation interval. -/
-def scaleGateTimes {ι : Type*} (τ : ℝ) :
-    StructuredCircuit (ExponentialGate ι) → StructuredCircuit (ExponentialGate ι)
-  | .skip => .skip
-  | .gate (i, s) => .gate (i, s * τ)
-  | .seq p q => .seq (scaleGateTimes τ p) (scaleGateTimes τ q)
-  | .repeat n p => .repeat n (scaleGateTimes τ p)
+def scaleGateTimes {ι : Type*} (τ : ℝ) (p : StructuredCircuit (ExponentialGate ι)) :
+    StructuredCircuit (ExponentialGate ι) :=
+  p.map fun g => (g.1, g.2 * τ)
 
 /-- Scaling times preserves the count, including repeated blocks. -/
 theorem exponentialCount_scaleGateTimes {ι : Type*} (τ : ℝ)
     (p : StructuredCircuit (ExponentialGate ι)) :
-    exponentialCount (scaleGateTimes τ p) = exponentialCount p := by
-  induction p with
-  | skip => rfl
-  | gate g => rfl
-  | seq p q hp hq => exact congrArg₂ (· + ·) hp hq
-  | «repeat» n p hp => exact congrArg (n • ·) hp
+    exponentialCount (scaleGateTimes τ p) = exponentialCount p :=
+  p.weightedCost_map (fun g => (g.1, g.2 * τ)) (fun _ => (1 : ℕ))
 
 /-- Equal-duration polygon blocks with native times expressed for the original generators. -/
 def repeatedPolygonCircuit (m q M : ℕ) (t : ℝ) : StructuredCircuit (ExponentialGate (Fin m)) :=
@@ -81,15 +74,15 @@ private theorem denote_scaleGateTimes (H : Fin m → A) (hH : ∀ i, star (H i) 
     (τ : ℝ) (p : StructuredCircuit (ExponentialGate (Fin m))) :
     hamiltonianCircuitOperator H hH (scaleGateTimes τ p) =
       hamiltonianCircuitOperator ((τ : ℂ) • H) (scaled_selfAdjoint H hH τ) p := by
-  induction p with
-  | skip => rfl
-  | gate g =>
-    change exp ((g.2 * τ) • ((-Complex.I) • H g.1)) =
-      exp (g.2 • ((-Complex.I) • ((τ : ℂ) • H g.1)))
-    simp only [sweepCellReal_smul, Complex.ofReal_mul, mul_smul,
-      smul_comm (-Complex.I) (τ : ℂ)]
-  | seq p q hp hq => exact congrArg₂ (· * ·) hq hp
-  | «repeat» n p hp => exact congrArg (· ^ n) hp
+  unfold hamiltonianCircuitOperator scaleGateTimes
+  rw [StructuredCircuit.denote_map]
+  apply congrArg (fun act => (p.denote act : unitary A).val)
+  funext g
+  apply Subtype.ext
+  change exp ((g.2 * τ) • ((-Complex.I) • H g.1)) =
+    exp (g.2 • ((-Complex.I) • ((τ : ℂ) • H g.1)))
+  simp only [sweepCellReal_smul, Complex.ofReal_mul, mul_smul,
+    smul_comm (-Complex.I) (τ : ℂ)]
 
 omit [CompleteSpace A] [StarRing A] [CStarRing A] [StarModule ℂ A] in
 private theorem sum_scaled_generator (H : Fin m → A) (τ : ℝ) :

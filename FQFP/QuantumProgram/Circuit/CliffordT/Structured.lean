@@ -26,9 +26,8 @@ namespace BlockCircuit
 variable {n : ℕ}
 
 /-- Sequence native blocks without flattening their instructions. -/
-def ofBlocks : List (List (Instruction n)) → BlockCircuit n
-  | [] => .skip
-  | b :: bs => .seq (.gate b) (ofBlocks bs)
+def ofBlocks : List (List (Instruction n)) → BlockCircuit n :=
+  StructuredCircuit.ofList
 
 /-- Select the original or the CNOT-cancelled version of a leaf. -/
 def lowerBlock (optimized : Bool) (b : List (Instruction n)) : List (Instruction n) :=
@@ -48,10 +47,8 @@ def emit (optimized : Bool) (c : BlockCircuit n) : List (Instruction n) :=
 
 /-- Emitting a block sequence concatenates precisely its selected native implementations. -/
 theorem emit_ofBlocks (optimized : Bool) (bs : List (List (Instruction n))) :
-    (ofBlocks bs).emit optimized = (bs.map (lowerBlock optimized)).flatten := by
-  induction bs with
-  | nil => rfl
-  | cons b bs ih => exact congrArg (lowerBlock optimized b ++ ·) ih
+    (ofBlocks bs).emit optimized = (bs.map (lowerBlock optimized)).flatten :=
+  StructuredCircuit.expand_ofList (lowerBlock optimized) bs
 
 /-- Block optimization preserves the exact operator, including global phase. -/
 theorem toOperator_optimized (c : BlockCircuit n) : c.toOperator true = c.toOperator false := by
@@ -69,10 +66,8 @@ theorem count_optimized_le (select : Instruction n → Bool) (c : BlockCircuit n
 theorem count_ofBlocks (optimized : Bool) (select : Instruction n → Bool)
     (bs : List (List (Instruction n))) :
     (ofBlocks bs).count optimized select =
-      (bs.map (fun b => (lowerBlock optimized b).countP select)).sum := by
-  induction bs with
-  | nil => rfl
-  | cons b bs ih => exact congrArg ((lowerBlock optimized b).countP select + ·) ih
+      (bs.map (fun b => (lowerBlock optimized b).countP select)).sum :=
+  StructuredCircuit.weightedCost_ofList (fun b => (lowerBlock optimized b).countP select) bs
 
 /-- The native emitter agrees with the structured operator semantics. -/
 theorem denote_emit (optimized : Bool) (c : BlockCircuit n) :

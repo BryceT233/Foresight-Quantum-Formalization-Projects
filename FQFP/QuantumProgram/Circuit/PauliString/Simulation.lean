@@ -78,30 +78,26 @@ theorem expand_cost_le (g : ι → Fin n → Fin 4) (c : ι → ℝ) (p : Struct
 def orderedSlice (s : ℝ) (l : List ι) : StructuredCircuit (ι × ℝ) :=
   l.foldr (fun i p => .seq (.gate (i, s)) p) .skip
 
-private theorem denote_orderedSlice {M : Type*} [Monoid M] (act : ι × ℝ → M)
-    (s : ℝ) (l : List ι) :
-    (orderedSlice s l).denote act = (l.reverse.map fun i => act (i, s)).prod := by
-  induction l with
-  | nil => rfl
-  | cons i l ih =>
-    change (orderedSlice s l).denote act * act (i, s) = _
-    simp [ih]
-
-private theorem weightedCost_orderedSlice (price : ι × ℝ → ℕ) (s : ℝ) (l : List ι) :
-    (orderedSlice s l).weightedCost price = (l.map fun i => price (i, s)).sum := by
-  induction l with
-  | nil => rfl
-  | cons i l ih => exact congrArg (price (i, s) + ·) ih
+private theorem orderedSlice_eq_ofList (s : ℝ) (l : List ι) :
+    orderedSlice s l = StructuredCircuit.ofList (l.map fun i => (i, s)) := by
+  rw [StructuredCircuit.ofList, List.foldr_map, orderedSlice]
 
 /-- A compact plan for `r` passes through `m` terms, in increasing order. -/
 def trotterPlan (m : ℕ) (t : ℝ) (r : ℕ) : StructuredCircuit (Fin m × ℝ) :=
   .repeat r (orderedSlice (t / r) (List.finRange m))
 
+/-- The same repeated plan accumulates resource vectors and synthesis error budgets. -/
+theorem weightedCost_trotterPlan_eq_nsmul {R : Type*} [AddCommMonoid R]
+    (price : Fin m × ℝ → R) (t : ℝ) (r : ℕ) :
+    (trotterPlan m t r).weightedCost price = r • ∑ i, price (i, t / r) := by
+  rw [trotterPlan, StructuredCircuit.weightedCost, orderedSlice_eq_ofList,
+    StructuredCircuit.weightedCost_ofList, List.map_map, ← List.ofFn_eq_map, List.sum_ofFn]
+  rfl
+
 /-- The budget of a repeated plan is the sum of its individual prices times the step count. -/
 theorem weightedCost_trotterPlan (price : Fin m × ℝ → ℕ) (t : ℝ) (r : ℕ) :
-    (trotterPlan m t r).weightedCost price = r * ∑ i, price (i, t / r) := by
-  rw [trotterPlan, StructuredCircuit.weightedCost, weightedCost_orderedSlice,
-    ← List.ofFn_eq_map, List.sum_ofFn, smul_eq_mul]
+    (trotterPlan m t r).weightedCost price = r * ∑ i, price (i, t / r) :=
+  weightedCost_trotterPlan_eq_nsmul price t r
 
 variable (g : Fin m → Fin n → Fin 4) (c : Fin m → ℝ)
 
@@ -113,8 +109,8 @@ def trotterGates (t : ℝ) (r : ℕ) : List (Instruction n) :=
 theorem denote_trotterGates (t : ℝ) (r : ℕ) :
     denote (trotterGates g c t r) =
       (trotterProgram (fun i => term (g i) (c i)) t r).toOperator := by
-  rw [trotterGates, denote_expand, trotterPlan, StructuredCircuit.denote, denote_orderedSlice,
-    toOperator_trotterProgram]
+  rw [trotterGates, denote_expand, trotterPlan, StructuredCircuit.denote, orderedSlice_eq_ofList,
+    StructuredCircuit.denote_ofList, ← List.map_reverse, List.map_map, toOperator_trotterProgram]
   rfl
 
 /-- Gate counts in terms of actual supports. The length also includes one scalar
@@ -149,6 +145,25 @@ theorem trotterGates_error_le (t : ℝ) {ε : ℝ} (hε : 0 < ε) :
   intro h
   rw [denote_trotterGates]
   exact trotterSimulation_error_le h t hε
+
+/-- An approximate implementation of each Pauli rotation adds its synthesis error
+once per slice to the commutator-based simulation tolerance. -/
+theorem trotterPlan_expand_error_le {G : Type*} (act : G → UnitaryProgram (RegisterSpace n))
+    (synth : Fin m × ℝ → List G) (δ : Fin m × ℝ → ℝ)
+    (hs : ∀ x, ‖StraightLine.denote act (synth x) -
+      (hamiltonianGate (term (g x.1) (c x.1)) x.2).toOperator‖ ≤ δ x)
+    (t : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    let h := fun i => term (g i) (c i)
+    let r := trotterSteps h t ε
+    ‖StraightLine.denote act ((trotterPlan m t r).expand synth) -
+      exp ((-Complex.I * (t : ℂ)) • ∑ i, (h i).val)‖ ≤ r * (∑ i, δ (i, t / r)) + ε := by
+  intro h r
+  refine (norm_sub_le_norm_sub_add_norm_sub _ (denote (trotterGates g c t r)) _).trans
+    (add_le_add ?_ (trotterGates_error_le g c t hε))
+  rw [trotterGates, denote_expand]
+  simpa only [weightedCost_trotterPlan_eq_nsmul, nsmul_eq_mul] using
+    StraightLine.denote_expand_error_le act synth (fun x => hamiltonianGate (h x.1) x.2)
+      δ hs (trotterPlan m t r)
 
 /-- Every self-adjoint register Hamiltonian has a single Pauli expansion whose elementary
 circuits satisfy the requested tolerance for all times. The chosen step count uses the

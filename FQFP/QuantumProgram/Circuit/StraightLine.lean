@@ -7,7 +7,7 @@ module
 
 public import FQFP.QuantumProgram.Register.Ordered
 public import FQFP.QuantumProgram.Circuit.Unitary
-public import FQFP.QuantumProgram.Circuit.Structured
+public import FQFP.QuantumProgram.Circuit.Structured.Error
 
 /-!
 # Straight-line programs on ordered registers
@@ -27,6 +27,22 @@ theorem denote_expand {Gate Target : Type*} {H : Qudit} (act : Target → Unitar
     denote act (c.expand emit) = c.denote (fun g => denote act (emit g)) := by
   simp only [denote, program, UnitaryProgram.toOperator_sequence_map,
     StructuredCircuit.denote_expand]
+
+/-- Local synthesis errors bound the error of the emitted list against the ideal circuit.
+The source and target alphabets may differ, and a block may emit any number of gates. -/
+theorem denote_expand_error_le {Gate Target : Type*} {H : Qudit} (act : Target → UnitaryProgram H)
+    (emit : Gate → List Target) (ideal : Gate → UnitaryProgram H) (δ : Gate → ℝ)
+    (h : ∀ g, ‖denote act (emit g) - (ideal g).toOperator‖ ≤ δ g) (c : StructuredCircuit Gate) :
+    ‖denote act (c.expand emit) - c.denote (fun g => (ideal g).toOperator)‖ ≤
+      c.weightedCost δ := by
+  let V := fun g => (program act (emit g)).unitaryOperator
+  let U := fun g => (ideal g).unitaryOperator
+  rw [denote_expand]
+  have he := c.denote_error_le V U δ h
+  change ‖(unitary (Operator H)).subtype (c.denote V) -
+    (unitary (Operator H)).subtype (c.denote U)‖ ≤ _ at he
+  rw [StructuredCircuit.map_denote, StructuredCircuit.map_denote] at he
+  exact he
 
 variable {n k : ℕ} {Gate : Type*} {D : Fin n → Qudit}
 

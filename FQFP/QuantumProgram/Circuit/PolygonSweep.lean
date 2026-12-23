@@ -50,12 +50,9 @@ def sweepCircuit (m : ℕ) (δ : ℝ) (r : ℕ) : StructuredCircuit (Exponential
   .seq (sweepPrefixCircuit m δ r) (strangCircuit id (sweepTail δ r))
 
 /-- Invert a circuit of exponentials by reversing execution and negating gate times. -/
-def invertExponentials {ι : Type*} :
-    StructuredCircuit (ExponentialGate ι) → StructuredCircuit (ExponentialGate ι)
-  | .skip => .skip
-  | .gate (i, t) => .gate (i, -t)
-  | .seq p q => .seq (invertExponentials q) (invertExponentials p)
-  | .repeat n p => .repeat n (invertExponentials p)
+def invertExponentials {ι : Type*} (p : StructuredCircuit (ExponentialGate ι)) :
+    StructuredCircuit (ExponentialGate ι) :=
+  p.reverseMap fun g => (g.1, -g.2)
 
 /-- Count each native exponential gate with unit weight. -/
 def exponentialCount {ι : Type*} (p : StructuredCircuit (ExponentialGate ι)) : ℕ :=
@@ -69,16 +66,8 @@ theorem length_expand_exponentialGates {ι : Type*} (p : StructuredCircuit (Expo
 /-- Reversal and time negation preserve native gate count. -/
 theorem exponentialCount_invertExponentials {ι : Type*}
     (p : StructuredCircuit (ExponentialGate ι)) :
-    exponentialCount (invertExponentials p) = exponentialCount p := by
-  induction p with
-  | skip => rfl
-  | gate g => cases g; rfl
-  | seq p q hp hq =>
-    change exponentialCount (invertExponentials q) + exponentialCount (invertExponentials p) =
-      exponentialCount p + exponentialCount q
-    rw [hp, hq, add_comm]
-  | «repeat» n p hp =>
-    exact congrArg (n • ·) hp
+    exponentialCount (invertExponentials p) = exponentialCount p :=
+  p.weightedCost_reverseMap (fun g => (g.1, -g.2)) (fun _ => (1 : ℕ))
 
 /-- The fused Strang stage costs exactly `2*m-1` gates, with zero gates for the empty family. -/
 theorem exponentialCount_strangCircuit {ι : Type*} {m : ℕ} (index : Fin m → ι) (t : ℝ) :
@@ -180,12 +169,9 @@ private theorem exponentialGate_neg (i : ι) (t : ℝ) :
 /-- Reversing the circuit and negating its times implements the inverse operator. -/
 theorem denote_invertExponentials (p : StructuredCircuit (ExponentialGate ι)) :
     (invertExponentials p).denote (exponentialGate K hK) =
-      (p.denote (exponentialGate K hK))⁻¹ := by
-  induction p with
-  | skip => exact inv_one.symm
-  | gate g => exact exponentialGate_neg K hK g.1 g.2
-  | seq p q hp hq => simp [invertExponentials, StructuredCircuit.denote, hp, hq, mul_inv_rev]
-  | «repeat» n p hp => simp [invertExponentials, StructuredCircuit.denote, hp, inv_pow]
+      (p.denote (exponentialGate K hK))⁻¹ :=
+  p.denote_reverseMap (fun g => (g.1, -g.2)) (exponentialGate K hK) (exponentialGate K hK)
+    fun g => exponentialGate_neg K hK g.1 g.2
 
 /-- The fused stage denotes the ordered Strang formula. -/
 theorem denote_strangCircuit {m : ℕ} (index : Fin m → ι) (t : ℝ) :
