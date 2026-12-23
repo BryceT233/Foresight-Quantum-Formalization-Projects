@@ -48,6 +48,8 @@ tensor-typed element need that unfolding. The dagger and snake computations ther
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 universe u
 
 open CategoryTheory MonoidalCategory DaggerCategory
@@ -80,7 +82,7 @@ lemma dagger_selfEvaluation (X : RelCat.{u}) : (selfEvaluation X)† = selfCoeva
 
 /-- The diagonal relation is the dagger of the codiagonal relation. -/
 lemma dagger_selfCoevaluation (X : RelCat.{u}) : (selfCoevaluation X)† = selfEvaluation X := by
-  rw [← dagger_selfEvaluation, involutive_dagger]
+  rw [← dagger_selfEvaluation, dagger_dagger]
 
 /-! ### Every object is self-dual -/
 

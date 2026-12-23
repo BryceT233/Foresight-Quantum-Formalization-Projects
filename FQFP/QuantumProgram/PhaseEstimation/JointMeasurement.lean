@@ -21,6 +21,8 @@ public import FQFP.CQM.Qudit.Measurement.Joint
 
 @[expose] public noncomputable section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory Qudit
 open scoped TensorProduct
 

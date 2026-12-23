@@ -18,6 +18,8 @@ finite-dimensional Hilbert spaces (the forward construction in Lemma 0.62).
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory DaggerCategory MonoidalCategory Limits
 
 namespace CQM
@@ -32,7 +34,7 @@ def projectiveMeasurementOfEffects (x : ι → Effect X) (hd : Effect.Disjoint x
   op i := .of (x i ≫ (x i)†)
   isStarProjection i := by
     let := hd.isIsometry_dagger x i
-    simpa only [involutive_dagger] using End.isStarProjection_dagger_comp (x i)†
+    simpa only [dagger_dagger] using End.isStarProjection_dagger_comp (x i)†
   orthogonal := by
     intro i j hij
     rw [Category.assoc, ← Category.assoc ((x i)†), hd.2 hij.symm, zero_comp, comp_zero]

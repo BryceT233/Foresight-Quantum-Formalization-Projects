@@ -9,6 +9,7 @@ public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.LocalError
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Symmetric.HalfDefectConjugation
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Quadratic
 import FQFP.Analysis.SpecialFunctions.Integrals.Monomial
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Centered local errors of symmetric exponential products
@@ -171,7 +172,7 @@ variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
 /-- Centering the exact exponential gives the identity. -/
 lemma exp_neg_half_mul_exp_mul_exp_neg_half (G : A) (x : ℝ) :
     exp ((-x / 2) • G) * exp (x • G) * exp ((-x / 2) • G) = 1 := by
-  rw [exp_smul_mul_exp_smul, exp_smul_mul_exp_smul]
+  rw [← NormedSpace.exp_add_smul, ← NormedSpace.exp_add_smul]
   simp [show -x / 2 + x + -x / 2 = 0 by ring]
 
 /-- The centered symmetric product minus one has exactly the original local-error norm. -/
@@ -211,7 +212,7 @@ theorem norm_centered_half_transport_sub_conjugation_le (l : List A) (G B : A)
     rw [multiConj_centeredConjugationList]
     dsimp only [symmetricExpProduct]
     simp only [mul_assoc]
-    rw [← mul_assoc (exp ((x / 2) • G)), exp_smul_mul_exp_smul,
+    rw [← mul_assoc (exp ((x / 2) • G)), ← NormedSpace.exp_add_smul,
       show x / 2 + -x / 2 = 0 by ring, zero_smul, exp_zero, one_mul]
     rw [← mul_assoc (expListProduct l.reverse (-x)), expListProduct_reverse_neg_mul, one_mul]
   have hn : ‖R‖ = ‖B‖ := norm_multiConj_eq_of_le_one _ B

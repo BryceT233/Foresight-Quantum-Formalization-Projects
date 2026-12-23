@@ -100,7 +100,7 @@ theorem sweepComplexCell_real (H : List A) (q : ℕ) (s h : ℝ) :
   have hd' := timeOrderedExp_hasDerivAt G hg 0
   have hu := ode_solution_unique G hg hd' hd 0 (by simp [timeOrderedExp_initial])
   unfold sweepComplexCell sweepComparisonCell
-  rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra, funext he]
+  rw [Subsingleton.elim (sweepCellRealAlgebra (A := A)) clockRealAlgebra, funext he]
   simpa only [one_mul] using congrFun hu 1
 
 end TrotterError

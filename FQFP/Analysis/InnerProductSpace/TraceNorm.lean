@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.InnerProductSpace.PositiveTrace
+import TauCeti.Analysis.InnerProductSpace.Trace.Free
 
 /-!
 # The finite-dimensional trace norm
@@ -147,14 +148,6 @@ lemma norm_trace_le_traceNorm (A : E →ₗ[ℂ] E) : ‖trace ℂ E A‖ ≤ tr
   simp only [traceFunctional_apply, ContinuousLinearMap.coe_id] at h
   exact h.trans (mul_le_of_le_one_right (traceNorm_nonneg A) ContinuousLinearMap.norm_id_le)
 
-open InnerProductSpace in
-/-- Pairing with a rank-one map extracts a matrix coefficient. -/
-lemma trace_mul_rankOne (A : E →ₗ[ℂ] E) (x y : E) :
-    trace ℂ E (A * (rankOne ℂ x y).toLinearMap) = inner ℂ y (A x) := by
-  change trace ℂ E (A.toContinuousLinearMap.comp (rankOne ℂ x y)).toLinearMap = _
-  rw [comp_rankOne, trace_rankOne]
-  rfl
-
 /-- The operator norm is bounded by the trace norm. -/
 lemma opNorm_le_traceNorm (A : E →ₗ[ℂ] E) : ‖A.toContinuousLinearMap‖ ≤ traceNorm A := by
   apply ContinuousLinearMap.opNorm_le_bound _ (traceNorm_nonneg A)
@@ -164,7 +157,9 @@ lemma opNorm_le_traceNorm (A : E →ₗ[ℂ] E) : ‖A.toContinuousLinearMap‖ 
   · rw [hx, norm_zero]
     exact mul_nonneg (traceNorm_nonneg A) (norm_nonneg _)
   have h := (traceFunctional A).le_opNorm (InnerProductSpace.rankOne ℂ x (A x))
-  rw [traceFunctional_apply, trace_mul_comm, trace_mul_rankOne, inner_self_eq_norm_sq_to_K,
+  have he : traceFunctional A (InnerProductSpace.rankOne ℂ x (A x)) = inner ℂ (A x) (A x) :=
+    InnerProductSpace.trace_rankOne_mul x (A x) A.toContinuousLinearMap
+  rw [he, inner_self_eq_norm_sq_to_K,
     norm_pow, RCLike.norm_ofReal, abs_of_nonneg (norm_nonneg _), InnerProductSpace.norm_rankOne,
     pow_two, ← mul_assoc] at h
   exact (mul_le_mul_iff_left₀ (norm_pos_iff.mpr hx)).mp h
@@ -175,7 +170,7 @@ lemma traceNorm_rankOne (x y : E) :
   apply le_antisymm
   · apply traceNorm_le (by positivity)
     intro B
-    rw [trace_mul_rankOne]
+    refine (congrArg norm (InnerProductSpace.trace_mul_rankOne B x y)).le.trans ?_
     exact (norm_inner_le_norm _ _).trans ((mul_le_mul_of_nonneg_left
       (B.le_opNorm x) (norm_nonneg y)).trans_eq (by ac_rfl))
   · rw [← InnerProductSpace.norm_rankOne (𝕜 := ℂ)]

@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Normed.Algebra.Exponential
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Exponential bounds in a normed algebra
@@ -18,7 +19,6 @@ These estimates form a common analytic foundation for BCH and product-formula er
 
 ## Main results
 
-* `norm_exp_le`: the exponential norm is bounded by the real exponential of the norm.
 * `norm_sub_sum_le_real_exp_tail`: a factorial coefficient bound controls a series tail.
 * `norm_exp_sub_sum_le`: the Taylor remainder is bounded by the scalar exponential tail.
 * `norm_exp_sub_sum_le_of_pos`: positive-order remainders do not require `‖1‖ = 1`.
@@ -37,13 +37,13 @@ namespace TrotterError
 
 /-- `exp (-x) * exp x = 1`. -/
 lemma exp_neg_mul_self {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] (x : 𝔸) :
-    exp (-x) * exp x = 1 := by
-  simpa using (exp_add_of_commute (Commute.refl x).neg_left).symm
+    exp (-x) * exp x = 1 :=
+  (invertibleExp x).invOf_mul_self
 
 /-- `exp x * exp (-x) = 1`. -/
 lemma exp_mul_neg_self {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸] (x : 𝔸) :
-    exp x * exp (-x) = 1 := by
-  simpa using (exp_add_of_commute (Commute.refl x).neg_right).symm
+    exp x * exp (-x) = 1 :=
+  (invertibleExp x).mul_invOf_self
 
 /-- `exp (t • x) = exp ((t / (r : ℝ)) • x) ^ r` for `r > 0`. -/
 lemma exp_smul_eq_pow_of_div {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpace 𝔸]
@@ -77,11 +77,6 @@ lemma norm_exp_term_le [NormOneClass 𝔸] (a : 𝔸) (n : ℕ) :
     ‖(Nat.factorial n : ℚ)⁻¹ • a ^ n‖ ≤ ‖a‖ ^ n / Nat.factorial n := by
   rw [norm_exp_term]
   exact div_le_div_of_nonneg_right (norm_pow_le a n) (by positivity)
-
-/-- The exponential norm is bounded by the real exponential of the norm. -/
-lemma norm_exp_le [NormOneClass 𝔸] (a : 𝔸) : ‖exp a‖ ≤ Real.exp ‖a‖ := by
-  rw [NormedSpace.exp_eq_tsum ℚ, Real.exp_eq_exp_ℝ]
-  exact tsum_of_norm_bounded (expSeries_div_hasSum_exp ‖a‖) (norm_exp_term_le a)
 
 variable [CompleteSpace 𝔸]
 
@@ -134,10 +129,6 @@ theorem norm_exp_sub_sum_le_of_pos (x : 𝔸) {n : ℕ} (hn : 0 < n) :
   rw [norm_exp_term]
   exact div_le_div_of_nonneg_right (norm_pow_le' x (hn.trans_le hi)) (by positivity)
 
-/-- `‖exp x - 1‖ ≤ Real.exp ‖x‖ - 1` in any complete normed algebra. -/
-theorem norm_exp_sub_one_le (x : 𝔸) : ‖exp x - 1‖ ≤ Real.exp ‖x‖ - 1 := by
-  simpa using norm_exp_sub_sum_le_of_pos x (n := 1) (by decide)
-
 /-- Exponential bounds on the distances from one compose under multiplication. -/
 lemma norm_mul_sub_one_le_exp_add {A : Type*} [NormedRing A] {x y : A} {s t : ℝ}
     (hx : ‖x - 1‖ ≤ Real.exp s - 1) (hy : ‖y - 1‖ ≤ Real.exp t - 1) :
@@ -151,7 +142,7 @@ lemma norm_mul_sub_one_le_exp_add {A : Type*} [NormedRing A] {x y : A} {s t : �
 at the sum of the norms, minus `1`. -/
 theorem norm_exp_mul_exp_sub_one_le (a b : 𝔸) :
     ‖exp a * exp b - 1‖ ≤ Real.exp (‖a‖ + ‖b‖) - 1 :=
-  norm_mul_sub_one_le_exp_add (norm_exp_sub_one_le a) (norm_exp_sub_one_le b)
+  norm_mul_sub_one_le_exp_add (TauCeti.norm_exp_sub_one_le a) (TauCeti.norm_exp_sub_one_le b)
 
 /-- Below `log 2` the scalar exponential increment lies below one. -/
 lemma real_exp_sub_one_lt_one {s : ℝ} (hs : s < Real.log 2) : Real.exp s - 1 < 1 := by
@@ -165,7 +156,7 @@ theorem norm_exp_mul_exp_sub_one_lt_one (a b : 𝔸) (hab : ‖a‖ + ‖b‖ < 
 /-- A single exponential lies in the logarithm's unit ball when `‖a‖ < log 2`. -/
 theorem norm_exp_sub_one_lt_one (a : 𝔸) (ha : ‖a‖ < Real.log 2) :
     ‖exp a - 1‖ < 1 :=
-  (norm_exp_sub_one_le a).trans_lt (real_exp_sub_one_lt_one ha)
+  (TauCeti.norm_exp_sub_one_le a).trans_lt (real_exp_sub_one_lt_one ha)
 
 /-! ### Taylor remainders of the real exponential
 
@@ -269,7 +260,8 @@ lemma real_exp_sub_one_pow_le_of_le {s t : ℝ} (hs : 0 ≤ s) (hst : s ≤ t)
 /-- On the unit interval the exponential increment is at most twice the input. -/
 lemma real_exp_sub_one_le_two_mul {s : ℝ} (hs : 0 ≤ s) (hs1 : s ≤ 1) :
     Real.exp s - 1 ≤ 2 * s := by
-  simpa only [pow_one, one_add_one_eq_two] using real_exp_sub_one_pow_le_of_le hs hs1 le_rfl 1
+  simpa only [abs_of_nonneg hs] using
+    (le_abs_self _).trans (Real.abs_exp_sub_one_le (x := s) (by rwa [abs_of_nonneg hs]))
 
 /-! ### Taylor remainders in a normed algebra
 
@@ -292,7 +284,8 @@ theorem norm_exp_mul_exp_sub_one_sub_add_le (a b : 𝔸) :
     (exp a - 1) * (exp b - 1) + (exp a - 1 - a) + (exp b - 1 - b) by
       noncomm_ring]
   have h := norm_add_le_of_le
-    (norm_add_le_of_le (norm_mul_le_of_le (norm_exp_sub_one_le a) (norm_exp_sub_one_le b))
+    (norm_add_le_of_le (norm_mul_le_of_le (TauCeti.norm_exp_sub_one_le a)
+      (TauCeti.norm_exp_sub_one_le b))
       (norm_exp_sub_one_sub_id_le a)) (norm_exp_sub_one_sub_id_le b)
   refine h.trans_eq ?_
   rw [Real.exp_add]

@@ -26,6 +26,8 @@ normalization assumption. The environment is on the right throughout this API.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace Qudit

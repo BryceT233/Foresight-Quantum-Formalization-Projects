@@ -26,6 +26,7 @@ module
 public import FQFP.Geometry.Convex.StdSimplex
 public import FQFP.CQM.Qudit.State.Operator
 public import FQFP.CQM.Qudit.State.UnitState
+import TauCeti.Analysis.InnerProductSpace.Trace.Free
 
 /-!
 # Density operators on qudits
@@ -264,7 +265,7 @@ lemma expectationComplex_im_eq_zero (ρ : Density H) {A : Operator H}
     (hA : IsSelfAdjoint A) : (ρ.expectationComplex A).im = 0 := by
   apply Complex.conj_eq_iff_im.mp
   change star (A * ρ.op).trace = (A * ρ.op).trace
-  rw [← Operator.trace_adjoint]
+  refine (LinearMap.trace_adjoint (A * ρ.op)).symm.trans ?_
   change Operator.trace (A ∘ₗ ρ.op).adjoint = (A * ρ.op).trace
   rw [LinearMap.adjoint_comp, ρ.adjoint_op, show A.adjoint = A from hA]
   exact LinearMap.trace_mul_comm ℂ _ _

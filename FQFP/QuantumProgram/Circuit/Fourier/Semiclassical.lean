@@ -29,6 +29,8 @@ a Hadamard, applied to the reported bit. Output kets are stored in logical order
 
 @[expose] public noncomputable section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory DaggerCategory Qudit Qudit.Qubit Complex
 open scoped ComplexConjugate
 
@@ -72,7 +74,7 @@ lemma feedbackMeasurement_congr {y z : Fin n → Fin 2} (k : Fin n)
 lemma feedbackMeasurement_op (y : Fin n → Fin 2) (k : Fin n) :
     (feedbackMeasurement y k).op (y k) =
       Operator.outer (feedbackKet y k).val (feedbackKet y k).val := by
-  rw [feedbackMeasurement, POVM.op_comap_ofBasis, involutive_dagger]
+  rw [feedbackMeasurement, POVM.op_comap_ofBasis, dagger_dagger]
   rfl
 
 private lemma feedbackKet_coordinate (y : Fin n → Fin 2) (k : Fin n) (x : Fin 2) :

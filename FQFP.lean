@@ -74,8 +74,6 @@ public import FQFP.Carleman.TwoModeBurgers.EnergyPolynomial
 public import FQFP.CategoryTheory.Category.RelCat.Classical
 public import FQFP.CategoryTheory.Category.RelCat.Kernels
 
-public import FQFP.Data.Fintype.Fibers
-
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric

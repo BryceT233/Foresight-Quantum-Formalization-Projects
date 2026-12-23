@@ -161,7 +161,7 @@ private theorem norm_smul_deriv_polygonPath_le [NormOneClass A] (H : Fin m → A
         rw [norm_one]; linarith [Nat.cast_nonneg (α := ℝ) k]) t I)
     (fun t _ I ↦ hbound _ (fun k ↦ by
       rw [Complex.norm_natCast]; push_cast; rfl) t I)
-  rw [NormedAlgebra.ext_real (parameterRealAlgebra (A := A)) sweepCellRealAlgebra] at h
+  rw [Subsingleton.elim (parameterRealAlgebra (A := A)) sweepCellRealAlgebra] at h
   exact h
 
 private theorem growth_radius_conditions {m q : ℕ} (hq : 2 ≤ q) {K : ℝ} (hK : 0 ≤ K)
@@ -206,7 +206,7 @@ private theorem growth_radius_conditions {m q : ℕ} (hq : 2 ≤ q) {K : ℝ} (h
       _ ≤ 2 * W * R := mul_le_of_le_one_right (by positivity) hr₁
       _ ≤ _ := by nlinarith [mul_nonneg hR.le (show 0 ≤ C from hC)]
 
-variable [StarRing A] [CStarRing A] [StarModule ℂ A] [StarModule ℝ A]
+variable [StarRing A] [CStarRing A] [StarModule ℂ A]
 
 private theorem node_sq (q j : ℕ) (t : ℂ) :
     (polygonNode q (j + 1) : ℂ) * t ^ 2 = ((PolygonPath.sine q j : ℂ) * t) ^ 2 := by
@@ -238,7 +238,7 @@ private theorem norm_polygonMap_dressed_le [NormOneClass A] (H : Fin m → A)
     intro z
     have hh := hasDerivAt_timeOrderedExp_parameter G (generatorDeriv l q T) hc
       (continuous_generatorDeriv l q hT) (hasDerivAt_generator l q T) 0 n z
-    rw [NormedAlgebra.ext_real (parameterRealAlgebra (A := A)) sweepCellRealAlgebra] at hh
+    rw [Subsingleton.elim (parameterRealAlgebra (A := A)) sweepCellRealAlgebra] at hh
     exact hh.differentiableAt
   have hunit (z : ℂ) : IsUnit (U z) := isUnit_timeOrderedExp _ (hG z) 0 n
   have he z : U z = polygonMap q (dressedSweepEvolution l q T) (z ^ 2) :=

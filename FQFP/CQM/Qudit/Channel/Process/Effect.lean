@@ -27,6 +27,8 @@ without squaring an already probabilistic scalar.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 open scoped ComplexOrder
 
@@ -105,8 +107,9 @@ def effectEquiv (H : Qudit) :
 /-- Equal CP effects have equal representing positive operators. -/
 lemma eq_of_effectOfPositive_eq {A B : Operator H} {hA : A.IsPositive} {hB : B.IsPositive}
     (h : effectOfPositive A hA = effectOfPositive B hB) : A = B := by
-  change effectEquiv H ⟨A, hA⟩ = effectEquiv H ⟨B, hB⟩ at h
-  exact congrArg Subtype.val ((effectEquiv H).injective h)
+  have he : (stateEquiv H) ⟨A, hA⟩ = (stateEquiv H) ⟨B, hB⟩ :=
+    TauCeti.dagger_inj.mp h
+  exact congrArg Subtype.val ((stateEquiv H).injective he)
 
 /-- Discarding is the effect of the identity operator. -/
 lemma effectOfPositive_one (H : Qudit) :
@@ -141,8 +144,9 @@ def boundedEffectEquiv (H : Qudit) :
     {E : Operator H // E.IsPositive ∧ E ≤ 1} ≃
       {f : (⟨H⟩ : CPQudit) ⟶ 𝟙_ CPQudit // f.toSuperoperator.IsTraceNonincreasing} :=
   (Equiv.subtypeSubtypeEquivSubtypeInter (fun E : Operator H => E.IsPositive) (· ≤ 1)).symm.trans
-    ((effectEquiv H).subtypeEquiv fun E =>
-      (effectOfPositive_isTraceNonincreasing_iff E.val E.property).symm)
+    ((effectEquiv H).subtypeEquiv fun E => by
+      rw [effectEquiv, Equiv.trans_apply, TauCeti.daggerEquiv_apply]
+      exact (effectOfPositive_isTraceNonincreasing_iff E.val E.property).symm)
 
 /-- Pulling an effect back through a CP process is its Heisenberg dual action. -/
 lemma comp_effectOfPositive (f : (⟨H⟩ : CPQudit) ⟶ ⟨K⟩)

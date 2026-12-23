@@ -32,7 +32,7 @@ local instance sweepCellRealAlgebra : NormedAlgebra ℝ A := normedAlgebraReal A
 /-- Real time in the Dyson evolution acts by the corresponding complex scalar. -/
 theorem sweepCellReal_smul (t : ℝ) (x : A) : t • x = (t : ℂ) • x := by
   change @SMul.smul ℝ A (sweepCellRealAlgebra (A := A)).toSMul t x = _
-  rw [NormedAlgebra.ext_real sweepCellRealAlgebra clockRealAlgebra]
+  rw [Subsingleton.elim sweepCellRealAlgebra clockRealAlgebra]
   exact clockReal_smul t x
 
 /-- Comparison propagator on one cell, with later auxiliary times acting on the left. -/
@@ -41,7 +41,7 @@ def sweepComparisonCell (H : List A) (q : ℕ) (s δ : ℝ) : A :=
 
 /-- The finite comparison evolution is unitary at arbitrary real step, including negative steps. -/
 theorem sweepComparisonCell_mem_unitary [StarRing A] [CStarRing A] [StarModule ℂ A]
-    [StarModule ℝ A] (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (s δ : ℝ) :
+    (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (s δ : ℝ) :
     sweepComparisonCell H q s δ ∈ unitary A := by
   unfold sweepComparisonCell
   apply timeOrderedExp_mem_unitary_of_skewAdjoint

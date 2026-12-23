@@ -10,6 +10,7 @@ public import FQFP.Analysis.Normed.Algebra.ProductFormula.Polygon.Schedule
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Prefactor
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Estimates
 public import Mathlib.Topology.Algebra.Star.Unitary
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Finite and infinite Strang sweeps
@@ -64,7 +65,7 @@ private def sweepExact (t : ℝ) : unitary A := by
 private theorem sweepExact_add (x y : ℝ) :
     sweepExact K hK (x + y) = sweepExact K hK x * sweepExact K hK y := by
   apply Subtype.ext
-  exact (exp_smul_mul_exp_smul (∑ i, K i) x y).symm
+  exact NormedSpace.exp_add_smul (∑ i, K i) x y
 
 private theorem cube_add_bound {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
     x ^ 3 + y ^ 3 ≤ (x + y) ^ 3 := by

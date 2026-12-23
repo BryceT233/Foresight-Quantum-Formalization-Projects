@@ -20,6 +20,8 @@ The inverse on morphisms forgets continuity, which is automatic in finite dimens
 
 @[expose] public noncomputable section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory DaggerCategory
 
 namespace Qudit

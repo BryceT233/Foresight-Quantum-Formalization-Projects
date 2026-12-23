@@ -9,6 +9,7 @@ public import FQFP.Carleman.MatrixEvolution
 public import FQFP.Analysis.ODE.Gronwall
 public import FQFP.Analysis.Normed.Module.DualCoordinates
 public import FQFP.Analysis.Matrix.Normed
+import TauCeti.Analysis.ODE.Gronwall.TwoSided
 
 /-!
 # Conditional Carleman truncation error bounds
@@ -102,7 +103,7 @@ lemma norm_aeval_sub_carlemanLiftedApproximant_le_mul_exp
   have hbound := norm_aeval_sub_carlemanLiftedApproximant_le_gronwallBound
     F x₀ x N B 0 T 0 K ε hx hinit hK hr t ht
   simp only [sub_zero] at hbound
-  exact hbound.trans (gronwallBound_zero_le_mul_exp K ε t ((norm_nonneg _).trans hK) hε)
+  exact hbound.trans (TauCeti.gronwallBound_zero_le_mul_exp ((norm_nonneg _).trans hK) hε)
 
 /-- State-coordinate recovery in an arbitrary basis, with its explicit coefficient factor. -/
 lemma abs_sub_carlemanApproximant_le_mul_exp

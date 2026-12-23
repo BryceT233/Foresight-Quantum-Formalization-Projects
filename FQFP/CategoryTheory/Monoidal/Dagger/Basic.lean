@@ -25,6 +25,8 @@ The dagger respects tensor products and the associator and unitors are unitary.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory
 
 universe u v

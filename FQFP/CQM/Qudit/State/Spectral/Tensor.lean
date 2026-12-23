@@ -18,7 +18,7 @@ module
 public import FQFP.CQM.Qudit.State.Spectral.Basic
 import FQFP.CQM.Qudit.Scalar
 import FQFP.CQM.Qudit.State.TensorPower
-import FQFP.Data.Fintype.Fibers
+import TauCeti.Data.Fintype.Fiber
 import Mathlib.LinearAlgebra.Eigenspace.Charpoly
 
 /-!
@@ -50,9 +50,11 @@ theorem realSpectrum_eq_range_eigenvalue (ρ : Density H) :
 theorem exists_equiv_eigenvalue_tensor (ρ : Density H) (σ : Density K) :
     ∃ e : (Fin (Module.finrank ℂ H.state) × Fin (Module.finrank ℂ K.state)) ≃
       Fin (Module.finrank ℂ (H ⊗ K).state), ∀ p,
-        (ρ.tensor σ).eigenvalue (e p) = ρ.eigenvalue p.1 * σ.eigenvalue p.2 :=
-  Fintype.exists_equiv_of_multiset_eq _ _ ((ρ.tensor σ).eigenvalues_eq_of_eigenbasis
-    (ρ.eigenbasis.tensorProduct σ.eigenbasis) _ (ρ.tensor_apply_eigenbasis σ)).symm
+        (ρ.tensor σ).eigenvalue (e p) = ρ.eigenvalue p.1 * σ.eigenvalue p.2 := by
+  obtain ⟨e, he⟩ := Function.exists_equiv_of_map_univ_eq
+    ((ρ.tensor σ).eigenvalues_eq_of_eigenbasis (ρ.eigenbasis.tensorProduct σ.eigenbasis) _
+      (ρ.tensor_apply_eigenbasis σ)).symm
+  exact ⟨e, congrFun he⟩
 
 /-- The real spectrum of a product state is the pointwise product of the two spectra. -/
 theorem realSpectrum_tensor (ρ : Density H) (σ : Density K) :
@@ -124,8 +126,9 @@ theorem eigenvalues_map_unitary (ρ : Density H) (U : H ⟶ K) [IsUnitary U] :
 /-- A unitary, in particular a swap, gives a value-preserving bijection of spectral labels. -/
 theorem exists_equiv_eigenvalue_map_unitary (ρ : Density H) (U : H ⟶ K) [IsUnitary U] :
     ∃ e : Fin (Module.finrank ℂ H.state) ≃ Fin (Module.finrank ℂ K.state),
-      ∀ i, (ρ.map U).eigenvalue (e i) = ρ.eigenvalue i :=
-  Fintype.exists_equiv_of_multiset_eq _ _ (ρ.eigenvalues_map_unitary U).symm
+      ∀ i, (ρ.map U).eigenvalue (e i) = ρ.eigenvalue i := by
+  obtain ⟨e, he⟩ := Function.exists_equiv_of_map_univ_eq (ρ.eigenvalues_map_unitary U).symm
+  exact ⟨e, congrFun he⟩
 
 /-- The real operator spectrum is invariant under unitary transport. -/
 theorem realSpectrum_map_unitary (ρ : Density H) (U : H ⟶ K) [IsUnitary U] :

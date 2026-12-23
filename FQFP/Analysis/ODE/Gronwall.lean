@@ -13,18 +13,12 @@ import TauCeti.Analysis.ODE.Gronwall.TwoSided
 
 ## Main results
 
-* `gronwallBound_zero_le_mul_exp`: a division-free scalar budget for nonnegative growth.
 * `ContinuousLinearMap.norm_le_gronwallBound_of_forced`: the forced linear estimate.
 * `ContinuousLinearMap.norm_le_mul_exp_of_forced_zero_initial`: its zero-initial-data form.
 -/
 
 @[expose] public section
 noncomputable section
-
-/-- A convenient zero-initial-data bound, also valid when the growth rate is zero. -/
-lemma gronwallBound_zero_le_mul_exp (K ε t : ℝ) (hK : 0 ≤ K) (hε : 0 ≤ ε) :
-    gronwallBound 0 K ε t ≤ ε * t * Real.exp (K * t) :=
-  TauCeti.gronwallBound_zero_le_mul_exp hK hε
 
 namespace ContinuousLinearMap
 variable {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
@@ -52,6 +46,6 @@ lemma norm_le_mul_exp_of_forced_zero_initial
     ‖E t‖ ≤ ε * (t - a) * Real.exp (K * (t - a)) := by
   exact (A.norm_le_gronwallBound_of_forced E r a b 0 K ε hE hode
     (by simp [hinit]) hA hr t ht).trans
-      (gronwallBound_zero_le_mul_exp K ε (t - a) ((norm_nonneg A).trans hA) hε)
+      (TauCeti.gronwallBound_zero_le_mul_exp ((norm_nonneg A).trans hA) hε)
 
 end ContinuousLinearMap

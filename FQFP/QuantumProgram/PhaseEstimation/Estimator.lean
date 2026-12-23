@@ -19,6 +19,8 @@ prepends it to the retained Fourier register. The target stays live between stag
 
 @[expose] public noncomputable section
 
+open scoped TauCeti.DaggerCategory
+
 namespace QuantumProgram.PhaseEstimation
 
 open CategoryTheory MonoidalCategory DaggerCategory Qudit Qudit.Qubit Qudit.QuantumChannel

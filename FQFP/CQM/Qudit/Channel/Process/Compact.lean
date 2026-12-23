@@ -24,6 +24,8 @@ new construction of the canonical conjugate Hilbert space.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 open scoped TensorProduct
 
@@ -59,7 +61,7 @@ lemma cap_tensor_one (b : OrthonormalBasis ι ℂ H.state) (A : Operator H) :
   apply LinearMap.ext_ring
   change (basisEvaluation b).hom
     (Operator.tensor A 1 ((basisEvaluation b).hom.adjoint (1 : ℂ))) = A.trace * 1
-  rw [← Qudit.hom_dagger, ← dagger_basisCoevaluation b, involutive_dagger, dagger_basisCoevaluation]
+  rw [← Qudit.hom_dagger, ← dagger_basisCoevaluation b, dagger_dagger, dagger_basisCoevaluation]
   change basisEvaluation b (Operator.tensor A 1 (basisCoevaluation b (1 : ℂ))) = _
   rw [basisCoevaluation_apply, one_smul, map_sum, map_sum, mul_one]
   simp only [Operator.tensor_apply, one_apply_eq_self, basisEvaluation_apply,

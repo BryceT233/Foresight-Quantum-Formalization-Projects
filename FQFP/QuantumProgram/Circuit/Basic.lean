@@ -19,6 +19,8 @@ extension preserves unitarity, so a circuit of local unitary gates denotes a uni
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace QuantumProgram

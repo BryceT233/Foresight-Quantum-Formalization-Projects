@@ -53,7 +53,7 @@ private theorem dyson_separated (p : ι → ℂ → ℂ) (B : ι → ℝ → A)
   | zero =>
     exact ⟨PUnit, inferInstance, fun _ _ ↦ 1, fun _ _ ↦ 1, fun _ ↦ 1,
       fun _ ↦ differentiable_const _, fun _ ↦ continuous_const, fun _ ↦ ⟨_, fun _ _ ↦ le_rfl⟩,
-      fun _ ↦ tendsto_const_nhds, by simp [dysonTerm]⟩
+      fun _ ↦ tendsto_const_nhds, by simp [dysonTerm_zero]⟩
   | succ n ih =>
     obtain ⟨κ, _, a, b, l, ha, hb, hM, _, he⟩ := ih
     let V (j : ι × κ) (s : ℝ) := B j.1 s * b j.2 s
@@ -71,7 +71,7 @@ private theorem dyson_separated (p : ι → ℂ → ℂ) (B : ι → ℝ → A)
         (abs_integral_norm_le_total (hI j) ht)⟩,
       fun j ↦ intervalIntegral_tendsto_integral_Ioi 0 (hI j) tendsto_id, ?_⟩
     intro z t
-    simp_rw [dysonTerm, he]
+    simp_rw [dysonTerm_succ, he]
     exact intervalIntegral.integral_sum_smul_mul_sum_smul (fun i ↦ p i z) (fun j ↦ a j z)
       (fun i j ↦ hV (i, j))
 

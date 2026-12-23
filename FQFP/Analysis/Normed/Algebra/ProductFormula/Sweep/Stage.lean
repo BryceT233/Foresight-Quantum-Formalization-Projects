@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Clock.Evolution
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Basic
 public import FQFP.Analysis.Normed.Algebra.ExponentialCalculus
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Characteristics of the physical Strang stages
@@ -42,7 +43,7 @@ private theorem sweepStageProduct_strang (l : List A) (b : ℚ) (hb : b ≠ 0)
   | [] => simp [sweepStageProduct, strangClockStages, sweepStageAction, suzuki2, hb]
   | [x] =>
     simp [sweepStageProduct, strangClockStages, sweepStageAction, suzuki2, hb,
-      exp_smul_mul_exp_smul]
+      ← NormedSpace.exp_add_smul]
   | x :: y :: l =>
     let c := (sweepTime (z + b * h) - sweepTime z) / b
     let a : ℚ × A := (b, (2 : ℚ)⁻¹ • x)

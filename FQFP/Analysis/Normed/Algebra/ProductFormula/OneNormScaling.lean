@@ -339,12 +339,6 @@ theorem trotter_error_one_norm_scaling_of_skew_adjoint
 
 end
 
-/-- Telescoping bound: if `‖A‖ ≤ 1` and `‖B‖ ≤ 1`, then `‖A^r − B^r‖ ≤ r · ‖A − B‖`. -/
-lemma norm_pow_sub_pow_le_of_norm_le_one
-    (A B : 𝔸) (r : ℕ) (hA : ‖A‖ ≤ 1) (hB : ‖B‖ ≤ 1) :
-    ‖A ^ r - B ^ r‖ ≤ (r : ℝ) * ‖A - B‖ := by
-  simpa only [one_pow, mul_one] using FQFP.norm_pow_sub_pow_le_of_common_bound A B hA hB r
-
 /-- For anti-Hermitian summands, the error after `r > 0` equal steps is at most
 `r` times the single-step error. No order condition or restriction on `t` is needed. -/
 lemma norm_eval_pow_sub_exp_le_of_skewAdjoint

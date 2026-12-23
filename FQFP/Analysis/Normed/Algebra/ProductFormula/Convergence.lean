@@ -7,6 +7,8 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.Power
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.OneNormScaling
+import TauCeti.Analysis.Normed.Algebra.Exponential
+import TauCeti.Analysis.Normed.Ring.Basic
 
 /-!
 # Fixed-time convergence of exponential product formulas
@@ -42,7 +44,7 @@ theorem isBigO_pow_sub_exp_of_local_error (S : ℝ → A) (H : A) {K : ℝ}
     (hgrowth h).trans (Real.exp_le_exp.mpr
       (mul_le_mul_of_nonneg_left (le_max_left ..) (norm_nonneg h)))
   have hE : ‖exp (h • H)‖ ≤ Real.exp (‖h‖ * M) := by
-    refine (FQFP.norm_exp_le _).trans (Real.exp_le_exp.mpr ?_)
+    refine (TauCeti.norm_exp_le_exp_norm norm_one.le _).trans (Real.exp_le_exp.mpr ?_)
     rw [norm_smul]
     exact mul_le_mul_of_nonneg_left (le_max_right ..) (norm_nonneg h)
   have hstable : Real.exp (‖h‖ * M) ^ (r - 1) ≤ Real.exp (‖t‖ * M) := by
@@ -58,7 +60,7 @@ theorem isBigO_pow_sub_exp_of_local_error (S : ℝ → A) (H : A) {K : ℝ}
   calc
     _ ≤ (r : ℝ) * Real.exp (‖h‖ * M) ^ (r - 1) * ‖S h - exp (h • H)‖ := by
       rw [exp_smul_eq_pow_of_div H t hr]
-      exact FQFP.norm_pow_sub_pow_le_of_common_bound _ _ hS hE r
+      exact TauCeti.norm_pow_sub_pow_le hS hE r
     _ ≤ (r : ℝ) * Real.exp (‖t‖ * M) * (C * ‖h ^ (p + 1)‖) := by gcongr
     _ = _ := by
       simp only [h, norm_pow, norm_div, norm_inv, Real.norm_natCast, inv_pow]

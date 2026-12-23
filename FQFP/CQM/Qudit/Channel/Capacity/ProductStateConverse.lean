@@ -17,6 +17,7 @@ module
 public import FQFP.Analysis.SpecialFunctions.Fano
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductState
 public import FQFP.CQM.Qudit.Classical.Distribution
+import TauCeti.Data.Finsupp.Prod
 
 /-! # Holevo–Schumacher–Westmoreland converse for product-state codes
 
@@ -42,7 +43,7 @@ theorem Ensemble.measuredMutualInfo_eq_mutualInfo {ι κ : Type*} [Fintype ι] [
   have hm : (e.distribution.joint (fun i => M.outcomeDistribution (e.state i))).map Prod.snd =
       M.outcomeDistribution e.mix := by
     ext j
-    rw [StdSimplex.weights_map_snd]
+    rw [StdSimplex.weights_map, Finsupp.mapDomain_snd_apply]
     exact (M.probability_mixture e.weight e.weight_nonneg e.sum_weight e.state j).symm
   rw [StdSimplex.mutualInfo_joint, hm]
   rfl

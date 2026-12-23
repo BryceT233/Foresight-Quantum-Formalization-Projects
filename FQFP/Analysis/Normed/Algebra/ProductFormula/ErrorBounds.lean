@@ -11,6 +11,7 @@ import FQFP.Analysis.Normed.Algebra.ProductFormula.RootRate
 import FQFP.Analysis.Calculus.ListProd
 public import FQFP.Analysis.Normed.Algebra.RealScalar
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Main theorem: commutator scaling of Trotter error
@@ -273,7 +274,7 @@ private lemma norm_integral_exp_smul_mul_additiveResidual_le
   apply norm_intervalIntegral_le_commScaling P H _ p _ t (Real.exp_pos _).le ht
   intro τ hτ
   have hexp : ‖exp (u τ • S)‖ ≤ Real.exp (|u τ| * (Υ : ℝ) * N) := by
-    refine (FQFP.norm_exp_le _).trans (Real.exp_le_exp.mpr ?_)
+    refine (TauCeti.norm_exp_le_exp_norm norm_one.le _).trans (Real.exp_le_exp.mpr ?_)
     rw [norm_smul, Real.norm_eq_abs]
     exact mul_le_mul (le_mul_of_one_le_right (abs_nonneg _) hΥ₁) hS (norm_nonneg S)
       (by positivity)

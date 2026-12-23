@@ -25,7 +25,7 @@ open Filter MeasureTheory Set FQFP
 attribute [local instance] sweepCellRealAlgebra
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
-variable [StarRing A] [CStarRing A] [StarModule ℂ A] [StarModule ℝ A] {m : ℕ}
+variable [StarRing A] [CStarRing A] [StarModule ℂ A] {m : ℕ}
 
 /-- Integral of the uniform quadratic correction majorant, without the Hamiltonian scales. -/
 def polygonCorrectionConstant (m : ℕ) : ℝ :=
@@ -36,7 +36,6 @@ theorem polygonCorrectionConstant_nonneg (m : ℕ) : 0 ≤ polygonCorrectionCons
   apply mul_nonneg _ (integral_nonneg sweepWeight_nonneg)
   positivity [sweepCoefficientBase_pos m]
 
-omit [StarModule ℝ A] in
 /-- On a complex step disk the relative comparison factor is within `b exp b` of one,
 where `b` only counts the clock corrections to the ideal unitary evolution. -/
 theorem norm_sweepRelativeEvolution_sub_one_le [NormOneClass A] (X : Fin m → A)

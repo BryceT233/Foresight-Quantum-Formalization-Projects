@@ -68,6 +68,8 @@ equations now follow from Frobenius self-duality (Theorem 5.15).
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory CategoryTheory.MonoidalCategory CategoryTheory.DaggerCategory
 open scoped TensorProduct
 
@@ -259,7 +261,7 @@ theorem exactPairingDagger_self (b : OrthonormalBasis ι ℂ H.state) :
   refine ⟨?_, ?_⟩
   · rw [exactPairingDagger_coevaluation]
     change (basisEvaluation b)† = basisCoevaluation b
-    rw [← dagger_basisCoevaluation b, involutive_dagger]
+    rw [← dagger_basisCoevaluation b, dagger_dagger]
   · rw [exactPairingDagger_evaluation]
     change (basisCoevaluation b)† = basisEvaluation b
     rw [dagger_basisCoevaluation]

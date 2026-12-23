@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.FullEvolution
 public import FQFP.Analysis.ODE.TimeOrderedParameter
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Interaction-picture evolution of the sweep correction
@@ -96,7 +97,7 @@ theorem dressedSweepEvolution_zero (H : List A) (q : ℕ) (T : ℝ) :
 
 /-- The finite reference is unitary at real squared steps. -/
 theorem dressedSweepEvolution_mem_unitary [StarRing A] [CStarRing A] [StarModule ℂ A]
-    [StarModule ℝ A] (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (T t : ℝ) :
+    (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (T t : ℝ) :
     dressedSweepEvolution H q T t ∈ unitary A := by
   apply timeOrderedExp_mem_unitary_of_skewAdjoint
   · exact continuous_dressedSweepGenerator H q t
@@ -119,12 +120,8 @@ theorem differentiable_dressedSweepEvolution [NormOneClass A] (H : List A) (q : 
   intro z
   have hh := hasDerivAt_timeOrderedExp_parameter (dressedSweepGenerator H q) D hc hd
     (fun z s ↦ HasDerivAt.fun_sum fun j _ ↦ (hasDerivAt_pow (j + 1) z).smul_const _) 0 T z
-  rw [NormedAlgebra.ext_real (parameterRealAlgebra (A := A)) sweepCellRealAlgebra] at hh
+  rw [Subsingleton.elim (parameterRealAlgebra (A := A)) sweepCellRealAlgebra] at hh
   exact hh.differentiableAt
-
-private theorem exp_add_smul (x : A) (v w : ℂ) :
-    exp (v • x) * exp (w • x) = exp ((v + w) • x) := by
-  rw [← exp_add_of_commute (((Commute.refl x).smul_left v).smul_right w), ← add_smul]
 
 open scoped RealScalar in
 private theorem timeOrderedExp_mul_conj {B : Type*} [NormedRing B] [NormedAlgebra ℚ B]
@@ -163,12 +160,12 @@ theorem tendsto_dressedSweepEvolution [StarRing A] [ContinuousStar A]
     rw [show E s 0 = _ from timeOrderedExp_sweepClockPotential H.sum s 0]
     change exp H.sum * _ = _
     conv_lhs => arg 1; rw [← one_smul ℂ H.sum]
-    rw [exp_add_smul, sweepTime_zero, zero_sub, Complex.ofReal_neg, sub_eq_add_neg]
+    rw [← NormedSpace.exp_add_smul, sweepTime_zero, zero_sub, Complex.ofReal_neg, sub_eq_add_neg]
   have hEi (s : ℝ) : E 0 s * Ui = exp (-((1 - (sweepTime s : ℂ)) • H.sum)) := by
     rw [show E 0 s = _ from timeOrderedExp_sweepClockPotential H.sum 0 s]
     change _ * exp (-H.sum) = _
     conv_lhs => arg 2; rw [← neg_one_smul ℂ H.sum]
-    rw [exp_add_smul, sweepTime_zero, sub_zero, ← neg_smul, neg_sub, sub_eq_add_neg]
+    rw [← NormedSpace.exp_add_smul, sweepTime_zero, sub_zero, ← neg_smul, neg_sub, sub_eq_add_neg]
   have hi : Ui * U = 1 := exp_neg_mul_self _
   have hu : U * Ui = 1 := exp_mul_neg_self _
   have heq (s : ℝ) : dressedSweepGenerator H q (z ^ 2) s =

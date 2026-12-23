@@ -9,14 +9,16 @@ public import FQFP.Analysis.Normed.Algebra.RealScalar
 public import FQFP.Analysis.SpecialFunctions.Integrals.IteratedBounds
 public import FQFP.Analysis.ODE.Algebra
 public import Mathlib.Analysis.Normed.Ring.Basic
-import Mathlib.Analysis.Calculus.Deriv.Star
+public import TauCeti.Analysis.ODE.DysonSeries
+import Mathlib.Analysis.Calculus.Deriv.Shift
 
 /-!
 # Time-ordered exponential
 
 The time-ordered exponential `exp_T(∫ H dτ)` of arXiv:1912.08854 §2.2, defined via the Dyson
 (Neumann/Picard) series `∑' n, D_n` with `D₀ = 1` and `D_{n+1}(t) = ∫ τ in t₁..t, H τ * D_n τ`.
-The interval integral carries the orientation, so the definition is automatically two-sided.
+We translate the initial time to zero and use TauCeti's Dyson terms in the opposite algebra.
+This gives left multiplication by the generator for either orientation of the interval.
 
 ## Main results
 
@@ -63,9 +65,29 @@ variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] [CompleteSpac
 `D₀ = 1` and `D_{n+1}(t) = ∫ τ in t₁..t, H τ * D_n τ`. The oriented integral runs
 forward for `t ≥ t₁` and defines the term for every `t : ℝ`. -/
 noncomputable def dysonTerm {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸]
-    (H : ℝ → 𝔸) (t₁ : ℝ) : ℕ → ℝ → 𝔸
-  | 0 => fun _ => 1
-  | n + 1 => fun t => ∫ τ in t₁..t, H τ * dysonTerm H t₁ n τ
+    (H : ℝ → 𝔸) (a : ℝ) (n : ℕ) (t : ℝ) : 𝔸 :=
+  MulOpposite.unop (TauCeti.dysonTerm (fun s => MulOpposite.op (H (a + s))) n (t - a))
+
+omit [CompleteSpace 𝔸] in
+/-- The constant term of the left Dyson expansion is the identity. -/
+theorem dysonTerm_zero (H : ℝ → 𝔸) (a t : ℝ) : dysonTerm H a 0 t = 1 := by
+  simp [dysonTerm]
+
+omit [CompleteSpace 𝔸] in
+/-- Shifting the origin and reversing the product gives the left recursion on any interval. -/
+theorem dysonTerm_succ (H : ℝ → 𝔸) (a : ℝ) (n : ℕ) (t : ℝ) :
+    dysonTerm H a (n + 1) t = ∫ s in a..t, H s * dysonTerm H a n s := by
+  let p := fun s => MulOpposite.op (H (a + s))
+  let L := (MulOpposite.opContinuousLinearEquiv ℝ (M := 𝔸)).symm
+  change L (TauCeti.dysonTerm p (n + 1) (t - a)) = _
+  rw [TauCeti.dysonTerm_succ]
+  have h := intervalIntegral.integral_comp_add_left (a := 0) (b := t - a)
+    (fun s => H s * dysonTerm H a n s) a
+  rw [add_zero, add_sub_cancel] at h
+  rw [← h]
+  simp only [dysonTerm, add_sub_cancel_left, intervalIntegral, map_sub,
+    ← L.integral_comp_comm]
+  rfl
 
 /-- The time-ordered exponential `exp_T(∫_{t₁}^{t₂} H(τ) dτ)`, defined for a continuous
 generator `H` as the sum of the Dyson series. For `t₁ ≤ t₂` this is the unique solution of
@@ -75,17 +97,21 @@ noncomputable def timeOrderedExp {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra
     (H : ℝ → 𝔸) (t₁ t₂ : ℝ) : 𝔸 :=
   ∑' n : ℕ, dysonTerm H t₁ n t₂
 
-/-! ### Continuity of the Dyson terms -/
+/-- Evolution from `a` to `t` is the left Dyson series of the translated generator. -/
+theorem timeOrderedExp_eq_dysonSeriesLeft (H : ℝ → 𝔸) (hH : Continuous H) (a t : ℝ) :
+    timeOrderedExp H a t = TauCeti.dysonSeriesLeft (fun s => H (a + s)) (t - a) := by
+  have h := TauCeti.hasSum_dysonSeries
+    (MulOpposite.continuous_op.comp (hH.comp (continuous_const_add a))) (t - a)
+  rw [← MulOpposite.unop_op (TauCeti.dysonSeriesLeft _ _), TauCeti.op_dysonSeriesLeft]
+  exact (h.mapL (MulOpposite.opContinuousLinearEquiv ℝ).symm.toContinuousLinearMap).tsum_eq
 
-/-- Each Dyson term `D_n` is continuous (as a function of `t`) when `H` is continuous. -/
+omit [CompleteSpace 𝔸] in
+/-- Each translated Dyson term is continuous for a continuous generator. -/
 lemma continuous_dysonTerm (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ) (n : ℕ) :
-    Continuous (dysonTerm H t₁ n) := by
-  induction n with
-  | zero => simpa [dysonTerm] using continuous_const
-  | succ n ih =>
-      have hg : Continuous fun τ : ℝ => H τ * dysonTerm H t₁ n τ := hH.mul ih
-      rw [dysonTerm]
-      exact (intervalIntegral.differentiable_integral_of_continuous hg).continuous
+    Continuous (dysonTerm H t₁ n) :=
+  MulOpposite.continuous_unop.comp ((TauCeti.continuous_dysonTerm
+    (MulOpposite.continuous_op.comp (hH.comp (continuous_const_add t₁))) n).comp
+      (continuous_id.sub continuous_const))
 
 /-! ### Norm bound of the Dyson terms -/
 
@@ -96,9 +122,9 @@ lemma norm_dysonTerm_le_abs (H : ℝ → 𝔸) (hH : Continuous H)
     (t₁ : ℝ) (n : ℕ) (t : ℝ) :
     ‖dysonTerm H t₁ n t‖ ≤ ‖(1 : 𝔸)‖ * |∫ u in t₁..t, ‖H u‖| ^ n / Nat.factorial n := by
   induction n generalizing t with
-  | zero => simp [dysonTerm]
+  | zero => simp [dysonTerm_zero]
   | succ n ih =>
-      rw [dysonTerm]
+      rw [dysonTerm_succ]
       let f := fun τ => ‖H τ‖ * |∫ u in t₁..τ, ‖H u‖| ^ n / n.factorial
       calc
         _ ≤ |∫ τ in t₁..t, ‖(1 : 𝔸)‖ * f τ| := by
@@ -116,10 +142,9 @@ lemma norm_dysonTerm_le_abs (H : ℝ → 𝔸) (hH : Continuous H)
 /-- The Dyson series is summable for all `t₁ t₂` (both orientations), without `NormOneClass`. -/
 lemma summable_dysonTerm_abs (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
     Summable (fun n : ℕ => dysonTerm H t₁ n t₂) := by
-  refine Summable.of_norm_bounded
-    ((Real.summable_pow_div_factorial |(∫ τ in t₁..t₂, ‖H τ‖)|).mul_left ‖(1 : 𝔸)‖) ?_
-  intro n
-  simpa [mul_div_assoc'] using norm_dysonTerm_le_abs H hH t₁ n t₂
+  exact ((TauCeti.summable_dysonTerm
+    (MulOpposite.continuous_op.comp (hH.comp (continuous_const_add t₁))) (t₂ - t₁)).hasSum.mapL
+      (MulOpposite.opContinuousLinearEquiv ℝ).symm.toContinuousLinearMap).summable
 
 /-! ### The norm bound -/
 
@@ -145,105 +170,43 @@ omit [CompleteSpace 𝔸] in
 interval `[t₁, t₁]` has integral `0`. -/
 lemma timeOrderedExp_initial (H : ℝ → 𝔸) (t₁ : ℝ) :
     timeOrderedExp H t₁ t₁ = 1 := by
-  rw [timeOrderedExp, tsum_eq_single (0 : ℕ)]
-  · simp [dysonTerm]
-  · intro n hn
-    cases n with
-    | zero => contradiction
-    | succ n => simp [dysonTerm]
+  rw [timeOrderedExp, tsum_eq_single 0, dysonTerm_zero]
+  rintro (_ | n) hn
+  · contradiction
+  · rw [dysonTerm_succ, intervalIntegral.integral_same]
 
-/-! ### Continuity of the solution -/
-
-omit [CompleteSpace 𝔸] in
-/-- On a compact set of final times, a single summable sequence bounds the Dyson terms. -/
-private lemma exists_summable_bound_dysonTerm (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ)
-    {K : Set ℝ} (hK : IsCompact K) :
-    ∃ u : ℕ → ℝ, Summable u ∧ ∀ n t, t ∈ K → ‖dysonTerm H t₁ n t‖ ≤ u n := by
-  obtain ⟨M, hM⟩ := hK.exists_bound_of_continuousOn
-    (f := fun t => ∫ τ in t₁..t, ‖H τ‖)
-    (intervalIntegral.differentiable_integral_of_continuous hH.norm).continuous.continuousOn
-  refine ⟨fun n => ‖(1 : 𝔸)‖ * (M ^ n / n.factorial),
-    (Real.summable_pow_div_factorial M).mul_left _, ?_⟩
-  intro n t ht
-  apply (norm_dysonTerm_le_abs H hH t₁ n t).trans
-  dsimp only
-  rw [mul_div_assoc]
-  gcongr
-  exact hM t ht
-
-/-- For continuous `H`, the solution `t ↦ exp_T H t₁ t` is continuous. The Dyson series
-converges locally uniformly (its sup norm on any compact interval is summable), so its sum
-is continuous. -/
-lemma continuous_timeOrderedExp (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ) :
-    Continuous (fun t => timeOrderedExp H t₁ t) := by
-  refine continuous_iff_continuousAt.mpr fun t => ?_
-  obtain ⟨u, hu, hbound⟩ := exists_summable_bound_dysonTerm H hH t₁
-    (isCompact_Icc (a := t - 1) (b := t + 1))
-  have hc := continuousOn_tsum (fun n => (continuous_dysonTerm H hH t₁ n).continuousOn) hu hbound
-  exact hc.continuousAt (Icc_mem_nhds (by linarith) (by linarith))
-
-/-! ### The integral equation -/
-
-/-- `eq:int_eq` (prelim.tex:58): the integral equation
-`exp_T H t₁ t₂ = 1 + ∫ τ in t₁..t₂, H τ * exp_T H t₁ τ`.
-The proof commutes the `tsum` with the interval integral via the dominated convergence
-theorem for series, using the two-sided termwise bound `norm_dysonTerm_le_abs`. -/
-lemma timeOrderedExp_eq_integral (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
-    timeOrderedExp H t₁ t₂ = 1 + ∫ τ in t₁..t₂, H τ * timeOrderedExp H t₁ τ := by
-  obtain ⟨u, hu, hbound⟩ := exists_summable_bound_dysonTerm H hH t₁
-    (isCompact_uIcc (a := t₁) (b := t₂))
-  have hDCT : HasSum (fun n : ℕ => ∫ τ in t₁..t₂, H τ * dysonTerm H t₁ n τ)
-      (∫ τ in t₁..t₂, H τ * timeOrderedExp H t₁ τ) := by
-    apply intervalIntegral.hasSum_integral_of_dominated_convergence (fun n τ => ‖H τ‖ * u n)
-    · exact fun n => (hH.mul (continuous_dysonTerm H hH t₁ n)).aestronglyMeasurable
-    · exact fun n => Filter.Eventually.of_forall fun τ hτ =>
-        norm_mul_le_of_le le_rfl (hbound n τ (Set.uIoc_subset_uIcc hτ))
-    · exact Filter.Eventually.of_forall fun τ _ => hu.mul_left ‖H τ‖
-    · simp_rw [hu.tsum_mul_left]
-      exact (hH.norm.mul continuous_const).intervalIntegrable t₁ t₂
-    · exact Filter.Eventually.of_forall fun τ _ =>
-        (summable_dysonTerm_abs H hH t₁ τ).hasSum.mul_left _
-  rw [timeOrderedExp, (summable_dysonTerm_abs H hH t₁ t₂).tsum_eq_zero_add]
-  simpa only [dysonTerm] using congrArg (fun x : 𝔸 => 1 + x) hDCT.tsum_eq
-
-/-! ### Derivative with respect to the upper limit -/
-
-/-- `prelim.tex:44-49` (first rule): derivative with respect to the upper limit
-`∂/∂t₂ exp_T(∫_{t₁}^{t₂} H) = H(t₂) · exp_T(∫_{t₁}^{t₂} H)`.
-Follows from the integral equation and `intervalIntegral.integral_hasDerivAt_right`. -/
+/-- `prelim.tex:44-49` (first rule). The generator acts on the left. -/
 lemma timeOrderedExp_hasDerivAt (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
     HasDerivAt (fun s => timeOrderedExp H t₁ s) (H t₂ * timeOrderedExp H t₁ t₂) t₂ := by
-  have hfcont : Continuous (fun τ => H τ * timeOrderedExp H t₁ τ) :=
-    hH.mul (continuous_timeOrderedExp H hH t₁)
-  have hderiv_integral : HasDerivAt (fun s => ∫ τ in t₁..s, H τ * timeOrderedExp H t₁ τ)
-      (H t₂ * timeOrderedExp H t₁ t₂) t₂ :=
-    intervalIntegral.integral_hasDerivAt_right (hfcont.intervalIntegrable t₁ t₂)
-      hfcont.aestronglyMeasurable.stronglyMeasurableAtFilter hfcont.continuousAt
-  have heq : (fun s => timeOrderedExp H t₁ s) =
-      fun s => 1 + ∫ τ in t₁..s, H τ * timeOrderedExp H t₁ τ := by
-    funext s
-    rw [timeOrderedExp_eq_integral H hH t₁ s]
-  rw [heq]
-  exact hderiv_integral.const_add 1
+  simp_rw [timeOrderedExp_eq_dysonSeriesLeft H hH]
+  have h := (TauCeti.hasDerivAt_dysonSeriesLeft (hH.comp (continuous_const_add t₁))
+    (t₂ - t₁)).comp_sub_const t₂ t₁
+  simpa only [Function.comp_def, add_sub_cancel] using h
+
+/-- Continuity in the final time for a continuous generator. -/
+lemma continuous_timeOrderedExp (H : ℝ → 𝔸) (hH : Continuous H) (t₁ : ℝ) :
+    Continuous (fun t => timeOrderedExp H t₁ t) :=
+  continuous_iff_continuousAt.mpr fun t => (timeOrderedExp_hasDerivAt H hH t₁ t).continuousAt
+
+/-- `eq:int_eq`. Integrating the left equation gives the integral equation. -/
+lemma timeOrderedExp_eq_integral (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ : ℝ) :
+    timeOrderedExp H t₁ t₂ = 1 + ∫ τ in t₁..t₂, H τ * timeOrderedExp H t₁ τ := by
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun t _ => timeOrderedExp_hasDerivAt H hH t₁ t)
+    ((hH.mul (continuous_timeOrderedExp H hH t₁)).intervalIntegrable _ _),
+    timeOrderedExp_initial, add_sub_cancel]
 
 /-! ### The multiplicative property -/
 
 /-- `prelim.tex:52`: the multiplicative property
-`exp_T H t₁ t₃ = exp_T H t₂ t₃ · exp_T H t₁ t₂`. Both sides solve the ODE `U' = H·U` and agree
-at `t₂`, so they are equal by `ode_solution_unique`. -/
+`exp_T H t₁ t₃ = exp_T H t₂ t₃ · exp_T H t₁ t₂`. -/
 lemma timeOrderedExp_mul (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ t₃ : ℝ) :
     timeOrderedExp H t₁ t₃ = timeOrderedExp H t₂ t₃ * timeOrderedExp H t₁ t₂ := by
-  have hf : ∀ t, HasDerivAt (fun s => timeOrderedExp H t₁ s) (H t * timeOrderedExp H t₁ t) t :=
-    fun t => timeOrderedExp_hasDerivAt H hH t₁ t
-  have hg : ∀ t, HasDerivAt (fun s => timeOrderedExp H t₂ s * timeOrderedExp H t₁ t₂)
-      (H t * (timeOrderedExp H t₂ t * timeOrderedExp H t₁ t₂)) t := by
-    intro t
-    simpa [mul_assoc] using
-      (timeOrderedExp_hasDerivAt H hH t₂ t).mul_const (timeOrderedExp H t₁ t₂)
-  have heq : timeOrderedExp H t₁ t₂ =
-      timeOrderedExp H t₂ t₂ * timeOrderedExp H t₁ t₂ := by
-    rw [timeOrderedExp_initial H t₂, one_mul]
-  exact congr_fun (ode_solution_unique H hH hf hg t₂ heq) t₃
+  simp_rw [timeOrderedExp_eq_dysonSeriesLeft H hH]
+  have h := TauCeti.dysonSeriesLeft_add (hH.comp (continuous_const_add t₁))
+    (t₂ - t₁) (t₃ - t₂)
+  simpa only [Function.comp_def, ← add_assoc, add_sub_cancel,
+    show t₂ - t₁ + (t₃ - t₂) = t₃ - t₁ by ring] using h
 
 /-! ### Invertibility -/
 
@@ -278,9 +241,9 @@ lemma inverse_timeOrderedExp (H : ℝ → 𝔸) (hH : Continuous H) (t₁ t₂ :
 lemma dysonTerm_const (H : 𝔸) (t₁ : ℝ) (n : ℕ) (t : ℝ) :
     dysonTerm (fun _ : ℝ => H) t₁ n t = (Nat.factorial n : ℝ)⁻¹ • ((t - t₁) • H) ^ n := by
   induction n generalizing t with
-  | zero => simp [dysonTerm]
+  | zero => simp [dysonTerm_zero]
   | succ n ih =>
-      simp_rw [dysonTerm, ih, smul_pow, mul_smul_comm, ← pow_succ' H n]
+      simp_rw [dysonTerm_succ, ih, smul_pow, mul_smul_comm, ← pow_succ' H n]
       rw [intervalIntegral.integral_smul, intervalIntegral.integral_smul_const, integral_sub_pow,
         smul_smul, smul_smul, Nat.factorial_succ, Nat.cast_mul, mul_inv_rev]
       congr 1
@@ -291,10 +254,7 @@ form): for the constant generator, the time-ordered exponential is the ordinary 
 exponential `exp ((t₂ - t₁) • H)`. Proved directly from the Dyson series. -/
 lemma timeOrderedExp_const (H : 𝔸) (t₁ t₂ : ℝ) :
     timeOrderedExp (fun _ => H) t₁ t₂ = exp ((t₂ - t₁) • H) := by
-  rw [timeOrderedExp, NormedSpace.exp_eq_tsum ℝ]
-  apply tsum_congr
-  intro n
-  rw [dysonTerm_const H t₁ n t₂]
+  rw [timeOrderedExp_eq_dysonSeriesLeft _ continuous_const, TauCeti.dysonSeriesLeft_const]
 
 /-! ### Derivative with respect to the lower limit -/
 
@@ -557,29 +517,19 @@ lemma fundamentalTheorem_timeOrderedExp_unique (U : ℝ → 𝔸) (hU0 : IsUnit 
 
 /-! ### Unitary evolution for skew generators -/
 
-/-- The time-ordered exponential of a pointwise skew-adjoint generator is unitary.
-The proof shows `W t := star (U t) * U t` (with `U t := exp_T H t₁ t`) has derivative `0`, so `W`
-is constant and `W t₂ = W t₁ = 1`. Together with invertibility, this implies unitarity. -/
+/-- The time-ordered exponential of a pointwise skew-adjoint generator is unitary. -/
 lemma timeOrderedExp_mem_unitary_of_skewAdjoint
-    [StarRing 𝔸] [CStarRing 𝔸] [StarModule ℝ 𝔸]
+    [StarRing 𝔸] [ContinuousStar 𝔸]
     (H : ℝ → 𝔸) (hH : Continuous H) (hskew : ∀ τ, star (H τ) = -H τ) (t₁ t₂ : ℝ) :
     timeOrderedExp H t₁ t₂ ∈ unitary 𝔸 := by
-  let U : ℝ → 𝔸 := fun t => timeOrderedExp H t₁ t
-  let W : ℝ → 𝔸 := fun t => star (U t) * U t
-  have hUderiv : ∀ t, HasDerivAt U (H t * U t) t := fun t =>
-    timeOrderedExp_hasDerivAt H hH t₁ t
-  have hWderiv (t : ℝ) : HasDerivAt W 0 t := by
-    simpa only [W, Pi.mul_def, star_mul, hskew t, mul_neg, neg_mul, mul_assoc, neg_add_cancel] using
-      (hUderiv t).star.mul (hUderiv t)
-  apply IsUnit.mem_unitary_of_star_mul_self (isUnit_timeOrderedExp H hH t₁ t₂)
-  have hconst := is_const_of_deriv_eq_zero (fun t => (hWderiv t).differentiableAt)
-    (fun t => (hWderiv t).deriv) t₂ t₁
-  simpa only [W, U, timeOrderedExp_initial, star_one, mul_one] using hconst
+  rw [timeOrderedExp_eq_dysonSeriesLeft H hH]
+  exact TauCeti.dysonSeriesLeft_mem_unitary (hH.comp (continuous_const_add t₁))
+    (fun s => hskew (t₁ + s)) _
 
 /-- `lem:time_ordered_norm_bound` (item 2): the evolution of a skew-adjoint generator has norm one
 in a nontrivial C*-algebra. -/
 lemma timeOrderedExp_norm_eq_one_of_skewAdjoint
-    [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸] [StarModule ℝ 𝔸]
+    [StarRing 𝔸] [CStarRing 𝔸] [Nontrivial 𝔸]
     (H : ℝ → 𝔸) (hH : Continuous H) (hskew : ∀ τ, star (H τ) = -H τ) (t₁ t₂ : ℝ) :
     ‖timeOrderedExp H t₁ t₂‖ = 1 :=
   CStarRing.norm_of_mem_unitary (timeOrderedExp_mem_unitary_of_skewAdjoint H hH hskew t₁ t₂)
@@ -646,15 +596,16 @@ lemma timeOrderedExp_dist_le [NormOneClass 𝔸] (H G : ℝ → 𝔸) (hH : Cont
 /-- `cor:time_ordered_distance_bound` (item 2, skew): when `H` and `G` are pointwise
 anti-Hermitian, `‖exp_T(∫ H) − exp_T(∫ G)‖ ≤ |∫ ‖H−G‖|`. -/
 lemma timeOrderedExp_dist_le_of_skewAdjoint
-    [StarRing 𝔸] [CStarRing 𝔸] [StarModule ℝ 𝔸]
+    [StarRing 𝔸] [CStarRing 𝔸]
     (H G : ℝ → 𝔸) (hH : Continuous H) (hG : Continuous G)
     (hHskew : ∀ τ, star (H τ) = -H τ) (hGskew : ∀ τ, star (G τ) = -G τ) (t₁ t₂ : ℝ) :
     ‖timeOrderedExp H t₁ t₂ - timeOrderedExp G t₁ t₂‖ ≤ |∫ τ in t₁..t₂, ‖H τ - G τ‖| := by
-  rw [timeOrderedExp_sub H G hH hG]
-  simpa only [CStarRing.norm_mul_mem_unitary _
-      (timeOrderedExp_mem_unitary_of_skewAdjoint H hH hHskew t₁ _),
-    CStarRing.norm_mem_unitary_mul _ (timeOrderedExp_mem_unitary_of_skewAdjoint G hG hGskew _ t₂)]
-    using intervalIntegral.norm_integral_le_abs_integral_norm (a := t₁) (b := t₂)
-      (f := fun τ => timeOrderedExp G τ t₂ * (H τ - G τ) * timeOrderedExp H t₁ τ)
+  rw [timeOrderedExp_eq_dysonSeriesLeft H hH, timeOrderedExp_eq_dysonSeriesLeft G hG]
+  refine (TauCeti.norm_dysonSeriesLeft_sub_le (hH.comp (continuous_const_add t₁))
+    (hG.comp (continuous_const_add t₁)) (fun s => hHskew (t₁ + s))
+    (fun s => hGskew (t₁ + s)) (t₂ - t₁)).trans_eq ?_
+  congr 1
+  simpa only [Function.comp_apply, add_zero, add_sub_cancel] using
+    intervalIntegral.integral_comp_add_left (a := 0) (b := t₂ - t₁) (fun s => ‖H s - G s‖) t₁
 
 end TrotterError

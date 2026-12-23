@@ -6,7 +6,8 @@ Authors: FQFP authors
 module
 
 public import FQFP.Algebra.Lie.BCH.SymmetricRecurrence
-public import FQFP.Algebra.Lie.Hom
+public import Mathlib.Algebra.Lie.OfAssociative
+import TauCeti.Algebra.Lie.Basic
 
 /-!
 # BCH Lie coefficients from the symmetric homogeneous recursion
@@ -38,6 +39,6 @@ def bchLieCoeff (x y : L) (n : ℕ) : L :=
 theorem map_bchLieCoeff {M : Type*} [LieRing M] [LieAlgebra ℚ M]
     (f : L →ₗ⁅ℚ⁆ M) (x y : L) (n : ℕ) :
     f (bchLieCoeff x y n) = bchLieCoeff (f x) (f y) n := by
-  simp only [bchLieCoeff, map_sum, map_smul, LieHom.map_ad_pow_apply, map_symmetricBchLieCoeff]
+  simp only [bchLieCoeff, map_sum, map_smul, LieHom.map_ad_pow, map_symmetricBchLieCoeff]
 
 end FQFP

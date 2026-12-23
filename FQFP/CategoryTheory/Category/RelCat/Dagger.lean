@@ -23,6 +23,8 @@ The dagger reverses relations. Its basic morphism API is independent of tensor p
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 universe u
 
 open CategoryTheory
@@ -34,11 +36,11 @@ variable {X Y Z : RelCat.{u}}
 /-! ### Dagger structure -/
 
 /-- The dagger on `RelCat` reverses the underlying relation. -/
-instance : DaggerCategory RelCat.{u} where
+instance instDaggerCategoryRelCat : DaggerCategory RelCat.{u} where
   dagger f := .ofRel (SetRel.inv f.rel)
   dagger_comp f g := Hom.ext _ _ (SetRel.inv_comp f.rel g.rel)
   dagger_id _ := Hom.ext _ _ SetRel.inv_id
-  involutive_dagger _ := Hom.ext _ _ SetRel.inv_inv
+  dagger_dagger _ := Hom.ext _ _ SetRel.inv_inv
 
 @[simp] lemma rel_dagger (f : X ⟶ Y) : f†.rel = f.rel.inv := rfl
 

@@ -64,11 +64,11 @@ lemma timeOrderedExp_commutatorAction_apply [CompleteSpace A] (G : ℝ → A)
 
 /-- Evaluating a Dyson term for an endomorphism-valued generator moves evaluation inside
 the last integral. -/
-lemma dysonTerm_succ_apply [CompleteSpace A] (G : ℝ → A →L[ℝ] A) (hG : Continuous G)
+lemma dysonTerm_succ_apply (G : ℝ → A →L[ℝ] A) (hG : Continuous G)
     (a t : ℝ) (n : ℕ) (X : A) :
     dysonTerm G a (n + 1) t X = ∫ s in a..t, G s (dysonTerm G a n s X) := by
   have hc := continuous_dysonTerm G hG a n
-  rw [dysonTerm]
+  rw [dysonTerm_succ]
   exact intervalIntegral_apply (φ := fun s => G s * dysonTerm G a n s)
     ((hG.mul hc).intervalIntegrable a t) X
 

@@ -7,6 +7,9 @@ module
 
 public import Mathlib.Analysis.ODE.ExistUnique
 public import Mathlib.Analysis.Normed.Ring.Basic
+import Mathlib.Analysis.Normed.Operator.Mul
+import Mathlib.Topology.Instances.RealVectorSpace
+import TauCeti.Analysis.ODE.Caratheodory
 
 /-!
 # Uniqueness of algebra-valued linear evolution
@@ -25,37 +28,17 @@ namespace TrotterError
 variable {𝔸 : Type*} [NormedRing 𝔸] [NormedSpace ℝ 𝔸]
 
 /-- Uniqueness of solutions to the ODE `U' = H·U`: two functions solving `U' = H·U` pointwise and
-agreeing at one time `t₀` agree everywhere. The continuity of `H` is used only to obtain a uniform
-Lipschitz constant on the compact interval between `t₀` and each target point. -/
+agreeing at one time `t₀` agree everywhere. Left and right multiplication are continuous and
+additive, hence real-linear even without a chosen real algebra structure. -/
 lemma ode_solution_unique (H : ℝ → 𝔸) (hH : Continuous H) {f g : ℝ → 𝔸}
     (hf : ∀ t, HasDerivAt f (H t * f t) t) (hg : ∀ t, HasDerivAt g (H t * g t) t)
     (t₀ : ℝ) (heq : f t₀ = g t₀) : f = g := by
-  funext t
-  let a : ℝ := min t t₀ - 1
-  let b : ℝ := max t t₀ + 1
-  have ht₀ : t₀ ∈ Set.Ioo a b := by
-    constructor <;> linarith [min_le_right t t₀, le_max_right t t₀]
-  have ht : t ∈ Set.Ioo a b := by
-    constructor <;> linarith [min_le_left t t₀, le_max_left t t₀]
-  obtain ⟨x, hx, hmax⟩ := isCompact_Icc.exists_isMaxOn
-    ⟨t₀, ⟨le_of_lt ht₀.1, le_of_lt ht₀.2⟩⟩ (hH.norm.continuousOn)
-  let M : NNReal := ⟨‖H x‖, norm_nonneg (H x)⟩
-  have hM : ∀ s ∈ Set.Icc a b, ‖H s‖ ≤ (M : ℝ) := fun s hs => (isMaxOn_iff.mp hmax) s hs
-  have hv : ∀ s ∈ Set.Ioo a b, LipschitzOnWith M (fun y : 𝔸 => H s * y) Set.univ := by
-    intro s hs
-    refine LipschitzOnWith.of_dist_le_mul fun x hx y hy => ?_
-    calc
-      dist (H s * x) (H s * y) = ‖H s * (x - y)‖ := by
-          rw [dist_eq_norm, mul_sub]
-      _ ≤ ‖H s‖ * ‖x - y‖ := norm_mul_le _ _
-      _ ≤ (M : ℝ) * ‖x - y‖ :=
-          mul_le_mul_of_nonneg_right (hM s (Set.Ioo_subset_Icc_self hs)) (norm_nonneg (x - y))
-      _ = M * dist x y := by simp [dist_eq_norm]
-  have hres := ODE_solution_unique_of_mem_Ioo
-    (v := fun s y => H s * y) (s := fun _ => Set.univ) (K := M)
-    (f := f) (g := g) (a := a) (b := b) (t₀ := t₀) hv ht₀
-    (fun s hs => ⟨hf s, trivial⟩) (fun s hs => ⟨hg s, trivial⟩) heq
-  exact hres ht
+  let : IsScalarTower ℝ 𝔸 𝔸 :=
+    ⟨fun r x y => map_real_smul (AddMonoidHom.mulRight y) (continuous_id.mul continuous_const) r x⟩
+  let : SMulCommClass ℝ 𝔸 𝔸 :=
+    ⟨fun r x y => (map_real_smul (AddMonoidHom.mulLeft x)
+      (continuous_const.mul continuous_id) r y).symm⟩
+  exact ((ContinuousLinearMap.mul ℝ 𝔸).continuous.comp hH).eq_of_hasDerivAt_clm_apply hf hg heq
 
 /-- Two solutions of `U' = H·U + R` with the same forcing term and the same value at
 one time agree everywhere. Only the coefficient `H` needs to be continuous. -/

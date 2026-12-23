@@ -68,6 +68,8 @@ The universe level of state spaces is fixed to `Type` for simplicity.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory
 
 /-- The category of qudits, where the universe level of state spaces is fixed to be 0
@@ -230,7 +232,7 @@ noncomputable instance daggerCategory : DaggerCategory Qudit where
   dagger f := ofHom (f.hom.adjoint)
   dagger_comp f g := by simp
   dagger_id f := by simp
-  involutive_dagger f := by simp
+  dagger_dagger f := by simp
 
 open DaggerCategory
 

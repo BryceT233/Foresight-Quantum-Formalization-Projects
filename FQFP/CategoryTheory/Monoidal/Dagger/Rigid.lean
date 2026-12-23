@@ -44,6 +44,8 @@ is the dagger of `ExactPairing.coevaluation_evaluation`. The calculation uses
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory
 
 namespace CategoryTheory

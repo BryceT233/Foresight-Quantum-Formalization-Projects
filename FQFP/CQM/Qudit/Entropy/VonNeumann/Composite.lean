@@ -52,9 +52,7 @@ lemma vonNeumannEntropy_tensor (ρ : Density H) (σ : Density K) :
   rw [vonNeumannEntropy_eq_sum_of_eigenbasis (ρ.tensor σ)
     (ρ.eigenbasis.tensorProduct σ.eigenbasis)
     (fun i ↦ ρ.eigenvalue i.1 * σ.eigenvalue i.2) (ρ.tensor_apply_eigenbasis σ)]
-  simp only [Fintype.sum_prod_type, Real.negMulLog_mul, Finset.sum_add_distrib,
-    ← Finset.mul_sum, ← Finset.sum_mul, ρ.sum_eigenvalue, σ.sum_eigenvalue,
-    one_mul, vonNeumannEntropy_eq_sum]
+  exact ρ.spectrum.sum_negMulLog_prod σ.spectrum
 
 /-- The entropy of independent copies is the number of copies times the single-state entropy. -/
 lemma vonNeumannEntropy_tensorCopies (ρ : Density H) (n : ℕ) :

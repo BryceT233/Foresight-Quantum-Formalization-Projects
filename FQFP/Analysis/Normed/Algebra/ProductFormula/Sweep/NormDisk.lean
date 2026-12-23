@@ -69,7 +69,7 @@ omit [CompleteSpace A] in
 /-- The real restriction of a complex Strang step is independent of the chosen real algebra. -/
 theorem sweepComplexStrang_eq_suzuki2 [R : NormedAlgebra ℝ A] (X : Fin m → A) (s t : ℝ) :
     sweepComplexStrang X s t = suzuki2 X (sweepTime (s + t) - sweepTime s) := by
-  rw [NormedAlgebra.ext_real R clockRealAlgebra]
+  rw [Subsingleton.elim R clockRealAlgebra]
   exact sweepComplexStrang_real X s t
 
 /-- On the real axis the complex steps inherit the matching order of the real steps. -/

@@ -186,15 +186,6 @@ lemma trace_toMatrix {ι : Type*} [Fintype ι] [DecidableEq ι]
     (LinearMap.toMatrixOrthonormal b A).trace = A.trace :=
   (LinearMap.trace_eq_matrix_trace ℂ b.toBasis A).symm
 
-/-- The trace of an adjoint is the conjugate trace. -/
-lemma trace_adjoint (A : Operator H) : trace A.adjoint = star A.trace := by
-  classical
-  let b := stdOrthonormalBasis ℂ H.state
-  change LinearMap.trace ℂ H.state A.adjoint = star (LinearMap.trace ℂ H.state A)
-  rw [LinearMap.trace_eq_matrix_trace ℂ b.toBasis,
-    LinearMap.trace_eq_matrix_trace ℂ b.toBasis,
-    LinearMap.toMatrix_adjoint b b, Matrix.trace_conjTranspose]
-
 variable {ι : Type*} [Fintype ι]
 
 /-- Outer products distribute over finite sums in their ket. -/

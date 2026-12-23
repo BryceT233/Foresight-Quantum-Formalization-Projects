@@ -29,6 +29,7 @@ are in `FQFP.Analysis.Normed.Algebra.Logarithm`.
 @[expose] public noncomputable section
 
 open NormedSpace
+open scoped RealScalar
 
 namespace FQFP.BCH
 
@@ -41,13 +42,13 @@ variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸] [CompleteSpac
 /-- **The structural BCH theorem** on the sufficient convergence range `‖a‖ + ‖b‖ < log 2`. -/
 theorem exp_bch (a b : 𝔸) (hab : ‖a‖ + ‖b‖ < Real.log 2) :
     exp (bch a b) = exp a * exp b :=
-  exp_log (norm_exp_mul_exp_sub_one_lt_one a b hab)
+  exp_log_of_norm_sub_one_lt_one (norm_exp_mul_exp_sub_one_lt_one a b hab)
 
 /-- For commuting inputs, the BCH element is their sum on the convergence range. -/
 theorem bch_eq_add_of_commute {a b : 𝔸} (h : Commute a b)
     (hab : ‖a‖ + ‖b‖ < Real.log 2) : bch a b = a + b := by
   rw [bch, ← exp_add_of_commute h]
-  exact log_exp_of_norm_lt _ ((norm_add_le a b).trans_lt hab)
+  exact log_exp_of_norm_lt_log_two ((norm_add_le a b).trans_lt hab)
 
 /-- Zero is a right identity for BCH on the convergence range. -/
 @[simp]

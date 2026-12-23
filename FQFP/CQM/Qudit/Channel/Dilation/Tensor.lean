@@ -17,6 +17,8 @@ block channel. Its complementary channel acts independently on the copies.
 
 @[expose] public noncomputable section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory SemiCartesianMonoidalCategory
 
 namespace Qudit.QuantumChannel.Dilation

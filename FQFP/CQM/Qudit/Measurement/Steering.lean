@@ -30,6 +30,8 @@ Zero weights are retained; conditional states are asserted only at positive prob
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 open scoped TensorProduct BigOperators ComplexOrder
 

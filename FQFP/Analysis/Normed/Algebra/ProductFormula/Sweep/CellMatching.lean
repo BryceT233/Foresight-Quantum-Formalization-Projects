@@ -10,6 +10,7 @@ public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.Cell
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.StageTaylor
 public import FQFP.RingTheory.PowerSeries.Noncommutative.PolynomialExponential
 import FQFP.Analysis.Asymptotics.Pow
+import TauCeti.Analysis.Asymptotics.Lemmas
 
 /-!
 # Local error of the comparison cell
@@ -188,7 +189,7 @@ theorem sweepComparisonCell_sub_frozenTaylor_isBigO [NormOneClass A] (H : List A
   have he : f h = sweepComparisonCell H q s h := by
     change timeOrderedExp _ (z - h) z * (1 : A) = _
     rw [mul_one, show z - h = s by dsimp [z]; ring, sweepComparisonCell]
-    rw [NormedAlgebra.ext_real (sweepCellRealAlgebra (A := A)) clockRealAlgebra]
+    rw [Subsingleton.elim (sweepCellRealAlgebra (A := A)) clockRealAlgebra]
     rfl
   rw [he] at ht
   simpa only [f, z, M, iteratedDeriv_clockEvolution_zero, eval_comparisonClockPolynomial_pow,
@@ -262,8 +263,8 @@ private theorem polynomial_tail_isBigO (P : Polynomial (Module.End ℂ (entireCl
   intro k hk
   have hk' : N + 1 ≤ k := not_lt.mp (mem_range.not.mp (mem_sdiff.mp hk).2)
   have hp : (fun h : ℝ ↦ h ^ k) =O[𝓝 0] fun h : ℝ ↦ h ^ (N + 1) := by
-    simpa only [← Real.norm_eq_abs, ← norm_pow, isBigO_norm_left, isBigO_norm_right] using
-      isBigO_abs_pow_abs_pow_of_le hk'
+    simpa only [← norm_pow, isBigO_norm_left, isBigO_norm_right] using
+      isBigO_norm_pow_norm_pow_nhds_zero_of_le (E := ℝ) hk'
   have hc : Continuous (fun h : ℝ ↦ ((P.coeff k) v).val (s + h : ℝ)) :=
     (((P.coeff k) v).property.continuous.comp Complex.continuous_ofReal).comp (by fun_prop)
   simpa only [a, smul_eq_mul, mul_one] using hp.smul (hc.continuousAt.isBigO_one (F := ℝ))

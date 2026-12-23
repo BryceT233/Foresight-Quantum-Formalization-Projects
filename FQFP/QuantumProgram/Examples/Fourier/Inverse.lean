@@ -32,6 +32,8 @@ reverse stage order. The resulting triple applies to arbitrary unit vectors.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory DaggerCategory Qudit
 
 namespace QuantumProgram

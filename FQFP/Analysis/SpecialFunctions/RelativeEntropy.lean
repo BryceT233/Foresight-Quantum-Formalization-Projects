@@ -7,6 +7,8 @@ module
 
 public import FQFP.Analysis.SpecialFunctions.Entropy
 public import Mathlib.Basic.ENNReal.Real
+import TauCeti.Analysis.SpecialFunctions.Log.Basic
+import TauCeti.Analysis.SpecialFunctions.Log.MulLog
 
 /-!
 # Finite classical relative entropy
@@ -32,12 +34,11 @@ namespace Real
 /-- The strict scalar logarithmic inequality for unequal arguments, including a zero source. -/
 lemma sub_lt_mul_log_sub {a b : ℝ} (ha : 0 ≤ a) (hb : 0 < b) (hab : a ≠ b) :
     a - b < a * (log a - log b) := by
-  rcases ha.eq_or_lt with h | ha
-  · simp [← h, hb]
-  · have hr : a / b ≠ 1 := fun e => hab ((div_eq_one_iff_eq hb.ne').mp e)
-    have h := mul_lt_mul_of_pos_right (self_sub_one_lt_mul_log (div_nonneg ha.le hb.le) hr) hb
-    rwa [sub_mul, one_mul, div_mul_cancel₀ _ hb.ne', mul_right_comm _ (log _) b,
-      div_mul_cancel₀ _ hb.ne', log_div ha.ne' hb.ne'] at h
+  have hr := mt (div_eq_one_iff_eq hb.ne').mp hab
+  have h := mul_lt_mul_of_pos_right (self_sub_one_lt_mul_log (div_nonneg ha hb.le) hr) hb
+  rw [mul_sub, ← mul_log_div a hb.ne']
+  rwa [sub_mul, one_mul, div_mul_cancel₀ _ hb.ne', mul_right_comm _ (log _) b,
+    div_mul_cancel₀ _ hb.ne'] at h
 
 /-- The scalar logarithmic inequality underlying Gibbs and Klein inequalities. -/
 lemma sub_le_mul_log_sub {a b : ℝ} (ha : 0 ≤ a) (hb : 0 < b) :
@@ -49,9 +50,7 @@ lemma sub_le_mul_log_sub {a b : ℝ} (ha : 0 ≤ a) (hb : 0 < b) :
 /-- The scalar inequality remains valid at zero when the support condition is imposed. -/
 lemma sub_le_mul_log_sub_of_support {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b)
     (h : b = 0 → a = 0) : a - b ≤ a * (log a - log b) := by
-  rcases eq_or_lt_of_le hb with hb | hb
-  · simp [← hb, h hb.symm]
-  · exact sub_le_mul_log_sub ha hb
+  simpa only [mul_sub] using sub_le_mul_log_sub_mul_log ha hb h
 
 end Real
 

@@ -10,6 +10,7 @@ public import FQFP.Analysis.Normed.Algebra.Commutator
 public import FQFP.Analysis.Normed.Algebra.ExponentialCalculus
 public import FQFP.Analysis.SpecialFunctions.Integrals.IteratedBounds
 import FQFP.Analysis.Normed.Ring.ContractionProduct
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Single-layer conjugation
@@ -164,10 +165,10 @@ theorem norm_exp_mul_mul_exp_neg_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlge
     [NormOneClass 𝔸] (A Y : 𝔸) :
     ‖exp A * Y * exp (-A)‖ ≤ ‖Y‖ * Real.exp (2 * ‖A‖) := by
   have hneg : ‖exp (-A)‖ ≤ Real.exp ‖A‖ := by
-    simpa only [norm_neg] using FQFP.norm_exp_le (-A)
+    simpa only [norm_neg] using TauCeti.norm_exp_le_exp_norm norm_one.le (-A)
   calc
     _ ≤ Real.exp ‖A‖ * ‖Y‖ * Real.exp ‖A‖ :=
-      norm_mul_le_of_le (norm_mul_le_of_le (FQFP.norm_exp_le A) le_rfl) hneg
+      norm_mul_le_of_le (norm_mul_le_of_le (TauCeti.norm_exp_le_exp_norm norm_one.le A) le_rfl) hneg
     _ = _ := by rw [two_mul, Real.exp_add, mul_comm (Real.exp ‖A‖) ‖Y‖, mul_assoc]
 
 /-- The norm of a single conjugation is bounded by `‖Y‖ * exp (2 * |t| * ‖A‖)`. -/

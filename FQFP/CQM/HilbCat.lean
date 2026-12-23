@@ -32,6 +32,8 @@ The universe level of the underlying spaces is fixed to `Type` for simplicity.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory
 
 /-- The category of Hilbert spaces, where the universe level of the underlying spaces is
@@ -201,7 +203,7 @@ noncomputable instance daggerCategory : DaggerCategory HilbCat where
   dagger f := ofHom (f.hom.adjoint)
   dagger_comp f g := by simp
   dagger_id f := by simp [ContinuousLinearMap.adjoint_id]
-  involutive_dagger f := by simp
+  dagger_dagger f := by simp
 
 open DaggerCategory
 

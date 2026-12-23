@@ -32,6 +32,8 @@ The dagger condition is carried by an explicit bilimit bicone.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory Limits DaggerCategory
 
 namespace CategoryTheory.Limits.Bicone
@@ -56,7 +58,7 @@ variable [b.IsDagger]
 /-- The projection of a dagger bicone is the dagger of its injection. -/
 @[simp]
 lemma IsDagger.dagger_π (i : ι) : (b.π i)† = b.ι i := by
-  simpa only [involutive_dagger] using (congrArg dagger (IsDagger.dagger_ι (b := b) i)).symm
+  simpa only [dagger_dagger] using (congrArg dagger (IsDagger.dagger_ι (b := b) i)).symm
 
 /-- Dagger turns the limiting projections of a dagger bicone into colimiting injections. -/
 def isBilimitOfIsLimit (ht : IsLimit b.toCone) : b.IsBilimit := by
@@ -65,11 +67,10 @@ def isBilimitOfIsLimit (ht : IsLimit b.toCone) : b.IsBilimit := by
     change b.ι i ≫ (Fan.IsLimit.lift ht (fun j => (s.inj j)†))† = s.inj i
     have h : Fan.IsLimit.lift ht (fun j => (s.inj j)†) ≫ b.π i = (s.inj i)† :=
       Fan.IsLimit.fac ht _ i
-    simpa only [dagger_comp, IsDagger.dagger_π, involutive_dagger] using congrArg dagger h
+    simpa only [dagger_comp, IsDagger.dagger_π, dagger_dagger] using congrArg dagger h
   · intro s m hm
-    apply (daggerEquiv b.pt s.pt).injective
-    change m† = (Fan.IsLimit.lift ht (fun i => (s.inj i)†))††
-    rw [involutive_dagger]
+    apply TauCeti.dagger_inj.mp
+    rw [dagger_dagger]
     refine ht.uniq (Fan.mk s.pt fun i => (s.inj i)†) m† ?_
     intro i
     have h : b.ι i.as ≫ m = s.inj i.as := hm i.as
@@ -97,7 +98,7 @@ theorem dagger_desc {X : C} (x : ∀ i, F i ⟶ X) :
 theorem dagger_lift {X : C} (x : ∀ i, X ⟶ F i) :
     (b.lift hb x)† = b.desc hb (fun i ↦ (x i)†) := by
   have h := congrArg dagger (b.dagger_desc hb (fun i ↦ (x i)†))
-  simpa only [involutive_dagger] using h.symm
+  simpa only [dagger_dagger] using h.symm
 
 end Dagger
 
@@ -183,12 +184,12 @@ variable [b.IsDagger]
 /-- The first projection is the dagger of the first injection. -/
 @[simp]
 lemma IsDagger.dagger_fst : b.fst† = b.inl := by
-  simpa only [involutive_dagger] using (congrArg dagger (IsDagger.dagger_inl (b := b))).symm
+  simpa only [dagger_dagger] using (congrArg dagger (IsDagger.dagger_inl (b := b))).symm
 
 /-- The second projection is the dagger of the second injection. -/
 @[simp]
 lemma IsDagger.dagger_snd : b.snd† = b.inr := by
-  simpa only [involutive_dagger] using (congrArg dagger (IsDagger.dagger_inr (b := b))).symm
+  simpa only [dagger_dagger] using (congrArg dagger (IsDagger.dagger_inr (b := b))).symm
 
 end Dagger
 
@@ -211,7 +212,7 @@ theorem dagger_desc {Z : C} (f : X ⟶ Z) (g : Y ⟶ Z) :
 theorem dagger_lift {Z : C} (f : Z ⟶ X) (g : Z ⟶ Y) :
     (b.lift hb f g)† = b.desc hb f† g† := by
   have h := congrArg dagger (b.dagger_desc hb f† g†)
-  simpa only [involutive_dagger] using h.symm
+  simpa only [dagger_dagger] using h.symm
 
 end Dagger
 

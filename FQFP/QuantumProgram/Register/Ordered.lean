@@ -16,6 +16,7 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 module
 
 public import FQFP.QuantumProgram.Register.Locality
+import TauCeti.Analysis.InnerProductSpace.Trace.Free
 
 /-!
 # Operators on ordered subregisters
@@ -89,7 +90,7 @@ private def scalarValue : Operator (𝟙_ Qudit) →⋆ₐ[ℂ] ℂ where
         _ = X (Y 1) := Operator.trace_scalar (X * Y)
         _ = X 1 * Y 1 := by simp
         _ = _ := congrArg₂ (· * ·) (Operator.trace_scalar X).symm (Operator.trace_scalar Y).symm)
-  map_star' := Operator.trace_adjoint
+  map_star' := fun A => LinearMap.trace_adjoint A
 
 private def orderedLiftAux {n : ℕ} (D : Fin n → Qudit) :
     {k : ℕ} → (r : Fin k ↪ Fin n) →

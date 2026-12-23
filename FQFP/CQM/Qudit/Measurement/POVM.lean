@@ -44,6 +44,8 @@ and Mathlib positivity directly. A POVM specifies outcome probabilities, not an 
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory
 open scoped ComplexOrder BigOperators
 

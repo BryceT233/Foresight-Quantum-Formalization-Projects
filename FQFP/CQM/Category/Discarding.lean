@@ -20,6 +20,8 @@ discarding. When every process is causal, discarding is uniform in the sense of 
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory Limits DaggerCategory
 
 namespace CQM

@@ -6,6 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Expansion.Identity
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Norm bounds for the multi-layer commutator expansion
@@ -80,8 +81,9 @@ lemma norm_exp_mul_expSMulConj_le {𝔸 : Type*} [NormedRing 𝔸]
     simpa only [Set.uIcc_comm (0 : ℝ), Set.uIcc_of_le (neg_nonpos.mpr hτ)] using hu
   have hτu : 0 ≤ τ + u := by linarith [hu'.1]
   have h_exp (v : ℝ) (hv : 0 ≤ v) : ‖exp (v • A)‖ ≤ Real.exp (v * ‖A‖) := by
-    simpa only [norm_smul, Real.norm_of_nonneg hv] using FQFP.norm_exp_le (v • A)
-  rw [expSMulConj, ← mul_assoc, ← mul_assoc, exp_smul_mul_exp_smul]
+    simpa only [norm_smul, Real.norm_of_nonneg hv] using
+      TauCeti.norm_exp_le_exp_norm norm_one.le (v • A)
+  rw [expSMulConj, ← mul_assoc, ← mul_assoc, ← NormedSpace.exp_add_smul]
   calc
     _ ≤ Real.exp ((τ + u) * ‖A‖) * ‖X‖ * Real.exp ((-u) * ‖A‖) :=
       norm_mul_le_of_le (norm_mul_le_of_le (h_exp _ hτu) le_rfl) (h_exp _ (neg_nonneg.mpr hu'.2))
@@ -141,7 +143,8 @@ lemma norm_prod_exp_smul_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 
   rw [Real.exp_list_sum, List.map_map]
   refine List.prod_map_le_prod_map₀ _ _ (fun i _ ↦ norm_nonneg _) ?_
   intro i _
-  simpa only [Function.comp_apply, norm_smul, Real.norm_eq_abs] using FQFP.norm_exp_le (t i • A i)
+  simpa only [Function.comp_apply, norm_smul, Real.norm_eq_abs] using
+    TauCeti.norm_exp_le_exp_norm norm_one.le (t i • A i)
 
 private lemma norm_list_prod_exp_smul_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℚ 𝔸]
     [NormedAlgebra ℝ 𝔸] [NormOneClass 𝔸] {ι : Type*} (l : List ι) (A : ι → 𝔸) (t : ι → ℝ) :

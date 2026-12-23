@@ -53,6 +53,8 @@ produces.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory
 
 namespace Qudit

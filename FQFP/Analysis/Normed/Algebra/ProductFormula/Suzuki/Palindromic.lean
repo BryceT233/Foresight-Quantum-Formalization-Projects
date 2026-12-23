@@ -9,6 +9,7 @@ public import FQFP.Analysis.Normed.Algebra.ExponentialList
 public import FQFP.Analysis.Normed.Algebra.Logarithm
 public import FQFP.Analysis.Normed.Algebra.BCH.Symmetric
 public import Mathlib.Analysis.RCLike.Basic
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Palindromic Suzuki products
@@ -42,6 +43,7 @@ and is odd when both logarithms lie in the local injectivity ball.
 @[expose] public noncomputable section
 
 open NormedSpace
+open scoped RealScalar
 
 namespace FQFP.BCH
 
@@ -162,9 +164,7 @@ variable [CompleteSpace A]
 
 private lemma exp_smul_mul_exp_smul_mul (a z : A) (x y : K) :
     exp (x • a) * (exp (y • a) * z) = exp ((x + y) • a) * z := by
-  let : NormedAlgebra ℚ A := .restrictScalars ℚ K A
-  rw [← mul_assoc, ← exp_add_of_commute (((Commute.refl a).smul_left x).smul_right y),
-    ← add_smul]
+  rw [← mul_assoc, ← NormedSpace.exp_add_smul]
 
 /-- Five Strang blocks merge to the eleven-factor Suzuki product. -/
 theorem fiveStageStrangProduct_eq_strangBlock_prod (a b : A) (p t : K) :
@@ -193,13 +193,8 @@ theorem strangBlock_eq_exp_of_commute (a b : A) (hab : Commute a b) (c t : K) :
 /-- The five-block product is exact for commuting generators, for every coefficient and time. -/
 theorem fiveStageStrangProduct_eq_exp_of_commute (a b : A) (hab : Commute a b) (p t : K) :
     fiveStageStrangProduct a b p t = exp (t • (a + b)) := by
-  let : NormedAlgebra ℚ A := .restrictScalars ℚ K A
-  have hmul (x y : K) : exp (x • (a + b)) * exp (y • (a + b)) =
-      exp ((x + y) • (a + b)) := by
-    rw [← exp_add_of_commute (((Commute.refl (a + b)).smul_left x).smul_right y),
-      ← add_smul]
   rw [fiveStageStrangProduct_eq_strangBlock_prod]
-  simp only [strangBlock_eq_exp_of_commute a b hab, hmul]
+  simp only [strangBlock_eq_exp_of_commute a b hab, ← NormedSpace.exp_add_smul]
   congr 2
   ring
 
@@ -250,7 +245,8 @@ theorem exp_fiveStageStrangLog (a b : A) (p t : K)
     (h : fiveStageStrangArgNormBound a b p t < Real.log 2) :
     exp (fiveStageStrangLog a b p t) = fiveStageStrangProduct a b p t := by
   let : NormedAlgebra ℚ A := .restrictScalars ℚ K A
-  exact exp_log (norm_fiveStageStrangProduct_sub_one_lt_one a b p t h)
+  exact exp_log_of_norm_sub_one_lt_one
+    (norm_fiveStageStrangProduct_sub_one_lt_one a b p t h)
 
 /-- The Suzuki logarithm is odd on the source local injectivity domain. -/
 theorem fiveStageStrangLog_neg (a b : A) (p t : K)
@@ -266,9 +262,9 @@ theorem fiveStageStrangLog_neg (a b : A) (p t : K)
     apply (isUnit_exp (fiveStageStrangLog a b p t)).mul_left_cancel
     rw [hprod, TrotterError.exp_mul_neg_self]
   calc
-    _ = log (exp (fiveStageStrangLog a b p (-t))) := (log_exp_of_norm_lt _ hnt).symm
+    _ = log (exp (fiveStageStrangLog a b p (-t))) := (log_exp_of_norm_lt_log_two hnt).symm
     _ = log (exp (-fiveStageStrangLog a b p t)) := congrArg log heq
-    _ = _ := log_exp_of_norm_lt _ (by simpa only [norm_neg] using ht)
+    _ = _ := log_exp_of_norm_lt_log_two (by simpa only [norm_neg] using ht)
 
 /-- A quarter-radius coefficient bound also puts the logarithm in its injectivity ball. -/
 theorem norm_fiveStageStrangLog_lt_log_two (a b : A) (p t : K)

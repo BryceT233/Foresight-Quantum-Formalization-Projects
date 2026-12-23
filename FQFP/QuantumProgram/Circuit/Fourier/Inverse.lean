@@ -23,6 +23,8 @@ public import FQFP.QuantumProgram.Circuit.Fourier.Operator
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory DaggerCategory Qudit
 
 namespace QuantumProgram

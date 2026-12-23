@@ -40,6 +40,8 @@ zero object of `Qudit` is a biproduct of no objects.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory CategoryTheory.Limits CategoryTheory.DaggerCategory
 
 namespace Qudit

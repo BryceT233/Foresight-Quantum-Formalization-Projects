@@ -57,7 +57,7 @@ theorem norm_smul_deriv_timeOrderedExp_mul_reverse_le {m : ℕ} (H : Fin m → A
         ht'.2 (fun _ ↦ L) intervalIntegrable_const
         (fun s hs ↦ hW s ⟨ht'.1.trans hs.1, hs.2⟩) (hi.trans_lt (by norm_num)) w hw
         (fun i ↦ x i t) (hx t) (hV t ht')
-      rw [NormedAlgebra.ext_real (NormedAlgebra.complexToReal (A := A)) parameterRealAlgebra] at hh
+      rw [Subsingleton.elim (NormedAlgebra.complexToReal (A := A)) parameterRealAlgebra] at hh
       rw [← smul_mul_assoc, ← mul_smul_comm]
       apply hh.trans
       apply mul_le_mul_of_nonneg_right _ hL

@@ -32,6 +32,8 @@ left tensor factor is the control. The target can be any finite-dimensional qudi
 
 @[expose] public noncomputable section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory Complex
 open scoped TensorProduct
 

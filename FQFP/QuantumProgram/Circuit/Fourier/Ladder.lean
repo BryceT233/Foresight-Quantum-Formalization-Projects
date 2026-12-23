@@ -25,6 +25,8 @@ public import FQFP.QuantumProgram.Register.Tensor
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory Qudit
 open scoped TensorProduct
 
@@ -57,7 +59,8 @@ private theorem headPhaseGate_neg {m : ℕ} (j : Fin m) (θ : ℝ) :
   apply End.ext
   change Qubit.controlled (r.liftEnd (Qubit.phaseShift (-θ))).asHom =
     (Qubit.controlled (r.liftEnd (Qubit.phaseShift θ)).asHom)†
-  rw [← Qubit.star_phaseShift, Register.liftEnd_star, End.star_asHom, Qubit.controlled_dagger]
+  rw [← Qubit.star_phaseShift, Register.liftEnd_star, End.star_asHom,
+    Qubit.controlled_dagger]
 
 /-- A negative-angle rung is the adjoint of the positive-angle rung on the same sites. -/
 theorem denoteEnd_phaseGate_neg (i j : Fin n) (θ : ℝ) :

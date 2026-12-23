@@ -35,10 +35,7 @@ lemma star_smul_of_skew {𝔸 : Type*} [Star 𝔸] [AddGroup 𝔸] [DistribSMul 
 /-- A sum of anti-Hermitian elements is anti-Hermitian. -/
 lemma sum_skewAdjoint {𝔸 : Type*} [AddCommGroup 𝔸] [StarAddMonoid 𝔸] {ι : Type*} [Fintype ι]
     (H : ι → 𝔸) (h : ∀ i, star (H i) = -(H i)) :
-    star (∑ i : ι, H i) = -(∑ i : ι, H i) := by
-  calc
-    star (∑ i : ι, H i) = ∑ i : ι, star (H i) := star_sum Finset.univ H
-    _ = ∑ i : ι, -(H i) := by simp [h]
-    _ = -(∑ i : ι, H i) := by simp
+    star (∑ i : ι, H i) = -(∑ i : ι, H i) :=
+  skewAdjoint.mem_iff.mp ((skewAdjoint 𝔸).sum_mem fun i _ => skewAdjoint.mem_iff.mpr (h i))
 
 end TrotterError

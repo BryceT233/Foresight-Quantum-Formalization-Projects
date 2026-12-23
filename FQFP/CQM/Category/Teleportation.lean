@@ -59,6 +59,8 @@ In a braided category, scaling the resource by `s` and the effect by `t` scales 
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory
 open CategoryTheory.DaggerCategory
 

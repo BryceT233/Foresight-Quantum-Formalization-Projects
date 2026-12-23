@@ -19,6 +19,7 @@ public import FQFP.CQM.Qudit.Entropy.Basic
 public import FQFP.CQM.Qudit.Classical.NegLog
 public import FQFP.CQM.Qudit.Classical.RandomVariable
 public import Mathlib.Analysis.SpecialFunctions.BinaryEntropy
+import TauCeti.Geometry.Convex.ConvexSpace.Defs
 
 /-!
 # Classical entropy on finite registers
@@ -52,15 +53,9 @@ theorem ofReal_shannonEntropy_eq_sum_informationContent {I : Type*} [Fintype I]
       ∑ i, ENNReal.ofReal (p.weights i) * p.informationContent i := by
   rw [shannonEntropy, ENNReal.ofReal_sum_of_nonneg (fun i _ =>
     Real.negMulLog_nonneg (p.weights_nonneg i) (p.weights_apply_le_one i))]
-  apply Finset.sum_congr rfl
-  intro i _
-  by_cases h : p.weights i = 0
-  · simp [h]
-  · have hp : (⟨p.weights i, p.weights_nonneg i, p.weights_apply_le_one i⟩ : unitInterval) ≠ 0 :=
-      fun hz => h (congrArg Subtype.val hz)
-    rw [informationContent, unitInterval.negLog_of_ne_zero hp,
-      ← ENNReal.ofReal_mul (p.weights_nonneg i)]
-    simp [Real.negMulLog]
+  exact Finset.sum_congr rfl fun i _ =>
+    unitInterval.ofReal_negMulLog_eq_mul_negLog
+      ⟨p.weights i, p.weights_nonneg i, p.weights_apply_le_one i⟩
 
 /-- Shannon entropy is the expected negative logarithm of the observed symbol's probability. -/
 theorem shannonEntropy_eq_expectation {I : Type*} [Fintype I] (p : StdSimplex ℝ I) :
@@ -76,9 +71,9 @@ theorem shannonEntropy_map_of_injective {I J : Type*} [Fintype I] [Fintype J]
   symm
   apply Fintype.sum_of_injective f hf
   · intro j hj
-    rw [p.weights_map_of_notMem_range hj, Real.negMulLog_zero]
+    rw [weights_map, Finsupp.mapDomain_of_notMem_range _ _ hj, Real.negMulLog_zero]
   · intro i
-    rw [p.weights_map_of_injective hf]
+    rw [p.weights_map_apply_of_injective hf]
 
 /-- Uniform sampling attains the logarithmic alphabet-size bound. -/
 theorem shannonEntropy_uniform (I : Type*) [Fintype I] [Nonempty I] :
@@ -88,9 +83,8 @@ theorem shannonEntropy_uniform (I : Type*) [Fintype I] [Nonempty I] :
 /-- Shannon entropy adds for independent symbols, including symbols of zero probability. -/
 theorem shannonEntropy_prod {I J : Type*} [Fintype I] [Fintype J]
     (p : StdSimplex ℝ I) (q : StdSimplex ℝ J) :
-    (p.prod q).shannonEntropy = p.shannonEntropy + q.shannonEntropy := by
-  simp only [shannonEntropy, Fintype.sum_prod_type, weights_prod, Real.negMulLog_mul,
-    Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_mul, total_of_fintype, one_mul]
+    (p.prod q).shannonEntropy = p.shannonEntropy + q.shannonEntropy :=
+  p.sum_negMulLog_prod q
 
 /-- Distributions on different alphabets with the same multiset of weights have equal entropy. -/
 theorem shannonEntropy_eq_of_multiset_eq {I J : Type*} [Fintype I] [Fintype J]
@@ -103,10 +97,8 @@ theorem shannonEntropy_eq_of_multiset_eq {I J : Type*} [Fintype I] [Fintype J]
 /-- The Shannon entropy of any binary distribution is the binary entropy of its first weight. -/
 theorem shannonEntropy_fin_two (p : StdSimplex ℝ (Fin 2)) :
     p.shannonEntropy = Real.binEntropy (p.weights 0) := by
-  have h := p.total_of_fintype
-  rw [Fin.sum_univ_two] at h
   rw [shannonEntropy, Fin.sum_univ_two, Real.binEntropy_eq_negMulLog_add_negMulLog_one_sub,
-    show p.weights 1 = 1 - p.weights 0 by linarith]
+    ← sub_eq_iff_eq_add'.mpr p.total_fin_two.symm]
 
 end Convexity.StdSimplex
 

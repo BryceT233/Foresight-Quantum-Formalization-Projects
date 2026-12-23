@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Data
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Commutator.Basic
 public import FQFP.Analysis.Normed.Algebra.ExponentialCalculus
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Derivatives and norm bounds for product formulas
@@ -43,7 +44,7 @@ lemma norm_evalFactor_le [NormedAlgebra ℚ 𝔸] [NormedSpace ℝ 𝔸] [NormOn
     ‖P.evalFactor H i s‖ ≤ Real.exp (|s| * ‖H (P.perm i.1 i.2)‖) := by
   calc
     ‖P.evalFactor H i s‖ = ‖exp (s • P.generator H i)‖ := rfl
-    _ ≤ Real.exp (‖s • P.generator H i‖) := FQFP.norm_exp_le _
+    _ ≤ Real.exp (‖s • P.generator H i‖) := TauCeti.norm_exp_le_exp_norm norm_one.le _
     _ = Real.exp (|s| * ‖P.generator H i‖) := by rw [norm_smul, Real.norm_eq_abs]
     _ ≤ Real.exp (|s| * ‖H (P.perm i.1 i.2)‖) :=
         Real.exp_le_exp.mpr

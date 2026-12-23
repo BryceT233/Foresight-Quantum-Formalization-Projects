@@ -60,7 +60,7 @@ private theorem normalize_signed_prod {G : Type*} [Group G] (f : ℕ → G) (u :
     simp [signedVertex, he, ho, mul_assoc]
 
 variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A] [NormedAlgebra ℚ A] [CompleteSpace A]
-variable [StarRing A] [CStarRing A] [StarModule ℂ A] [StarModule ℝ A] {m : ℕ}
+variable [StarRing A] [CStarRing A] [StarModule ℂ A] {m : ℕ}
 
 private def comparisonVertex (X : Fin m → A) (hX : ∀ i, star (X i) = -X i)
     (q : ℕ) (δ : ℝ) (j : ℕ) : unitary A :=
@@ -107,6 +107,8 @@ private theorem comparison_prod_normalized (X : Fin m → A) (hX : ∀ i, star (
     exact Ring.inverse_unit (Unitary.toUnits a)
   · have ho : (i + 1) % 2 = 1 := by lia
     simp [signedVertex, ho]
+
+variable [StarModule ℝ A]
 
 /-- Replacing all finite vertices by their comparison evolutions in the normalized
 polygon costs at most an arity-dependent multiple of the target error. The radius

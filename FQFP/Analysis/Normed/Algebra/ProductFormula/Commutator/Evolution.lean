@@ -148,9 +148,9 @@ private lemma sum_orderedCoefficient [Fintype β] {γ : β → ℝ → ℝ}
     ∑ p : Fin n → β, orderedCoefficient γ a n p t =
       dysonTerm (fun s => ∑ i, γ i s) a n t := by
   induction n generalizing t with
-  | zero => simp [orderedCoefficient, dysonTerm]
+  | zero => simp [orderedCoefficient, dysonTerm_zero]
   | succ n ih =>
-      rw [sum_fin_cons, dysonTerm]
+      rw [sum_fin_cons, dysonTerm_succ]
       simp only [orderedCoefficient, Fin.cons_zero, Fin.cons_comp_succ]
       have hc (i : β) (p : Fin n → β) :
           Continuous (fun s => γ i s * orderedCoefficient γ a n p s) :=
@@ -204,7 +204,7 @@ private lemma dysonTerm_commutatorAction_eq_sum (H : ι → A) (w : β → Commu
     commutatorAction.continuous.comp (continuous_finsetSum _ (fun i _ =>
       (hγ i).smul continuous_const))
   induction n generalizing t with
-  | zero => simp [dysonTerm, orderedCoefficient, wordActions]
+  | zero => simp [dysonTerm_zero, orderedCoefficient, wordActions]
   | succ n ih =>
       rw [dysonTerm_succ_apply _ hG, sum_fin_cons]
       simp only [commutatorAction_apply, ih, sum_lie, lie_sum, smul_lie, lie_smul,

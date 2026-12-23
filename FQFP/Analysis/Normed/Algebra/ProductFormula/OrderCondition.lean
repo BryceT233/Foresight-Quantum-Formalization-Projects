@@ -18,6 +18,7 @@ public import FQFP.Analysis.ODE.TimeOrderedExp
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.ErrorTypes
 
 import FQFP.Analysis.Calculus.ListProd
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Product-formula error order conditions
@@ -81,7 +82,7 @@ lemma eval_sub_exp_eq_exp_mul_integral [NormedAlgebra ℚ 𝔸] [CompleteSpace �
   have hfactor : ∀ τ, exp ((t - τ) • ∑ γ, H γ) =
       exp (t • ∑ γ, H γ) * exp ((-τ) • ∑ γ, H γ) := by
     intro τ
-    rw [exp_smul_mul_exp_smul, sub_eq_add_neg]
+    rw [← NormedSpace.exp_add_smul, sub_eq_add_neg]
   simp_rw [hsub, hfactor, mul_assoc]
   exact integral_mul_left (exp (t • ∑ γ, H γ))
     (fun τ => exp ((-τ) • ∑ γ, H γ) * (P.eval H τ * additiveKernel P H τ))

@@ -66,6 +66,8 @@ morphism). This is the `Prop`-valued form that follows directly from `Effect.Com
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory Limits
 open scoped BigOperators
 
@@ -150,7 +152,7 @@ theorem Effect.disjoint_iff_isIsometry_dagger_lift :
   constructor
   · intro h
     refine ⟨?_⟩
-    simp only [involutive_dagger]
+    simp only [dagger_dagger]
     apply hb.isLimit.hom_ext
     rintro ⟨j⟩
     change ((b.lift hb x)† ≫ b.lift hb x) ≫ b.π j = 𝟙 b.pt ≫ b.π j
@@ -166,7 +168,7 @@ theorem Effect.disjoint_iff_isIsometry_dagger_lift :
       exact h.2 (Ne.symm hij)
   · intro h
     have hh : (b.lift hb x)† ≫ b.lift hb x = 𝟙 b.pt := by
-      simpa only [involutive_dagger] using h.comp_dagger_eq_id
+      simpa only [dagger_dagger] using h.comp_dagger_eq_id
     have key (i j : κ) : (x i)† ≫ x j = b.ι i ≫ b.π j := by
       calc
         (x i)† ≫ x j = (b.ι i ≫ (b.lift hb x)†) ≫ (b.lift hb x ≫ b.π j) := by
@@ -214,7 +216,7 @@ theorem Effect.isUnitary_bicone_lift_of_complete_disjoint
     IsUnitary (b.lift hb x) := by
   have hXX : (b.lift hb x)† ≫ b.lift hb x = 𝟙 b.pt := by
     have h := (Effect.disjoint_iff_isIsometry_dagger_lift b hb x).mp hxd
-    simpa only [involutive_dagger] using h.comp_dagger_eq_id
+    simpa only [dagger_dagger] using h.comp_dagger_eq_id
   refine (isUnitary_iff _).2 ⟨hx.hom_ext ?_, hXX⟩
   intro i
   rw [← b.lift_π hb x i, ← Category.assoc, Category.assoc _ _ (b.lift hb x), hXX,

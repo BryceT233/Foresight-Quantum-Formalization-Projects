@@ -27,6 +27,8 @@ dimension zero. They do not identify non-product mixed states with entangled sta
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 open scoped ComplexOrder BigOperators
 

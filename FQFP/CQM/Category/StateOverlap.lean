@@ -21,6 +21,8 @@ calculation in Lemma 5.35 of *Categorical Quantum Mechanics*.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory MonoidalDaggerCategory
 
 namespace CQM
@@ -57,7 +59,7 @@ lemma probability_of_disjoint [Semiadditive C] {ι : Type*} [DecidableEq ι]
   split_ifs with hij
   · subst j
     apply End.ext
-    simp only [involutive_dagger, ← Category.assoc, h.1, Category.id_comp, End.one_asHom]
+    simp only [dagger_dagger, ← Category.assoc, h.1, Category.id_comp, End.one_asHom]
   · apply End.ext
     change (e i)† ≫ e j ≫ (e j)† ≫ (e i)†† = 0
     simp only [← Category.assoc, h.2 (Ne.symm hij), Limits.zero_comp]

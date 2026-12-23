@@ -35,6 +35,8 @@ No basis or positivity assumption is needed for these algebraic constructions.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory CategoryTheory.MonoidalCategory CategoryTheory.DaggerCategory
 open scoped TensorProduct
 

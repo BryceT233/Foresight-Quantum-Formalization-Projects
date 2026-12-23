@@ -17,6 +17,7 @@ public import FQFP.Algebra.BigOperators.FinAntidiagonal
 public import FQFP.Analysis.Calculus.ListProd
 
 import Mathlib.Analysis.Calculus.IteratedDeriv.Lemmas
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Calculus of normed algebra exponentials
@@ -46,13 +47,6 @@ open scoped Topology BigOperators ContDiff algebraMap
 section
 
 open scoped RealScalar
-
-/-- Exponentials of real multiples of one generator form an additive one-parameter group. -/
-lemma exp_smul_mul_exp_smul {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
-    [CompleteSpace A] (G : A) (x y : ℝ) :
-    exp (x • G) * exp (y • G) = exp ((x + y) • G) := by
-  let : NormedAlgebra ℚ A := .restrictScalars ℚ ℝ A
-  rw [← exp_add_of_commute (((Commute.refl G).smul_left x).smul_right y), ← add_smul]
 
 /-- The `q`-th iterated derivative of `u ↦ exp (u • A)` is `u ↦ A^q * exp (u • A)`. -/
 theorem iteratedDeriv_exp_smul_const {𝔸 : Type*} [NormedRing 𝔸]
@@ -119,7 +113,8 @@ theorem norm_pow_mul_exp_smul_le {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra
     ‖H ^ k * exp (s • H)‖ ≤ ‖H‖ ^ k * Real.exp (|s| * ‖H‖) := by
   refine (norm_mul_le _ _).trans ?_
   simpa only [norm_smul, Real.norm_eq_abs] using
-    mul_le_mul (norm_pow_le H k) (FQFP.norm_exp_le (s • H)) (norm_nonneg _) (by positivity)
+    mul_le_mul (norm_pow_le H k) (TauCeti.norm_exp_le_exp_norm norm_one.le (s • H))
+      (norm_nonneg _) (by positivity)
 
 /-- For a single element, the norm of `H^k * exp (s • H)` is bounded by
 `‖H‖^k * Real.exp (s * ‖H‖)` whenever `s ≥ 0` (the paper's single-element bound,

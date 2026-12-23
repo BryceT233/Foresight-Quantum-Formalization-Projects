@@ -8,6 +8,7 @@ module
 public import FQFP.Analysis.Normed.Algebra.Exponential
 
 import FQFP.Algebra.BigOperators.Group.List.Fin
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Ordered lists of exponentials
@@ -53,7 +54,8 @@ theorem norm_expListProduct_le [NormedSpace ℝ A] [NormOneClass A] (l : List A)
   | nil => simp [expListProduct]
   | cons a l ih =>
     simpa only [expListProduct, List.map_cons, List.prod_cons, List.sum_cons, mul_add,
-      Real.exp_add, norm_smul] using norm_mul_le_of_le (norm_exp_le (t • a)) ih
+      Real.exp_add, norm_smul] using
+      norm_mul_le_of_le (TauCeti.norm_exp_le_exp_norm norm_one.le (t • a)) ih
 
 variable [CompleteSpace A]
 
@@ -70,7 +72,7 @@ lemma norm_prod_exp_sub_one_le (l : List A) :
   | nil => simp
   | cons a l ih =>
     simp only [List.map_cons, List.prod_cons, List.sum_cons]
-    exact norm_mul_sub_one_le_exp_add (norm_exp_sub_one_le a) ih
+    exact norm_mul_sub_one_le_exp_add (TauCeti.norm_exp_sub_one_le a) ih
 
 /-- A small sum of argument norms puts the product in the logarithm's convergence ball. -/
 lemma norm_prod_exp_sub_one_lt_one (l : List A) (hl : (l.map norm).sum < Real.log 2) :

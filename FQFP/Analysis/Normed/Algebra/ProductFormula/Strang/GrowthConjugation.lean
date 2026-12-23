@@ -114,7 +114,7 @@ theorem norm_multiConj_sub_linear_le_of_growth (H : Fin m → A) (f : Fin d → 
       zero_add, conjCoeff_zero, conjCoeff_one] at he
     have hrem := norm_commutatorRemainder_le Z (H i) (2 + N) 1
     simp only [abs_one, one_pow, mul_one] at hrem
-    rw [NormedAlgebra.ext_real (normedAlgebraReal A) (inferInstance : NormedAlgebra ℝ A)] at he
+    rw [Subsingleton.elim (normedAlgebraReal A) (inferInstance : NormedAlgebra ℝ A)] at he
     rw [he, add_assoc, add_sub_cancel_left]
     apply (norm_add_le _ _).trans (add_le_add _ (hrem.trans (mul_le_mul_of_nonneg_right
       (hα N) (Real.exp_pos _).le)))

@@ -7,6 +7,7 @@ module
 
 public import Mathlib.RingTheory.MvPolynomial.EulerIdentity
 public import Mathlib.LinearAlgebra.Dual.Defs
+public import TauCeti.Algebra.MvPolynomial.PDeriv
 import FQFP.RingTheory.MvPolynomial.Trunc
 
 /-!
@@ -110,19 +111,6 @@ lemma IsHomogeneous.mkDerivation {F : σ → MvPolynomial σ R}
   apply IsHomogeneous.sum
   intro i hi
   simpa [Nat.add_sub_cancel, Nat.add_comm] using (hF i).mul (hp.pderiv (i := i))
-
-/-- A partial derivative lowers the total degree by at least one, with subtraction in `ℕ`. -/
-lemma totalDegree_pderiv_le (i : σ) (p : MvPolynomial σ R) :
-    (pderiv i p).totalDegree ≤ p.totalDegree - 1 := by
-  apply Finset.sup_le
-  intro s hs
-  have hc := mem_support_iff.mp hs
-  rw [coeff_pderiv] at hc
-  have h : (s + Finsupp.single i 1).degree ≤ p.totalDegree :=
-    le_totalDegree (mem_support_iff.mpr (left_ne_zero_of_mul hc))
-  simp only [map_add, Finsupp.degree_single] at h
-  change s.degree ≤ p.totalDegree - 1
-  lia
 
 /-- If each vector-field component has degree at most `d`, the resulting total degree is
 bounded by `p.totalDegree + d - 1`. Since `totalDegree 0 = 0`, this includes zero and constants. -/

@@ -19,6 +19,8 @@ inverse circuit on this state has the geometric-sum amplitude, including off-gri
 
 @[expose] public noncomputable section
 
+open scoped TauCeti.DaggerCategory
+
 namespace QuantumProgram.PhaseEstimation
 
 open CategoryTheory CategoryTheory.DaggerCategory Qudit Qudit.Qubit

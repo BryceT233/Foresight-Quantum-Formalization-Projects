@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Normed.Ring.ContractionProduct
 public import FQFP.Analysis.Normed.Algebra.ConjugationIntegral
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Interaction picture products
@@ -46,17 +47,17 @@ lemma one_add_interactionIncrement (G S : A) (h : ℝ) (k : ℕ) :
     1 + interactionIncrement G S h k =
       exp (-(((k : ℝ) + 1) * h) • G) * S * exp (((k : ℝ) * h) • G) := by
   unfold interactionIncrement
-  rw [mul_sub, sub_mul, mul_one, exp_smul_mul_exp_smul, neg_add_cancel, zero_smul, exp_zero,
+  rw [mul_sub, sub_mul, mul_one, ← NormedSpace.exp_add_smul, neg_add_cancel, zero_smul, exp_zero,
     add_sub_cancel, ← mul_assoc,
-    exp_smul_mul_exp_smul, show -((k : ℝ) * h) + -h = -(((k : ℝ) + 1) * h) by ring]
+    ← NormedSpace.exp_add_smul, show -((k : ℝ) * h) + -h = -(((k : ℝ) + 1) * h) by ring]
 
 /-- The increment is the single-step error multiplied by the inverse evolution at the
 right endpoint and the forward evolution at the left endpoint. -/
 lemma interactionIncrement_eq_mul_sub_mul (G S : A) (h : ℝ) (k : ℕ) :
     interactionIncrement G S h k =
       exp (-(((k : ℝ) + 1) * h) • G) * (S - exp (h • G)) * exp (((k : ℝ) * h) • G) := by
-  rw [mul_sub, sub_mul, ← one_add_interactionIncrement, exp_smul_mul_exp_smul,
-    exp_smul_mul_exp_smul, show -(((k : ℝ) + 1) * h) + h + (k : ℝ) * h = 0 by ring]
+  rw [mul_sub, sub_mul, ← one_add_interactionIncrement, ← NormedSpace.exp_add_smul,
+    ← NormedSpace.exp_add_smul, show -(((k : ℝ) + 1) * h) + h + (k : ℝ) * h = 0 by ring]
   simp
 
 /-- The interaction-picture splitting power is precisely the ordered finite product. -/
@@ -96,7 +97,7 @@ lemma interactionIncrement_eq_midpoint_conj (G S : A) (h : ℝ) (k : ℕ) :
   simp only [expSMulConj, smul_neg, ← neg_smul, neg_neg]
   rw [show -(((k : ℝ) + 1) * h) = -(((k : ℝ) + 1 / 2) * h) + -h / 2 by ring,
     show (k : ℝ) * h = -h / 2 + ((k : ℝ) + 1 / 2) * h by ring,
-    ← exp_smul_mul_exp_smul, ← exp_smul_mul_exp_smul]
+    NormedSpace.exp_add_smul, NormedSpace.exp_add_smul]
   simp only [mul_assoc]
 
 /-- A centered local estimate transports unchanged to each interaction increment. -/
@@ -173,7 +174,7 @@ theorem norm_pow_sub_exp_eq_interaction (G S : A)
     (hG : ∀ t : ℝ, ‖exp (t • G)‖ ≤ 1) (t : ℝ) (r : ℕ) :
     ‖S ^ r - exp (t • G)‖ = ‖exp ((-t) • G) * S ^ r - 1‖ := by
   rw [← norm_exp_smul_mul_eq_of_le_one G (S ^ r - exp (t • G)) hG (-t), mul_sub,
-    TrotterError.exp_smul_mul_exp_smul]
+    ← NormedSpace.exp_add_smul]
   simp
 
 /-- The interaction-picture operator remainder bounds the error in the predicted norm. -/

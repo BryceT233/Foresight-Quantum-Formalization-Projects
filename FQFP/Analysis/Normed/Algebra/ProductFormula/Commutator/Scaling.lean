@@ -143,7 +143,8 @@ lemma αCommConj_le_mul_sum [Algebra ℝ 𝔸] {s : ℕ} (A : Fin s → 𝔸) (B
   have hsum : (∑ i : Fin s, q i) = p := mem_finAntidiagonal.mp hq
   have hle : (Nat.multinomial (univ : Finset (Fin s)) q : ℝ) ≤ (Nat.factorial p : ℝ) := by
     have hnat : Nat.multinomial (univ : Finset (Fin s)) q ≤ Nat.factorial p := by
-      simpa [hsum] using multinomial_le_factorial (univ : Finset (Fin s)) q
+      rw [← hsum]
+      exact Nat.div_le_self _ _
     exact_mod_cast hnat
   exact mul_le_mul_of_nonneg_right hle (norm_nonneg _)
 

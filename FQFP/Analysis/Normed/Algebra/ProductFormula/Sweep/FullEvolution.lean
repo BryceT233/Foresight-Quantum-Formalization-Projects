@@ -112,7 +112,7 @@ private theorem fullEvolution_spec (H : List A) (q : ℕ) :
   simp_rw [he] at hlim
   change ∀ z, Tendsto (@timeOrderedExp A _ (clockRealAlgebra (A := A))
     (fun s ↦ sweepSquaredGenerator H q s z) 0) atTop (𝓝 (F z)) at hlim
-  rw [NormedAlgebra.ext_real (clockRealAlgebra (A := A)) sweepCellRealAlgebra] at hlim
+  rw [Subsingleton.elim (clockRealAlgebra (A := A)) sweepCellRealAlgebra] at hlim
   have heq : sweepFullEvolution H q = F := funext fun z ↦ (hlim z).limUnder_eq
   exact heq.symm ▸ ⟨hF, hlim⟩
 
@@ -143,7 +143,7 @@ theorem sweepFullEvolution_zero (H : List A) (q : ℕ) :
 
 /-- Unitarity at every real auxiliary step, after taking the half-line limit. -/
 theorem sweepFullEvolution_mem_unitary [StarRing A] [CStarRing A] [StarModule ℂ A]
-    [StarModule ℝ A] (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (δ : ℝ) :
+    (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (δ : ℝ) :
     sweepFullEvolution H q ((δ : ℂ) ^ 2) ∈ unitary A := by
   apply isClosed_unitary.mem_of_tendsto (tendsto_sweepFullEvolution H q δ)
   exact .of_forall fun t ↦ timeOrderedExp_mem_unitary_of_skewAdjoint _
@@ -161,7 +161,7 @@ theorem differentiable_sweepRelativeEvolution [StarRing A] (H : List A) (q : ℕ
 
 /-- Right normalization by the exact evolution preserves unitarity at every real step. -/
 theorem sweepRelativeEvolution_mem_unitary [StarRing A] [CStarRing A] [StarModule ℂ A]
-    [StarModule ℝ A] (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (t : ℝ) :
+    (H : List A) (hH : ∀ a ∈ H, star a = -a) (q : ℕ) (t : ℝ) :
     sweepRelativeEvolution H q ((t : ℂ) ^ 2) ∈ unitary A := by
   exact (unitary A).mul_mem (sweepFullEvolution_mem_unitary H hH q t)
     (Unitary.star_mem (exp_mem_unitary_of_mem_skewAdjoint (list_sum_mem hH)))

@@ -26,6 +26,8 @@ monoidal, but has no dagger instance: the adjoint of a TP map is unital, not gen
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace Qudit

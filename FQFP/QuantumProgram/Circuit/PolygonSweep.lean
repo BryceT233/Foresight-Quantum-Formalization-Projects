@@ -9,6 +9,7 @@ public import FQFP.Analysis.Normed.Algebra.ProductFormula.Sweep.Finite
 public import FQFP.QuantumProgram.Circuit.Structured
 public import FQFP.QuantumProgram.Circuit.Trotter
 import FQFP.QuantumProgram.Circuit.StraightLine
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Native exponential circuits for polygon sweeps
@@ -174,7 +175,7 @@ private theorem exponentialGate_neg (i : ι) (t : ℝ) :
   apply eq_inv_iff_mul_eq_one.mpr
   apply Subtype.ext
   change exp ((-t) • K i) * exp (t • K i) = 1
-  rw [exp_smul_mul_exp_smul, neg_add_cancel, zero_smul, exp_zero]
+  rw [← NormedSpace.exp_add_smul, neg_add_cancel, zero_smul, exp_zero]
 
 /-- Reversing the circuit and negating its times implements the inverse operator. -/
 theorem denote_invertExponentials (p : StructuredCircuit (ExponentialGate ι)) :
@@ -196,7 +197,7 @@ theorem denote_strangCircuit {m : ℕ} (index : Fin m → ι) (t : ℝ) :
     apply Subtype.ext
     change exp (t • K (index 0)) = exp ((t / 2) • K (index 0)) * 1 *
       exp ((t / 2) • K (index 0))
-    rw [mul_one, exp_smul_mul_exp_smul]
+    rw [mul_one, ← NormedSpace.exp_add_smul]
     ring_nf
   | more m _ ih =>
     change exponentialGate K hK (index 0, t / 2) *

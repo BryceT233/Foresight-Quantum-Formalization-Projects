@@ -19,6 +19,8 @@ kets is their inner product.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory CategoryTheory.MonoidalCategory CategoryTheory.DaggerCategory
 
 namespace Qudit

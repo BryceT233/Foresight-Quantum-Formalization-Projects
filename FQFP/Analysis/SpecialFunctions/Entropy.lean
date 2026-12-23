@@ -8,6 +8,7 @@ module
 public import Mathlib.Geometry.Convex.ConvexSpace.Topology
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Mathlib.Analysis.Convex.Jensen
+import TauCeti.Analysis.SpecialFunctions.Log.NegMulLog
 
 /-!
 # Shannon entropy of finite probability distributions
@@ -21,6 +22,8 @@ logarithm, so its unit is the nat. Zero probabilities contribute zero.
 * `Convexity.StdSimplex.shannonEntropy_le_log_card` bounds entropy by the logarithm of the number of
   outcomes.
 * `Convexity.StdSimplex.mul_shannonEntropy_add_le` gives concavity under binary mixtures.
+* `Convexity.StdSimplex.sum_negMulLog_joint` and `Convexity.StdSimplex.sum_negMulLog_prod`
+  evaluate entropy directly on conditional and independent product weights.
 -/
 
 @[expose] public section
@@ -49,15 +52,25 @@ lemma shannonEntropy_nonneg (p : StdSimplex ℝ ι) : 0 ≤ p.shannonEntropy :=
 /-- Shannon entropy is at most the logarithm of the number of outcomes. -/
 lemma shannonEntropy_le_log_card (p : StdSimplex ℝ ι) :
     p.shannonEntropy ≤ Real.log (Fintype.card ι) := by
-  have := p.nonempty
-  have hn : 0 < (Fintype.card ι : ℝ) := by exact_mod_cast Fintype.card_pos
-  have hj := Real.concaveOn_negMulLog.le_map_sum
-    (t := Finset.univ) (w := fun _ : ι ↦ (Fintype.card ι : ℝ)⁻¹)
-    (p := fun i ↦ p.weights i) (fun _ _ ↦ (inv_pos.mpr hn).le)
-    (by simp [ne_of_gt hn]) (fun i _ ↦ p.weights_nonneg i)
-  simp only [smul_eq_mul, ← Finset.mul_sum, p.total_of_fintype, mul_one,
-    Real.negMulLog, Real.log_inv, neg_mul_neg] at hj
-  exact (mul_le_mul_iff_right₀ (inv_pos.mpr hn)).mp hj
+  simpa only [shannonEntropy, p.total_of_fintype, Real.negMulLog_one, zero_add, one_mul,
+    Finset.card_univ] using
+    Real.sum_negMulLog_le (s := Finset.univ) (x := p.weights) (fun i _ => p.weights_nonneg i)
+
+variable {κ : Type*} [Fintype κ]
+
+/-- Entropy chain rule for a prior and conditional weights, including zero-mass rows. -/
+lemma sum_negMulLog_joint (p : StdSimplex ℝ ι) (q : ι → StdSimplex ℝ κ) :
+    ∑ x : ι × κ, Real.negMulLog (p.weights x.1 * (q x.1).weights x.2) =
+      p.shannonEntropy + ∑ i, p.weights i * (q i).shannonEntropy := by
+  simp only [shannonEntropy, Fintype.sum_prod_type, Real.negMulLog_mul,
+    Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_mul, total_of_fintype, one_mul]
+
+/-- Independent weights give additive entropy, even when either distribution has zeros. -/
+lemma sum_negMulLog_prod (p : StdSimplex ℝ ι) (q : StdSimplex ℝ κ) :
+    ∑ x : ι × κ, Real.negMulLog (p.weights x.1 * q.weights x.2) =
+      p.shannonEntropy + q.shannonEntropy := by
+  simpa only [← Finset.sum_mul, p.total_of_fintype, one_mul] using
+    p.sum_negMulLog_joint (fun _ => q)
 
 /-- A deterministic distribution has zero entropy. -/
 @[simp]

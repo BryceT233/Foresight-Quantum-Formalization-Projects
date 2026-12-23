@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 public import Mathlib.Analysis.Normed.Ring.Basic
+import TauCeti.Analysis.Asymptotics.Lemmas
 
 /-!
 # Power-order asymptotics
@@ -15,8 +16,6 @@ Power comparison, arithmetic and boundedness near zero, and inverse-power decay 
 
 ## Main results
 
-* `TrotterError.eventually_abs_le_one_nhds_zero`.
-* `TrotterError.isBigO_abs_pow_abs_pow_of_le`.
 * `TrotterError.orderCond_add`.
 * `TrotterError.orderCond_mul`.
 * `TrotterError.isBigO_norm_one_of_continuous`.
@@ -36,33 +35,17 @@ namespace TrotterError
 open Asymptotics Finset
 open scoped Topology BigOperators
 
-/-- The absolute value is at most one in a neighborhood of zero. -/
-lemma eventually_abs_le_one_nhds_zero : ∀ᶠ τ in 𝓝 (0 : ℝ), |τ| ≤ 1 := by
-  refine Filter.mem_of_superset
-    (Metric.closedBall_mem_nhds (0 : ℝ) (by norm_num : 0 < (1 : ℝ))) ?_
-  intro τ hτ
-  simpa [Metric.closedBall, dist_eq_norm, sub_zero] using hτ
-
-/-- For `m ≤ n`, `|τ|^n = O(|τ|^m)` as `τ → 0`. -/
-lemma isBigO_abs_pow_abs_pow_of_le {m n : ℕ} (hmn : m ≤ n) :
-    (fun τ : ℝ => |τ| ^ n) =O[𝓝 (0 : ℝ)] (fun τ : ℝ => |τ| ^ m) := by
-  refine IsBigO.of_bound 1 ?_
-  filter_upwards [eventually_abs_le_one_nhds_zero] with τ hτ
-  have hnn : 0 ≤ |τ| := abs_nonneg τ
-  rw [Real.norm_of_nonneg (pow_nonneg hnn n), Real.norm_of_nonneg (pow_nonneg hnn m), one_mul]
-  exact pow_le_pow_of_le_one hnn hτ hmn
-
 /-- Addition rule (order.tex:80): `F = O(τ^p)` and `G = O(τ^q)` imply `F + G = O(τ^{min p q})`. -/
 theorem orderCond_add {𝔸 : Type*} [SeminormedAddCommGroup 𝔸] (F G : ℝ → 𝔸) (p q : ℕ)
     (hF : (fun τ => ‖F τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ p))
     (hG : (fun τ => ‖G τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ q)) :
     (fun τ => ‖F τ + G τ‖) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ min p q) := by
   have hp : (fun τ : ℝ => τ ^ p) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ min p q) := by
-    simpa only [← Real.norm_eq_abs, ← norm_pow, isBigO_norm_left, isBigO_norm_right] using
-      isBigO_abs_pow_abs_pow_of_le (Nat.min_le_left p q)
+    simpa only [← norm_pow, isBigO_norm_left, isBigO_norm_right] using
+      isBigO_norm_pow_norm_pow_nhds_zero_of_le (E := ℝ) (Nat.min_le_left p q)
   have hq : (fun τ : ℝ => τ ^ q) =O[𝓝 (0 : ℝ)] (fun τ => τ ^ min p q) := by
-    simpa only [← Real.norm_eq_abs, ← norm_pow, isBigO_norm_left, isBigO_norm_right] using
-      isBigO_abs_pow_abs_pow_of_le (Nat.min_le_right p q)
+    simpa only [← norm_pow, isBigO_norm_left, isBigO_norm_right] using
+      isBigO_norm_pow_norm_pow_nhds_zero_of_le (E := ℝ) (Nat.min_le_right p q)
   exact isBigO_norm_left.mpr
     (((isBigO_norm_left.mp hF).trans hp).add ((isBigO_norm_left.mp hG).trans hq))
 

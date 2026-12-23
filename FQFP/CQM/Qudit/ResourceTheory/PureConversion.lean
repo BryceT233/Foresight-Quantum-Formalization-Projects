@@ -23,6 +23,8 @@ dimensions without any full-rank assumption.
 
 public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace Qudit

@@ -31,6 +31,8 @@ disjoint effect families have nonempty, pairwise disjoint blocks.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory CategoryTheory.MonoidalCategory CategoryTheory.DaggerCategory
 
 namespace CategoryTheory.RelCat

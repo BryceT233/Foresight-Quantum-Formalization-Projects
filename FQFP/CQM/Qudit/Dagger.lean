@@ -47,6 +47,8 @@ injective by `hom_injective`. As in Mathlib's `ModuleCat`, defining the
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory CategoryTheory.Limits
 
 namespace Qudit

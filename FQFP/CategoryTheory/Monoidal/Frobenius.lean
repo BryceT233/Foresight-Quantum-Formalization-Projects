@@ -21,6 +21,8 @@ special and commutative, as in Definition 5.10. No choice of basis occurs in the
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 universe u v
 
 namespace CategoryTheory
@@ -83,7 +85,7 @@ variable [MonoidalCategory C] [DaggerCategory C]
 lemma frobenius_right_of_dagger_left [MonoidalDaggerCategory C] {X : C} (d : X ⟶ X ⊗ X)
     (h : (d ▷ X) ≫ (α_ X X X).hom ≫ (X ◁ d†) = d† ≫ d) :
     (X ◁ d) ≫ (α_ X X X).inv ≫ (d† ▷ X) = d† ≫ d := by
-  simpa only [dagger_comp, dagger_whiskerLeft, dagger_whiskerRight, involutive_dagger,
+  simpa only [dagger_comp, dagger_whiskerLeft, dagger_whiskerRight, dagger_dagger,
     IsUnitary.dagger_hom_eq_inv, Category.assoc] using congrArg dagger h
 
 /-- With a unitary braiding, the dagger of cocommutative copying is commutative merging. -/
@@ -123,7 +125,7 @@ variable {X : C} (A : DaggerFrobeniusObj X)
 /-- The cap is the dagger of the induced cup. -/
 @[simp]
 lemma dagger_cup : A.cup† = A.cap := by
-  have h : A.comul† = A.mul := by rw [← A.dagger_mul, involutive_dagger]
+  have h : A.comul† = A.mul := by rw [← A.dagger_mul, dagger_dagger]
   simp [FrobeniusObj.cup, FrobeniusObj.cap, h, A.dagger_one]
 
 /-- The elementary two-input, two-output spider is self-adjoint. -/
@@ -168,7 +170,7 @@ lemma isStarProjection_mul_comul : IsStarProjection (End.of (A.mul ≫ A.comul))
 /-- Copying is an isometry in every classical structure. -/
 lemma isIsometry_comul : IsIsometry A.comul := by
   refine ⟨?_⟩
-  have h : A.comul† = A.mul := by rw [← A.dagger_mul, involutive_dagger]
+  have h : A.comul† = A.mul := by rw [← A.dagger_mul, dagger_dagger]
   rw [h]
   exact A.special
 

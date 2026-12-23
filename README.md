@@ -80,10 +80,10 @@ import FQFP.CQM.Qudit.Channel.QDrift
 <details>
 <summary>Updating imports after module consolidation</summary>
 
-Declaration names are unchanged. If you import individual modules, keep the
+The moves in this table preserve declaration names. For individual imports, keep the
 `FQFP.` prefix and the module group, then replace the old suffix with the new one.
 For example, `import FQFP.Algebra.Word.Table` now includes the definitions
-and compatibility lemmas. Files that use `import FQFP` need no changes.
+and compatibility lemmas. These moves do not affect files that use `import FQFP`.
 
 | Module group under `FQFP` | Previous suffixes | Current suffix |
 | --- | --- | --- |
@@ -106,6 +106,39 @@ and compatibility lemmas. Files that use `import FQFP` need no changes.
 | `QuantumProgram.Examples.RUS` | `ZeroBound` | [`BoundedSource`](FQFP/QuantumProgram/Examples/RUS/BoundedSource.lean) |
 | `QuantumProgram.Examples` | `TeleportationTranscript` | [`TeleportationLOCC`](FQFP/QuantumProgram/Examples/TeleportationLOCC.lean) |
 | `QuantumProgram.Semantics.Output` | `WhileFixedPoint` | [`While`](FQFP/QuantumProgram/Semantics/Output/While.lean) |
+
+</details>
+
+<details>
+<summary>Migrating to the Mathlib and TauCeti APIs</summary>
+
+The changes below also apply to users of `import FQFP`. Import the upstream module
+directly when using declarations that FQFP only needs in proofs.
+
+| Previous use | Replacement |
+| --- | --- |
+| `FQFP.Algebra.Lie.Hom` and `f.map_ad_pow_apply x y n` | Import `TauCeti.Algebra.Lie.Basic` and use `f.map_ad_pow x n y`. |
+| `FQFP.Data.Fintype.Fibers` and `Fintype.exists_equiv_of_multiset_eq f g h` | Import `TauCeti.Data.Fintype.Fiber`. From `Function.exists_equiv_of_map_univ_eq h` obtain `⟨e, he⟩`, then use `congrFun he i` for the pointwise equality. |
+| `involutive_dagger` and `End.star_asHom_eq_dagger` | Use `TauCeti.dagger_dagger` and `CategoryTheory.End.star_asHom`. |
+| `IsIsometry.eq_dagger_comp_of_comp_eq f h` | With `CategoryTheory.DaggerCategory` open, use `TauCeti.eq_comp_dagger_of_comp_eq (IsIsometry.comp_dagger_eq_id f) h`. |
+| `FQFP.one_le_logSeries_radius` and `FQFP.log_hasFPowerSeriesOnBall` | Use `NormedSpace.one_le_logSeries_radius 𝕂 A` and `NormedSpace.log_hasFPowerSeriesOnBall 𝕂 A` for the unit ball. |
+| `FQFP.logSeries_radius_eq_one` and `FQFP.logSeries_radius_eq_one_real` | Use `FQFP.logSeries_radius_eq_one_of_normedAlgebra` with `(𝕂 := ℚ)` or `(𝕂 := ℝ)`. |
+| `FQFP.exp_log h` and `FQFP.log_exp_of_norm_lt x h` | Use `NormedSpace.exp_log_of_norm_sub_one_lt_one h` and `NormedSpace.log_exp_of_norm_lt_log_two h`. For complete normed rational algebras, `open scoped RealScalar` supplies the real algebra. |
+| `FQFP.norm_exp_le x` and `FQFP.norm_exp_sub_one_le x` | Import `TauCeti.Analysis.Normed.Algebra.Exponential` and use `TauCeti.norm_exp_le_exp_norm norm_one.le x` and `TauCeti.norm_exp_sub_one_le x`. |
+| `TrotterError.exp_smul_mul_exp_smul G s t` | Import `TauCeti.Analysis.Normed.Algebra.Exponential` and use `(NormedSpace.exp_add_smul G s t).symm`. |
+| `skewAdjoint.negIEquiv A` | Import `TauCeti.LinearAlgebra.Complex.Module` and use `skewAdjoint.negISMulEquiv (A := A)`. |
+| `finrank_real_selfAdjoint A` | Apply `TauCeti.finrank_selfAdjoint_submodule_eq ℝ A` with the two complex scalar lemmas in [SelfAdjointFinrank](FQFP/Analysis/InnerProductSpace/SelfAdjointFinrank.lean). |
+
+[Categorical daggers](FQFP/CategoryTheory/Dagger/Basic.lean) now use
+`TauCeti.DaggerCategory`. Add `open scoped TauCeti.DaggerCategory` to use `f†`.
+The name `CategoryTheory.DaggerCategory` still resolves to this class. FQFP keeps
+typeclass inference for isometries and unitary arrows.
+
+For [time-ordered evolution](FQFP/Analysis/ODE/TimeOrderedExp.lean), rewrite with
+`TrotterError.dysonTerm_zero` and `TrotterError.dysonTerm_succ` in place of unfolding
+`dysonTerm`. For continuous `H`, `TrotterError.timeOrderedExp_eq_dysonSeriesLeft H hH a t`
+identifies the evolution with `TauCeti.dysonSeriesLeft (fun s => H (a + s)) (t - a)`.
+This preserves left multiplication by the generator even when `t < a`.
 
 </details>
 

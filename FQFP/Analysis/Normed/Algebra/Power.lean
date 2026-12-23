@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Analysis.Normed.Ring.Basic
 public import Mathlib.Tactic.NoncommRing
-import TauCeti.Analysis.Normed.Ring.Basic
 
 /-!
 # Noncommutative power differences and polynomial remainders
@@ -61,12 +60,6 @@ lemma norm_pow_sub_pow_le_of_le (x y : A) {X Y d : ℝ}
       _ = _ := by
         rw [hgeom]
         ring
-
-/-- With a common norm bound, every term of the telescoping sum has the same majorant. -/
-lemma norm_pow_sub_pow_le_of_common_bound (x y : A) {M : ℝ}
-    (hx : ‖x‖ ≤ M) (hy : ‖y‖ ≤ M) (n : ℕ) :
-    ‖x ^ n - y ^ n‖ ≤ n * M ^ (n - 1) * ‖x - y‖ :=
-  TauCeti.norm_pow_sub_pow_le hx hy n
 
 /-- A noncommutative square difference is controlled by the difference of its inputs. -/
 lemma norm_sq_sub_sq_le {𝔸 : Type*} [NormedRing 𝔸] (x y : 𝔸) :

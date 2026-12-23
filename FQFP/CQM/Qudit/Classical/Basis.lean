@@ -24,6 +24,8 @@ bijection of indexed bases is asserted.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 open scoped TensorProduct
 
@@ -165,8 +167,8 @@ def classicalStructureOfOrthonormalBasis (b : OrthonormalBasis ι ℂ H.state) :
   toComonObj := basisComonObj b
   frobenius_left := basisCopy_frobenius_left b
   frobenius_right := basisCopy_frobenius_right b
-  dagger_mul := involutive_dagger _
-  dagger_one := involutive_dagger _
+  dagger_mul := dagger_dagger _
+  dagger_one := dagger_dagger _
   special := basisCopy_special b
   mul_comm := dagger_basisCopy_comm b
   comul_comm := basisCopy_comm b

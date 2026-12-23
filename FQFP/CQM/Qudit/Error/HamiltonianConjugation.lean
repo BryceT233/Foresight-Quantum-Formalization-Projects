@@ -58,7 +58,7 @@ theorem traceNorm_amplify_hamiltonianRotation_sub_linear_le (K : selfAdjoint (Op
   let f (u : ℝ) := u • expSMulConj B Y (s - u)
   let : NormedAlgebra ℚ (Operator (H ⊗ R)) := .restrictScalars ℚ ℂ _
   have ht := expSMulConj_taylor_two B X s
-  rw [NormedAlgebra.ext_real (normedAlgebraReal _) (inferInstance : NormedAlgebra ℝ _)] at ht
+  rw [Subsingleton.elim (normedAlgebraReal _) (inferInstance : NormedAlgebra ℝ _)] at ht
   have hrem : expSMulConj B X s - X - s • (B * X - X * B) = ∫ u in 0..s, f u := by
     rw [ht]
     simp only [← smul_eq_mul_right, adPow, pow_two, mul_apply_eq_comp,

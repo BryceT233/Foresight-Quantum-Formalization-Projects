@@ -38,6 +38,8 @@ No nonzero-dimension assumption is required.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace Qudit.QuantumChannel

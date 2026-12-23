@@ -62,6 +62,8 @@ basis amplitudes.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory CategoryTheory.MonoidalCategory CategoryTheory.DaggerCategory Qudit
 open scoped TensorProduct BigOperators
 

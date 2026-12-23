@@ -7,6 +7,7 @@ module
 
 public import FQFP.Analysis.Calculus.MidpointQuadrature
 public import FQFP.Analysis.Normed.Algebra.ProductFormula.Conjugation.Grouped
+import TauCeti.Analysis.Normed.Algebra.Exponential
 
 /-!
 # Integrals and midpoint sums of conjugation orbits
@@ -78,8 +79,8 @@ variable {A : Type*} [NormedRing A] [NormedAlgebra ℚ A] [CompleteSpace A]
 lemma expSMulConj_add (G L : A) (x y : ℝ) :
     expSMulConj G L (x + y) = expSMulConj G (expSMulConj G L y) x := by
   simp only [expSMulConj]
-  rw [← exp_smul_mul_exp_smul G x y, show -(x + y) = -y + -x by ring,
-    ← exp_smul_mul_exp_smul G (-y) (-x)]
+  rw [NormedSpace.exp_add_smul G x y, show -(x + y) = -y + -x by ring,
+    NormedSpace.exp_add_smul G (-y) (-x)]
   simp only [mul_assoc]
 
 /-- The first-order Taylor expansion of a conjugation orbit about any real

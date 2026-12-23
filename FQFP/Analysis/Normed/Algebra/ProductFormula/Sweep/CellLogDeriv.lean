@@ -41,7 +41,7 @@ theorem deriv_sweepComplexCell_mul_reverse (H : List A) (q : ℕ) (s z : ℂ) :
     exact (contDiff_fst.pow _).smul
       ((differentiable_sweepCorrection H _).contDiff.comp contDiff_snd)
   have he := deriv_timeOrderedExp_segment_mul_reverse F hf s z
-  rw [NormedAlgebra.ext_real (parameterRealAlgebra (A := A)) clockRealAlgebra] at he
+  rw [Subsingleton.elim (parameterRealAlgebra (A := A)) clockRealAlgebra] at he
   dsimp only [F] at he
   simpa only [sweepComplexCell, smul_deriv_sweepComparisonGenerator] using! he
 

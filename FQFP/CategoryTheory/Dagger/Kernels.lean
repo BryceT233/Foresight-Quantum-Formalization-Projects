@@ -29,6 +29,8 @@ The witness is independent of the choice of an ordinary kernel.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory Limits
 
 universe u v
@@ -76,7 +78,7 @@ lemma lift_ι (k : DaggerKernel f) (g : Z ⟶ X) (hg : g ≫ f = 0) : k.lift g h
 /-- Factorization through a dagger kernel is composition with its dagger inclusion. -/
 lemma lift_eq_comp_dagger (k : DaggerKernel f) (g : Z ⟶ X) (hg : g ≫ f = 0) :
     k.lift g hg = g ≫ k.ι† :=
-  IsIsometry.eq_dagger_comp_of_comp_eq k.ι (k.lift_ι g hg)
+  TauCeti.eq_comp_dagger_of_comp_eq (IsIsometry.comp_dagger_eq_id k.ι) (k.lift_ι g hg)
 
 /-- The canonical isomorphism between two dagger kernels of the same morphism. -/
 noncomputable def iso (k l : DaggerKernel f) : k.obj ≅ l.obj :=
@@ -89,8 +91,8 @@ instance isUnitary_iso (k l : DaggerKernel f) : IsUnitary (k.iso l).hom := by
     IsLimit.conePointUniqueUpToIso_hom_comp k.isLimit l.isLimit WalkingParallelPair.zero
   have hi_inv : (k.iso l).inv ≫ k.ι = l.ι :=
     IsLimit.conePointUniqueUpToIso_inv_comp k.isLimit l.isLimit WalkingParallelPair.zero
-  rw [IsIsometry.eq_dagger_comp_of_comp_eq l.ι hi_hom]
-  simpa using (IsIsometry.eq_dagger_comp_of_comp_eq k.ι hi_inv).symm
+  rw [TauCeti.eq_comp_dagger_of_comp_eq (IsIsometry.comp_dagger_eq_id l.ι) hi_hom]
+  simpa using (TauCeti.eq_comp_dagger_of_comp_eq (IsIsometry.comp_dagger_eq_id k.ι) hi_inv).symm
 
 end DaggerKernel
 
@@ -113,7 +115,8 @@ composition with its dagger. -/
 lemma kernelLift_eq_dagger_comp [HasZeroMorphisms C] {X Y Z : C} (f : X ⟶ Y) [HasKernel f]
     [IsIsometry (kernel.ι f)] {g : Z ⟶ X} (hg : g ≫ f = 0) :
     kernel.lift f g hg = g ≫ (kernel.ι f)† :=
-  IsIsometry.eq_dagger_comp_of_comp_eq (kernel.ι f) (kernel.lift_ι f g hg)
+  TauCeti.eq_comp_dagger_of_comp_eq (IsIsometry.comp_dagger_eq_id (kernel.ι f))
+    (kernel.lift_ι f g hg)
 
 /-- The canonical isomorphism from a chosen ordinary kernel to a dagger kernel is unitary
 when the ordinary kernel inclusion is also an isometry. -/
@@ -159,7 +162,7 @@ lemma eq_zero_of_comp_dagger_eq_zero [HasZeroMorphisms C]
     {c₁ c₂ : C} {f : c₁ ⟶ c₂} [HasDaggerKernel f†] (hf : f ≫ f† = 0) : f = 0 := by
   let k := daggerKernel f†
   have hfk : f ≫ k.ι† = 0 := by calc
-    _ = (k.ι ≫ f†)† := by simp only [dagger_comp, involutive_dagger]
+    _ = (k.ι ≫ f†)† := by simp only [dagger_comp, dagger_dagger]
     _ = _ := by simp
   calc
     _ = k.lift f hf ≫ k.ι := (k.lift_ι f hf).symm

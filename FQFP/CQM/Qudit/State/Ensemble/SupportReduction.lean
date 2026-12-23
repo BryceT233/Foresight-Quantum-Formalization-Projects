@@ -42,8 +42,9 @@ theorem Ensemble.exists_reduced (e : Ensemble H ι) (t : ι → ℝ) :
   let tr := Complex.reLm.comp (((LinearMap.trace ℂ H.state).restrictScalars ℝ).comp V.subtype)
   have ht (i : ι) : tr (v i) = 1 := congrArg Complex.re (e.state i).trace_one
   have hd : Module.finrank ℝ V = Module.finrank ℂ H.state ^ 2 := by
-    change Module.finrank ℝ (selfAdjoint (Operator H)) = _
-    rw [finrank_real_selfAdjoint, Module.finrank_linearMap ℂ ℂ H.state H.state, sq]
+    rw [TauCeti.finrank_selfAdjoint_submodule_eq ℝ (Operator H)
+      Complex.mem_range_algebraMap_of_isSelfAdjoint Complex.val_mk0_I_mem_skewAdjoint,
+      Module.finrank_linearMap ℂ ℂ H.state H.state, sq]
   obtain ⟨p, hp, hm, hs, hc, s, hmem, hcard⟩ :=
     exists_reduced_weights_le_finrank tr ht t e.weight_nonneg
   have restrict {A : Type} [AddCommMonoid A] (f : ι → A) (hf : ∀ i, p i = 0 → f i = 0) :

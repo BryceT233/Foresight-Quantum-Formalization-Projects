@@ -19,6 +19,8 @@ In particular, no finiteness or nonemptiness assumption is imposed on the type.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 universe u
 
 open CategoryTheory MonoidalCategory DaggerCategory
@@ -80,8 +82,8 @@ def discreteClassicalStructure (X : RelCat.{u}) : ClassicalStructure X :=
     toComonObj := discreteComonObj X
     frobenius_left := hleft
     frobenius_right := frobenius_right_of_dagger_left _ hleft
-    dagger_mul := involutive_dagger _
-    dagger_one := involutive_dagger _
+    dagger_mul := dagger_dagger _
+    dagger_one := dagger_dagger _
     special := by
       change discreteCopy X ≫ (discreteCopy X)† = 𝟙 X
       apply Hom.ext

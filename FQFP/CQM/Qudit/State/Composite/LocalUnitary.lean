@@ -7,7 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.State.Composite.SchmidtRank
 public import FQFP.Analysis.InnerProductSpace.Orthonormal
-import FQFP.Data.Fintype.Fibers
+import TauCeti.Data.Fintype.Fiber
 
 /-!
 # Local unitary equivalence of pure states
@@ -112,7 +112,7 @@ lemma locallyUnitaryEquivalent_of_schmidtCoefficients_eq
     (ψ φ : UnitState (H ⊗ K)) (h : ψ.schmidtCoefficients = φ.schmidtCoefficients) :
     ψ.LocallyUnitaryEquivalent φ := by
   classical
-  obtain ⟨e, he⟩ := Fintype.exists_equiv_of_multiset_eq ψ.schmidtCoefficient φ.schmidtCoefficient h
+  obtain ⟨e, he⟩ := Function.exists_equiv_of_map_univ_eq h
   obtain ⟨U, hU⟩ := ψ.orthonormal_schmidtLeft.exists_linearIsometryEquiv
     (φ.orthonormal_schmidtLeft.comp e e.injective) rfl
   obtain ⟨V, hV⟩ := ψ.orthonormal_schmidtRight.exists_linearIsometryEquiv
@@ -121,7 +121,7 @@ lemma locallyUnitaryEquivalent_of_schmidtCoefficients_eq
   let g : K ⟶ K := (isoMk V.toLinearEquiv).hom
   let : IsUnitary f := isUnitary_isoMk_coe_LIEquiv U
   let : IsUnitary g := isUnitary_isoMk_coe_LIEquiv V
-  exact ⟨f, g, inferInstance, inferInstance, ψ.eq_map_of_schmidt φ f g e he hU hV⟩
+  exact ⟨f, g, inferInstance, inferInstance, ψ.eq_map_of_schmidt φ f g e (congrFun he) hU hV⟩
 
 /-- Two pure vectors on the same bipartite system are locally unitarily equivalent exactly
 when their positive Schmidt coefficients agree, with multiplicity. -/

@@ -16,7 +16,9 @@ Authors: FQFP authors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
+public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Mathlib.Topology.UnitInterval
+import TauCeti.Analysis.SpecialFunctions.Log.MulLog
 
 /-!
 # Negative logarithm of a probability
@@ -67,12 +69,9 @@ theorem coe_negLog (p : unitInterval) :
 /-- Rarer outcomes carry strictly more information. -/
 theorem strictAnti_negLog : StrictAnti negLog := by
   intro p q hpq
-  have hq : q ≠ 0 := (bot_le.trans_lt hpq).ne'
-  by_cases hp : p = 0
-  · simp [hp, negLog_of_ne_zero hq]
-  · rw [negLog_of_ne_zero hp, negLog_of_ne_zero hq,
-      ENNReal.ofReal_lt_ofReal_iff_of_nonneg (neg_log_nonneg q)]
-    exact neg_lt_neg (Real.log_lt_log (coe_pos.mpr (bot_lt_iff_ne_bot.mpr hp)) hpq)
+  rw [← EReal.coe_ennreal_lt_coe_ennreal_iff, coe_negLog, coe_negLog,
+    EReal.neg_lt_neg_iff, ENNReal.log_lt_log_iff]
+  exact (ENNReal.ofReal_lt_ofReal_iff_of_nonneg (nonneg p)).mpr hpq
 
 /-- Every extended nonnegative information value is attained. -/
 theorem negLog_surjective : Function.Surjective negLog := by
@@ -121,12 +120,19 @@ theorem ofReal_le_negLog_of_le_exp {p : unitInterval} {x : ℝ} (h : (p : ℝ) �
 
 /-- Information of independent outcomes adds, also when a factor has probability zero. -/
 theorem negLog_mul (p q : unitInterval) : negLog (p * q) = negLog p + negLog q := by
+  have h (r : unitInterval) : ENNReal.log (ENNReal.ofReal r) ≠ ⊤ :=
+    mt ENNReal.log_eq_top_iff.mp ENNReal.ofReal_ne_top
+  apply EReal.coe_ennreal_injective
+  rw [EReal.coe_ennreal_add, coe_negLog, coe_negLog, coe_negLog, Set.Icc.coe_mul,
+    ENNReal.ofReal_mul (nonneg p), ENNReal.log_mul_add,
+    EReal.neg_add (.inr (h q)) (.inl (h p)), sub_eq_add_neg]
+
+/-- Weighting the information of an outcome recovers its entropy contribution.
+At probability zero this uses the convention `0 * ∞ = 0`. -/
+theorem ofReal_negMulLog_eq_mul_negLog (p : unitInterval) :
+    ENNReal.ofReal (Real.negMulLog p) = ENNReal.ofReal p * negLog p := by
   by_cases hp : p = 0
   · simp [hp]
-  by_cases hq : q = 0
-  · simp [hq]
-  rw [negLog_of_ne_zero (mul_ne_zero hp hq), negLog_of_ne_zero hp, negLog_of_ne_zero hq,
-    Set.Icc.coe_mul, Real.log_mul (Set.Icc.coe_ne_zero.mpr hp) (Set.Icc.coe_ne_zero.mpr hq),
-    neg_add, ENNReal.ofReal_add (neg_log_nonneg p) (neg_log_nonneg q)]
+  rw [negLog_of_ne_zero hp, Real.ofReal_negMulLog (nonneg p)]
 
 end unitInterval

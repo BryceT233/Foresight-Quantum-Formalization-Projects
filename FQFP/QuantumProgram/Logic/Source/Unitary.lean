@@ -25,6 +25,8 @@ the quantum predicate are only required on the input's classical support.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open Qudit CategoryTheory DaggerCategory
 
 namespace QuantumProgram.SourceDerivTot

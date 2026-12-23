@@ -19,6 +19,7 @@ public import FQFP.Geometry.Convex.StdSimplex
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Basic.Real.Basic
 import Mathlib.Tactic.FinCases
+import TauCeti.Data.Finsupp.Prod
 
 /-!
 # Classical probability distributions
@@ -32,16 +33,6 @@ along an injection extends it by zero. Along a bijection this gives an equivalen
 namespace Convexity.StdSimplex
 
 variable {I J : Type*}
-
-/-- Extending an alphabet preserves the weights of its original symbols. -/
-theorem weights_map_of_injective (p : StdSimplex ℝ I) {f : I → J} (hf : Function.Injective f)
-    (i : I) : (p.map f).weights (f i) = p.weights i :=
-  Finsupp.mapDomain_apply_of_injective hf _ _
-
-/-- Symbols outside the image receive zero probability under a pushforward. -/
-theorem weights_map_of_notMem_range (p : StdSimplex ℝ I) {f : I → J} {j : J}
-    (hj : j ∉ Set.range f) : (p.map f).weights j = 0 :=
-  Finsupp.mapDomain_of_notMem_range _ _ hj
 
 /-- Relabeling the alphabet induces an equivalence on its distributions. -/
 def mapEquiv (e : I ≃ J) : StdSimplex ℝ I ≃ StdSimplex ℝ J where
@@ -118,17 +109,13 @@ def prod (p : StdSimplex ℝ I) (q : StdSimplex ℝ J) : StdSimplex ℝ (I × J)
 /-- The first marginal of an independent pair recovers the first distribution. -/
 @[simp] theorem map_fst_prod (p : StdSimplex ℝ I) (q : StdSimplex ℝ J) :
     (p.prod q).map Prod.fst = p := by
-  classical
   ext i
-  simp [weights_map, Finsupp.mapDomain_apply, Finsupp.sum_fintype, Finsupp.single_apply,
-    Fintype.sum_prod_type, ← Finset.mul_sum]
+  simp [weights_map, Finsupp.mapDomain_fst_apply, ← Finset.mul_sum]
 
 /-- The second marginal of an independent pair recovers the second distribution. -/
 @[simp] theorem map_snd_prod (p : StdSimplex ℝ I) (q : StdSimplex ℝ J) :
     (p.prod q).map Prod.snd = q := by
-  classical
   ext j
-  simp [weights_map, Finsupp.mapDomain_apply, Finsupp.sum_fintype, Finsupp.single_apply,
-    Fintype.sum_prod_type, ← Finset.sum_mul]
+  simp [weights_map, Finsupp.mapDomain_snd_apply, ← Finset.sum_mul]
 
 end Convexity.StdSimplex

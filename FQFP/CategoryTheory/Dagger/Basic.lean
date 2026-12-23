@@ -10,11 +10,13 @@ public import Mathlib.Algebra.Star.Unitary
 public import Mathlib.CategoryTheory.Endomorphism
 public import Mathlib.CategoryTheory.Limits.Shapes.ZeroMorphisms
 public import Mathlib.Combinatorics.Quiver.ReflQuiver
+public import TauCeti.CategoryTheory.Dagger.Basic
 
 /-!
 # Dagger categories, morphisms and operators
 
-A dagger reverses composition, fixes identities, and is involutive.
+TauCeti supplies the dagger, its laws, and the star on endomorphisms. Here we use
+typeclasses for isometries and unitaries so that composition preserves them by inference.
 
 ## Main definitions
 
@@ -28,15 +30,16 @@ A dagger reverses composition, fixes identities, and is involutive.
 ## Main results
 
 * `DaggerCategory.dagger_zero`: the dagger preserves zero morphisms.
-* `DaggerCategory.IsIsometry.eq_dagger_comp_of_comp_eq`: factorization through an isometry.
 * `DaggerCategory.isUnitary_hom_iff_dagger_hom_eq_inv`: characterization of unitary isomorphisms.
 
 ## Notation
 
-* `f†` denotes the dagger of `f`.
+* Use `open scoped TauCeti.DaggerCategory` to write `f†` for the dagger of `f`.
 -/
 
 @[expose] public section
+
+open scoped TauCeti.DaggerCategory
 
 open CategoryTheory
 
@@ -46,31 +49,16 @@ universe u v
 
 variable {C : Type u} [Category.{v} C]
 
-/-- A category equipped with a contravariant dagger that fixes identities, reverses
-composition, and is involutive. -/
-class CategoryTheory.DaggerCategory (C : Type u) [Category.{v} C] where
-  /-- The contravariant dagger of a morphism, reversing its direction. -/
-  dagger {c₁ c₂ : C} (f : c₁ ⟶ c₂) : c₂ ⟶ c₁
-  dagger_comp {c₁ c₂ c₃ : C} (f : c₁ ⟶ c₂) (g : c₂ ⟶ c₃) : dagger (f ≫ g) = dagger g ≫ dagger f
-  dagger_id (c : C) : dagger (𝟙 c) = 𝟙 c
-  involutive_dagger {c₁ c₂ : C} (f : c₁ ⟶ c₂) : dagger (dagger f) = f
+namespace CategoryTheory
 
-/-- Notation `f†` for the dagger of a morphism `f`. -/
-notation:max f "†" => DaggerCategory.dagger f
+export TauCeti (DaggerCategory)
 
-namespace CategoryTheory.DaggerCategory
+namespace DaggerCategory
 
-attribute [simp] dagger_comp dagger_id involutive_dagger
+export TauCeti.DaggerCategory (dagger dagger_comp dagger_id dagger_dagger)
+export TauCeti (daggerEquiv)
 
 variable [DaggerCategory C]
-
-/-- Dagger induces an equivalence on arrows. -/
-@[simps]
-def daggerEquiv (c c' : C) : (c ⟶ c') ≃ (c' ⟶ c) where
-  toFun := dagger
-  invFun := dagger
-  left_inv _ := involutive_dagger _
-  right_inv _ := involutive_dagger _
 
 /-- A morphism satisfying `f ≫ f† = 𝟙`, i.e. an isometry. -/
 @[mk_iff]
@@ -87,10 +75,6 @@ instance IsIsometry.comp {c₁ c₂ c₃ : C} (f : c₁ ⟶ c₂) (g : c₂ ⟶ 
 /-- An isometry is a split monomorphism with retraction its dagger. -/
 instance IsIsometry.isSplitMono {c₁ c₂ : C} (f : c₁ ⟶ c₂) [IsIsometry f] : IsSplitMono f :=
   .mk' { retraction := f†, id := IsIsometry.comp_dagger_eq_id f }
-
-/-- If `f` is an isometry, a factorization `m ≫ f = x` determines `m` uniquely: `m = x ≫ f†`. -/
-lemma IsIsometry.eq_dagger_comp_of_comp_eq {c₁ c₂ c₃ : C} (f : c₁ ⟶ c₂) [IsIsometry f]
-    {m : c₃ ⟶ c₁} {x : c₃ ⟶ c₂} (h : m ≫ f = x) : m = x ≫ f† := by cat_disch
 
 /-- An isometry that also satisfies `f† ≫ f = 𝟙`, i.e. a unitary morphism. -/
 class IsUnitary {c₁ c₂ : C} (f : c₁ ⟶ c₂) extends IsIsometry f where
@@ -127,9 +111,7 @@ lemma IsUnitary.inv_dagger_eq_self {c₁ c₂ : C} (f : c₁ ⟶ c₂) [IsUnitar
 /-- An isomorphism whose forward map is unitary if and only if its dagger is its inverse. -/
 theorem isUnitary_hom_iff_dagger_hom_eq_inv {c₁ c₂ : C} (e : c₁ ≅ c₂) :
     IsUnitary e.hom ↔ e.hom† = e.inv := by
-  refine ⟨fun _ ↦ ?_, fun h ↦ ?_⟩
-  · simp [← IsUnitary.inv_eq_dagger]
-  · simp [isUnitary_iff, h]
+  rw [isUnitary_iff, ← TauCeti.isUnitary_iff, e.isUnitary_hom_iff]
 
 /-- For a unitary isomorphism, the dagger of the forward map is the inverse. -/
 @[simp]
@@ -140,7 +122,7 @@ lemma IsUnitary.dagger_hom_eq_inv {c₁ c₂ : C} (e : c₁ ≅ c₂) [IsUnitary
 @[simp]
 lemma IsUnitary.dagger_inv_eq_hom {c₁ c₂ : C} (e : c₁ ≅ c₂) [IsUnitary e.hom] :
     e.inv† = e.hom := by
-  rw [← ‹IsUnitary e.hom›.dagger_hom_eq_inv, involutive_dagger]
+  rw [← ‹IsUnitary e.hom›.dagger_hom_eq_inv, dagger_dagger]
 
 /-- The inverse of a unitary isomorphism is unitary. -/
 instance IsUnitary.iso_inv {c₁ c₂ : C} (e : c₁ ≅ c₂) [IsUnitary e.hom] :
@@ -154,7 +136,7 @@ open Limits
 lemma dagger_zero [HasZeroMorphisms C] {c c' : C} : (0 : c ⟶ c')† = 0 := by
   have h : (0 : c ⟶ c') ≫ (0 : c ⟶ c')† ≫ (0 : c ⟶ c') = 0 := by simp
   have hd := congrArg dagger h
-  rw [dagger_comp, dagger_comp, involutive_dagger] at hd
+  rw [dagger_comp, dagger_comp, dagger_dagger] at hd
   simpa only [comp_zero, zero_comp] using hd.symm
 
 lemma isZero_of_isInitial {c : C} (init : IsInitial c) : IsZero c where
@@ -165,7 +147,9 @@ lemma isZero_of_isTerminal {c : C} (term : IsTerminal c) : IsZero c where
   unique_to c' := ⟨have := isTerminalEquivUnique _ _ term c'; Equiv.unique (daggerEquiv ..)⟩
   unique_from c' := ⟨isTerminalEquivUnique _ _ term c'⟩
 
-end CategoryTheory.DaggerCategory
+end DaggerCategory
+
+end CategoryTheory
 
 end DaggerCategory
 
@@ -203,14 +187,6 @@ theorem _root_.IsIdempotentElem.asHom_comp_self {X : C} {P : End X} (h : IsIdemp
     P.asHom ≫ P.asHom = P.asHom := congrArg End.asHom h.eq
 
 variable [DaggerCategory C] {X : C}
-
-instance instStarMulOfDaggerCategory : StarMul (End X) where
-  star A := .of A.asHom†
-  star_involutive A := End.ext (involutive_dagger A.asHom)
-  star_mul A B := End.ext (dagger_comp B.asHom A.asHom)
-
-/-- The underlying arrow of the star is the dagger of the underlying arrow. -/
-@[simp] theorem star_asHom (A : End X) : (star A).asHom = A.asHom† := rfl
 
 /-- An endomorphism is self-adjoint exactly when the dagger fixes its underlying arrow. -/
 theorem isSelfAdjoint_iff (A : End X) : IsSelfAdjoint A ↔ A.asHom† = A.asHom :=
@@ -268,7 +244,7 @@ theorem IsPositive.mul_star_self (A : End H) : IsPositive (A * star A) :=
 /-- A positive endomorphism is self-adjoint. -/
 theorem IsPositive.isSelfAdjoint {A : End H} (h : IsPositive A) : IsSelfAdjoint A := by
   obtain ⟨K, g, hg⟩ := h
-  rw [End.isSelfAdjoint_iff, hg, DaggerCategory.dagger_comp, involutive_dagger]
+  rw [End.isSelfAdjoint_iff, hg, DaggerCategory.dagger_comp, dagger_dagger]
 
 /-- A positive operator is fixed by the operator star. -/
 theorem IsPositive.star_eq {A : End H} (h : IsPositive A) : star A = A := h.isSelfAdjoint.star_eq

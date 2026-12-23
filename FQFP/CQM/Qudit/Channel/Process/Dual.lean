@@ -26,6 +26,8 @@ It defines a dagger on `CPQudit`. Trace preservation is dual to unitality.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 
 namespace Qudit
@@ -182,7 +184,7 @@ instance : DaggerCategory CPQudit where
   dagger f := f.dual
   dagger_comp f g := g.dual_comp f
   dagger_id H := CPMap.dual_id H.toQudit
-  involutive_dagger f := f.dual_dual
+  dagger_dagger f := f.dual_dual
 
 /-- The CP dagger extends the pure adjoint. -/
 lemma dagger_pure {H K : Qudit} (f : H ⟶ K) : (pure.map f)† = pure.map f† := by

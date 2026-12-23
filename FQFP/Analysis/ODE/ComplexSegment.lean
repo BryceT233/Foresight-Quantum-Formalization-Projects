@@ -62,7 +62,7 @@ private theorem dyson_segment_separated (p : ι → ℂ → ℂ) (B : ι → ℂ
   induction n with
   | zero =>
     exact ⟨PUnit, inferInstance, fun _ _ ↦ 1, fun _ _ ↦ 1, fun _ ↦ differentiable_const _,
-      fun _ ↦ differentiable_const _, by simp [dysonTerm]⟩
+      fun _ ↦ differentiable_const _, by simp [dysonTerm_zero]⟩
   | succ n ih =>
     obtain ⟨κ, _, a, b, ha, hb, he⟩ := ih
     let V (j : ι × κ) (u : ℂ) := B j.1 u * b j.2 u
@@ -88,7 +88,7 @@ private theorem dyson_segment_separated (p : ι → ℂ → ℂ) (B : ι → ℂ
     have hprod (i : ι) (j : κ) : Continuous (fun v ↦ (z • B i (u v)) * b j (u v)) := by
       simp only [smul_mul_assoc]
       exact ((hV (i, j)).continuous.comp hc).const_smul z
-    simp_rw [dysonTerm, he, segmentGenerator, smul_sum, smul_comm z]
+    simp_rw [dysonTerm_succ, he, segmentGenerator, smul_sum, smul_comm z]
     rw [intervalIntegral.integral_sum_smul_mul_sum_smul _ _ hprod]
     apply Finset.sum_congr rfl
     intro j _

@@ -45,6 +45,8 @@ and supplies no probability distribution for a Shannon-theoretic secrecy claim.
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 universe u
 
 open CategoryTheory MonoidalCategory DaggerCategory

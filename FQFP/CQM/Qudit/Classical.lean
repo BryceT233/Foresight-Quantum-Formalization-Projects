@@ -17,6 +17,8 @@ The merge-then-split spider filters equal labels, and repeating the filter is id
 
 @[expose] public section
 
+open scoped TauCeti.DaggerCategory
+
 open CategoryTheory MonoidalCategory DaggerCategory
 open scoped TensorProduct
 
