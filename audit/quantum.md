@@ -280,6 +280,53 @@ Nine local Pauli settings give four joint outcomes each. The probabilities are e
 - Proof (physical) [`twoQubitOutputTomography`](../audit/Measurement.lean#L24)
 - Library (physical) [`channel_ext_readout`](../FQFP/QuantumProgram/Circuit/PauliString/Readout.lean#L135)
 
+## Conjugation on Pauli generators · Nielsen and Chuang, Exercise 10.38
+
+Compare U P U† and V P V† for X and Z on each wire, including signs. Equality of operators retains global phase.
+
+**refuted** — On two qubits a phase of π preserves every generator image while changing the operator.
+
+- Statement (concrete) [`generatorOriginal`](../audit/Pauli.lean#L45)
+- Proof (concrete) [`refutesGeneratorOriginal`](../audit/Pauli.lean#L54)
+- Library (concrete) [`exists_agreeOnPauliGenerators_ne`](../FQFP/QuantumProgram/Circuit/PauliString/Equivalence.lean#L73)
+
+**corrected** — For any number of wires, agreement on the generators determines the unitary up to a single global phase.
+
+- Statement (concrete) [`generatorCorrected`](../audit/Pauli.lean#L49)
+- Proof (concrete) [`provesGeneratorCorrected`](../audit/Pauli.lean#L66)
+- Library (concrete) [`exists_phase`](../FQFP/QuantumProgram/Circuit/PauliString/Equivalence.lean#L66)
+
+## Measuring a self-adjoint involution · Nielsen and Chuang, §10.5.3
+
+False reports +1 and true reports −1. The input density is supported in the +1 space of a self-adjoint stabilizer.
+
+**proved** — An anticommuting check gives each bit probability 1/2. A commuting check preserves the stabilizer on both unnormalized branches.
+
+- Proof (concrete) [`signCheck`](../audit/Pauli.lean#L29)
+- Library (concrete) [`probability_signMeasurement_of_anticommute`](../FQFP/CQM/Qudit/Measurement/Involution.lean#L139)
+- Library (concrete) [`stabilizes_signInstrument_branch`](../FQFP/CQM/Qudit/Measurement/Involution.lean#L146)
+
+## Spectral mixing under unital channels
+
+The channel acts on one finite system and preserves the identity operator. Use natural logarithms.
+
+**proved** — For each input, the sum of the k largest eigenvalues cannot increase for any k, and von Neumann entropy cannot decrease.
+
+- Proof (concrete) [`unitalMixing`](../audit/Pauli.lean#L94)
+- Library (physical) [`majorize_map`](../FQFP/CQM/Qudit/Channel/MixedUnitary.lean#L143)
+- Library (physical) [`vonNeumannEntropy_le_map`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Unital.lean#L27)
+
+## Unread projective measurements · Nielsen and Chuang, Exercise 11.20
+
+Forget the outcome of a finite Lüders measurement by orthogonal projections. Use natural logarithms.
+
+**proved** — One finite unitary ensemble realizes the channel on every operator. Each output spectrum is majorized by the input spectrum, and von Neumann entropy cannot decrease.
+
+- Proof (concrete) [`projectiveMixing`](../audit/Pauli.lean#L76)
+- Library (physical) [`isRandomUnitary_luders_toChannel`](../FQFP/CQM/Qudit/Measurement/RandomUnitary.lean#L127)
+- Library (physical) [`majorize_map`](../FQFP/CQM/Qudit/Channel/MixedUnitary.lean#L175)
+- Library (physical) [`vonNeumannEntropy_le`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Unital.lean#L38)
+
 ## Knill–Laflamme error correction
 
 The code projector P is the range projection of an isometric encoder. The noise has a finite trace-preserving Kraus family E.
@@ -364,8 +411,8 @@ The checks are Pauli Z products on the adjacent pairs of sites.
 **proved** — The two checks commute and their simultaneous +1 eigenspace equals the image of the encoder.
 
 - Proof (concrete) [`bitFlipStabilizers`](../audit/ErrorCorrection.lean#L104)
-- Library (concrete) [`commute_stabilizer`](../FQFP/QuantumProgram/Examples/BitFlipStabilizer.lean#L49)
-- Library (concrete) [`mem_range_encode_iff`](../FQFP/QuantumProgram/Examples/BitFlipStabilizer.lean#L211)
+- Library (concrete) [`commute_stabilizer`](../FQFP/QuantumProgram/Examples/BitFlipStabilizer.lean#L50)
+- Library (concrete) [`mem_range_encode_iff`](../FQFP/QuantumProgram/Examples/BitFlipStabilizer.lean#L197)
 
 ## Sequential parity measurements
 
@@ -393,6 +440,52 @@ Each noise branch is in the complex span of the identity and the three single bi
 
 - Proof (concrete) [`bitFlipWithReference`](../audit/ErrorCorrection.lean#L124)
 - Library (concrete) [`corrects_span_withReference`](../FQFP/QuantumProgram/Examples/BitFlipRecovery.lean#L103)
+- Library (physical) [`map_tensor_id`](../FQFP/CQM/Qudit/ErrorCorrection/Channel.lean#L70)
+
+## Signed Clifford channel comparison
+
+Both instruction lists lower to X, S, H and CNOT on the same ordered register.
+
+**proved** — The checker returns true exactly for equal channels and false exactly for unequal channels. This comparison ignores a common scalar phase.
+
+- Proof (physical) [`cliffordChannel`](../audit/CliffordCSS.lean#L16)
+- Library (physical) [`checkChannel_iff`](../FQFP/QuantumProgram/Circuit/CliffordT/ChannelCheck.lean#L83)
+
+## Relative signs, global phase and unsupported gates
+
+Use one wire in execution order.
+
+**proved** — XZ and ZX implement the same channel. Z differs from the empty circuit by a generator sign. Comparing T with itself returns no answer.
+
+- Proof (physical) [`cliffordBoundaries`](../audit/CliffordCSS.lean#L29)
+- Library (physical) [`checkChannel_sound`](../FQFP/QuantumProgram/Circuit/CliffordT/ChannelCheck.lean#L104)
+
+## Four-qubit CSS code space
+
+Pad the two data wires with zero ancillas at positions 0 and 3, then apply the encoding circuit.
+
+**proved** — The encoder range is precisely the simultaneous positive eigenspace of XXXX and ZZZZ.
+
+- Proof (concrete) [`cssSubspace`](../audit/CliffordCSS.lean#L40)
+- Library (concrete) [`mem_range_encode_iff`](../FQFP/QuantumProgram/Examples/FourQubitCSS.lean#L186)
+
+## Sequential CSS checks
+
+Measure XXXX followed by ZZZZ, with the negative eigenvalue encoded by true.
+
+**proved** — The two binary instruments give the full four-outcome syndrome instrument used for feedback, including conditional state changes.
+
+- Proof (concrete) [`cssMeasurement`](../audit/CliffordCSS.lean#L48)
+- Library (concrete) [`measure_eq_bind`](../FQFP/QuantumProgram/Examples/FourQubitCSS.lean#L241)
+
+## Correction of arbitrary noise at a known site
+
+Fix one of the four wires for the local channel and the recovery. The recovery uses only this location and the measured syndrome.
+
+**proved** — For every single-qubit channel and every input entangled with a reference, discarding the record restores the joint encoded state.
+
+- Proof (physical) [`cssWithReference`](../audit/CliffordCSS.lean#L55)
+- Library (physical) [`corrects_local`](../FQFP/QuantumProgram/Examples/FourQubitCSS.lean#L344)
 - Library (physical) [`map_tensor_id`](../FQFP/CQM/Qudit/ErrorCorrection/Channel.lean#L70)
 
 ## Native Toffoli count for multi-controlled X

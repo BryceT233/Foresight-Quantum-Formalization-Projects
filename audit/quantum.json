@@ -334,6 +334,65 @@
       "QuantumProgram.PauliString.TomographyComplete.channel_ext_readout": "physical"
     }
   },
+  "pauli-generators": {
+    "title": "Conjugation on Pauli generators · Nielsen and Chuang, Exercise 10.38",
+    "status": "refuted",
+    "convention": "Compare U P U† and V P V† for X and Z on each wire, including signs. Equality of operators retains global phase.",
+    "scope": "On two qubits a phase of π preserves every generator image while changing the operator.",
+    "statement": "FQFP.Audit.generatorOriginal",
+    "witness": "FQFP.Audit.refutesGeneratorOriginal",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.UnitaryProgram.exists_agreeOnPauliGenerators_ne": "concrete"
+    },
+    "correction": {
+      "status": "corrected",
+      "scope": "For any number of wires, agreement on the generators determines the unitary up to a single global phase.",
+      "statement": "FQFP.Audit.generatorCorrected",
+      "witness": "FQFP.Audit.provesGeneratorCorrected",
+      "level": "concrete",
+      "library": {
+        "QuantumProgram.UnitaryProgram.AgreeOnPauliGenerators.exists_phase": "concrete"
+      }
+    }
+  },
+  "sign-check": {
+    "title": "Measuring a self-adjoint involution · Nielsen and Chuang, §10.5.3",
+    "status": "proved",
+    "convention": "False reports +1 and true reports −1. The input density is supported in the +1 space of a self-adjoint stabilizer.",
+    "scope": "An anticommuting check gives each bit probability 1/2. A commuting check preserves the stabilizer on both unnormalized branches.",
+    "witness": "FQFP.Audit.signCheck",
+    "level": "concrete",
+    "library": {
+      "Qudit.Observable.probability_signMeasurement_of_anticommute": "concrete",
+      "Qudit.Observable.stabilizes_signInstrument_branch": "concrete"
+    }
+  },
+  "unital-mixing": {
+    "title": "Spectral mixing under unital channels",
+    "status": "proved",
+    "convention": "The channel acts on one finite system and preserves the identity operator. Use natural logarithms.",
+    "scope": "For each input, the sum of the k largest eigenvalues cannot increase for any k, and von Neumann entropy cannot decrease.",
+    "witness": "FQFP.Audit.unitalMixing",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.IsUnital.majorize_map": "physical",
+      "Qudit.QuantumChannel.IsUnital.vonNeumannEntropy_le_map": "physical"
+    }
+  },
+  "projective-mixing": {
+    "title": "Unread projective measurements · Nielsen and Chuang, Exercise 11.20",
+    "status": "proved",
+    "convention": "Forget the outcome of a finite Lüders measurement by orthogonal projections. Use natural logarithms.",
+    "scope": "One finite unitary ensemble realizes the channel on every operator. Each output spectrum is majorized by the input spectrum, and von Neumann entropy cannot decrease.",
+    "witness": "FQFP.Audit.projectiveMixing",
+    "level": "concrete",
+    "library": {
+      "Qudit.POVM.isRandomUnitary_luders_toChannel": "physical",
+      "Qudit.QuantumChannel.IsRandomUnitary.majorize_map": "physical",
+      "Qudit.Density.Majorize.vonNeumannEntropy_le": "physical"
+    }
+  },
   "error-correction": {
     "title": "Knill–Laflamme error correction",
     "status": "proved",
@@ -470,6 +529,62 @@
     "level": "concrete",
     "library": {
       "QuantumProgram.BitFlipCode.corrects_span_withReference": "concrete",
+      "Qudit.QuantumChannel.Corrects.map_tensor_id": "physical"
+    }
+  },
+  "clifford-channel": {
+    "title": "Signed Clifford channel comparison",
+    "status": "proved",
+    "convention": "Both instruction lists lower to X, S, H and CNOT on the same ordered register.",
+    "scope": "The checker returns true exactly for equal channels and false exactly for unequal channels. This comparison ignores a common scalar phase.",
+    "witness": "FQFP.Audit.cliffordChannel",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.CliffordT.Tableau.checkChannel_iff": "physical"
+    }
+  },
+  "clifford-boundaries": {
+    "title": "Relative signs, global phase and unsupported gates",
+    "status": "proved",
+    "convention": "Use one wire in execution order.",
+    "scope": "XZ and ZX implement the same channel. Z differs from the empty circuit by a generator sign. Comparing T with itself returns no answer.",
+    "witness": "FQFP.Audit.cliffordBoundaries",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.CliffordT.Tableau.checkChannel_sound": "physical"
+    }
+  },
+  "css-space": {
+    "title": "Four-qubit CSS code space",
+    "status": "proved",
+    "convention": "Pad the two data wires with zero ancillas at positions 0 and 3, then apply the encoding circuit.",
+    "scope": "The encoder range is precisely the simultaneous positive eigenspace of XXXX and ZZZZ.",
+    "witness": "FQFP.Audit.cssSubspace",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.FourQubitCSS.mem_range_encode_iff": "concrete"
+    }
+  },
+  "css-measurement": {
+    "title": "Sequential CSS checks",
+    "status": "proved",
+    "convention": "Measure XXXX followed by ZZZZ, with the negative eigenvalue encoded by true.",
+    "scope": "The two binary instruments give the full four-outcome syndrome instrument used for feedback, including conditional state changes.",
+    "witness": "FQFP.Audit.cssMeasurement",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.FourQubitCSS.measure_eq_bind": "concrete"
+    }
+  },
+  "css-reference": {
+    "title": "Correction of arbitrary noise at a known site",
+    "status": "proved",
+    "convention": "Fix one of the four wires for the local channel and the recovery. The recovery uses only this location and the measured syndrome.",
+    "scope": "For every single-qubit channel and every input entangled with a reference, discarding the record restores the joint encoded state.",
+    "witness": "FQFP.Audit.cssWithReference",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.FourQubitCSS.corrects_local": "physical",
       "Qudit.QuantumChannel.Corrects.map_tensor_id": "physical"
     }
   },

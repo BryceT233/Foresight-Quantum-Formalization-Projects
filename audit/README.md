@@ -33,6 +33,10 @@ statement, its comparison or its status.
   the full classical record, including teleportation with a shared Bell pair.
   It checks spectral mixing, both directions of Nielsen's criterion with unequal
   local dimensions, the finite partial sum test and exact return of a catalyst.
+* [CliffordCSS.lean](CliffordCSS.lean) checks both outcomes of signed Clifford
+  channel comparison, including the global phase boundary. It checks the four-qubit
+  CSS subspace, its sequential measurements and recovery after any single-qubit
+  channel at a known location, including correlations with a reference.
 * [ErrorCorrection.lean](ErrorCorrection.lean) compares compressed error products
   with exact recovery channels for subspaces and subsystems. It checks a common
   recovery for the error span, syndrome independence, the repetition encoder,
@@ -42,6 +46,10 @@ statement, its comparison or its status.
   of one borrowed wire on arbitrary joint inputs.
 * [Alberti.lean](Alberti.lean) separates the printed fidelity formula from
   the corrected formula and checks each against its own evidence.
+* [Pauli.lean](Pauli.lean) checks commuting and anticommuting sign measurements,
+  separates exact operator equality from agreement up to phase on Pauli generators,
+  and checks a single random unitary decomposition for an unread projective measurement,
+  including its consequences for majorization and entropy.
 
 The Carleman, measurement and quantum information checks are outside TrotterZoo.
 

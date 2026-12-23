@@ -7,6 +7,7 @@ module
 
 public import FQFP.QuantumProgram.Examples.BitFlipCode
 public import FQFP.CQM.Qudit.Measurement.Deferred
+public import FQFP.CQM.Qudit.Measurement.Involution
 
 /-!
 # Stabilizer readout of the three-qubit bit-flip code
@@ -109,32 +110,24 @@ theorem stabilizer_mul_self (e : Fin 2) : stabilizer e * stabilizer e = 1 := by
   by_cases h : x e.castSucc = x e.succ <;>
     simp [mul_apply_eq_comp, stabilizer_basis, h]
 
+/-- The adjacent parity observable, with the negative sign indicating odd parity. -/
+abbrev parityObservable (e : Fin 2) : Observable (qubitMemory 3) :=
+  ⟨stabilizer e, isSelfAdjoint_stabilizer e⟩
+
 /-- The spectral projector for the indicated parity of a single check.
 A true bit selects eigenvalue −1. -/
 def parityProjector (e : Fin 2) (b : Bool) : Operator (qubitMemory 3) :=
-  (2 : ℂ)⁻¹ • (1 + (if b then -1 else 1 : ℂ) • stabilizer e)
+  (parityObservable e).signProjector b
 
 /-- Selecting one parity retains exactly the matching syndromes. -/
 theorem parityProjector_mul_syndrome (e : Fin 2) (b : Bool) (i : Fin 4) :
-    parityProjector e b * syndrome i = if b = oddParity e i then syndrome i else 0 := by
-  rw [parityProjector, smul_mul_assoc, add_mul, one_mul, smul_mul_assoc,
-    stabilizer_mul_syndrome, smul_smul]
-  cases b <;> cases oddParity e i <;>
-    simp [← two_smul ℂ, inv_smul_smul₀]
+    parityProjector e b * syndrome i = if b = oddParity e i then syndrome i else 0 :=
+  (parityObservable e).signProjector_mul_of_eigen (stabilizer_mul_syndrome e i) b
 
 /-- Each parity measurement has projective effects. -/
 theorem isStarProjection_parityProjector (e : Fin 2) (b : Bool) :
-    IsStarProjection (parityProjector e b) := by
-  refine ⟨?_, ?_⟩
-  · change parityProjector e b * parityProjector e b = parityProjector e b
-    conv_lhs => rw [← mul_one (_ * _)]
-    conv_rhs => rw [← mul_one (parityProjector e b)]
-    rw [← sum_syndrome, Finset.mul_sum, Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro i _
-    by_cases h : b = oddParity e i <;> simp [mul_assoc, parityProjector_mul_syndrome, h]
-  · cases b <;>
-      simp [parityProjector, IsSelfAdjoint, (isSelfAdjoint_stabilizer e).star_eq]
+    IsStarProjection (parityProjector e b) :=
+  (parityObservable e).isStarProjection_signProjector (stabilizer_mul_self e) b
 
 /-- Measuring both parities gives exactly the projectors used for coherent recovery. -/
 theorem syndrome_eq_parityProjector_mul (i : Fin 4) :
@@ -145,14 +138,7 @@ theorem syndrome_eq_parityProjector_mul (i : Fin 4) :
 
 /-- Measuring either stabilizer gives a complete two-outcome instrument. -/
 def parityInstrument (e : Fin 2) : Instrument (qubitMemory 3) (qubitMemory 3) Bool :=
-  .ofOperators (parityProjector e) (by
-    have h (b : Bool) : (parityProjector e b).adjoint ∘ₗ parityProjector e b =
-        parityProjector e b := by
-      have hp := isStarProjection_parityProjector e b
-      rw [show (parityProjector e b).adjoint = parityProjector e b from hp.isSelfAdjoint]
-      exact hp.isIdempotentElem.eq
-    rw [Fintype.sum_bool, h, h, parityProjector, parityProjector, ← smul_add, add_add_add_comm]
-    simp [← two_smul ℂ])
+  (parityObservable e).signInstrument (stabilizer_mul_self e)
 
 /-- The two parity bits in measurement order distinguish the four possible labels. -/
 def parityEquiv : Fin 4 ≃ Bool × Bool where
@@ -171,9 +157,9 @@ theorem syndromeInstrument_eq_bind_parities
   funext i
   apply CPMap.ext
   change Superoperator.conjugate (syndrome i) =
-    Superoperator.conjugate (parityProjector 1 (oddParity 1 i)) ∘ₗ
-      Superoperator.conjugate (parityProjector 0 (oddParity 0 i))
-  rw [← Superoperator.conjugate_comp]
+    (parityInstrument 1).branch (oddParity 1 i) ∘ₗ (parityInstrument 0).branch (oddParity 0 i)
+  rw [parityInstrument, parityInstrument, Observable.signInstrument_branch,
+    Observable.signInstrument_branch, ← Superoperator.conjugate_comp]
   apply congrArg Superoperator.conjugate
   have h := congrArg star (syndrome_eq_parityProjector_mul i)
   rw [(isStarProjection_syndrome i).isSelfAdjoint.star_eq, star_mul,
@@ -219,7 +205,7 @@ theorem mem_range_encode_iff (v : (qubitMemory 3).state) :
     simpa only [mul_apply_eq_comp, hv, hz, Bool.false_eq_true, ite_false, one_smul] using h
   · intro h
     have hp (e : Fin 2) : parityProjector e false v = v := by
-      simp [parityProjector, h, ← two_smul ℂ]
+      simp [parityProjector, Observable.signProjector, h, ← two_smul ℂ]
     refine ⟨encode.hom.adjoint v, ?_⟩
     change (encode.hom ∘ₗ encode.hom.adjoint) v = v
     rw [← syndrome_zero, syndrome_eq_parityProjector_mul, mul_apply_eq_comp]

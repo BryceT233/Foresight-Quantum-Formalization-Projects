@@ -13,7 +13,7 @@ public import FQFP.QuantumProgram.Circuit.CliffordT.Optimize
 
 Track the conjugates of all X and Z generators. Eliminate one anticommuting pair at a
 time, recording inverse operations. The resulting circuit can differ by a scalar phase.
-Only the independent exact verifier can authorize replacement.
+Only the independent exact verifier can authorize phase-sensitive replacement.
 -/
 
 @[expose] public section
@@ -30,6 +30,7 @@ structure Row (n : ℕ) where
   z : BitVec n
   /-- Exponent of i modulo four. -/
   phase : Fin 4 := 0
+  deriving DecidableEq
 
 /-- Conjugate one Pauli word, including signs. -/
 def update (p : Row n) : Exact.Op n → Row n

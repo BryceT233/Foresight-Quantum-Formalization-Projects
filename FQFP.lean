@@ -47,6 +47,7 @@ public import FQFP.CQM.Qudit.Entropy.Holevo.PurePair
 public import FQFP.CQM.Qudit.Entropy.SandwichedRenyi.LimitAtTop
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Concavity
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.StrongSubadditivity
+public import FQFP.CQM.Qudit.Entropy.VonNeumann.Unital
 public import FQFP.CQM.Qudit.Error.Alberti
 public import FQFP.CQM.Qudit.Error.SimulationCost
 public import FQFP.CQM.Qudit.ErrorCorrection.Projector
@@ -92,6 +93,7 @@ public import FQFP.QuantumProgram.Circuit.Trotter.Approximation
 public import FQFP.QuantumProgram.Examples.BitFlipRecovery
 public import FQFP.QuantumProgram.Examples.Fourier.Classical
 public import FQFP.QuantumProgram.Examples.Fourier.Uniform
+public import FQFP.QuantumProgram.Examples.FourQubitCSS
 public import FQFP.QuantumProgram.Examples.GateTeleportation
 public import FQFP.QuantumProgram.Examples.Hadamard.ForList
 public import FQFP.QuantumProgram.Examples.Hadamard.Preparation

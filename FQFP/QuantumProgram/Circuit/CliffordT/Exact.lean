@@ -128,23 +128,27 @@ private theorem x_basis (w : Fin 1 ↪ Fin n) (x : Word n) :
     (Instruction.mk .x w).program.toOperator (ket x) = ket (flip w x) :=
   CliffordT.x_basis w x
 
-private theorem s_basis (w : Fin 1 ↪ Fin n) (x : Word n) :
-    (Instruction.mk .s w).program.toOperator (ket x) =
-      (if x (w 0) = 0 then 1 else Complex.I) • ket x := by
+/-- The native S gate contributes a quarter turn on the one branch. -/
+theorem s_basis (w : Fin 1 ↪ Fin n) (x : Word n) :
+    (Instruction.mk .s w).program.toOperator (registerBasis (ZBasis 2) n x) =
+      (if x (w 0) = 0 then 1 else Complex.I) • registerBasis (ZBasis 2) n x := by
   have h := Parametric.phaseGate_apply_registerBasis w .halfPi x
   simp only [Parametric.PhaseAngle.value, Complex.ofReal_div, Complex.ofReal_ofNat,
     Complex.exp_pi_div_two_mul_I] at h
   exact h
 
-private theorem h_basis (w : Fin 1 ↪ Fin n) (x : Word n) :
-    (Instruction.mk .h w).program.toOperator (ket x) =
-      root⁻¹ • (ket (flip w x) + (if x (w 0) ≠ 0 then -1 else (1 : ℂ)) • ket x) := by
+/-- The two branches of a native Hadamard, with the flipped word first. -/
+theorem h_basis (w : Fin 1 ↪ Fin n) (x : Word n) :
+    (Instruction.mk .h w).program.toOperator (registerBasis (ZBasis 2) n x) =
+      (↑(Real.sqrt 2) : ℂ)⁻¹ • (registerBasis (ZBasis 2) n (flip w x) +
+        (if x (w 0) ≠ 0 then -1 else (1 : ℂ)) • registerBasis (ZBasis 2) n x) := by
   let F : End Qubit →ₐ[ℂ] Operator (qubitMemory n) :=
     ((orderedLift (fun _ => Qubit) w).toAlgHom.comp
       (Register.left Register.whole).liftOperator.toAlgHom).comp (endAlgEquiv Qubit).toAlgHom
   have sx : F Qubit.pauliX (ket x) = _ := x_basis w x
   have ss : F Qubit.S (ket x) = _ := s_basis w x
-  change F Qubit.H (ket x) = _
+  change F Qubit.H (ket x) =
+    root⁻¹ • (ket (flip w x) + (if x (w 0) ≠ 0 then -1 else (1 : ℂ)) • ket x)
   rw [h_eq, ← Qubit.S_mul_self, map_smul, map_add, map_mul, LinearMap.smul_apply,
     LinearMap.add_apply, sx, mul_apply_eq_comp, ss, map_smul, ss, smul_smul]
   by_cases h : x (w 0) = 0 <;> simp [h]
@@ -171,16 +175,18 @@ private theorem entry_sound (gs : List (Op n)) (x y : Word n) :
     cases g with
     | x w => rw [entry, ih, List.map_cons, denote_cons, mul_apply_eq_comp, native, x_basis]
     | s w =>
-      simp only [entry, List.map_cons, denote_cons, mul_apply_eq_comp, native, s_basis, map_smul]
+      simp only [entry, List.map_cons, denote_cons, mul_apply_eq_comp, native, ket, s_basis,
+        map_smul]
       split <;> simp [val_i, *]
     | h w =>
       simp only [entry, val_combine, ih, List.map_cons, denote_cons, mul_apply_eq_comp,
-        native, h_basis, map_smul, map_add, smul_eq_mul, bne_iff_ne]
+        native, ket, h_basis, map_smul, map_add, smul_eq_mul, bne_iff_ne, root]
     | cx w =>
       simp only [entry, ih, List.map_cons, denote_cons, mul_apply_eq_comp, native, ket, cnot_basis]
 
 
-private theorem translate_sound {gs : List (Instruction n)} {ops : List (Op n)}
+/-- Lowering a supported instruction list preserves its full operator. -/
+theorem translate_sound {gs : List (Instruction n)} {ops : List (Op n)}
     (h : StraightLine.translate? lower gs = some ops) : denote (ops.map native) = denote gs := by
   let act := Instruction.program ∘ (native (n := n))
   have eq (xs : List (Op n)) : denote (xs.map native) = StraightLine.denote act xs := by

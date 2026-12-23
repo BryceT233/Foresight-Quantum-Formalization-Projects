@@ -8,10 +8,12 @@ import Lean
 import scripts.Integrity
 import audit.Alberti
 import audit.Carleman
+import audit.CliffordCSS
 import audit.Entanglement
 import audit.ErrorCorrection
 import audit.Measurement
 import audit.MultiControl
+import audit.Pauli
 import audit.ProductFormula
 import audit.QuantumInformation
 import audit.Simulation
