@@ -6,8 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Examples.BitFlipCode
-public import FQFP.CQM.Qudit.Measurement.Deferred
-public import FQFP.CQM.Qudit.Measurement.Involution
+public import FQFP.CQM.Qudit.Measurement.Commuting
 
 /-!
 # Stabilizer readout of the three-qubit bit-flip code
@@ -153,14 +152,9 @@ theorem syndromeInstrument_eq_bind_parities
     (hn : ∑ i, (syndrome i).adjoint ∘ₗ syndrome i = 1) :
     Instrument.ofOperators syndrome hn =
       ((parityInstrument 0).bind fun _ => parityInstrument 1).reindex parityEquiv := by
-  apply Instrument.ext
-  funext i
-  apply CPMap.ext
-  change Superoperator.conjugate (syndrome i) =
-    (parityInstrument 1).branch (oddParity 1 i) ∘ₗ (parityInstrument 0).branch (oddParity 0 i)
-  rw [parityInstrument, parityInstrument, Observable.signInstrument_branch,
-    Observable.signInstrument_branch, ← Superoperator.conjugate_comp]
-  apply congrArg Superoperator.conjugate
+  apply Observable.ofOperators_eq_bind_sign (parityObservable 0) (parityObservable 1)
+    (stabilizer_mul_self 0) (stabilizer_mul_self 1) parityEquiv hn
+  intro i
   have h := congrArg star (syndrome_eq_parityProjector_mul i)
   rw [(isStarProjection_syndrome i).isSelfAdjoint.star_eq, star_mul,
     (isStarProjection_parityProjector _ _).isSelfAdjoint.star_eq,

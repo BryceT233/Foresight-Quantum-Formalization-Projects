@@ -13,8 +13,10 @@ Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Authors: FQFP authors
 -/
+import FQFP.QuantumProgram.Circuit.Parametric.RelativePhase
+import FQFP.QuantumProgram.Circuit.PauliString.Guarantees
 import FQFP.QuantumProgram.Circuit.PauliString.Equivalence
-import FQFP.CQM.Qudit.Measurement.Involution
+import FQFP.QuantumProgram.Circuit.PauliString.Stabilizer
 import FQFP.CQM.Qudit.Error.UnitaryEvolution
 import FQFP.CQM.Qudit.Entropy.VonNeumann.Unital
 
@@ -98,5 +100,62 @@ theorem unitalMixing {H : Qudit} (Φ : QuantumChannel H H) (h : Φ.toSuperoperat
   have hu : Φ.IsUnital := h
   exact ⟨(majorize_iff_forall_largestKSum.mp (hu.majorize_map ρ)).2,
     hu.vonNeumannEntropy_le_map ρ⟩
+
+open QuantumProgram.PauliString in
+/-- Count the simultaneous signed eigenspace directly, independently of the
+construction of the syndrome measurement. No generator count bound is assumed. -/
+theorem stabilizerSectorDimension {n m : ℕ} (g : Fin m → Fin n → Fin 4)
+    (hc : ∀ i j, toOperator (g i) * toOperator (g j) = toOperator (g j) * toOperator (g i))
+    (hi : LinearIndependent (ZMod 2) (fun i => Qudit.PauliString.checkRow (g i)))
+    (b : Fin m → Bool) :
+    Module.finrank ℂ ↥(⨅ i, Module.End.eigenspace (toOperator (g i))
+      (if b i then -1 else 1 : ℂ)) * 2 ^ m = 2 ^ n := by
+  rw [← range_syndromeProjector g b hc]
+  exact finrank_range_syndromeProjector_mul g b hc hi
+
+/-- Measuring the first check and then all remaining checks gives exactly the
+same unnormalized output on every branch, including impossible records. -/
+theorem jointSignReadout {H : Qudit} {m : ℕ} (A : Fin (m + 1) → Observable H)
+    (hs : ∀ i, (A i).val * (A i).val = 1) (hc : ∀ i j, Commute (A i).val (A j).val)
+    (b : Fin (m + 1) → Bool) (ρ : Density H) :
+    (Observable.jointInstrument A hs hc).branch b ρ.op =
+      (Observable.jointInstrument (Fin.tail A) (fun i => hs i.succ)
+        (fun i j => hc i.succ j.succ)).branch (Fin.tail b)
+          (((A 0).signInstrument (hs 0)).branch (b 0) ρ.op) := by
+  rw [Observable.jointInstrument_succ]
+  rfl
+
+open QuantumProgram.PauliString QuantumProgram.Parametric in
+/-- Verify a readout and the full emitted length at one tolerance, including
+the scalar instruction for each term in each slice. -/
+theorem pauliCompilation {n m : ℕ} (g : Fin m → Fin n → Fin 4) (c : Fin m → ℝ)
+    (t : ℝ) {ε : ℝ} (hε : 0 < ε) (ρ : Density (qubitMemory n))
+    {ι : Type*} [Fintype ι] (M : POVM (qubitMemory n) ι) :
+    let h := fun i => term (g i) (c i)
+    let r := trotterSteps h t ε
+    let xs := trotterGates g c t r
+    let Φ := (StraightLine.program Instruction.program xs).toChannel
+    let Ψ := QuantumChannel.ofUnitary (hamiltonianRotation (∑ i, h i) t)
+    (∑ i, |M.probability (Φ.map ρ) i - M.probability (Ψ.map ρ) i|) / 2 ≤ ε ∧
+      xs.length = r * (∑ i, 2 * (Qudit.PauliString.weight (g i) - 1)) +
+        r * (∑ i, singleCost (g i)) + r * m := by
+  intro h r xs Φ Ψ
+  obtain ⟨ha, _, hc, _⟩ := trotterGates_guarantees g c t hε
+  have hr := ha.readout ρ M
+  refine ⟨hr.1.trans hr.2, ?_⟩
+  have ht := congrFun hc GateResource.total
+  rw [GateResources.count_apply] at ht
+  simpa [selected] using ht
+
+open QuantumProgram.Parametric in
+/-- A half-turn exposes a discrepancy of at least two for every nonempty
+repetition count, even though each individual angle tends to zero. -/
+theorem relativePhaseWitness {n : ℕ} (r : Fin 1 ↪ Fin n) (k : ℕ) (hk : 0 < k) :
+    let p := StraightLine.program Instruction.program (List.replicate k (.phase (Real.pi / k) r))
+    let q := StraightLine.program Instruction.program ([] : List (Instruction n))
+    2 ≤ (p.toChannel.toSuperoperator - q.toChannel.toSuperoperator).diamondNorm := by
+  have he : (k : ℝ) * (Real.pi / k) = Real.pi := mul_div_cancel₀ _ (by positivity)
+  have hl := (replicate_phase_diamond_mem_Icc r k _ (by positivity) he.le).1
+  rwa [he, div_mul_cancel₀ _ Real.pi_ne_zero] at hl
 
 end FQFP.Audit

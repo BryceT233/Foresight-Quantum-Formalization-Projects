@@ -153,4 +153,16 @@ theorem oscillatorMeasuredThermalTail {Δ β : ℝ} (hd : 0 < Δ) (hb : 0 < β)
   ⟨probability_extend_none_thermal numberBasis hd hb N M,
     totalVariation_extend_simulated numberBasis hd hb hn t M⟩
 
+open QuantumProgram QuantumProgram.PauliString in
+/-- Choose the input family before the channels. Equality of exact joint outcome
+distributions for all local settings is equivalent to equality of the channels. -/
+theorem finiteProcessTomography (m n : ℕ) :
+    ∃ v : Fin (4 ^ m) → UnitState (qubitMemory m),
+      ∀ Φ Ψ : QuantumChannel (qubitMemory m) (qubitMemory n), Φ = Ψ ↔
+        ∀ (i : Fin (4 ^ m)) (s : Fin n → Fin 3) (x : Fin n → Fin 2),
+          (readout s).probability (Φ.map (Density.pure (v i))) x =
+            (readout s).probability (Ψ.map (Density.pure (v i))) x := by
+  obtain ⟨v, h⟩ := exists_process_tomography m n
+  exact ⟨v, fun Φ Ψ => ⟨by rintro rfl; exact fun _ _ _ => rfl, h Φ Ψ⟩⟩
+
 end FQFP.Audit

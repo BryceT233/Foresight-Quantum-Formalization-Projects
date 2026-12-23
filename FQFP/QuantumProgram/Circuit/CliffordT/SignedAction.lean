@@ -71,7 +71,8 @@ private theorem parity_add (z : BitVec n) (x : Word n) (i : Fin n) (b : Fin 2) :
   congr 2
   exact Finset.prod_congr rfl fun j hj => by rw [Function.update_of_ne (Finset.mem_erase.mp hj).1]
 
-private theorem powI_add (a b : Fin 4) : powI (a + b) = powI a * powI b := by
+/-- Adding phase exponents multiplies the corresponding fourth roots of unity. -/
+theorem powI_add (a b : Fin 4) : powI (a + b) = powI a * powI b := by
   fin_cases a <;> fin_cases b <;> norm_num [powI, Complex.ext_iff, Fin.add_def, pow_succ]
 
 private theorem powI_ne_zero (a : Fin 4) : powI a ≠ 0 :=

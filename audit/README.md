@@ -16,7 +16,9 @@ statement, its comparison or its status.
 * [Measurement.lean](Measurement.lean) checks total variation with the half
   trace norm and retains a uniform comparison budget in a normalized limit.
   It checks that local Pauli readouts distinguish channels with two-qubit
-  outputs on all pure inputs, and that qudit evolution followed by compressed
+  outputs on all pure inputs. It also checks that one family of 4^m pure inputs
+  suffices for arbitrary m-to-n qubit channels with exact local readout.
+  It checks that qudit evolution followed by compressed
   measurement reproduces the ambient distribution.
   It also checks the exact commuting cutoff formula and a single qudit
   approximation that works for every finite measurement of a normal state.
@@ -34,8 +36,9 @@ statement, its comparison or its status.
   It checks spectral mixing, both directions of Nielsen's criterion with unequal
   local dimensions, the finite partial sum test and exact return of a catalyst.
 * [CliffordCSS.lean](CliffordCSS.lean) checks both outcomes of signed Clifford
-  channel comparison, including the global phase boundary. It checks the four-qubit
-  CSS subspace, its sequential measurements and recovery after any single-qubit
+  channel comparison, including the global phase boundary. It checks adaptive
+  sampling against branch traces, conditional stabilizers and row work. The four-qubit
+  CSS checks cover sequential measurements and recovery after any single-qubit
   channel at a known location, including correlations with a reference.
 * [ErrorCorrection.lean](ErrorCorrection.lean) compares compressed error products
   with exact recovery channels for subspaces and subsystems. It checks a common
@@ -47,6 +50,8 @@ statement, its comparison or its status.
 * [Alberti.lean](Alberti.lean) separates the printed fidelity formula from
   the corrected formula and checks each against its own evidence.
 * [Pauli.lean](Pauli.lean) checks commuting and anticommuting sign measurements,
+  relative phase accumulation, compiled readout error and gate counts,
+  sequential joint readout and the dimension of every independent stabilizer sector,
   separates exact operator equality from agreement up to phase on Pauli generators,
   and checks a single random unitary decomposition for an unread projective measurement,
   including its consequences for majorization and entropy.

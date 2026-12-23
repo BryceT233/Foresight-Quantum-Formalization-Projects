@@ -34,7 +34,8 @@ variable {n : ℕ}
 /-- A string with a specified Pauli letter at one site and identities elsewhere. -/
 @[expose] def singleSite (i : Fin n) (a : Fin 4) : Fin n → Fin 4 := Function.update 0 i a
 
-private theorem mul_entry (g h : Fin n → Fin 4) (x y : Fin n → Fin 2) :
+/-- Entries of a Pauli product factor into products of single-site entries. -/
+theorem pauliString_mul_apply (g h : Fin n → Fin 4) (x y : Fin n → Fin 2) :
     (pauliString g * pauliString h) x y =
       ∏ k, (pauli (g k) * pauli (h k)) (x k) (y k) := by
   simp only [Matrix.mul_apply, pauliString_apply, ← Finset.prod_mul_distrib]
@@ -44,7 +45,7 @@ private theorem mul_entry (g h : Fin n → Fin 4) (x y : Fin n → Fin 2) :
 theorem pauliString_split (g : Fin n → Fin 4) (i : Fin n) :
     pauliString (singleSite i (g i)) * pauliString (Function.update g i 0) = pauliString g := by
   ext x y
-  rw [mul_entry, pauliString_apply]
+  rw [pauliString_mul_apply, pauliString_apply]
   refine Finset.prod_congr rfl fun j _ => ?_
   by_cases h : j = i <;> simp [singleSite, h, show pauli 0 = 1 from rfl]
 
@@ -56,7 +57,7 @@ theorem pauliString_singleSite_y (i : Fin n) :
     ext x y
     fin_cases x <;> fin_cases y <;> simp [pauli]
   ext x y
-  rw [pauliString_apply, Matrix.smul_apply, mul_entry, smul_eq_mul,
+  rw [pauliString_apply, Matrix.smul_apply, pauliString_mul_apply, smul_eq_mul,
     ← Finset.mul_prod_erase _ _ (Finset.mem_univ i),
     ← Finset.mul_prod_erase _ (fun k => (pauli (singleSite i 1 k) *
       pauli (singleSite i 3 k)) (x k) (y k)) (Finset.mem_univ i), ← mul_assoc]

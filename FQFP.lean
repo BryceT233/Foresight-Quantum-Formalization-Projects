@@ -77,16 +77,18 @@ public import FQFP.CategoryTheory.Category.RelCat.Kernels
 
 public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 
+public import FQFP.QuantumProgram.Circuit.CliffordT.PauliCheck
+public import FQFP.QuantumProgram.Circuit.CliffordT.Sampling
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
 public import FQFP.QuantumProgram.Circuit.Fourier.Approximation
 public import FQFP.QuantumProgram.Circuit.Fourier.DFT
 public import FQFP.QuantumProgram.Circuit.Fourier.Dynamic
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.Parametric.Objective
-public import FQFP.QuantumProgram.Circuit.Parametric.PhaseError
+public import FQFP.QuantumProgram.Circuit.Parametric.RelativePhase
+public import FQFP.QuantumProgram.Circuit.PauliString.Guarantees
 public import FQFP.QuantumProgram.Circuit.PauliString.Readout
-public import FQFP.QuantumProgram.Circuit.PauliString.Synthesis
-public import FQFP.QuantumProgram.Circuit.Resources
+public import FQFP.QuantumProgram.Circuit.PauliString.Stabilizer
 public import FQFP.QuantumProgram.Circuit.StraightLine.ErrorWitness
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter.Approximation

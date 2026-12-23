@@ -334,6 +334,17 @@
       "QuantumProgram.PauliString.TomographyComplete.channel_ext_readout": "physical"
     }
   },
+  "finite-process-tomography": {
+    "title": "Finite process tomography on qubit registers",
+    "status": "proved",
+    "convention": "Use exact joint probabilities for 3^n local Pauli settings. This counts experimental settings, not samples.",
+    "scope": "A single family of 4^m pure preparations distinguishes every pair of channels from m to n qubits, including empty registers.",
+    "witness": "FQFP.Audit.finiteProcessTomography",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.PauliString.exists_process_tomography": "physical"
+    }
+  },
   "pauli-generators": {
     "title": "Conjugation on Pauli generators · Nielsen and Chuang, Exercise 10.38",
     "status": "refuted",
@@ -366,6 +377,29 @@
     "library": {
       "Qudit.Observable.probability_signMeasurement_of_anticommute": "concrete",
       "Qudit.Observable.stabilizes_signInstrument_branch": "concrete"
+    }
+  },
+  "joint-sign-readout": {
+    "title": "Sequential readout of commuting checks",
+    "status": "proved",
+    "convention": "False selects +1 and true selects −1. The checks are self-adjoint involutions and may be redundant.",
+    "scope": "For every nonempty family the joint Lüders update agrees branch by branch with the first sign measurement followed by the remaining joint measurement, including zero-weight branches.",
+    "witness": "FQFP.Audit.jointSignReadout",
+    "level": "concrete",
+    "library": {
+      "Qudit.Observable.jointInstrument_succ": "concrete"
+    }
+  },
+  "stabilizer-sector-dimension": {
+    "title": "Stabilizer dimensions · Nielsen and Chuang, Proposition 10.5",
+    "status": "proved",
+    "convention": "Use phase-free Pauli words with independent binary check rows. The all-positive sector is the code space.",
+    "scope": "For m commuting checks on n qubits, every simultaneous signed eigenspace has dimension d satisfying d · 2^m = 2^n.",
+    "witness": "FQFP.Audit.stabilizerSectorDimension",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.range_syndromeProjector": "concrete",
+      "QuantumProgram.PauliString.finrank_range_syndromeProjector_mul": "concrete"
     }
   },
   "unital-mixing": {
@@ -635,6 +669,56 @@
     "library": {
       "QuantumProgram.CliffordT.borrowedThreeControlledX_cost": "physical",
       "QuantumProgram.CliffordT.borrowedThreeControlledX_correct": "physical"
+    }
+  },
+  "adaptive-clifford": {
+    "title": "Adaptive Clifford measurement records",
+    "status": "proved",
+    "convention": "Start in the all-zero state. True is the minus outcome. Use a uniform tape at least as long as the maximum path. Charge n + 1 units per row operation, excluding rational arithmetic and classical control.",
+    "scope": "The sampled record distribution and exact evaluator agree with the physical branch traces. Every nonzero normalized branch is fixed by all output stabilizers. Charged work is at most 5 times the circuit height times (n + 1) squared.",
+    "witness": "FQFP.Audit.adaptiveClifford",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.CliffordT.Tableau.Circuit.sample_probability": "concrete",
+      "QuantumProgram.CliffordT.Tableau.Circuit.probability": "concrete",
+      "QuantumProgram.CliffordT.Tableau.Circuit.conditional": "concrete",
+      "QuantumProgram.CliffordT.Tableau.Circuit.sample_work": "concrete",
+      "QuantumProgram.CliffordT.Tableau.Circuit.run_width_work": "concrete"
+    }
+  },
+  "checked-clifford": {
+    "title": "Adaptive sampling with a limited bit tape",
+    "status": "proved",
+    "convention": "Reserve one independent uniform bit per measurement. Tape exhaustion returns no record and contributes zero to all record indicators.",
+    "scope": "Every transcript fitting the tape has its physical probability, even when other paths require more bits. On success the sampler and evaluator charge the same row work.",
+    "witness": "FQFP.Audit.checkedClifford",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.CliffordT.Tableau.Circuit.sample?_probability": "concrete",
+      "QuantumProgram.CliffordT.Tableau.Circuit.sample?_work": "concrete"
+    }
+  },
+  "pauli-compilation": {
+    "title": "Readout error and native Pauli circuit length",
+    "status": "proved",
+    "convention": "Use half the sum of absolute probability differences for total variation. Count scalar phases in length.",
+    "scope": "The very same Trotter gate list meets the tolerance on every finite readout and has the exact support-dependent instruction count.",
+    "witness": "FQFP.Audit.pauliCompilation",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.trotterGates_guarantees": "concrete",
+      "QuantumProgram.StraightLine.Accuracy.readout": "concrete"
+    }
+  },
+  "relative-phase-witness": {
+    "title": "Relative phase accumulation survives channel comparison",
+    "status": "proved",
+    "convention": "Use the full diamond norm. Repeat a single-wire phase gate k times with angle pi divided by k.",
+    "scope": "For every positive repetition count the diamond distance to the empty circuit is at least two.",
+    "witness": "FQFP.Audit.relativePhaseWitness",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Parametric.replicate_phase_diamond_mem_Icc": "concrete"
     }
   },
   "borrowed-reference": {

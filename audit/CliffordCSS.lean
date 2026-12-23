@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
 
+import FQFP.QuantumProgram.Circuit.CliffordT.Sampling
 import FQFP.QuantumProgram.Examples.FourQubitCSS
 
 /-! # Signed Clifford propagation and single-site CSS recovery -/
@@ -60,5 +61,45 @@ theorem cssWithReference (k : Fin 4) (N : QuantumChannel Qubit Qubit)
     let restore := discard.comp (recovery k).toProgram.recordedChannel
     (restore.tensor (.id T)).map ((noise.tensor (.id T)).map encoded) = encoded :=
   (corrects_local k N).map_tensor_id T ρ
+
+open Tableau in
+/-- Uniform tapes give the physical record distribution. Normalizing a possible
+branch recovers a state stabilized by every output Z row. -/
+theorem adaptiveClifford {n k : ℕ} (c : Tableau.Circuit n) (bs : List Bool)
+    (hk : c.height ≤ k) :
+    let t := Frame.initial n
+    let r := c.run t bs
+    let X := c.branch bs (Frame.zeroState n).op
+    (Circuit.average k (fun l => if (c.sample t l).1 = bs then 1 else 0) : ℂ) = X.trace ∧
+      (r.mass : ℂ) = X.trace ∧
+      (X.trace ≠ 0 → ∀ i : Fin n,
+        r.frame.zs[i.val].operator * (X.trace⁻¹ • X) = X.trace⁻¹ • X) ∧
+      ∀ l, (c.sample t l).2 * (n + 1) ≤ 5 * c.height * (n + 1) ^ 2 := by
+  intro t r X
+  refine ⟨c.sample_probability bs hk, (c.probability bs).symm, ?_, ?_⟩
+  · intro hn i
+    have hp : r.mass ≠ 0 := by
+      intro h
+      apply hn
+      rw [show X.trace = (r.mass : ℂ) from c.probability bs, h, Rat.cast_zero]
+    obtain ⟨σ, hs, he⟩ := c.conditional bs hp
+    change σ.op = X.trace⁻¹ • X at he
+    rw [← he]
+    exact hs.fixed i
+  · intro l
+    rw [c.sample_work]
+    exact c.run_width_work _ _
+
+open Tableau in
+/-- On a potentially short tape, count a failure as zero in the event
+indicator. No conditioning on successful runs is allowed. -/
+theorem checkedClifford {n k : ℕ} (c : Tableau.Circuit n) (bs : List Bool)
+    (hk : bs.length ≤ k) :
+    let t := Frame.initial n
+    (Circuit.average k (fun l =>
+      if (c.sample? t l).map Prod.fst = some bs then 1 else 0) : ℂ) =
+        (c.branch bs (Frame.zeroState n).op).trace ∧
+      ∀ l w, c.sample? t l = some (bs, w) → w = (c.run t bs).work :=
+  ⟨c.sample?_probability bs hk, fun l w => c.sample?_work _ l bs w⟩
 
 end FQFP.Audit

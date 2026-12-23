@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.PauliString.Tomography
-import FQFP.CQM.Qudit.Channel.Process.Tomography
+public import FQFP.CQM.Qudit.Channel.Process.Preparation
 import FQFP.CQM.Qudit.State.Spectral.Basic
 
 /-!
@@ -139,5 +139,40 @@ theorem TomographyComplete.channel_ext_readout {H : Qudit} {T : Finset (Fin n �
         (readout s).probability (Ψ.map (Density.pure v)) x) :
     Φ = Ψ :=
   QuantumChannel.ext_map_pure fun v => hT.density_ext_readout (h v)
+
+/-- A complete input family and a complete set of output settings suffice together. -/
+theorem TomographyComplete.channel_ext_preparations {H : Qudit} {ι : Type*}
+    {v : ι → UnitState H} (hv : UnitState.IsTomographicallyComplete v)
+    {T : Finset (Fin n → Fin 3)} (hT : TomographyComplete T)
+    {Φ Ψ : QuantumChannel H (RegisterSpace n)}
+    (h : ∀ i, ∀ s ∈ T, ∀ x,
+      (readout s).probability (Φ.map (Density.pure (v i))) x =
+        (readout s).probability (Ψ.map (Density.pure (v i))) x) : Φ = Ψ :=
+  QuantumChannel.ext_map_preparations hv fun i => hT.density_ext_readout (h i)
+
+/-- The register preparations in a fixed order, indexed independently of
+the output register and of the unknown channel. -/
+def processPreparation (m : ℕ) : Fin (4 ^ m) → UnitState (RegisterSpace m) :=
+  let b := (registerBasis (ZBasis 2) m).reindex finFunctionFinEquiv
+  let e : Fin (2 ^ m) × Fin (2 ^ m) ≃ Fin (4 ^ m) :=
+    finProdFinEquiv.trans (finCongr (by rw [← mul_pow]; rfl))
+  UnitState.tomographyPreparation b ∘ e.symm
+
+/-- The indexed register preparations span the input operator space. -/
+theorem processPreparation_complete (m : ℕ) :
+    UnitState.IsTomographicallyComplete (processPreparation m) := by
+  unfold processPreparation
+  exact (UnitState.tomographyPreparation_complete _).comp_surjective (Equiv.surjective _)
+
+/-- A fixed family of 4^m pure inputs distinguishes all m-to-n qubit channels using
+the 3^n local settings. The probabilities are exact, with no sampling assumption. -/
+theorem exists_process_tomography (m n : ℕ) :
+    ∃ v : Fin (4 ^ m) → UnitState (RegisterSpace m),
+      ∀ Φ Ψ : QuantumChannel (RegisterSpace m) (RegisterSpace n),
+        (∀ i s x, (readout s).probability (Φ.map (Density.pure (v i))) x =
+          (readout s).probability (Ψ.map (Density.pure (v i))) x) → Φ = Ψ :=
+  ⟨processPreparation m, fun _ _ h =>
+    tomographyComplete_univ.channel_ext_preparations (processPreparation_complete m)
+      (fun i s _ x => h i s x)⟩
 
 end QuantumProgram.PauliString
