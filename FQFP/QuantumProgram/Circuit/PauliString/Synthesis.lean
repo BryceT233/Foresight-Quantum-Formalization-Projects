@@ -70,10 +70,7 @@ theorem trotterSteps_le_of_norm_le_pi (a : (Fin n → Fin 4) → ℝ)
     refine le_trans ?_ ((sum_abs_coeff_le a A ha).trans
       (mul_le_mul_of_nonneg_left hA (by positivity)))
     rw [← (words n).sum_comp (fun g => |a g|)]
-    refine Finset.sum_le_sum fun i _ => ?_
-    change ‖(a (words n i) : ℂ) • toOperator (words n i)‖ ≤ _
-    rw [norm_smul, Complex.norm_real, Real.norm_eq_abs]
-    exact mul_le_of_le_one_right (abs_nonneg _) (norm_toOperator_le_one _)
+    exact Finset.sum_le_sum fun i _ => norm_term_le (words n i) _
   rw [trotterSteps, max_le_iff]
   refine ⟨Nat.ceil_pos.mpr (by positivity), Nat.ceil_mono (div_le_div_of_nonneg_right ?_ hε.le)⟩
   refine (trotterErrorConstant_le_sq _ _).trans ?_

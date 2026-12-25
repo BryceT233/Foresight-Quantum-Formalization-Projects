@@ -83,9 +83,10 @@ private lemma siteProduct_apply (g : Fin n → Fin 4) (l : List (Fin n)) (hl : l
       simp [hi]
     · simp [h]
 
-/-- The ordered product over the support agrees with the matrix definition. -/
-theorem siteProduct_active (g : Fin n → Fin 4) :
-    siteProduct g (active g) = toOperator g := by
+/-- Any ordering covering the support once gives the same Pauli operator.
+Extra identity sites are allowed. -/
+theorem siteProduct_eq (g : Fin n → Fin 4) (l : List (Fin n)) (hl : l.Nodup)
+    (hc : ∀ i, g i ≠ 0 → i ∈ l) : siteProduct g l = toOperator g := by
   let b := registerBasis (ZBasis 2) n
   apply (LinearMap.toMatrix b.toBasis b.toBasis).injective
   unfold toOperator
@@ -96,17 +97,22 @@ theorem siteProduct_active (g : Fin n → Fin 4) :
   dsimp only [b]
   rw [registerBasis_apply, registerBasis_apply]
   change inner ℂ (registerVector (fun _ => Qubit) (fun i => ZBasis 2 (x i)))
-    (siteProduct g (active g) (registerVector (fun _ => Qubit) (fun i => ZBasis 2 (y i)))) = _
-  rw [siteProduct_apply g _ (nodup_active g), inner_registerVector, pauliString_apply]
+    (siteProduct g l (registerVector (fun _ => Qubit) (fun i => ZBasis 2 (y i)))) = _
+  rw [siteProduct_apply g _ hl, inner_registerVector, pauliString_apply]
   refine Finset.prod_congr rfl fun i _ => ?_
   have h : inner ℂ (ZBasis 2 (x i)) ((matrixToEnd (pauli (g i))).asHom (ZBasis 2 (y i))) =
       pauli (g i) (x i) (y i) := by
     rw [← LinearMap.toMatrixOrthonormal_apply_apply (ZBasis 2)]
     change endToMatrix 2 (matrixToEnd _) _ _ = _
     rw [endToMatrix_matrixToEnd]
-  by_cases hi : g i = 0
-  · simp [active, hi, pauli, Matrix.one_apply, OrthonormalBasis.inner_eq_ite]
-  · simpa [active, hi] using h
+  by_cases hi : i ∈ l
+  · rw [ite_eq_left hi, h]
+  · simp [hi, not_not.mp (mt (hc i) hi), pauli, Matrix.one_apply, OrthonormalBasis.inner_eq_ite]
+
+/-- The ordered product over the support agrees with the matrix definition. -/
+theorem siteProduct_active (g : Fin n → Fin 4) :
+    siteProduct g (active g) = toOperator g :=
+  siteProduct_eq g _ (nodup_active g) fun i hi => by simp [active, hi]
 
 private lemma commute_siteProduct (g : Fin n → Fin 4) (l : List (Fin n))
     {U : Operator (RegisterSpace n)} (h : ∀ i ∈ l, ∀ A : End Qubit, Commute U (lift i A)) :

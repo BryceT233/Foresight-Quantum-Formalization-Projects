@@ -70,24 +70,35 @@ private theorem trace_square (a : (Fin n → Fin 4) → ℝ)
     ← mul_assoc, ← sq]
   norm_cast
 
+/-- A weighted Pauli term is bounded in norm by the absolute coefficient. -/
+theorem norm_term_le (g : Fin n → Fin 4) (c : ℝ) : ‖(term g c).val‖ ≤ |c| := by
+  change ‖(c : ℂ) • toOperator g‖ ≤ _
+  rw [norm_smul, Complex.norm_real, Real.norm_eq_abs]
+  exact mul_le_of_le_one_right (abs_nonneg _) (norm_toOperator_le_one _)
+
+/-- The squared coefficients sum to at most the squared operator norm. -/
+theorem sum_sq_coeff_le (a : (Fin n → Fin 4) → ℝ)
+    (A : Operator (RegisterSpace n)) (ha : ∑ i, (terms a i).val = A) :
+    ∑ g, a g ^ 2 ≤ ‖A‖ ^ 2 := by
+  let b := registerBasis (ZBasis 2) n
+  apply le_of_mul_le_mul_right _ (show (0 : ℝ) < 2 ^ n by positivity)
+  rw [← trace_square a A ha, ← Operator.trace_toMatrix b, Matrix.trace, Complex.re_sum]
+  calc
+    _ ≤ ∑ _ : Fin n → Fin 2, ‖A‖ ^ 2 := by
+      refine Finset.sum_le_sum fun i _ => ?_
+      rw [Matrix.diag_apply, LinearMap.toMatrixOrthonormal_apply_apply]
+      refine (Complex.re_le_norm _).trans ((norm_inner_le_norm _ _).trans ?_)
+      rw [OrthonormalBasis.norm_eq_one, one_mul]
+      have h := (LinearMap.toContinuousLinearMap (A * A)).le_opNorm (b i)
+      rw [Operator.norm_toContinuousLinearMap, OrthonormalBasis.norm_eq_one, mul_one] at h
+      exact h.trans ((norm_mul_le A A).trans_eq (sq _).symm)
+    _ = _ := by simp [mul_comm]
+
 /-- The coefficient ℓ¹ norm is bounded by the register dimension times the operator norm. -/
 theorem sum_abs_coeff_le (a : (Fin n → Fin 4) → ℝ)
     (A : Operator (RegisterSpace n)) (ha : ∑ i, (terms a i).val = A) :
     ∑ g, |a g| ≤ 2 ^ n * ‖A‖ := by
-  let b := registerBasis (ZBasis 2) n
-  have hb : ∑ g, a g ^ 2 ≤ ‖A‖ ^ 2 := by
-    apply le_of_mul_le_mul_right _ (show (0 : ℝ) < 2 ^ n by positivity)
-    rw [← trace_square a A ha, ← Operator.trace_toMatrix b, Matrix.trace, Complex.re_sum]
-    calc
-      _ ≤ ∑ _ : Fin n → Fin 2, ‖A‖ ^ 2 := by
-        refine Finset.sum_le_sum fun i _ => ?_
-        rw [Matrix.diag_apply, LinearMap.toMatrixOrthonormal_apply_apply]
-        refine (Complex.re_le_norm _).trans ((norm_inner_le_norm _ _).trans ?_)
-        rw [OrthonormalBasis.norm_eq_one, one_mul]
-        have h := (LinearMap.toContinuousLinearMap (A * A)).le_opNorm (b i)
-        rw [Operator.norm_toContinuousLinearMap, OrthonormalBasis.norm_eq_one, mul_one] at h
-        exact h.trans ((norm_mul_le A A).trans_eq (sq _).symm)
-      _ = _ := by simp [mul_comm]
+  have hb := sum_sq_coeff_le a A ha
   apply le_of_sq_le_sq _ (by positivity)
   have hc := sq_sum_le_card_mul_sum_sq (s := Finset.univ) (f := fun g => |a g|)
   simp only [sq_abs, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,

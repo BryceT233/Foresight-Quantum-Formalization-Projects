@@ -114,7 +114,8 @@ private lemma register_succ (m : ℕ) (e : ℝ) :
   · funext i
     simp [Fin.tail, Fin.val_rev]
 
-private def exactPower (j : ℕ) : QuantumChannel (H ⊗ Memory j) (H ⊗ Memory (j + 1)) :=
+/-- One exact controlled power with a new leading control. -/
+def exactPower (j : ℕ) : QuantumChannel (H ⊗ Memory j) (H ⊗ Memory (j + 1)) :=
   appendStage (Memory j) (idealStage K w (Memory j) (Real.pi * weight j))
 
 private lemma exactPower_eigen {e : ℝ} (v : UnitState H)
@@ -136,7 +137,7 @@ private lemma trajectory_eq {S : ℕ → Qudit}
   | zero => exact h₀
   | succ j ih => exact (congrArg (Ψ j).map ih).trans (hstep j)
 
-private lemma ideal_trajectory {e : ℝ} (v : UnitState H)
+lemma ideal_trajectory {e : ℝ} (v : UnitState H)
     (hv : (∑ i, w i • K i).val v.val = (e : ℂ) • v.val) (j : ℕ) :
     trajectory (S := fun n => H ⊗ Memory n) (exactPower K w) (initial (Density.pure v)) j =
       Density.pure (v.tensor (eigenRegister j (e + 1 / 2))) := by
@@ -145,23 +146,32 @@ private lemma ideal_trajectory {e : ℝ} (v : UnitState H)
     (exactPower_eigen K w v hv) j
   exact initial_pure v _
 
+/-- The sum of the stage errors controls the joint output, including a coherent target. -/
+theorem estimate_traceDistance_le (hw : ∀ i, 0 ≤ w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
+    (ε : ℕ → ℝ) (he : ∀ j, 0 < ε j) (σ : Density H) (m : ℕ) :
+    (estimate K w hw ε σ m).traceDistance
+      (trajectory (S := fun n => H ⊗ Memory n) (exactPower K w) (initial σ) m) ≤
+        ∑ j ∈ Finset.range m, ε j := by
+  let S (j : ℕ) := H ⊗ Memory j
+  let t (j : ℕ) := Real.pi * weight j
+  let Φ (j : ℕ) : QuantumChannel (S j) (S (j + 1)) :=
+    appendStage (Memory j) (sampledStage K w hw (Memory j) (t j) (ε j))
+  let Ψ := exactPower K w
+  let ρ := initial σ
+  have per (j : ℕ) (τ : Density (S j)) : ((Φ j).map τ).traceDistance ((Ψ j).map τ) ≤ ε j :=
+    appendStage_error _ _ _ (stage_traceDistance_le K w hw hK _ (t := t j) (he j)) τ
+  have h := traceDistance_trajectory_le Φ Ψ ε per ρ ρ m
+  rw [Density.traceDistance_self, zero_add] at h
+  exact h
+
 /-- Trace-distance certificate against the explicit ideal eigenphase register at every depth. -/
 theorem estimate_eigen_le (hw : ∀ i, 0 ≤ w i) (hK : ∀ i, ‖(K i).val‖ ≤ 1)
     (ε : ℕ → ℝ) (he : ∀ j, 0 < ε j) {e : ℝ} (v : UnitState H)
     (hv : (∑ i, w i • K i).val v.val = (e : ℂ) • v.val) (m : ℕ) :
     (estimate K w hw ε (Density.pure v) m).traceDistance
       (Density.pure (v.tensor (eigenRegister m (e + 1 / 2)))) ≤ ∑ j ∈ Finset.range m, ε j := by
-  let S (j : ℕ) := H ⊗ Memory j
-  let t (j : ℕ) := Real.pi * weight j
-  let Φ (j : ℕ) : QuantumChannel (S j) (S (j + 1)) :=
-    appendStage (Memory j) (sampledStage K w hw (Memory j) (t j) (ε j))
-  let Ψ := exactPower K w
-  let ρ := initial (Density.pure v)
-  have per (j : ℕ) (τ : Density (S j)) : ((Φ j).map τ).traceDistance ((Ψ j).map τ) ≤ ε j :=
-    appendStage_error _ _ _ (stage_traceDistance_le K w hw hK _ (t := t j) (he j)) τ
-  have h := traceDistance_trajectory_le Φ Ψ ε per ρ ρ m
-  rw [ideal_trajectory K w v hv, Density.traceDistance_self, zero_add] at h
-  exact h
+  have h := estimate_traceDistance_le K w hw hK ε he (Density.pure v) m
+  rwa [ideal_trajectory K w v hv] at h
 
 /-- Words outside the allowed circular phase window. -/
 def badWords (m : ℕ) (φ δ : ℝ) : Finset (Fin m → Fin 2) := by

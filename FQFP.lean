@@ -56,6 +56,7 @@ public import FQFP.CQM.Qudit.HilbCat
 public import FQFP.CQM.Qudit.Kernels
 public import FQFP.CQM.Qudit.Measurement.Deferral
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Continuity
+public import FQFP.CQM.Qudit.Measurement.Repeated
 public import FQFP.CQM.Qudit.ResourceTheory.Catalysis
 public import FQFP.CQM.Qudit.ResourceTheory.Entanglement
 public import FQFP.CQM.Qudit.ResourceTheory.EntanglementRates
@@ -80,15 +81,18 @@ public import FQFP.LinearAlgebra.SymmetricAlgebra.Derivation
 public import FQFP.QuantumProgram.Circuit.CliffordT.PauliCheck
 public import FQFP.QuantumProgram.Circuit.CliffordT.Sampling
 public import FQFP.QuantumProgram.Circuit.Compilation.Parametric
+public import FQFP.QuantumProgram.Circuit.FiniteQDrift
 public import FQFP.QuantumProgram.Circuit.Fourier.Approximation
 public import FQFP.QuantumProgram.Circuit.Fourier.DFT
 public import FQFP.QuantumProgram.Circuit.Fourier.Dynamic
 public import FQFP.QuantumProgram.Circuit.LocalPolygon
 public import FQFP.QuantumProgram.Circuit.Parametric.Objective
 public import FQFP.QuantumProgram.Circuit.Parametric.RelativePhase
-public import FQFP.QuantumProgram.Circuit.PauliString.Guarantees
-public import FQFP.QuantumProgram.Circuit.PauliString.Readout
-public import FQFP.QuantumProgram.Circuit.PauliString.Stabilizer
+public import FQFP.QuantumProgram.Circuit.PauliString.BellSampling
+public import FQFP.QuantumProgram.Circuit.PauliString.BinaryMode
+public import FQFP.QuantumProgram.Circuit.PauliString.ClassicalShadows
+public import FQFP.QuantumProgram.Circuit.PauliString.Hopping
+public import FQFP.QuantumProgram.Circuit.StraightLine.Connectivity
 public import FQFP.QuantumProgram.Circuit.StraightLine.ErrorWitness
 public import FQFP.QuantumProgram.Circuit.TimeEvolution
 public import FQFP.QuantumProgram.Circuit.Trotter.Approximation
@@ -117,12 +121,12 @@ public import FQFP.QuantumProgram.Examples.TeleportationLOCC
 public import FQFP.QuantumProgram.Examples.TransverseFieldIsing
 public import FQFP.QuantumProgram.IsingChain.DynamicCircuit
 public import FQFP.QuantumProgram.IsingChain.StrangExamples
+public import FQFP.QuantumProgram.LocalHamiltonianVerification
 public import FQFP.QuantumProgram.Logic.Register.CleanAncilla
 public import FQFP.QuantumProgram.Logic.Register.Kraus
 public import FQFP.QuantumProgram.Logic.Source.Initialization
 public import FQFP.QuantumProgram.Logic.Source.PurePost
-public import FQFP.QuantumProgram.PhaseEstimation.Estimator
-public import FQFP.QuantumProgram.PhaseEstimation.JointMeasurement
+public import FQFP.QuantumProgram.PhaseEstimation.FilteredEstimator
 public import FQFP.QuantumProgram.Register.LowEnergyProductState
 public import FQFP.QuantumProgram.Register.SameAxisChain
 public import FQFP.QuantumProgram.Register.TableAddition
@@ -131,6 +135,7 @@ public import FQFP.QuantumProgram.Semantics.Cost.Oracle
 public import FQFP.QuantumProgram.Semantics.Cost.PowerLawBounds
 public import FQFP.QuantumProgram.Semantics.Cost.Total
 public import FQFP.QuantumProgram.Semantics.Frame.RegisterPath
+public import FQFP.QuantumProgram.VQE.Certification
 
 public import FQFP.RingTheory.MvPolynomial.DerivationIdeal
 public import FQFP.RingTheory.Polynomial.DerivativeIdeal

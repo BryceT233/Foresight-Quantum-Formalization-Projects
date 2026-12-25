@@ -19,6 +19,7 @@ public import FQFP.CQM.Qudit.Entropy.DataProcessing
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Attainment
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.RelativeEntropy
 import FQFP.CQM.Qudit.Channel.Process.Classical
+import FQFP.CQM.Qudit.Measurement.Binary
 
 /-!
 # A Rényi bound on quantum hypothesis testing
@@ -51,18 +52,10 @@ namespace Qudit.Density
 
 variable {H : Qudit}
 
-private def testPOVM (T : Set.Icc (0 : Operator H) 1) : POVM H (Fin 2) where
-  op := ![T.val, 1 - T.val]
-  positive i := by
-    fin_cases i
-    · exact LinearMap.nonneg_iff_isPositive.mp T.property.1
-    · exact LinearMap.nonneg_iff_isPositive.mp (sub_nonneg.mpr T.property.2)
-  sum_op := by simp [Fin.sum_univ_two]
-
 private lemma acceptance_rpow_le_sandwichedTraceFunctional (ρ σ : Density H)
     (T : Set.Icc (0 : Operator H) 1) {α : ℝ} (hα : 1 < α) (h : ρ.AbsolutelyContinuous σ) :
     ρ.expectation T ^ α * σ.expectation T ^ (1 - α) ≤ ρ.sandwichedTraceFunctional σ α := by
-  let M := testPOVM T
+  let M := POVM.binary T
   refine le_trans ?_ (M.renyiSum_le_sandwichedTraceFunctional ρ σ hα h)
   exact Finset.single_le_sum (f := fun i => M.probability ρ i ^ α * M.probability σ i ^ (1 - α))
     (fun i _ => mul_nonneg (Real.rpow_nonneg (M.probability_nonneg ρ i) _)
