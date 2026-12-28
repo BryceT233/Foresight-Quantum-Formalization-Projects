@@ -1,5 +1,9 @@
 /.lake
 
+# Local design reviews and learning portal.
+/.impeccable/
+/portal/
+
 # Default linker output from leanc on Windows.
 /a.exe
 

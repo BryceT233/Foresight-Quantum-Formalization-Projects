@@ -6,9 +6,11 @@ Authors: FQFP authors
 module
 
 public import FQFP.QuantumProgram.Circuit.CliffordT.Relations
+public import FQFP.QuantumProgram.Register.OrderedHomogeneous
+import Mathlib.Algebra.CharP.Two
 
 /-!
-# Computational-basis action of native CNOTs
+# Computational-basis action of native X, CNOT and Toffoli gates
 
 These identities use the compiler's ordered-register operators. They retain the exact phase,
 so linear extension applies to superpositions and to controls entangled with other registers.
@@ -17,6 +19,7 @@ so linear extension applies to superpositions and to controls entangled with oth
 @[expose] public section
 
 open CategoryTheory MonoidalCategory Qudit
+open scoped TensorProduct
 
 namespace QuantumProgram.CliffordT
 
@@ -98,6 +101,76 @@ theorem cnot_basis {n : ℕ} (r : Fin 2 ↪ Fin n) (x : Fin n → Fin 2) :
   · simp [site_x_basis]
   · simp [site_x_basis, add_comm]
 
+/-- A coherent control on an ordered selection tests its first wire and acts on the rest. -/
+theorem orderedLiftCons_controlledOp_basis {n k : ℕ} (r : Fin (k + 1) ↪ Fin n)
+    (U : Operator (qubitMemory k)) (x : Fin n → Fin 2) :
+    orderedLiftCons Qubit r (Qubit.controlledOp U) (registerBasis (ZBasis 2) n x) =
+      if x (r 0) = 0 then registerBasis (ZBasis 2) n x
+      else orderedLift (fun _ => Qubit) ((Fin.succEmb k).trans r) U
+        (registerBasis (ZBasis 2) n x) := by
+  have hc := (Operator.commute_tensor_one_one_tensor
+    (Operator.outer (ZBasis 2 1) (ZBasis 2 1)) U).map (orderedLiftCons Qubit r)
+  simp only [orderedLiftCons_tensor, map_one, one_mul, mul_one] at hc
+  simp only [Qubit.controlledOp, map_add, orderedLiftCons_tensor, map_one, mul_one, hc.eq,
+    LinearMap.add_apply, mul_apply_eq_comp, site_projector_basis, map_smul]
+  generalize x (r 0) = b
+  fin_cases b <;> simp
+
+/-- Basis action for a control expressed through the general register lift. -/
+theorem orderedLift_controlledOp_basis {n k : ℕ} (r : Fin (k + 1) ↪ Fin n)
+    (U : Operator (qubitMemory k)) (x : Fin n → Fin 2) :
+    orderedLift (fun _ => Qubit) r (Qubit.controlledOp U) (registerBasis (ZBasis 2) n x) =
+      if x (r 0) = 0 then registerBasis (ZBasis 2) n x
+      else orderedLift (fun _ => Qubit) ((Fin.succEmb k).trans r) U
+        (registerBasis (ZBasis 2) n x) :=
+  orderedLiftCons_controlledOp_basis r U x
+
+private theorem triple_tensor_pair (A : Operator Qubit) (B : Operator (Qubit ⊗ Qubit)) :
+    tripleOperatorEquiv Qubit (Operator.tensor A B) =
+      Operator.tensor A (firstPairOp Qubit 0 B) := by
+  let F := (tripleOperatorEquiv Qubit).toLinearMap.comp
+    (Operator.tensorBilinear Qubit (Qubit ⊗ Qubit) A)
+  let G := (Operator.tensorBilinear Qubit (qubitMemory 2) A).comp
+    (firstPairOp Qubit 0).toAlgHom.toLinearMap
+  suffices h : F = G from LinearMap.congr_fun h B
+  apply Operator.tensor_ext
+  intro X Y
+  change tripleOperatorEquiv Qubit (Operator.tensor A (Operator.tensor X Y)) =
+    Operator.tensor A (firstPairOp Qubit 0 (Operator.tensor X Y))
+  rw [show firstPairOp Qubit 0 (Operator.tensor X Y) = _ from
+    Superoperator.relabel_assoc_tensor X Y (1 : Operator (𝟙_ Qudit))]
+  apply (registerBasis (ZBasis 2) 3).toBasis.ext
+  intro x
+  simp only [OrthonormalBasis.coe_toBasis, registerBasis_apply]
+  change A (ZBasis 2 (x 0)) ⊗ₜ[ℂ] (X (ZBasis 2 (x 1)) ⊗ₜ[ℂ]
+    (Y ((1 : ℂ) • ZBasis 2 (x 2)) ⊗ₜ[ℂ] (1 : ℂ))) =
+    A (ZBasis 2 (x 0)) ⊗ₜ[ℂ] (X (ZBasis 2 (x 1)) ⊗ₜ[ℂ]
+    (Y (ZBasis 2 (x 2)) ⊗ₜ[ℂ] (1 : ℂ)))
+  rw [one_smul]
+
+/-- The native three-wire gate is exactly a controlled native CNOT on tensor memory. -/
+theorem toffoli_eq_controlled_cnot :
+    Gate.toffoli.program.toOperator = Qubit.controlledOp Gate.cnot.program.toOperator := by
+  change tripleOperatorEquiv Qubit (Qubit.controlledOp Qubit.CNOT.hom) =
+    Qubit.controlledOp (firstPairOp Qubit 0 Qubit.CNOT.hom)
+  rw [Qubit.controlledOp, Qubit.controlledOp, map_add, triple_tensor_pair, triple_tensor_pair,
+    map_one]
+  rfl
+
+/-- A Toffoli adds the product of its two control bits to its target, with no phase change. -/
+theorem toffoli_basis {n : ℕ} (r : Fin 3 ↪ Fin n) (x : Fin n → Fin 2) :
+    (Instruction.mk .toffoli r).program.toOperator (registerBasis (ZBasis 2) n x) =
+      registerBasis (ZBasis 2) n
+        (Function.update x (r 2) (x (r 0) * x (r 1) + x (r 2))) := by
+  change orderedLiftCons Qubit r Gate.toffoli.program.toOperator _ = _
+  rw [toffoli_eq_controlled_cnot, orderedLiftCons_controlledOp_basis]
+  change (if x (r 0) = 0 then _ else
+    (Instruction.mk .cnot ((Fin.succEmb 2).trans r)).program.toOperator _) = _
+  rw [cnot_basis]
+  generalize x (r 0) = b
+  fin_cases b <;> simp
+
+open scoped Fin.CommRing in
 /-- Conjugating a control X by CNOT flips both operands, with no phase change. -/
 theorem denote_cnot_control_x_cnot {n : ℕ} (r : Fin 2 ↪ Fin n) :
     denote [⟨.cnot, r⟩, ⟨.x, Parametric.controlWire r⟩, ⟨.cnot, r⟩] =
@@ -110,14 +183,10 @@ theorem denote_cnot_control_x_cnot {n : ℕ} (r : Fin 2 ↪ Fin n) :
   change Function.update (Function.update (Function.update x (r 1) _) (r 0) _) (r 1) _ =
     Function.update (Function.update x (r 0) _) (r 1) _
   have hn : r 0 ≠ r 1 := r.injective.ne (by decide)
-  have cancel : x (r 0) + (x (r 0) + x (r 1)) = x (r 1) := by
-    generalize x (r 0) = a
-    generalize x (r 1) = b
-    fin_cases a <;> fin_cases b <;> decide
   funext i
   by_cases ht : i = r 1 <;> by_cases hc : i = r 0 <;>
     simp [Parametric.controlWire, Parametric.targetWire, ht, hc, hn, Ne.symm hn,
-      add_comm, add_left_comm, cancel]
+      add_comm, add_left_comm, CharTwo.add_cancel_left]
 
 /-- Placing a complete gate list lifts its operator through the same ordered register. -/
 theorem denote_reindex {k n : ℕ} (r : Fin k ↪ Fin n) (gs : List (Instruction k)) :

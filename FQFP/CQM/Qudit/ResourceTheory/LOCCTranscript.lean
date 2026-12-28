@@ -59,11 +59,13 @@ theorem toChannel_toInstrument (P : LOCCProtocol A B C D) :
     P.toInstrument.toChannel = P.toChannel := by
   induction P with
   | terminal => exact Instrument.toChannel_ofChannel _
-  | aliceMeasure _ _ _ ih | bobMeasure _ _ _ ih =>
-    erw [toInstrument, Instrument.toChannel_bindSigma, toChannel]
+  | aliceMeasure _ _ k ih | bobMeasure _ _ k ih =>
+    rw [toInstrument, toChannel]
+    refine (Instrument.toChannel_bindSigma _ (fun i => (k i).toInstrument)).trans ?_
     simp only [ih]
   | aliceUnitary _ _ ih | bobUnitary _ _ ih =>
-    erw [toInstrument, Instrument.toChannel_preprocess, ih, toChannel]
+    rw [toInstrument, toChannel, ← ih]
+    exact Instrument.toChannel_preprocess _ _
 
 /-- Every possible path satisfies the postcondition exactly when the instrument's
 conditional output satisfies it for every transcript of positive probability. -/
@@ -85,8 +87,10 @@ theorem ensures_iff_forall_transcript (P : LOCCProtocol A B C D) (ρ : Density (
         exact one_pos
       simpa only [Instrument.conditional_ofChannel, QuantumChannel.map_id]
         using h () ht
-  | aliceMeasure _ _ _ ih | bobMeasure _ _ _ ih =>
-    erw [toInstrument, Instrument.forall_conditional_bindSigma_iff, Ensures]
+  | aliceMeasure _ _ k ih | bobMeasure _ _ k ih =>
+    rw [toInstrument, Ensures]
+    refine Iff.trans ?_ (Instrument.forall_conditional_bindSigma_iff _
+      (fun i => (k i).toInstrument) ρ R).symm
     exact forall_congr' fun i => forall_congr' fun _ => ih i _ R
   | aliceUnitary _ _ ih | bobUnitary _ _ ih => exact ih _ R
 

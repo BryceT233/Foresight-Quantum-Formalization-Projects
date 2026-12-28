@@ -731,5 +731,212 @@
     "library": {
       "QuantumProgram.RealizesBorrowedSubroutine.withReference": "concrete"
     }
+  },
+  "depolarizing-noise": {
+    "title": "Depolarizing noise · Nielsen and Chuang, Exercises 8.18, 8.19 and 9.12",
+    "status": "proved",
+    "convention": "The replacement probability p lies in [0, 1]. In dimension d the replacement term on an operator A is p tr(A) I/d.",
+    "scope": "One finite random unitary channel realizes the formula on all operators. For any joint input the replacement branch preserves the reference marginal and removes correlations. Trace distances on the noisy system scale by 1 − p and no natural trace power increases.",
+    "witness": "FQFP.Audit.depolarizingNoise",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.isRandomUnitary_depolarizing": "concrete",
+      "Qudit.QuantumChannel.depolarizing_apply": "concrete",
+      "Qudit.QuantumChannel.map_depolarizing_tensor_id": "concrete",
+      "Qudit.QuantumChannel.traceDistance_depolarizing": "concrete",
+      "Qudit.QuantumChannel.trace_pow_depolarizing_le": "concrete"
+    }
+  },
+  "amplitude-damping-order": {
+    "title": "Amplitude damping and its environment · Nielsen and Chuang, Exercises 8.22 and 8.29",
+    "status": "proved",
+    "convention": "The energy basis lists the ground level first. The excited level decays with probability γ in [0, 1].",
+    "scope": "The ground population gains γ times the excited population and both coherences scale by √(1 − γ). The channel is unital exactly at zero, degradable exactly for γ ≤ 1/2 and antidegradable exactly for γ ≥ 1/2.",
+    "witness": "FQFP.Audit.amplitudeDampingOrder",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.toMatrix_amplitudeDamping": "concrete",
+      "Qudit.QuantumChannel.isUnital_amplitudeDamping_iff": "concrete",
+      "Qudit.QuantumChannel.isDegradable_amplitudeDamping_iff": "concrete",
+      "Qudit.QuantumChannel.isAntidegradable_amplitudeDamping_iff": "concrete"
+    }
+  },
+  "amplitude-damping-minimum": {
+    "title": "Worst-case fidelity of amplitude damping · Nielsen and Chuang, Exercise 10.13",
+    "status": "proved",
+    "convention": "Use root fidelity and a decay probability γ in [0, 1]. Only the two-level system undergoes damping.",
+    "scope": "The excited state attains the pure-input minimum √(1 − γ). The minimum over joint density states with any positive-dimensional finite reference is the same.",
+    "witness": "FQFP.Audit.amplitudeDampingMinimum",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.fidelity_amplitudeDamping_excited": "concrete",
+      "Qudit.QuantumChannel.le_fidelity_amplitudeDamping": "concrete",
+      "Qudit.QuantumChannel.isLeast_fidelity_amplitudeDamping_tensor_id": "concrete"
+    }
+  },
+  "dual-rail-damping": {
+    "title": "Loss detection in a dual-rail qubit · Nielsen and Chuang, Exercise 8.23",
+    "status": "refuted",
+    "convention": "Encode the logical basis as |01⟩ and |10⟩. The two rails undergo independent amplitude damping with equal loss probability γ in [0, 1].",
+    "scope": "Using the coherent sum in Eq. (8.115) as a single loss operator fails to preserve trace on the code for every positive γ. Complete damping already contradicts the proposed channel equality.",
+    "statement": "FQFP.Audit.dualRailOriginal",
+    "witness": "FQFP.Audit.refutesDualRailOriginal",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.not_tracePreserving_combined_dualRailLoss": "concrete"
+    },
+    "correction": {
+      "status": "corrected",
+      "scope": "The vacuum test detects loss with probability γ and leaves the reference marginal intact. Acceptance preserves the entire encoded joint state with weight 1 − γ. No deterministic recovery corrects all logical states at positive γ.",
+      "statement": "FQFP.Audit.dualRailCorrected",
+      "witness": "FQFP.Audit.provesDualRailCorrected",
+      "level": "concrete",
+      "library": {
+        "Qudit.dualRail_basis": "concrete",
+        "Qudit.QuantumChannel.map_dualRailDamping_tensor_id": "concrete",
+        "Qudit.QuantumChannel.dualRailDetector_branch": "concrete",
+        "Qudit.QuantumChannel.not_corrects_dualRail": "concrete"
+      }
+    }
+  },
+  "phase-damping": {
+    "title": "Phase damping as a random phase flip · Nielsen and Chuang, Exercises 8.27 and 8.29",
+    "status": "proved",
+    "convention": "The scattering probability is p in [0, 1]. The Z flip has probability (1 − √(1 − p)) / 2.",
+    "scope": "A unitary change of Kraus labels relates the two families. Both implement the same unital channel, which preserves the diagonal and scales off-diagonal entries by √(1 − p).",
+    "witness": "FQFP.Audit.phaseDampingRepresentations",
+    "level": "concrete",
+    "library": {
+      "Qudit.Superoperator.kraus_eq_of_isometry": "concrete",
+      "Qudit.QuantumChannel.phaseDampingMixing_unitary": "concrete",
+      "Qudit.QuantumChannel.phaseDampingKraus_eq_mix": "concrete",
+      "Qudit.QuantumChannel.isRandomUnitary_phaseDamping": "concrete",
+      "Qudit.QuantumChannel.toMatrix_phaseDamping": "concrete"
+    }
+  },
+  "relaxation-rates": {
+    "title": "Transverse and longitudinal relaxation rates · Nielsen and Chuang, Exercise 8.30",
+    "status": "refuted",
+    "convention": "Rates are negative natural logarithms of the respective decay factors per unit step. Energy loss γ and scattering p lie in [0, 1), so both rates are finite.",
+    "scope": "The printed upper bound Γ₂ ≤ Γ₁/2 fails for γ = p = 1/2.",
+    "statement": "FQFP.Audit.relaxationOriginal",
+    "witness": "FQFP.Audit.refutesRelaxationOriginal",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.half_longitudinalRate_lt": "physical"
+    },
+    "correction": {
+      "status": "corrected",
+      "scope": "Γ₂ = Γ₁/2 + Γφ ≥ Γ₁/2, strictly for p > 0. For γ > 0 the reciprocal times satisfy T₂ ≤ 2 T₁.",
+      "statement": "FQFP.Audit.relaxationCorrected",
+      "witness": "FQFP.Audit.provesRelaxationCorrected",
+      "level": "physical",
+      "library": {
+        "Qudit.QuantumChannel.transverseRate_eq": "physical",
+        "Qudit.QuantumChannel.half_longitudinalRate_le": "physical",
+        "Qudit.QuantumChannel.half_longitudinalRate_lt": "physical",
+        "Qudit.QuantumChannel.transverseTime_le": "physical"
+      }
+    }
+  },
+  "relaxation-dynamics": {
+    "title": "Qubit relaxation over successive time intervals · Nielsen and Chuang, Eq. (7.144)",
+    "status": "proved",
+    "convention": "The equilibrium state is the ground state. The longitudinal rate r, pure dephasing rate d and elapsed time t are nonnegative.",
+    "scope": "A family of channels starts at the identity and composes by adding times. The excited population decays by exp(−rt) and both coherences decay by exp(−(r/2 + d)t).",
+    "witness": "FQFP.Audit.relaxationDynamics",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.relaxation_zero": "concrete",
+      "Qudit.QuantumChannel.relaxation_add": "concrete",
+      "Qudit.QuantumChannel.toMatrix_relaxation": "concrete"
+    }
+  },
+  "kraus-freedom": {
+    "title": "Kraus freedom · Nielsen and Chuang, Theorem 8.2",
+    "status": "proved",
+    "convention": "The shorter family supplies the columns of the mixing matrix. Both families may contain zero or dependent operators.",
+    "scope": "Two Kraus sums agree on all operators exactly when the larger family is an isometric mixing of the smaller. Input and output systems may differ.",
+    "witness": "FQFP.Audit.krausFreedom",
+    "level": "concrete",
+    "library": {
+      "Qudit.Superoperator.kraus_eq_iff_exists_isometry": "concrete"
+    }
+  },
+  "minimal-kraus-count": {
+    "title": "Minimum number of Kraus operators",
+    "status": "proved",
+    "convention": "Use the unnormalized Choi operator in any orthonormal input basis. An empty sum represents the zero operation.",
+    "scope": "Every completely positive map has a linearly independent Kraus family of size equal to the Choi rank. No shorter family realizes the map on every operator.",
+    "witness": "FQFP.Audit.leastKrausCount",
+    "level": "concrete",
+    "library": {
+      "Qudit.Superoperator.IsCompletelyPositive.finrank_range_choi": "concrete",
+      "Qudit.Superoperator.IsCompletelyPositive.exists_minimal_kraus": "concrete",
+      "Qudit.Superoperator.IsCompletelyPositive.exists_kraus_iff": "concrete"
+    }
+  },
+  "minimal-stinespring-environment": {
+    "title": "Minimum Stinespring environment dimension",
+    "status": "proved",
+    "convention": "Dilations use an isometry followed by a right partial trace. The environment ranges over standard systems of every natural dimension.",
+    "scope": "The least environment dimension realizing a channel equals the rank of the Choi operator in any orthonormal input basis.",
+    "witness": "FQFP.Audit.leastEnvironmentDimension",
+    "level": "concrete",
+    "library": {
+      "Qudit.Superoperator.IsCompletelyPositive.finrank_range_choi": "concrete",
+      "Qudit.QuantumChannel.nonempty_dilation_iff": "concrete"
+    }
+  },
+  "quantum-fano": {
+    "title": "Quantum Fano inequality · Nielsen and Chuang, Theorem 12.9",
+    "status": "proved",
+    "convention": "Entropies are in nats. The entanglement fidelity F is the sum of squared moduli of the Kraus expectations. The dilation may be chosen independently.",
+    "scope": "The environment entropy is at most h(F) + (1 − F) log(m − 1) for both m = d² and m = d rank(ρ). In dimension one the error probability vanishes.",
+    "witness": "FQFP.Audit.quantumFano",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.entanglementFidelity_eq_sum": "concrete",
+      "Qudit.QuantumChannel.Dilation.entropyExchange_eq": "physical",
+      "Qudit.QuantumChannel.entropyExchange_le_binEntropy_add": "concrete",
+      "Qudit.QuantumChannel.entropyExchange_le_binEntropy_add_of_rank": "concrete"
+    }
+  },
+  "entropy-exchange-triangle": {
+    "title": "Entropy exchange under composition · Nielsen and Chuang, Exercise 12.15",
+    "status": "proved",
+    "convention": "Each channel and the composite may have independently chosen dilations. The second channel receives the output of the first.",
+    "scope": "Each of the three environment entropies is at most the sum of the other two, even when the channels change dimension.",
+    "witness": "FQFP.Audit.exchangeTriangle",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.Dilation.entropyExchange_eq": "physical",
+      "Qudit.QuantumChannel.entropyExchange_triangle": "physical"
+    }
+  },
+  "recovery-rate": {
+    "title": "Coherent information and capacity from a recovery test",
+    "status": "proved",
+    "convention": "F is the squared root fidelity of a purification after a round trip. Entropies use natural logs and capacity is in qubits per use.",
+    "scope": "Subtract twice the input-rank Fano bound from the input entropy to lower-bound coherent information. Dividing by log 2 gives a lower bound on the original channel's operational quantum capacity.",
+    "witness": "FQFP.Audit.recoveryRate",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.entanglementFidelity_eq_of_purification": "physical",
+      "Qudit.QuantumChannel.sub_coherentInfo_le_of_recovery": "concrete",
+      "Qudit.QuantumChannel.le_quantumCapacity_of_recovery_fidelity": "concrete"
+    }
+  },
+  "perfect-recovery-entropy": {
+    "title": "Entropy balance under perfect correction · Nielsen and Chuang, Exercise 12.16",
+    "status": "proved",
+    "convention": "Recovery restores the joint state with the input's purifying reference. No assumption is made on other inputs.",
+    "scope": "The entropy increase from noise equals the recovery's entropy exchange on the noisy state. The original channel's coherent information equals the input entropy.",
+    "witness": "FQFP.Audit.perfectRecoveryEntropy",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.coherentInfo_eq_of_entanglementFidelity_eq_one": "physical",
+      "Qudit.QuantumChannel.entropy_balance_of_entanglementFidelity_eq_one": "physical"
+    }
   }
 }

@@ -33,7 +33,39 @@ from [Physlib’s `QuantumInfo` library][quantuminfo]. The core interfaces in
 
 Several quantum information and algorithm results adapt [AxQMLib][axqm] to
 FQFP's existing states, channels, instruments and programs. Each adapted file
-records its sources and the upstream revision.
+records its sources and the upstream revision. For example, the
+[depolarizing channel](FQFP/CQM/Qudit/Channel/Depolarizing.lean) combines random
+signs with cyclic basis shifts. It scales trace distances by exactly `1 - p`,
+where `p` is the probability of replacing the input by the maximally mixed state.
+The [amplitude damping channel](FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean)
+models decay in a chosen energy basis. Its
+[minimum root fidelity](FQFP/CQM/Qudit/Error/AmplitudeDamping.lean) is the square
+root of the survival probability, even with an untouched reference.
+The [dual-rail code](FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean) encodes one
+excitation across two rails. Under independent damping with the same probability
+on each rail, a vacuum measurement detects loss without disturbing surviving
+codewords or their correlations with a reference.
+
+[Phase damping](FQFP/CQM/Qudit/Channel/PhaseDamping.lean) preserves populations
+and multiplies coherences by `√(1 - p)` at scattering probability `p`. A unitary
+change of Kraus labels gives a random Z flip with probability `(1 - √(1 - p)) / 2`.
+Combining it with energy loss gives [qubit relaxation](FQFP/CQM/Qudit/Channel/Relaxation.lean).
+For longitudinal rate `r` and pure dephasing rate `d`, the transverse rate is
+`r/2 + d`. Successive evolution intervals compose by adding their durations.
+
+[Kraus freedom and Choi rank](FQFP/CQM/Qudit/Channel/KrausRank.lean) explain
+when two operator families give the same map. The larger family must be an
+isometric mixing of the smaller one. The Choi rank is the minimum number of
+Kraus operators and, for a channel, the smallest environment dimension in a
+Stinespring dilation.
+
+The [quantum Fano inequality](FQFP/CQM/Qudit/Entropy/VonNeumann/Fano.lean)
+bounds entropy exchange using entanglement fidelity. A minimal purification
+reduces the joint dimension from `d²` to `d × rank(ρ)`. For a channel followed by
+a [recovery operation](FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean), the
+round-trip fidelity gives a lower bound on the channel's quantum capacity in
+qubits per use. At fidelity one, the entropy added by the channel equals the
+entropy exchanged during recovery.
 
 [axqm]: https://github.com/Axiomatic-AI/AxQMLib/tree/1bc3602193961227cad4f5fd3ae794fb584c05b6
 [cqm]: https://www.cs.ox.ac.uk/files/7051/notes.pdf

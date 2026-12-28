@@ -23,6 +23,8 @@ public import Mathlib.Algebra.BigOperators.Group.List.Basic
 public import Mathlib.Data.ZMod.Defs
 public import Mathlib.Data.List.Nodup
 public import Mathlib.Data.Fin.VecNotation
+import Mathlib.Algebra.CharP.Basic
+import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.Fintype.Basic
 import Mathlib.Tactic.FinCases
 
@@ -70,12 +72,12 @@ private def gate (a c t : Fin n) (hac : a ≠ c) (hta : t ≠ a) (htc : t ≠ c)
     intro i j h
     fin_cases i <;> fin_cases j <;> simp_all [Ne.symm hac, Ne.symm hta, Ne.symm htc]⟩
 
+open scoped Fin.CommRing in
 private theorem toffoli_involutive (g : Fin 3 ↪ Fin n) : Function.Involutive (toffoli g) := by
   intro x
-  have cancel : ∀ a b : Fin 2, a + (a + b) = b := by decide
   simp only [toffoli, Function.update_of_ne (g.injective.ne (by decide : (0 : Fin 3) ≠ 2)),
     Function.update_of_ne (g.injective.ne (by decide : (1 : Fin 3) ≠ 2)),
-    Function.update_self, Function.update_idem, cancel, Function.update_eq_self]
+    Function.update_self, Function.update_idem, CharTwo.add_cancel_left, Function.update_eq_self]
 
 /-- A wire which is neither read nor changed. -/
 private structure Idle (f : (Fin n → Fin 2) → Fin n → Fin 2) (w : Fin n) : Prop where
@@ -99,6 +101,7 @@ private theorem Idle.flip {f : (Fin n → Fin 2) → Fin n → Fin 2} {w : Fin n
     f (flip w b x) = flip w b (f x) := by
   rw [Reversible.flip, Reversible.flip, h.pass, h.fixed]
 
+open scoped Fin.CommRing in
 /-- The two toggles cancel the initial bit on `a`. Only its change under `f` contributes. -/
 private theorem sandwich {f : (Fin n → Fin 2) → Fin n → Fin 2} {a t : Fin n}
     {cs : List (Fin n)} {delta : (Fin n → Fin 2) → Fin 2} (hta : t ≠ a) (ht : t ∉ cs)
@@ -106,7 +109,6 @@ private theorem sandwich {f : (Fin n → Fin 2) → Fin n → Fin 2} {a t : Fin 
     (ha : ∀ x, f x a = delta x + x a) (x : Fin n → Fin 2) :
     let T := fun y : Fin n → Fin 2 => flip t (y a * controlBit cs y) y
     T (f (T x)) = flip t (delta x * controlBit cs x) (f x) := by
-  have cancel : ∀ a b c d : Fin 2, (a + b) * c + (b * c + d) = a * c + d := by decide
   have he (b) : controlBit cs (flip t b (f x)) = controlBit cs x := by
     refine congrArg List.prod (List.map_congr_left fun i hi => ?_)
     have hi' : i ≠ t := fun h => ht (h ▸ hi)
@@ -114,7 +116,7 @@ private theorem sandwich {f : (Fin n → Fin 2) → Fin n → Fin 2} {a t : Fin 
   dsimp only
   rw [hf.flip, he]
   simp only [flip, Function.update_of_ne hta.symm, ha, Function.update_self,
-    Function.update_idem, cancel]
+    Function.update_idem, add_mul, add_assoc, CharTwo.add_cancel_left]
 
 private theorem idle_gate {a c t w : Fin n} {hac : a ≠ c} {hta : t ≠ a} {htc : t ≠ c}
     (hwt : w ≠ t) (hwa : w ≠ a) (hwc : w ≠ c) :
@@ -221,14 +223,14 @@ private def block (ws cs : List (Fin n)) (t : Fin n) (hl : cs.length = ws.length
   ⟨C.gates ++ C.undo, by rw [List.length_append, C.size, C.extra]; lia,
     fun x => (run_append ..).trans (C.clean x)⟩
 
+open scoped Fin.CommRing in
 private theorem flip_twice {t : Fin n} {cs : List (Fin n)} (ht : t ∉ cs) :
     Function.Involutive (fun x => flip t (controlBit cs x) x) := by
   intro x
   have he (v) : cs.map (Function.update x t v) = cs.map x := List.map_congr_left fun i hi =>
     Function.update_of_ne (show i ≠ t from fun h => ht (h ▸ hi)) ..
-  have cancel : ∀ a b : Fin 2, a + (a + b) = b := by decide
-  simp only [flip, controlBit, he, Function.update_self, Function.update_idem, cancel,
-    Function.update_eq_self]
+  simp only [flip, controlBit, he, Function.update_self, Function.update_idem,
+    CharTwo.add_cancel_left, Function.update_eq_self]
 
 /-- A balanced split has enough spare wires on each side for the opposite block. -/
 private def plan (cs : List (Fin n)) (a t : Fin n) (hk : 3 ≤ cs.length)

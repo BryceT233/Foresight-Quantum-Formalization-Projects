@@ -67,8 +67,7 @@ def draw (x : Fin (2 ^ b)) : ι := (partition p b d x).1
 /-- Distribution implemented by the decoder. -/
 def rounded : StdSimplex ℝ ι :=
   ofWeights (fun i => count p b d i / (2 : ℝ) ^ b) (fun _ => by positivity) (by
-    simp only [div_eq_mul_inv, ← Finset.sum_mul, ← Nat.cast_sum, sum_count]
-    simp)
+    simp [div_eq_mul_inv, ← Finset.sum_mul, ← Nat.cast_sum, sum_count])
 
 /-- Exact frequency of each outcome over the uniform source words. -/
 theorem draw_probability (i : ι) :
@@ -112,7 +111,6 @@ theorem variation_le : p.variation (rounded p b d) ≤ Fintype.card ι / (2 : �
   have hs := Finset.sum_le_sum (s := Finset.univ) fun i _ => step i
   rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, p.total_of_fintype, q.total_of_fintype,
     sub_self, zero_add, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at hs
-  unfold variation
   exact (div_le_div_of_nonneg_right hs zero_le_two).trans_eq (by ring)
 
 end FiniteBits

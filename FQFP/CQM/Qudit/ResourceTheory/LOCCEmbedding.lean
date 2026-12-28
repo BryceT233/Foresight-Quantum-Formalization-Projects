@@ -38,12 +38,13 @@ states entangled across the two systems. -/
 theorem localChannels_transforms (Φ : QuantumChannel A C) (Ψ : QuantumChannel B D)
     (ρ : Density (A ⊗ B)) :
     (localChannels Φ Ψ).Transforms ρ ((Φ.tensor Ψ).map ρ) := by
-  let L := Instrument.ofChannel (Φ.tensor (QuantumChannel.id B))
-  let R := Instrument.ofChannel ((QuantumChannel.id C).tensor Ψ)
   intro i hi j hj
-  change R.conditional (L.conditional ρ () hi) () hj = _
-  erw [Instrument.conditional_ofChannel, Instrument.conditional_ofChannel,
-    ← QuantumChannel.map_comp, ← QuantumChannel.tensor_comp, QuantumChannel.id_comp,
+  let L := Φ.tensor (QuantumChannel.id B)
+  let R := (QuantumChannel.id C).tensor Ψ
+  refine (Instrument.conditional_ofChannel R _ () hj).trans ?_
+  refine (congrArg R.map (Instrument.conditional_ofChannel L ρ () hi)).trans ?_
+  dsimp only [R, L]
+  rw [← QuantumChannel.map_comp, ← QuantumChannel.tensor_comp, QuantumChannel.id_comp,
     QuantumChannel.comp_id]
 
 end LOCCProtocol

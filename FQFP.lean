@@ -29,16 +29,17 @@ public import FQFP.Analysis.PDE.Carleman.Truncation
 
 public import FQFP.CQM.NormalState.FiniteMeasurement
 public import FQFP.CQM.NormalState.OscillatorMeasurement
-public import FQFP.CQM.Qudit.Channel.Capacity.Direct
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateCapacity
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound
-public import FQFP.CQM.Qudit.Channel.Compression
-public import FQFP.CQM.Qudit.Channel.Degradation.Distinguishability
+public import FQFP.CQM.Qudit.Channel.Capacity.Recovery
+public import FQFP.CQM.Qudit.Channel.Depolarizing
 public import FQFP.CQM.Qudit.Channel.EntanglementBreaking.MeasurePrepare
 public import FQFP.CQM.Qudit.Channel.Holevo.Attainment
+public import FQFP.CQM.Qudit.Channel.KrausRank
 public import FQFP.CQM.Qudit.Channel.NoBroadcasting
 public import FQFP.CQM.Qudit.Channel.NoCloning
 public import FQFP.CQM.Qudit.Channel.Process.Compact
+public import FQFP.CQM.Qudit.Channel.Relaxation
 public import FQFP.CQM.Qudit.Classical.Code
 public import FQFP.CQM.Qudit.Classical.CopyableState
 public import FQFP.CQM.Qudit.Classical.Entropy
@@ -47,9 +48,10 @@ public import FQFP.CQM.Qudit.Entropy.Holevo.PurePair
 public import FQFP.CQM.Qudit.Entropy.SandwichedRenyi.LimitAtTop
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Concavity
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.StrongSubadditivity
-public import FQFP.CQM.Qudit.Entropy.VonNeumann.Unital
 public import FQFP.CQM.Qudit.Error.Alberti
+public import FQFP.CQM.Qudit.Error.AmplitudeDamping
 public import FQFP.CQM.Qudit.Error.SimulationCost
+public import FQFP.CQM.Qudit.ErrorCorrection.DualRail
 public import FQFP.CQM.Qudit.ErrorCorrection.Projector
 public import FQFP.CQM.Qudit.ErrorCorrection.Subsystem
 public import FQFP.CQM.Qudit.HilbCat
@@ -62,7 +64,6 @@ public import FQFP.CQM.Qudit.ResourceTheory.Entanglement
 public import FQFP.CQM.Qudit.ResourceTheory.EntanglementRates
 public import FQFP.CQM.Qudit.ResourceTheory.SchmidtMajorization
 public import FQFP.CQM.Qudit.ResourceTheory.SteinsLemma
-public import FQFP.CQM.Qudit.State.BlochBall
 public import FQFP.CQM.Qudit.State.Composite.SchmidtSpectrum
 public import FQFP.CQM.Qudit.State.Pure.BargmannInvariant
 public import FQFP.CQM.RelCat.Teleportation

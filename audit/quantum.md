@@ -57,7 +57,7 @@ Each outcome of the instrument is a full path through a finite adaptive protocol
 
 - Proof (physical) [`recordedLocalProtocol`](../audit/Entanglement.lean#L104)
 - Library (physical) [`toChannel_toInstrument`](../FQFP/CQM/Qudit/ResourceTheory/LOCCTranscript.lean#L58)
-- Library (physical) [`ensures_iff_forall_transcript`](../FQFP/CQM/Qudit/ResourceTheory/LOCCTranscript.lean#L70)
+- Library (physical) [`ensures_iff_forall_transcript`](../FQFP/CQM/Qudit/ResourceTheory/LOCCTranscript.lean#L72)
 
 ## A zero-probability continuation of a local protocol
 
@@ -135,7 +135,7 @@ Discard the classical record. Each partial sum counts any missing squared Schmid
 
 - Proof (physical) [`finiteSchmidtTest`](../audit/Entanglement.lean#L145)
 - Library (physical) [`loccConvertible_iff_forall_lt_schmidtRank`](../FQFP/CQM/Qudit/ResourceTheory/SchmidtMajorization.lean#L63)
-- Library (physical) [`transforms_pure_iff_map_eq`](../FQFP/CQM/Qudit/ResourceTheory/LOCCTranscript.lean#L101)
+- Library (physical) [`transforms_pure_iff_map_eq`](../FQFP/CQM/Qudit/ResourceTheory/LOCCTranscript.lean#L105)
 
 ## Entanglement catalysis with a shared qubit pair
 
@@ -162,7 +162,7 @@ Rates are in nats per use. The encoder prepares product states, and a joint meas
 
 **proved** — The supremum of rates with vanishing maximum decoding error equals the supremum of single-use Holevo information over finite input ensembles.
 
-- Proof (physical) [`productInputCapacity`](../audit/QuantumInformation.lean#L19)
+- Proof (physical) [`productInputCapacity`](../audit/QuantumInformation.lean#L25)
 - Library (physical) [`productStateCapacity_eq_holevoChi`](../FQFP/CQM/Qudit/Channel/Capacity/ProductStateCapacity.lean#L89)
 
 ## Reliable communication below the Holevo information
@@ -171,7 +171,7 @@ At length n the message count is ⌈exp(nR)⌉. Error is the maximum over messag
 
 **proved** — For a fixed finite input ensemble, every nonnegative rate R strictly below its output Holevo information is achievable.
 
-- Proof (physical) [`reliableProductInputs`](../audit/QuantumInformation.lean#L31)
+- Proof (physical) [`reliableProductInputs`](../audit/QuantumInformation.lean#L37)
 - Library (physical) [`achievesProductStateRate_of_lt_holevoChi`](../FQFP/CQM/Qudit/Channel/Capacity/ProductStateCapacity.lean#L79)
 
 ## Comparison of measurements on different systems
@@ -523,10 +523,10 @@ For k ≥ 3 count the entire emitted list on k controls, a target and one borrow
 **proved** — All instructions are Toffolis. There are four for k = 3, ten for k = 4 and exactly 8(k − 3) for k ≥ 5, including restoration of the borrowed qubit.
 
 - Proof (physical) [`multiControlCost`](../audit/MultiControl.lean#L17)
-- Library (physical) [`borrowedMultiControlledX_toffoli`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L92)
-- Library (physical) [`borrowedMultiControlledX_length_eq`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L100)
-- Library (physical) [`borrowedMultiControlledX_length`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L107)
-- Library (physical) [`borrowedMultiControlledX_length_le`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L114)
+- Library (physical) [`borrowedMultiControlledX_toffoli`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L90)
+- Library (physical) [`borrowedMultiControlledX_length_eq`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L98)
+- Library (physical) [`borrowedMultiControlledX_length`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L105)
+- Library (physical) [`borrowedMultiControlledX_length_le`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L112)
 
 ## Action of the emitted instructions
 
@@ -535,7 +535,7 @@ Order the wires as k ≥ 3 controls, the target and a borrowed bit of either val
 **proved** — The circuit flips the target exactly when all controls are one. It preserves all other bits and the phase of each basis vector.
 
 - Proof (concrete) [`multiControlBasis`](../audit/MultiControl.lean#L28)
-- Library (concrete) [`borrowedMultiControlledX_basis`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L127)
+- Library (concrete) [`borrowedMultiControlledX_basis`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L125)
 
 ## Coherent borrowing for arbitrary control counts
 
@@ -544,8 +544,8 @@ Take k ≥ 3 controls and an arbitrary joint state of the data, the borrowed qub
 **proved** — The implemented operator is the lift of the ideal multi-controlled X on the data. Its channel preserves the borrowed qubit and the reference, including their correlations with the data up to the ideal gate.
 
 - Proof (physical) [`multiControlWithReference`](../audit/MultiControl.lean#L47)
-- Library (physical) [`borrowedMultiControlledX_correct`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L136)
-- Library (physical) [`borrowedMultiControlledX_withReference`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L152)
+- Library (physical) [`borrowedMultiControlledX_correct`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L134)
+- Library (physical) [`borrowedMultiControlledX_withReference`](../FQFP/QuantumProgram/Circuit/CliffordT/MultiControl.lean#L150)
 
 ## Three-controlled X with a borrowed wire
 
@@ -553,9 +553,9 @@ Count native Toffoli instructions. The five wires hold three controls, the targe
 
 **proved** — Exactly four Toffoli instructions implement the specified circuit. On each basis input the target flips precisely when all controls are one. Every other bit is restored.
 
-- Proof (concrete) [`borrowedGateAction`](../audit/QuantumInformation.lean#L45)
-- Library (physical) [`borrowedThreeControlledX_cost`](../FQFP/QuantumProgram/Circuit/CliffordT/BorrowedAncilla.lean#L128)
-- Library (physical) [`borrowedThreeControlledX_correct`](../FQFP/QuantumProgram/Circuit/CliffordT/BorrowedAncilla.lean#L133)
+- Proof (concrete) [`borrowedGateAction`](../audit/QuantumInformation.lean#L51)
+- Library (physical) [`borrowedThreeControlledX_cost`](../FQFP/QuantumProgram/Circuit/CliffordT/BorrowedAncilla.lean#L63)
+- Library (physical) [`borrowedThreeControlledX_correct`](../FQFP/QuantumProgram/Circuit/CliffordT/BorrowedAncilla.lean#L69)
 
 ## Adaptive Clifford measurement records
 
@@ -605,5 +605,176 @@ Equality is exact, including phase, for an arbitrary finite-dimensional referenc
 
 **proved** — Even on a joint input entangled with the reference, the four-gate circuit acts as the specified operation on the data and the identity elsewhere.
 
-- Proof (concrete) [`borrowedGateWithReference`](../audit/QuantumInformation.lean#L61)
+- Proof (concrete) [`borrowedGateWithReference`](../audit/QuantumInformation.lean#L67)
 - Library (concrete) [`withReference`](../FQFP/QuantumProgram/Logic/Register/BorrowedAncilla.lean#L52)
+
+## Depolarizing noise · Nielsen and Chuang, Exercises 8.18, 8.19 and 9.12
+
+The replacement probability p lies in [0, 1]. In dimension d the replacement term on an operator A is p tr(A) I/d.
+
+**proved** — One finite random unitary channel realizes the formula on all operators. For any joint input the replacement branch preserves the reference marginal and removes correlations. Trace distances on the noisy system scale by 1 − p and no natural trace power increases.
+
+- Proof (concrete) [`depolarizingNoise`](../audit/QuantumInformation.lean#L76)
+- Library (concrete) [`isRandomUnitary_depolarizing`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L130)
+- Library (concrete) [`depolarizing_apply`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L135)
+- Library (concrete) [`map_depolarizing_tensor_id`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L196)
+- Library (concrete) [`traceDistance_depolarizing`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L179)
+- Library (concrete) [`trace_pow_depolarizing_le`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L231)
+
+## Amplitude damping and its environment · Nielsen and Chuang, Exercises 8.22 and 8.29
+
+The energy basis lists the ground level first. The excited level decays with probability γ in [0, 1].
+
+**proved** — The ground population gains γ times the excited population and both coherences scale by √(1 − γ). The channel is unital exactly at zero, degradable exactly for γ ≤ 1/2 and antidegradable exactly for γ ≥ 1/2.
+
+- Proof (concrete) [`amplitudeDampingOrder`](../audit/QuantumInformation.lean#L96)
+- Library (concrete) [`toMatrix_amplitudeDamping`](../FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean#L73)
+- Library (concrete) [`isUnital_amplitudeDamping_iff`](../FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean#L114)
+- Library (concrete) [`isDegradable_amplitudeDamping_iff`](../FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean#L228)
+- Library (concrete) [`isAntidegradable_amplitudeDamping_iff`](../FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean#L236)
+
+## Worst-case fidelity of amplitude damping · Nielsen and Chuang, Exercise 10.13
+
+Use root fidelity and a decay probability γ in [0, 1]. Only the two-level system undergoes damping.
+
+**proved** — The excited state attains the pure-input minimum √(1 − γ). The minimum over joint density states with any positive-dimensional finite reference is the same.
+
+- Proof (concrete) [`amplitudeDampingMinimum`](../audit/QuantumInformation.lean#L113)
+- Library (concrete) [`fidelity_amplitudeDamping_excited`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L114)
+- Library (concrete) [`le_fidelity_amplitudeDamping`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L98)
+- Library (concrete) [`isLeast_fidelity_amplitudeDamping_tensor_id`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L130)
+
+## Loss detection in a dual-rail qubit · Nielsen and Chuang, Exercise 8.23
+
+Encode the logical basis as |01⟩ and |10⟩. The two rails undergo independent amplitude damping with equal loss probability γ in [0, 1].
+
+**refuted** — Using the coherent sum in Eq. (8.115) as a single loss operator fails to preserve trace on the code for every positive γ. Complete damping already contradicts the proposed channel equality.
+
+- Statement (concrete) [`dualRailOriginal`](../audit/QuantumInformation.lean#L134)
+- Proof (concrete) [`refutesDualRailOriginal`](../audit/QuantumInformation.lean#L145)
+- Library (concrete) [`not_tracePreserving_combined_dualRailLoss`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L167)
+
+**corrected** — The vacuum test detects loss with probability γ and leaves the reference marginal intact. Acceptance preserves the entire encoded joint state with weight 1 − γ. No deterministic recovery corrects all logical states at positive γ.
+
+- Statement (concrete) [`dualRailCorrected`](../audit/QuantumInformation.lean#L154)
+- Proof (concrete) [`provesDualRailCorrected`](../audit/QuantumInformation.lean#L174)
+- Library (concrete) [`dualRail_basis`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L53)
+- Library (concrete) [`map_dualRailDamping_tensor_id`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L150)
+- Library (concrete) [`dualRailDetector_branch`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L217)
+- Library (concrete) [`not_corrects_dualRail`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L182)
+
+## Phase damping as a random phase flip · Nielsen and Chuang, Exercises 8.27 and 8.29
+
+The scattering probability is p in [0, 1]. The Z flip has probability (1 − √(1 − p)) / 2.
+
+**proved** — A unitary change of Kraus labels relates the two families. Both implement the same unital channel, which preserves the diagonal and scales off-diagonal entries by √(1 − p).
+
+- Proof (concrete) [`phaseDampingRepresentations`](../audit/QuantumInformation.lean#L184)
+- Library (concrete) [`kraus_eq_of_isometry`](../FQFP/CQM/Qudit/Channel/KrausMixing.lean#L34)
+- Library (concrete) [`phaseDampingMixing_unitary`](../FQFP/CQM/Qudit/Channel/PhaseDamping.lean#L121)
+- Library (concrete) [`phaseDampingKraus_eq_mix`](../FQFP/CQM/Qudit/Channel/PhaseDamping.lean#L138)
+- Library (concrete) [`isRandomUnitary_phaseDamping`](../FQFP/CQM/Qudit/Channel/PhaseDamping.lean#L181)
+- Library (concrete) [`toMatrix_phaseDamping`](../FQFP/CQM/Qudit/Channel/PhaseDamping.lean#L65)
+
+## Transverse and longitudinal relaxation rates · Nielsen and Chuang, Exercise 8.30
+
+Rates are negative natural logarithms of the respective decay factors per unit step. Energy loss γ and scattering p lie in [0, 1), so both rates are finite.
+
+**refuted** — The printed upper bound Γ₂ ≤ Γ₁/2 fails for γ = p = 1/2.
+
+- Statement (physical) [`relaxationOriginal`](../audit/QuantumInformation.lean#L212)
+- Proof (physical) [`refutesRelaxationOriginal`](../audit/QuantumInformation.lean#L217)
+- Library (physical) [`half_longitudinalRate_lt`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L92)
+
+**corrected** — Γ₂ = Γ₁/2 + Γφ ≥ Γ₁/2, strictly for p > 0. For γ > 0 the reciprocal times satisfy T₂ ≤ 2 T₁.
+
+- Statement (physical) [`relaxationCorrected`](../audit/QuantumInformation.lean#L225)
+- Proof (physical) [`provesRelaxationCorrected`](../audit/QuantumInformation.lean#L233)
+- Library (physical) [`transverseRate_eq`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L76)
+- Library (physical) [`half_longitudinalRate_le`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L85)
+- Library (physical) [`half_longitudinalRate_lt`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L92)
+- Library (physical) [`transverseTime_le`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L101)
+
+## Qubit relaxation over successive time intervals · Nielsen and Chuang, Eq. (7.144)
+
+The equilibrium state is the ground state. The longitudinal rate r, pure dephasing rate d and elapsed time t are nonnegative.
+
+**proved** — A family of channels starts at the identity and composes by adding times. The excited population decays by exp(−rt) and both coherences decay by exp(−(r/2 + d)t).
+
+- Proof (concrete) [`relaxationDynamics`](../audit/QuantumInformation.lean#L238)
+- Library (concrete) [`relaxation_zero`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L139)
+- Library (concrete) [`relaxation_add`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L143)
+- Library (concrete) [`toMatrix_relaxation`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L123)
+
+## Kraus freedom · Nielsen and Chuang, Theorem 8.2
+
+The shorter family supplies the columns of the mixing matrix. Both families may contain zero or dependent operators.
+
+**proved** — Two Kraus sums agree on all operators exactly when the larger family is an isometric mixing of the smaller. Input and output systems may differ.
+
+- Proof (concrete) [`krausFreedom`](../audit/QuantumInformation.lean#L250)
+- Library (concrete) [`kraus_eq_iff_exists_isometry`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L179)
+
+## Minimum number of Kraus operators
+
+Use the unnormalized Choi operator in any orthonormal input basis. An empty sum represents the zero operation.
+
+**proved** — Every completely positive map has a linearly independent Kraus family of size equal to the Choi rank. No shorter family realizes the map on every operator.
+
+- Proof (concrete) [`leastKrausCount`](../audit/QuantumInformation.lean#L260)
+- Library (concrete) [`finrank_range_choi`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L91)
+- Library (concrete) [`exists_minimal_kraus`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L143)
+- Library (concrete) [`exists_kraus_iff`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L110)
+
+## Minimum Stinespring environment dimension
+
+Dilations use an isometry followed by a right partial trace. The environment ranges over standard systems of every natural dimension.
+
+**proved** — The least environment dimension realizing a channel equals the rank of the Choi operator in any orthonormal input basis.
+
+- Proof (concrete) [`leastEnvironmentDimension`](../audit/QuantumInformation.lean#L276)
+- Library (concrete) [`finrank_range_choi`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L91)
+- Library (concrete) [`nonempty_dilation_iff`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L207)
+
+## Quantum Fano inequality · Nielsen and Chuang, Theorem 12.9
+
+Entropies are in nats. The entanglement fidelity F is the sum of squared moduli of the Kraus expectations. The dilation may be chosen independently.
+
+**proved** — The environment entropy is at most h(F) + (1 − F) log(m − 1) for both m = d² and m = d rank(ρ). In dimension one the error probability vanishes.
+
+- Proof (concrete) [`quantumFano`](../audit/QuantumInformation.lean#L287)
+- Library (concrete) [`entanglementFidelity_eq_sum`](../FQFP/CQM/Qudit/Channel/Compression.lean#L90)
+- Library (physical) [`entropyExchange_eq`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Exchange.lean#L55)
+- Library (concrete) [`entropyExchange_le_binEntropy_add`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Fano.lean#L104)
+- Library (concrete) [`entropyExchange_le_binEntropy_add_of_rank`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Fano.lean#L113)
+
+## Entropy exchange under composition · Nielsen and Chuang, Exercise 12.15
+
+Each channel and the composite may have independently chosen dilations. The second channel receives the output of the first.
+
+**proved** — Each of the three environment entropies is at most the sum of the other two, even when the channels change dimension.
+
+- Proof (physical) [`exchangeTriangle`](../audit/QuantumInformation.lean#L301)
+- Library (physical) [`entropyExchange_eq`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Exchange.lean#L55)
+- Library (physical) [`entropyExchange_triangle`](../FQFP/CQM/Qudit/Entropy/VonNeumann/ExchangeTriangle.lean#L58)
+
+## Coherent information and capacity from a recovery test
+
+F is the squared root fidelity of a purification after a round trip. Entropies use natural logs and capacity is in qubits per use.
+
+**proved** — Subtract twice the input-rank Fano bound from the input entropy to lower-bound coherent information. Dividing by log 2 gives a lower bound on the original channel's operational quantum capacity.
+
+- Proof (concrete) [`recoveryRate`](../audit/QuantumInformation.lean#L314)
+- Library (physical) [`entanglementFidelity_eq_of_purification`](../FQFP/CQM/Qudit/Channel/Compression.lean#L96)
+- Library (concrete) [`sub_coherentInfo_le_of_recovery`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L51)
+- Library (concrete) [`le_quantumCapacity_of_recovery_fidelity`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L60)
+
+## Entropy balance under perfect correction · Nielsen and Chuang, Exercise 12.16
+
+Recovery restores the joint state with the input's purifying reference. No assumption is made on other inputs.
+
+**proved** — The entropy increase from noise equals the recovery's entropy exchange on the noisy state. The original channel's coherent information equals the input entropy.
+
+- Proof (physical) [`perfectRecoveryEntropy`](../audit/QuantumInformation.lean#L329)
+- Library (physical) [`coherentInfo_eq_of_entanglementFidelity_eq_one`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L70)
+- Library (physical) [`entropy_balance_of_entanglementFidelity_eq_one`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L79)

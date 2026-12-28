@@ -31,6 +31,24 @@ statement, its comparison or its status.
   in the product-state capacity theorem and checks achievability with the
   requested message counts and vanishing maximum error. It also checks the
   four-Toffoli circuit on basis vectors and on inputs with an entangled reference.
+  For depolarizing noise it checks the trace normalization on arbitrary operators,
+  the joint output with a reference, trace distance and all natural trace powers.
+  For amplitude damping it checks the energy-basis matrix, both degradation
+  thresholds and the minimum root fidelity with and without a reference.
+  For the dual-rail code it refutes the single coherent loss operator in
+  Exercise 8.23 and checks the joint output, both detection branches and the
+  impossibility of deterministic exact recovery for positive loss.
+  It also checks the unitary change between the two Kraus families of phase
+  damping and the exponential evolution of populations and coherences. For
+  Exercise 8.30 it separates the counterexample to the printed rate bound
+  from the corrected bounds on rates and reciprocal times.
+  For general Kraus sums it checks the equivalence between equal action on all
+  operators and isometric mixing. It compares the Choi rank in any input basis
+  with the least Kraus count and the least Stinespring environment dimension.
+  The quantum Fano check uses a Kraus sum for fidelity and a separately chosen
+  environment for entropy. It checks both dimension factors, the three exchange
+  inequalities for successive channels, the recovery rate in qubits per use and
+  the entropy balance for perfect recovery on a purification.
 * [Entanglement.lean](Entanglement.lean) checks local protocols with and without
   the full classical record, including teleportation with a shared Bell pair.
   It checks spectral mixing, both directions of Nielsen's criterion with unequal

@@ -14,60 +14,11 @@ public import FQFP.QuantumProgram.Circuit.StraightLine.Fusion
 
 @[expose] public section
 
-open CategoryTheory MonoidalCategory Qudit
-open scoped TensorProduct
+open Qudit
 
 namespace QuantumProgram.CliffordT
 
 variable {n : ℕ}
-
-private noncomputable abbrev oneProjector := Operator.outer (ZBasis 2 1) (ZBasis 2 1)
-
-private theorem local_toffoli :
-    (Qubit.controlled Qubit.CNOT).hom = 1 +
-      Operator.tensor oneProjector (Operator.tensor oneProjector
-        (Qubit.pauliX.asHom.hom - 1)) := by
-  apply ((ZBasis 2).tensorProduct ((ZBasis 2).tensorProduct (ZBasis 2))).toBasis.ext
-  rintro ⟨i, j, k⟩
-  rw [Qubit.CNOT_eq_controlled_pauliX]
-  simp only [OrthonormalBasis.coe_toBasis, OrthonormalBasis.tensorProduct_apply,
-    LinearMap.add_apply, one_apply_eq_self]
-  rw [Qubit.controlled_basis, Qubit.controlled_basis, Operator.tensor_apply,
-    Operator.tensor_apply, LinearMap.sub_apply, one_apply_eq_self]
-  fin_cases i <;> fin_cases j <;> simp [oneProjector, Operator.outer_apply, TensorProduct.tmul_sub]
-
-private theorem triple_tensor (A B C : Operator Qubit) :
-    tripleOperatorEquiv Qubit (Operator.tensor A (Operator.tensor B C)) =
-      Operator.tensor A (Operator.tensor B (Operator.tensor C (1 : Operator (𝟙_ Qudit)))) := by
-  apply (registerBasis (ZBasis 2) 3).toBasis.ext
-  intro x
-  simp only [OrthonormalBasis.coe_toBasis, registerBasis_apply]
-  change A (ZBasis 2 (x 0)) ⊗ₜ[ℂ] (B (ZBasis 2 (x 1)) ⊗ₜ[ℂ]
-    (C ((1 : ℂ) • ZBasis 2 (x 2)) ⊗ₜ[ℂ] (1 : ℂ))) =
-    A (ZBasis 2 (x 0)) ⊗ₜ[ℂ] (B (ZBasis 2 (x 1)) ⊗ₜ[ℂ]
-    (C (ZBasis 2 (x 2)) ⊗ₜ[ℂ] (1 : ℂ)))
-  rw [one_smul]
-
-private theorem placed_toffoli (r : Fin 3 ↪ Fin n) :
-    (Instruction.mk .toffoli r).program.toOperator = 1 +
-      (Register.site (fun _ => Qubit) (r 0)).liftOperator oneProjector *
-      ((Register.site (fun _ => Qubit) (r 1)).liftOperator oneProjector *
-      (Register.site (fun _ => Qubit) (r 2)).liftOperator (Qubit.pauliX.asHom.hom - 1)) := by
-  let F : Operator (Qubit ⊗ (Qubit ⊗ Qubit)) →⋆ₐ[ℂ] Operator (qubitMemory n) :=
-    (orderedLift (fun _ => Qubit) r).comp (tripleOperatorEquiv Qubit).toStarAlgHom
-  change F (Qubit.controlled Qubit.CNOT).hom = _
-  rw [local_toffoli, map_add, map_one]
-  refine congrArg (1 + ·) ((congrArg (orderedLift (fun _ => Qubit) r)
-    (triple_tensor oneProjector oneProjector (Qubit.pauliX.asHom.hom - 1))).trans ?_)
-  let s := (Fin.succEmb 2).trans r
-  let t := (Fin.succEmb 1).trans s
-  let X := Qubit.pauliX.asHom.hom - 1
-  refine (orderedLift_tensor (fun _ => Qubit) r oneProjector
-    (Operator.tensor oneProjector (Operator.tensor X (1 : Operator (𝟙_ Qudit))))).trans ?_
-  refine congrArg (_ * ·) ((orderedLift_tensor (fun _ => Qubit) s oneProjector
-    (Operator.tensor X (1 : Operator (𝟙_ Qudit)))).trans ?_)
-  exact congrArg (_ * ·) ((orderedLift_tensor (fun _ => Qubit) t X 1).trans
-    (by rw [map_one, mul_one]; rfl))
 
 /-- Exchange just the controls, leaving the third operand fixed. -/
 def reverseControls (r : Fin 3 ↪ Fin n) := (Equiv.swap (0 : Fin 3) 1).toEmbedding.trans r
@@ -76,11 +27,10 @@ def reverseControls (r : Fin 3 ↪ Fin n) := (Equiv.swap (0 : Fin 3) 1).toEmbedd
 theorem toffoli_reverseControls (r : Fin 3 ↪ Fin n) :
     (Instruction.mk .toffoli (reverseControls r)).program.toOperator =
       (Instruction.mk .toffoli r).program.toOperator := by
-  rw [placed_toffoli, placed_toffoli, ← mul_assoc, ← mul_assoc]
-  have hc := (Register.disjoint_site (fun _ => Qubit)
-    (r.injective.ne (by decide : (0 : Fin 3) ≠ 1))).commute_liftOperator
-      oneProjector oneProjector
-  rw [hc.eq]
+  apply (registerBasis (ZBasis 2) n).toBasis.ext
+  intro x
+  simp only [OrthonormalBasis.coe_toBasis, toffoli_basis]
+  rw [mul_comm (x (r 0)) (x (r 1))]
   rfl
 
 /-- A second presentation of an involution by its operand symmetry. -/

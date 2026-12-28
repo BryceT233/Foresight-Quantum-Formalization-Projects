@@ -81,9 +81,9 @@ theorem mul_jointProjector (i : Fin m) :
       rw [(commute_jointProjector (Fin.tail A) (Fin.tail b) (fun j => hc 0 j.succ)).eq,
         mul_assoc, mul_signProjector _ (hs 0), mul_smul_comm]
     | succ i =>
-      erw [ih (Fin.tail A) (Fin.tail b) (fun j => hs j.succ)
-        (fun j k => hc j.succ k.succ) i, smul_mul_assoc]
-      rfl
+      have he := ih (Fin.tail A) (Fin.tail b) (fun j => hs j.succ)
+        (fun j k => hc j.succ k.succ) i
+      exact (congrArg (· * (A 0).signProjector (b 0)) he).trans (smul_mul_assoc ..)
 
 /-- On a simultaneous eigenvector, only the matching sign string survives. -/
 theorem jointProjector_apply_of_eigen {c : Fin m → Bool} {v : H.state}
@@ -166,7 +166,8 @@ theorem jointInstrument_succ (B : Fin (m + 1) → Observable H)
   change (jointInstrument B hB h).branch c =
     (jointInstrument (Fin.tail B) _ _).branch (Fin.tail c) ∘ₗ
       ((B 0).signInstrument (hB 0)).branch (c 0)
-  erw [jointInstrument_branch, jointInstrument_branch, signInstrument_branch,
+  rw [jointInstrument_branch, jointInstrument_branch (Fin.tail B) (Fin.tail c)
+    (fun i => hB i.succ) (fun i j => h i.succ j.succ), signInstrument_branch,
     ← Superoperator.conjugate_comp, jointProjector]
   rfl
 

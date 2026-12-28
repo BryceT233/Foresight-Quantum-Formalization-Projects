@@ -60,15 +60,14 @@ private lemma expectation_purify (ρ : Density H) (A : Operator H) :
   rw [partialTraceRight_pure_purify, expectationComplex_pure] at h
   exact h
 
-/-- The squared root fidelity on the reference equals the Kraus trace formula.
-In particular the sum is independent of the chosen Kraus representation. -/
-theorem entanglementFidelity_eq_sum (ρ : Density H) (Φ : QuantumChannel H H)
+private lemma fidelity_sq_map_purification_eq_sum (ρ : Density H) (Φ : QuantumChannel H H)
+    (ψ : UnitState (H ⊗ K)) (hψ : (pure ψ).partialTraceRight = ρ)
     (f : ι → Operator H) (hf : Φ.toSuperoperator = Superoperator.kraus f) :
-    ρ.entanglementFidelity Φ = ∑ i, ‖ρ.expectationComplex (f i)‖ ^ 2 := by
-  let ψ := ρ.purify
-  rw [entanglementFidelity, fidelity_pure_sq]
+    (((Φ.tensor (.id K)).map (pure ψ)).fidelity (pure ψ)) ^ 2 =
+      ∑ i, ‖ρ.expectationComplex (f i)‖ ^ 2 := by
+  rw [fidelity_pure_sq]
   change ((Operator.outer ψ.val ψ.val *
-    Superoperator.tensor Φ.toSuperoperator (LinearMap.id : Superoperator H H)
+    Superoperator.tensor Φ.toSuperoperator (LinearMap.id : Superoperator K K)
       (Operator.outer ψ.val ψ.val)).trace).re = _
   rw [hf, Superoperator.kraus, Superoperator.tensor_sum_left, LinearMap.sum_apply,
     Finset.mul_sum, Operator.trace, map_sum, Complex.re_sum]
@@ -76,14 +75,29 @@ theorem entanglementFidelity_eq_sum (ρ : Density H) (Φ : QuantumChannel H H)
   intro i _
   rw [← Superoperator.conjugate_id, ← Superoperator.conjugate_tensor,
     Superoperator.conjugate_apply]
-  let T := Operator.tensorOneHom H H (f i)
+  let T := Operator.tensorOneHom H K (f i)
   change (Operator.outer ψ.val ψ.val * (T ∘ₗ Operator.outer ψ.val ψ.val ∘ₗ T.adjoint)).trace.re = _
   rw [Operator.comp_outer_comp_adjoint]
-  let w := Operator.tensorOneHom H H (f i) ψ.val
+  let w := T ψ.val
   change (Operator.outer ψ.val ψ.val * Operator.outer w w).trace.re = _
   rw [Operator.trace_mul_outer, Operator.outer_apply, inner_smul_right,
     ← inner_conj_symm, mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq, Complex.ofReal_re,
-    expectation_purify, norm_inner_symm]
+    ← hψ, expectationComplex_partialTraceRight, expectationComplex_pure, norm_inner_symm]
+  rfl
+
+/-- The squared root fidelity on the reference equals the Kraus trace formula.
+In particular the sum is independent of the chosen Kraus representation. -/
+theorem entanglementFidelity_eq_sum (ρ : Density H) (Φ : QuantumChannel H H)
+    (f : ι → Operator H) (hf : Φ.toSuperoperator = Superoperator.kraus f) :
+    ρ.entanglementFidelity Φ = ∑ i, ‖ρ.expectationComplex (f i)‖ ^ 2 :=
+  fidelity_sq_map_purification_eq_sum ρ Φ ρ.purify ρ.partialTraceRight_pure_purify f hf
+
+/-- Any purification computes entanglement fidelity, even on a smaller reference. -/
+theorem entanglementFidelity_eq_of_purification (ρ : Density H) (Φ : QuantumChannel H H)
+    (ψ : UnitState (H ⊗ K)) (hψ : (pure ψ).partialTraceRight = ρ) :
+    ρ.entanglementFidelity Φ = (((Φ.tensor (.id K)).map (pure ψ)).fidelity (pure ψ)) ^ 2 := by
+  obtain ⟨_, f, hf, _⟩ := Φ.exists_kraus
+  rw [entanglementFidelity_eq_sum ρ Φ f hf, fidelity_sq_map_purification_eq_sum ρ Φ ψ hψ f hf]
 
 private lemma kraus_overlap_le (ρ : Density H) (A P : Operator H)
     (hp : IsStarProjection P) (ha : P * A = A) :

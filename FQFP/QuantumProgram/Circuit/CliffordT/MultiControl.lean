@@ -55,10 +55,8 @@ theorem multiControlledX_basis (r : Fin (k + 1) ↪ Fin n) (x : Fin n → Fin 2)
     exact x_basis r x
   | succ k ih =>
     rw [multiControlledX]
-    change orderedLift (fun _ => Qubit) r (Qubit.controlledOp (multiControlledX k).toOperator)
-      _ = _
-    erw [orderedLift_controlledOp_basis (k := k + 1)]
-    rw [ih, Fin.prod_univ_succ, Fin.castSucc_zero]
+    change orderedLiftCons Qubit r (Qubit.controlledOp (multiControlledX k).toOperator) _ = _
+    rw [orderedLiftCons_controlledOp_basis, ih, Fin.prod_univ_succ, Fin.castSucc_zero]
     generalize x (r 0) = b
     fin_cases b <;> simp
 
