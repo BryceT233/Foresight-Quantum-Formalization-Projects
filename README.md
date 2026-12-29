@@ -1,5 +1,9 @@
 # Foresight Quantum Formalization Projects (FQFP)
 
+[Quantum Library](https://brycet233.github.io/Foresight-Quantum-Formalization-Projects/) ·
+[中文图书馆](https://brycet233.github.io/Foresight-Quantum-Formalization-Projects/zh/) ·
+[Lean API documentation](https://brycet233.github.io/Foresight-Quantum-Formalization-Projects/docs/)
+
 FQFP is a Lean 4 library developed by a research group at Shanghai Fuxi Quantum Technology Co., Ltd.
 It builds on Mathlib and [TauCeti](https://github.com/TauCetiProject/TauCeti/tree/v4.37.0).
 The modules under `FQFP/` are organized by mathematical

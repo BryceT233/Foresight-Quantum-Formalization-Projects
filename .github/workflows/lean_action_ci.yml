@@ -24,6 +24,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and test the bilingual Quantum Library
+        run: node --test portal/portal.test.mjs
+        env:
+          PORTAL_REVISION: ${{ github.sha }}
       - uses: leanprover/lean-action@v1
       - name: Build and lint
         run: python3 scripts/check.py
@@ -50,6 +58,17 @@ jobs:
           deploy: "false"
         env:
           LEAN_NUM_THREADS: "1"
+      - name: Assemble website and API documentation
+        if: env.PUBLISH_DOCS == 'true'
+        run: |
+          test -s docs/docs/index.html
+          test ! -e portal/dist/docs
+          cp -R portal/dist/. docs/
+          test -s docs/index.html
+          test -s docs/zh/index.html
+          test -s docs/404.html
+          test -s docs/sitemap.xml
+          touch docs/.nojekyll
       - name: Upload GitHub Pages artifact
         if: env.PUBLISH_DOCS == 'true'
         id: upload-pages
