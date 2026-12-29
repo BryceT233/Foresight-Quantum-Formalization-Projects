@@ -33,6 +33,19 @@ statement, its comparison or its status.
   embedded qudits, positive retention and zero retention. For the oscillator,
   the thermal tail equals both the failure probability and the total variation
   distance from the finite simulation.
+* [EntropyContinuity.lean](EntropyContinuity.lean) compares the full trace norm in
+  the two Fannes inequalities with the half norm in the Fannes–Audenaert bound.
+  It checks the extended small-error range, the cap for a distance tolerance
+  and attainment of the maximum qubit entropy gap at every exact distance.
+  It also checks the change in Holevo information under mean output error and
+  the change in product-state capacity under uniform error on pure inputs.
+  The state difference check compares both orthogonal parts with half the
+  trace norm. The mixing check allows zero-weight labels. The conditional
+  entropy and mutual information bounds use only the left subsystem dimension.
+* [Helstrom.lean](Helstrom.lean) checks attainment of trace distance over finite
+  measurements. It compares binary success with the minimum weighted error on
+  the optimal testing curve, including priors zero and one. For equal priors
+  it checks both quantities directly in terms of trace distance.
 * [QuantumInformation.lean](QuantumInformation.lean) expands the two suprema
   in the product-state capacity theorem and checks achievability with the
   requested message counts and vanishing maximum error. It also checks the
@@ -49,6 +62,9 @@ statement, its comparison or its status.
   the joint output with a reference, trace distance and all natural trace powers.
   It checks the purity criterion in arbitrary finite dimension and verifies
   unique Bloch coordinates, purity and trace distance for qubits.
+  For two finite ensembles it checks the trace distance bound with the smaller
+  prior at each label and the root fidelity bound with geometric mean weights.
+  For a family with perfect readout it checks both classical formulas exactly.
   The Bures angle checks cover the metric laws, channel contractivity and
   trace-distance bounds. They verify that a worst-case input exists and
   compare composed root-fidelity guarantees with the angular error bound.

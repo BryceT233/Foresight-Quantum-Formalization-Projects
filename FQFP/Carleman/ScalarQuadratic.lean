@@ -16,7 +16,8 @@ import TauCeti.Topology.MetricSpace.Pseudo.Basic
 
 The order-`N` recovered Carleman trajectory is the first `N` terms of a
 geometric series. This module connects that explicit expression to the
-existing approximant, the exact rational solution, and uniform convergence.
+existing approximant and the exact rational solution. On a symmetric interval
+`[-T,T]`, uniform convergence holds exactly when `|a| * T < 1`.
 -/
 
 @[expose] public section
@@ -191,5 +192,32 @@ lemma tendsto_carlemanApproximant (a t : ℝ) (ht : |a * t| < 1) :
       (𝓝 (solution a t)) := by
   exact (tendstoUniformlyOn_carlemanApproximant a |t| (abs_nonneg t)
     (by simpa only [abs_mul] using ht)).tendsto_at ⟨neg_abs_le t, le_abs_self t⟩
+
+/-- Away from the pole, the geometric expansion domain is necessary as well as sufficient. -/
+lemma tendsto_carlemanApproximant_iff (a t : ℝ) (ht : 1 - a * t ≠ 0) :
+    Tendsto (fun N => carlemanApproximant vectorField (fun _ => a) N t ()) atTop
+      (𝓝 (solution a t)) ↔ |a * t| < 1 := by
+  by_cases ha : a = 0
+  · simp [ha, carlemanApproximant_eq_sum, solution]
+  have hs : solution a t ≠ 0 := div_ne_zero ha ht
+  rw [← tendsto_const_sub_iff (solution a t), sub_self]
+  simp_rw [solution_sub_carlemanApproximant a _ t ht]
+  simpa only [smul_eq_mul, mul_zero, solution, div_mul_eq_mul_div] using
+    (tendsto_const_smul_iff₀ (f := fun N : ℕ => (a * t) ^ N) (a := 0) (l := atTop) hs).trans
+      tendsto_pow_atTop_nhds_zero_iff
+
+/-- The endpoint opposite the sign of `a` detects failure of uniform convergence,
+even if the other endpoint is a pole. -/
+lemma tendstoUniformlyOn_carlemanApproximant_iff (a T : ℝ) (hT : 0 ≤ T) :
+    TendstoUniformlyOn (fun N t => carlemanApproximant vectorField (fun _ => a) N t ())
+      (solution a) atTop (Set.Icc (-T) T) ↔ |a| * T < 1 := by
+  refine ⟨fun hu => ?_, tendstoUniformlyOn_carlemanApproximant a T hT⟩
+  obtain ⟨t, ht, he⟩ : ∃ t ∈ Set.Icc (-T) T, a * t = -(|a| * T) := by
+    rcases le_total 0 a with ha | ha
+    · exact ⟨-T, Set.left_mem_Icc.mpr (neg_le_self hT), by rw [abs_of_nonneg ha, mul_neg]⟩
+    · exact ⟨T, Set.right_mem_Icc.mpr (neg_le_self hT), by rw [abs_of_nonpos ha, neg_mul, neg_neg]⟩
+  have hd : 1 - a * t ≠ 0 := by rw [he, sub_neg_eq_add]; positivity
+  simpa only [he, abs_neg, abs_of_nonneg (mul_nonneg (abs_nonneg a) hT)] using
+    (tendsto_carlemanApproximant_iff a t hd).mp (hu.tendsto_at ht)
 
 end Carleman.ScalarQuadratic

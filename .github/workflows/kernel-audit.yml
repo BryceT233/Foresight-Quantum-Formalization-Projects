@@ -20,7 +20,7 @@ jobs:
           use-mathlib-cache: "true"
       - name: Test release checks
         run: python3 -m unittest tools.kernel.test_check
-      - name: Build FQFP and check the exported proofs with Lean and Nanoda
+      - name: Build FQFP and check the exported proofs with Lean, con-leche and con-ron
         run: lake env python3 -u -m tools.kernel.check "$RUNNER_TEMP/paper-proofs"
       - uses: actions/upload-artifact@v4
         with:

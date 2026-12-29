@@ -15,7 +15,7 @@ import FQFP.CQM.Qudit.Error.AmplitudeDampingDistance
 import FQFP.CQM.Qudit.Error.Depolarizing
 import FQFP.CQM.Qudit.Error.SubspaceFidelity
 import FQFP.CQM.Qudit.ErrorCorrection.DualRail
-import FQFP.CQM.Qudit.Measurement.DiscriminationBound
+import FQFP.CQM.Qudit.Measurement.DistinguishableMixture
 import FQFP.CQM.Qudit.Measurement.EnsembleDecoderBound
 import FQFP.QuantumProgram.Circuit.CliffordT.BorrowedAncilla
 
@@ -823,5 +823,30 @@ theorem subspaceFidelitySharp (p : ℝ) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1) :
   · rw [entanglementFidelity_depolarizing, Density.purity_maximallyMixed, hd]
     push_cast
     ring
+
+/-- Forgetting labels costs at most the unmatched mass plus the distances on common mass.
+The fidelity guarantee uses the geometric mean of the two weights at every label. -/
+theorem ensembleMixtureBounds {ι : Type*} [Fintype ι] (e f : Ensemble H ι) :
+    e.mix.traceDistance f.mix ≤ (∑ i, |e.weight i - f.weight i|) / 2 +
+      ∑ i, min (e.weight i) (f.weight i) * (e.state i).traceDistance (f.state i) ∧
+    (∑ i, Real.sqrt (e.weight i) * Real.sqrt (f.weight i) *
+      (e.state i).fidelity (f.state i)) ≤ e.mix.fidelity f.mix := by
+  refine ⟨Density.traceDistance_mixture_le_sum_min_mul e.weight f.weight
+    e.weight_nonneg f.weight_nonneg e.sum_weight f.sum_weight e.state f.state, ?_⟩
+  simp_rw [← Real.sqrt_mul (e.weight_nonneg _)]
+  exact Density.sum_sqrt_mul_fidelity_le_fidelity_mixture e.weight f.weight
+    e.weight_nonneg f.weight_nonneg e.sum_weight f.sum_weight e.state f.state
+
+/-- Perfect readout preserves total variation and classical overlap under preparation. -/
+theorem distinguishableMixtures {ι : Type*} [Fintype ι] (ρ : ι → Density H)
+    (M : POVM H ι) (h : ∀ i, M.probability (ρ i) i = 1) (p q : Convexity.StdSimplex ℝ ι) :
+    let μ := Density.mixtureOfDistribution p ρ
+    let ν := Density.mixtureOfDistribution q ρ
+    μ.traceDistance ν = (∑ i, |p.weights i - q.weights i|) / 2 ∧
+      μ.fidelity ν = ∑ i, Real.sqrt (p.weights i * q.weights i) :=
+  ⟨M.traceDistance_mixture_of_perfect h p.weights q.weights p.weights_nonneg q.weights_nonneg
+      p.total_of_fintype q.total_of_fintype,
+    M.fidelity_mixture_of_perfect h p.weights q.weights p.weights_nonneg q.weights_nonneg
+      p.total_of_fintype q.total_of_fintype⟩
 
 end FQFP.Audit

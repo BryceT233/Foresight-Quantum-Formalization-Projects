@@ -17,6 +17,7 @@ from tools.trotterzoo.check import ROOT, require, run_audits
 
 AXIOMS = ["propext", "Classical.choice", "Quot.sound"]
 EXPORT = "proofs.ndjson"
+EXTERNAL = ("con-leche", "con-ron")
 
 
 def write_json(path, data):
@@ -57,6 +58,7 @@ def index_export(path, roots):
     names = {0: ""}
     declarations = {}
     axioms = []
+    records = 0
 
     def record(kind, item):
         name = names[item["name"]]
@@ -70,9 +72,9 @@ def index_export(path, roots):
 
     with path.open("rb") as stream:
         meta = json.loads(next(stream))["meta"]
-        require(meta["format"]["version"] == "3.1.0", "Review the new export format")
+        require(meta["format"]["version"] == "3.2.0", "Review the new export format")
         for line in stream:
-            # Expression and universe entries dominate a large export. Both checkers
+            # Expression and universe entries dominate a large export. All checkers
             # read them in full. Here we only need names and declaration records.
             if b'"ie":' in line or b'"il":' in line:
                 continue
@@ -84,7 +86,10 @@ def index_export(path, roots):
                 if "." in leaf or ("str" in part and leaf.isdecimal()):
                     leaf = f"«{leaf}»"
                 names[row["in"]] = f"{prefix}.{leaf}" if prefix else leaf
-            elif "inductive" in row:
+                continue
+            # External checkers count a mutual inductive block as one record.
+            records += 1
+            if "inductive" in row:
                 for key, kind in [("types", "inductive"), ("ctors", "ctor"), ("recs", "rec")]:
                     for item in row["inductive"][key]:
                         record(kind, item)
@@ -95,7 +100,7 @@ def index_export(path, roots):
     require(roots, "Empty selection")
     for name in roots:
         require(declarations.get(name) == "thm", f"Missing theorem {name} in export")
-    return meta, declarations, sorted(axioms)
+    return meta, declarations, sorted(axioms), records
 
 
 def export(exporter, target, modules, roots, directory):
@@ -108,28 +113,25 @@ def export(exporter, target, modules, roots, directory):
 
 def check(directory, kernels, count, negative=False):
     """Require the expected checker verdict. A crash or parse error is not a rejection."""
-    write_json(directory / "nanoda.json", {
-        "export_file_path": EXPORT, "num_threads": 4, "stack_size_bytes": 128 * 1024**2,
-        "permitted_axioms": AXIOMS, "unpermitted_axiom_hard_error": True,
-        "nat_extension": True, "string_extension": True,
-        "pp_to_stdout": True, "pp_declars": [], "print_success_message": True,
-    })
     for name, exe in kernels.items():
-        nanoda = name == "nanoda"
-        args = ["nanoda.json"] if nanoda else ["--from-export", EXPORT]
-        print(f"{name}: {'invalid proof' if negative else f'{count} declarations'}", flush=True)
+        external = name in EXTERNAL
+        args = ["--verified", "--jobs=4", EXPORT] if external else ["--from-export", EXPORT]
+        print(f"{name}: {'invalid proof' if negative else f'{count} records'}", flush=True)
         result = subprocess.run([exe, *args], cwd=directory, env=checker_env(exe),
-                                stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
-        log = result.stdout.strip()
+                                capture_output=True, encoding="utf-8", errors="replace")
+        log = (result.stderr + "\n" + result.stdout).strip()
         (directory / f"{name}.log").write_text(log + "\n", encoding="utf-8")
-        if negative and nanoda:
-            ok = result.returncode == 101 and "assertion failed: self.def_eq(u, v)" in log
+        if negative and external:
+            reason = ("invalid: type mismatch in theorem trivial" if name == "con-leche"
+                      else "rejected: type mismatch in theorem")
+            ok = (result.returncode == 1 and
+                  f"{name}: {reason} [at theorem trivial," in result.stderr and
+                  "(--verified)" in result.stderr)
         elif negative:
             ok = (result.returncode == 1 and "rejects the solution" in log
                   and "declaration type mismatch, 'trivial'" in log)
         else:
-            expected = (f"Checked {count} declarations with no errors" if nanoda
+            expected = (f"{name}: accepted {count} declarations (--verified)" if external
                         else "Lean default kernel accepts the solution")
             ok = result.returncode == 0 and log.splitlines()[-1:] == [expected]
         require(ok, f"Unexpected {name} result (exit {result.returncode}):\n{log}")
@@ -141,15 +143,15 @@ def controls(directory, exporter, kernels):
     good.mkdir()
     bad.mkdir()
     export(exporter, good / EXPORT, ["Init"], ["trivial"], good)
-    _, decls, _ = index_export(good / EXPORT, ["trivial"])
-    check(good, kernels, len(decls))
+    _, _, _, count = index_export(good / EXPORT, ["trivial"])
+    check(good, kernels, count)
     # Preserve the type and every dependency. Substitute True for its proof True.intro.
     lines = (good / EXPORT).read_bytes().splitlines(keepends=True)
     row = json.loads(lines[-1])
     require(row["thm"]["value"] != row["thm"]["type"], "Invalid positive control")
     row["thm"]["value"] = row["thm"]["type"]
     (bad / EXPORT).write_bytes(b"".join(lines[:-1]) + json.dumps(row).encode() + b"\n")
-    check(bad, kernels, len(decls), negative=True)
+    check(bad, kernels, count, negative=True)
 
 
 def main():
@@ -169,9 +171,9 @@ def main():
     out.mkdir(parents=True)
     prefix = Path(output("lean", "--print-prefix"))
     exporter = binary(prefix, "leanexport")
-    kernels = {"lean": binary(prefix, "leanchecker"), "nanoda": binary(prefix, "nanoda_bin")}
-    versions = {"lean": version(binary(prefix, "lean")),
-                "nanoda": version(kernels["nanoda"], "--help")}
+    kernels = {"lean": binary(prefix, "leanchecker")}
+    kernels.update({name: binary(prefix, name) for name in EXTERNAL})
+    versions = {"lean": version(binary(prefix, "lean"))}
     if args.also_lean:
         other = args.also_lean.resolve()
         versions["other"] = version(binary(other, "lean"))
@@ -192,12 +194,12 @@ def main():
         print(f"Exporting {len(roots)} theorems from {sorted(modules)}", flush=True)
         export(exporter, out / EXPORT, sorted(modules), sorted(roots), directory)
     sha = digest(out / EXPORT)
-    meta, decls, axioms = index_export(out / EXPORT, roots)
+    meta, decls, axioms, count = index_export(out / EXPORT, roots)
     commit = meta["lean"]["githash"]
     require(re.fullmatch(r"[0-9a-f]{40}", commit) and f"commit {commit}," in versions["lean"],
             "Exporter and Lean revisions differ")
     write_json(out / "declarations.json", decls)
-    check(out, kernels, len(decls))
+    check(out, kernels, count)
     require(digest(out / EXPORT) == sha, "Proof export changed during replay")
     if not args.draft:
         require(revision == output("git", "rev-parse", "HEAD") and
@@ -206,6 +208,7 @@ def main():
     write_json(out / "report.json", {
         "draft": args.draft, "baseCommit": revision, "toolchain": versions, "export": meta,
         "platform": platform.platform(), "roots": roots, "declarations": len(decls),
+        "declarationRecords": count,
         "axioms": axioms, "accepted": list(kernels), "rejectedInvalidProof": list(kernels),
         "binaries": {name: digest(path) for name, path in {**kernels, "leanexport": exporter}.items()},
         "sha256": {p.relative_to(out).as_posix(): digest(p) for p in files},

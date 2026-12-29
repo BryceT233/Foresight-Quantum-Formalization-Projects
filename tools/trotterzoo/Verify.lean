@@ -11,7 +11,9 @@ import audit.Carleman
 import audit.CHSH
 import audit.CliffordCSS
 import audit.Entanglement
+import audit.EntropyContinuity
 import audit.ErrorCorrection
+import audit.Helstrom
 import audit.Measurement
 import audit.MultiControl
 import audit.Pauli

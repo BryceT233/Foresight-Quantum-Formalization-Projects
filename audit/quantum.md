@@ -207,6 +207,86 @@ Consider deterministic conversions using finitely many local operations and clas
 - Proof (physical) [`localProtocolPreservesSeparable`](../audit/Entanglement.lean#L20)
 - Library (physical) [`isSeparable`](../FQFP/CQM/Qudit/ResourceTheory/LOCCSeparable.lean#L170)
 
+## Orthogonal parts of a state difference · Nielsen and Chuang, Exercise 9.7
+
+The two parts are positive operators and may have zero trace.
+
+**proved** — The difference equals Q − R with QR = 0 and orthogonal ranges. Both traces equal half the trace norm of the difference.
+
+- Proof (concrete) [`stateDifferenceParts`](../audit/EntropyContinuity.lean#L98)
+- Library (concrete) [`exists_orthogonal_sub`](../FQFP/CQM/Qudit/Error/StateDifference.lean#L42)
+
+## Entropy of a mixture · Nielsen and Chuang, Theorem 11.10, Eq. (11.87)
+
+The mixing gain is the entropy of the average state minus the average component entropy, in nats.
+
+**proved** — The gain lies between zero and the Shannon entropy of the label. The upper bound is attained if a measurement recovers each positive-weight label with certainty.
+
+- Proof (physical) [`entropyOfMixing`](../audit/EntropyContinuity.lean#L109)
+- Library (physical) [`holevoChi_nonneg`](../FQFP/CQM/Qudit/Entropy/Holevo.lean#L70)
+- Library (physical) [`vonNeumannEntropy_mix_le`](../FQFP/CQM/Qudit/Entropy/Holevo/Mixing.lean#L80)
+- Library (physical) [`holevoChi_eq_shannonEntropy_of_perfect`](../FQFP/CQM/Qudit/Entropy/Holevo/Mixing.lean#L86)
+
+## Conditional entropy with an arbitrary reference · Winter, Lemma 2
+
+The full trace norm of the difference is at most 2ε. Entropies use natural logarithms and d is the dimension of A alone.
+
+**proved** — The change in S(A|B) is bounded by 2ε log d + (1 + ε) h(ε/(1 + ε)). For mutual information add t log(d − 1) + h(t) with t = min(ε, 1 − 1/d).
+
+- Proof (concrete) [`conditionalEntropyContinuity`](../audit/EntropyContinuity.lean#L120)
+- Library (concrete) [`abs_sub_conditionalEntropy_le_of_traceDistance_le`](../FQFP/CQM/Qudit/Entropy/VonNeumann/ConditionalContinuity.lean#L80)
+- Library (concrete) [`abs_sub_mutualInfo_le_of_traceDistance_le`](../FQFP/CQM/Qudit/Entropy/VonNeumann/ConditionalContinuity.lean#L88)
+
+## Fannes and Fannes–Audenaert inequalities · Nielsen and Chuang, Theorem 11.6
+
+T is the full trace norm of the difference. D = T/2 is trace distance, d is the dimension, and entropy uses natural logarithms.
+
+**proved** — The absolute entropy change is at most D log(d−1) + h(D) for binary entropy h. It is also at most T log d − T log T when T ≤ 1/e and at most T log d + 1/e unconditionally.
+
+- Proof (concrete) [`entropyContinuity`](../audit/EntropyContinuity.lean#L21)
+- Library (concrete) [`abs_sub_vonNeumannEntropy_le_qaryEntropy`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Continuity.lean#L58)
+- Library (concrete) [`abs_vonNeumannEntropy_sub_le_fannes`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Continuity.lean#L104)
+- Library (concrete) [`abs_vonNeumannEntropy_sub_le_fannes_weak`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Continuity.lean#L122)
+
+## Entropy error from an upper bound on trace distance
+
+D ≤ ε is a trace distance guarantee. Write t = min(ε, 1−1/d) and h for binary entropy in nats.
+
+**proved** — The entropy change is at most t log(d−1) + h(t), even for large tolerances. The Fannes estimate 2D log d − 2D log(2D) holds throughout D ≤ 1/e.
+
+- Proof (concrete) [`entropyTolerance`](../audit/EntropyContinuity.lean#L37)
+- Library (concrete) [`abs_sub_vonNeumannEntropy_le_of_traceDistance_le`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Continuity.lean#L85)
+- Library (concrete) [`abs_vonNeumannEntropy_sub_le_fannes`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Continuity.lean#L104)
+
+## Maximum entropy gap at fixed qubit distance
+
+Fix the exact trace distance t anywhere in [0,1]. Entropy is measured in nats.
+
+**proved** — The maximum absolute entropy difference is the binary entropy h(t). A pure basis state and a diagonal mixture attain it.
+
+- Proof (physical) [`qubitEntropyGap`](../audit/EntropyContinuity.lean#L49)
+- Library (concrete) [`abs_sub_vonNeumannEntropy_le_qaryEntropy`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Continuity.lean#L58)
+- Library (physical) [`traceDistance_mixture_of_perfect`](../FQFP/CQM/Qudit/Measurement/DistinguishableMixture.lean#L48)
+- Library (concrete) [`vonNeumannEntropy_mix_ofBasis_fin_two`](../FQFP/CQM/Qudit/Classical/Entropy.lean#L108)
+
+## Mean output error and Holevo information
+
+Both channels receive the same finite ensemble. Its mean output trace distance is at most ε. Write d for the output dimension and t = min(ε, 1−1/d).
+
+**proved** — The Holevo information changes by at most min(log d, 2(t log(d−1) + h(t))) nats. No individual error guarantee is required.
+
+- Proof (concrete) [`ensembleInformationStability`](../audit/EntropyContinuity.lean#L72)
+- Library (concrete) [`abs_sub_holevoChi_map_le`](../FQFP/CQM/Qudit/Channel/Capacity/Continuity.lean#L37)
+
+## Product-state capacity under channel perturbations
+
+The input dimension is positive. For every pure input the output trace distance is at most ε. Write d for the output dimension and t = min(ε, 1−1/d).
+
+**proved** — The suprema of achievable product-state rates differ by at most min(log d, 2(t log(d−1) + h(t))) nats per use.
+
+- Proof (concrete) [`productCapacityStability`](../audit/EntropyContinuity.lean#L86)
+- Library (concrete) [`abs_sub_productStateCapacity_le_of_forall_pure`](../FQFP/CQM/Qudit/Channel/Capacity/Continuity.lean#L114)
+
 ## Product-state capacity · Nielsen and Chuang, Theorem 12.8
 
 Rates are in nats per use. The encoder prepares product states, and a joint measurement may report failure.
@@ -909,6 +989,58 @@ The signal and probe are qubits. The pair consists of a pure state and a mixed s
 - Proof (physical) [`mixedProbeExample`](../audit/QuantumInformation.lean#L572)
 - Library (physical) [`exists_broadcasting_mixtures`](../FQFP/CQM/Qudit/Channel/CloningError.lean#L151)
 - Library (physical) [`partialTraceLeft_eq_of_undisturbed`](../FQFP/CQM/Qudit/Channel/InformationDisturbance.lean#L76)
+
+## Trace distance as a measurement maximum · Nielsen and Chuang, Theorem 9.1
+
+Total variation is half the sum of absolute differences of outcome probabilities.
+
+**proved** — The greatest total variation over measurements with any finite outcome type equals the trace distance of the two states.
+
+- Proof (physical) [`measuredTraceDistance`](../audit/Helstrom.lean#L17)
+- Library (physical) [`isGreatest_measuredTraceDistance`](../FQFP/CQM/Qudit/Measurement/Helstrom.lean#L60)
+- Library (physical) [`sum_abs_probability_sub_div_two_le_traceDistance`](../FQFP/CQM/Qudit/Error/MeasurementComparison.lean#L101)
+
+## Binary discrimination with equal priors
+
+Outcome zero accepts the first state. D is the trace distance.
+
+**proved** — The maximum success probability is (1 + D)/2. The minimum sum of the type I error budget and the optimal type II error is 1 − D.
+
+- Proof (physical) [`equalPriorDiscrimination`](../audit/Helstrom.lean#L26)
+- Library (concrete) [`exists_projective_probability_sub_eq_traceDistance`](../FQFP/CQM/Qudit/Measurement/Helstrom.lean#L137)
+- Library (physical) [`abs_probability_sub_le_traceDistance`](../FQFP/CQM/Qudit/Error/TraceDistance.lean#L159)
+- Library (physical) [`isLeast_add_optimalTypeIIError`](../FQFP/CQM/Qudit/Measurement/HypothesisTesting/Helstrom.lean#L62)
+
+## Helstrom bound and optimal binary testing for arbitrary priors
+
+For prior p in [0,1], D is the full trace norm of pρ − (1 − p)σ. Outcome zero guesses ρ.
+
+**proved** — Every binary measurement succeeds with probability at most (1 + D)/2 and two projections attain it. The minimum weighted error on the optimal testing curve is (1 − D)/2.
+
+- Proof (concrete) [`helstromDiscrimination`](../audit/Helstrom.lean#L43)
+- Library (concrete) [`exists_projective_weightedSuccess_eq`](../FQFP/CQM/Qudit/Measurement/Helstrom.lean#L127)
+- Library (concrete) [`weightedSuccess_le`](../FQFP/CQM/Qudit/Measurement/Helstrom.lean#L100)
+- Library (concrete) [`isLeast_weighted_optimalTypeIIError`](../FQFP/CQM/Qudit/Measurement/HypothesisTesting/Helstrom.lean#L26)
+
+## Comparing mixtures with different priors · Nielsen and Chuang, Theorems 9.3 and 9.7
+
+Trace distance is half the trace norm. Fidelity is unsquared. The ensembles share a finite label set and may assign zero mass to different labels.
+
+**proved** — The trace distance is at most total variation plus the sum of component distances weighted by the smaller prior at each label. The sum of component fidelities weighted by geometric means bounds the mixture fidelity from below.
+
+- Proof (physical) [`ensembleMixtureBounds`](../audit/QuantumInformation.lean#L829)
+- Library (physical) [`traceDistance_mixture_le_sum_min_mul`](../FQFP/CQM/Qudit/Error/TraceDistanceMixture.lean#L45)
+- Library (physical) [`sum_sqrt_mul_fidelity_le_fidelity_mixture`](../FQFP/CQM/Qudit/Error/FidelityConcavity.lean#L57)
+
+## Exact trace distance and fidelity for perfectly distinguishable preparations
+
+A single POVM reads every label with certainty. The same family of possibly mixed states encodes both priors.
+
+**proved** — Trace distance equals half the sum of absolute differences of the weights. Root fidelity equals the sum of their geometric means.
+
+- Proof (physical) [`distinguishableMixtures`](../audit/QuantumInformation.lean#L841)
+- Library (physical) [`traceDistance_mixture_of_perfect`](../FQFP/CQM/Qudit/Measurement/DistinguishableMixture.lean#L48)
+- Library (physical) [`fidelity_mixture_of_perfect`](../FQFP/CQM/Qudit/Measurement/DistinguishableMixture.lean#L60)
 
 ## Bures angle · Nielsen and Chuang, Exercises 9.17 and 9.18
 

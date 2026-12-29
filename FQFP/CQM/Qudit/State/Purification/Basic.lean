@@ -170,17 +170,19 @@ theorem exists_unitary_of_partialTraceRight_eq (ψ : UnitState (H ⊗ K))
     (φ : UnitState (H ⊗ L)) (hdim : Module.finrank ℂ K.state = Module.finrank ℂ L.state)
     (h : (Density.pure ψ).partialTraceRight = (Density.pure φ).partialTraceRight) :
     ∃ (U : K ⟶ L) (_ : IsUnitary U), φ = ψ.map (𝟙 H ⊗ₘ U) := by
-  let e : ψ.SchmidtIndex ≃ φ.SchmidtIndex :=
-    Equiv.subtypeEquivRight (fun i => by rw [h])
-  have hc (i : ψ.SchmidtIndex) : φ.schmidtCoefficient (e i) = ψ.schmidtCoefficient i := by
-    simp only [schmidtCoefficient, e, Equiv.subtypeEquivRight_apply, h]
-  have hl (i : ψ.SchmidtIndex) : φ.schmidtLeft (e i) = ψ.schmidtLeft i := by
-    simp only [schmidtLeft, e, Equiv.subtypeEquivRight_apply, h]
+  -- Transport the labels and both spectral data together, before unfolding either marginal.
+  have matchBasis (ρ σ : Density H) (heq : ρ = σ) :
+      ∃ e : ρ.PositiveEigenIndex ≃ σ.PositiveEigenIndex,
+        (∀ i, Real.sqrt (σ.eigenvalue (e i).val) = Real.sqrt (ρ.eigenvalue i.val)) ∧
+        ∀ i, ρ.eigenbasis i.val = σ.eigenbasis (e i).val := by
+    subst σ
+    exact ⟨Equiv.refl _, fun _ => rfl, fun _ => rfl⟩
+  obtain ⟨e, hc, hl⟩ := matchBasis _ _ h
   obtain ⟨V, hV⟩ := ψ.orthonormal_schmidtRight.exists_linearIsometryEquiv
     (φ.orthonormal_schmidtRight.comp e e.injective) hdim
   let U : K ⟶ L := (isoMk V.toLinearEquiv).hom
   let : IsUnitary U := isUnitary_isoMk_coe_LIEquiv V
-  exact ⟨U, inferInstance, ψ.eq_map_of_schmidt φ (𝟙 H) U e hc (fun i => (hl i).symm) hV⟩
+  exact ⟨U, inferInstance, ψ.eq_map_of_schmidt φ (𝟙 H) U e hc hl hV⟩
 
 /-- Equal retained marginals characterize auxiliary-only unitary equivalence when the
 auxiliary dimensions agree. -/

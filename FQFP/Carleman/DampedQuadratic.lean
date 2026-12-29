@@ -116,23 +116,28 @@ lemma carlemanLiftedApproximant_pow_eq (a b c : ℝ) (hb : b ≠ 0) (N k : ℕ)
   simp only [rescaled, coordinate, carlemanPowerCoordinate, Function.comp_apply, hF] at h
   rw [← h, ← mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, one_mul]
 
+/-- State recovery commutes with the time change and exponential rescaling at every order. -/
+lemma carlemanApproximant_eq_mul_scalar (a b c : ℝ) (hb : b ≠ 0) (N : ℕ) (t : ℝ) :
+    carlemanApproximant (vectorField b c) (fun _ => a) N t () =
+      Real.exp (-b * t) * carlemanApproximant ScalarQuadratic.vectorField
+        (fun _ => a) N (scaledTime b c t) () := by
+  simpa only [carlemanApproximant, pow_one, Nat.cast_one, one_mul, neg_mul] using
+    carlemanLiftedApproximant_pow_eq a b c hb N 1 (by lia) t
+
 /-- The recovered state is an exponential times a finite geometric sum. -/
 lemma carlemanApproximant_eq_sum (a b c : ℝ) (hb : b ≠ 0) (N : ℕ) (t : ℝ) :
     carlemanApproximant (vectorField b c) (fun _ => a) N t () =
       Real.exp (-b * t) * (a * ∑ j ∈ Finset.range N, (a * scaledTime b c t) ^ j) := by
-  rw [← ScalarQuadratic.carlemanApproximant_eq_sum]
-  simpa only [carlemanApproximant, pow_one, Nat.cast_one, one_mul, neg_mul] using
-    carlemanLiftedApproximant_pow_eq a b c hb N 1 (by lia) t
+  rw [carlemanApproximant_eq_mul_scalar a b c hb, ScalarQuadratic.carlemanApproximant_eq_sum]
 
 /-- Signed error, valid even when the geometric series does not converge. -/
 lemma solution_sub_carlemanApproximant (a b c : ℝ) (hb : b ≠ 0) (N : ℕ) (t : ℝ)
     (ht : 1 - a * scaledTime b c t ≠ 0) :
     solution a b c t - carlemanApproximant (vectorField b c) (fun _ => a) N t () =
       solution a b c t * (a * scaledTime b c t) ^ N := by
-  rw [solution, carlemanApproximant_eq_sum a b c hb, ← ScalarQuadratic.carlemanApproximant_eq_sum,
-    ← mul_sub, ScalarQuadratic.solution_sub_carlemanApproximant _ _ _ ht,
-    ScalarQuadratic.solution]
-  ring
+  rw [solution, carlemanApproximant_eq_mul_scalar a b c hb, ← mul_sub,
+    ScalarQuadratic.solution_sub_carlemanApproximant _ _ _ ht, ScalarQuadratic.solution,
+    mul_assoc, div_mul_eq_mul_div]
 
 private lemma exp_neg_mul_le_one {b t : ℝ} (hb : 0 < b) (ht : 0 ≤ t) :
     Real.exp (-b * t) ≤ 1 :=
@@ -219,14 +224,9 @@ lemma tendsto_carlemanApproximant_iff (a b c : ℝ) (hb : b ≠ 0) (t : ℝ)
     (ht : 1 - a * scaledTime b c t ≠ 0) :
     Tendsto (fun N => carlemanApproximant (vectorField b c) (fun _ => a) N t ()) atTop
       (𝓝 (solution a b c t)) ↔ |a * scaledTime b c t| < 1 := by
-  by_cases ha : a = 0
-  · simp [ha, carlemanApproximant_eq_sum _ _ _ hb, solution, ScalarQuadratic.solution]
-  have hs : solution a b c t ≠ 0 :=
-    mul_ne_zero (Real.exp_pos _).ne' (div_ne_zero ha ht)
-  rw [← tendsto_const_sub_iff (solution a b c t), sub_self]
-  simpa only [solution_sub_carlemanApproximant a b c hb _ t ht, smul_eq_mul, mul_zero] using
-    (tendsto_const_smul_iff₀ (f := fun N : ℕ => (a * scaledTime b c t) ^ N)
-      (a := 0) (l := atTop) hs).trans tendsto_pow_atTop_nhds_zero_iff
+  simp only [solution, carlemanApproximant_eq_mul_scalar a b c hb]
+  exact (tendsto_const_smul_iff₀ (Real.exp_pos _).ne').trans
+    (ScalarQuadratic.tendsto_carlemanApproximant_iff a _ ht)
 
 private lemma one_sub_mul_pow_le (x : ℝ) (hx : 0 ≤ x) (hx' : x ≤ 1) (N : ℕ) :
     (1 - x) * x ^ N ≤ 1 / (N + 1) := by

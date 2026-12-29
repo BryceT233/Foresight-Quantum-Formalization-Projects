@@ -12,8 +12,8 @@ public import FQFP.CQM.Qudit.State.Composite.Basic
 
 The coherent vector `∑ i, sqrt (w i) • ψ i ⊗ b i` purifies the existing
 `Density.mixture` of pure densities. Orthogonal labels ensure that overlaps of
-two such vectors with the same weights are exactly the weighted sums of overlaps.
-Zero weights are allowed; no division by a weight is used.
+two such vectors use the geometric means of the corresponding weights.
+Zero weights are allowed.
 
 ## Main definitions and results
 
@@ -21,7 +21,8 @@ Zero weights are allowed; no division by a weight is used.
 * `Qudit.UnitState.purifyMixture`: purification of a finite pure-state mixture with orthogonal
   labels.
 * `Qudit.UnitState.partialTraceRight_pure_purifyMixture`: discarding labels recovers the mixture.
-* `Qudit.UnitState.inner_purifyMixture`: common weights and labels give a weighted overlap sum.
+* `Qudit.UnitState.inner_purifyMixture_eq_sum_sqrt_mul`: overlap for two weight distributions.
+* `Qudit.UnitState.inner_purifyMixture`: the common-weight case.
 -/
 
 @[expose] public section
@@ -88,6 +89,18 @@ lemma partialTraceRight_pure_purifyMixture (b : OrthonormalBasis ι ℂ K.state)
   apply Density.ext
   exact partialTraceRight_outer_sum_sqrt_smul b w hw ψ
 
+/-- Orthogonal labels pair only matching components, with their original complex phases. -/
+lemma inner_purifyMixture_eq_sum_sqrt_mul (b : OrthonormalBasis ι ℂ K.state)
+    (p q : ι → ℝ) (hp : ∀ i, 0 ≤ p i) (hq : ∀ i, 0 ≤ q i)
+    (hps : ∑ i, p i = 1) (hqs : ∑ i, q i = 1) (ψ φ : ι → UnitState H) :
+    inner ℂ (purifyMixture b p hp hps ψ).val (purifyMixture b q hq hqs φ).val =
+      ∑ i, (Real.sqrt (p i * q i) : ℂ) * inner ℂ (ψ i).val (φ i).val := by
+  change inner ℂ (∑ i, ((Real.sqrt (p i) : ℂ) • (ψ i).val) ⊗ₜ[ℂ] b i)
+    (∑ i, ((Real.sqrt (q i) : ℂ) • (φ i).val) ⊗ₜ[ℂ] b i) = _
+  rw [← Operator.trace_partialTraceRight_outer, Operator.partialTraceRight_outer_sum_tmul]
+  simp only [Operator.trace, map_sum, Operator.trace_outer, inner_smul_left, inner_smul_right,
+    Complex.conj_ofReal, Real.sqrt_mul (hp _), Complex.ofReal_mul, mul_assoc, mul_left_comm]
+
 /-- Equal weights and a common orthogonal label turn the coherent overlap into the
 weighted sum of the component overlaps, with their complex phases retained. -/
 lemma inner_purifyMixture (b : OrthonormalBasis ι ℂ K.state)
@@ -95,11 +108,8 @@ lemma inner_purifyMixture (b : OrthonormalBasis ι ℂ K.state)
     (ψ φ : ι → UnitState H) :
     inner ℂ (purifyMixture b w hw hs ψ).val (purifyMixture b w hw hs φ).val =
       ∑ i, (w i : ℂ) * inner ℂ (ψ i).val (φ i).val := by
-  change inner ℂ (∑ i, ((Real.sqrt (w i) : ℂ) • (ψ i).val) ⊗ₜ[ℂ] b i)
-    (∑ i, ((Real.sqrt (w i) : ℂ) • (φ i).val) ⊗ₜ[ℂ] b i) = _
-  rw [← Operator.trace_partialTraceRight_outer,
-    Operator.partialTraceRight_outer_sum_sqrt_smul b w hw]
-  simp only [Operator.trace, map_sum, map_smul, smul_eq_mul, Operator.trace_outer]
+  rw [inner_purifyMixture_eq_sum_sqrt_mul]
+  simp only [← sq, Real.sqrt_sq (hw _)]
 
 end
 
