@@ -8,6 +8,7 @@ import FQFP.CQM.NormalState.FiniteMeasurement
 import FQFP.CQM.NormalState.Oscillator
 import FQFP.CQM.NormalState.OscillatorMeasurement
 import FQFP.CQM.Qudit.Error.MeasurementComparison
+import FQFP.CQM.Qudit.Measurement.Observable
 import FQFP.QuantumProgram.Circuit.PauliString.Readout
 
 /-! # Check measurement comparisons, isometric evolution and local Pauli tomography -/
@@ -164,5 +165,16 @@ theorem finiteProcessTomography (m n : ℕ) :
             (readout s).probability (Ψ.map (Density.pure (v i))) x := by
   obtain ⟨v, h⟩ := exists_process_tomography m n
   exact ⟨v, fun Φ Ψ => ⟨by rintro rfl; exact fun _ _ _ => rfl, h Φ Ψ⟩⟩
+
+/-- The spectral measurement is deterministic in mean square exactly when
+the entire range of the density lies in the eigenspace of the mean. -/
+theorem zeroOutcomeVariance (ρ : Density H) (A : Observable H) :
+    (∑ a : A.spectralValues, (a.val - A.expectation ρ) ^ 2 *
+      A.spectralMeasurement.probability ρ a) = 0 ↔
+      A.val * ρ.op = (A.expectation ρ : ℂ) • ρ.op := by
+  rw [← A.variance_eq_sum, A.variance_eq_zero_iff]
+  refine ⟨fun h => LinearMap.ext fun x => h _ ⟨x, rfl⟩, ?_⟩
+  rintro h _ ⟨x, rfl⟩
+  exact LinearMap.congr_fun h x
 
 end FQFP.Audit

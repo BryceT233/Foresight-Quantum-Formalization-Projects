@@ -25,9 +25,8 @@ Authors: FQFP authors
 -/
 module
 
-public import FQFP.CQM.Qudit.Channel.MeasurePrepare
+public import FQFP.CQM.Qudit.Channel.Mixing
 public import FQFP.CQM.Qudit.Channel.Process.Classical
-public import FQFP.CQM.Qudit.Error.TraceDistance
 public import FQFP.CQM.Qudit.Measurement.RandomUnitary
 public import FQFP.CQM.Qudit.State.BlochBall
 public import FQFP.CQM.Qudit.State.TracePower
@@ -155,12 +154,17 @@ theorem toSuperoperator_depolarizing :
   rw [depolarizing_apply, LinearMap.add_apply, LinearMap.smul_apply, LinearMap.smul_apply,
     LinearMap.id_apply, replacement_apply]
 
+/-- The random unitary construction mixes replacement with the identity channel. -/
+theorem depolarizing_eq_mix :
+    depolarizing H hd p hp₀ hp₁ =
+      mix p hp₀ hp₁ (replacement H (Density.maximallyMixed H hd)) (id H) :=
+  QuantumChannel.ext (toSuperoperator_depolarizing hd p hp₀ hp₁)
+
 /-- On states the replacement branch has unit trace. -/
 theorem map_depolarizing (ρ : Density H) :
     (depolarizing H hd p hp₀ hp₁).map ρ =
       Density.mix p hp₀ hp₁ (Density.maximallyMixed H hd) ρ := by
-  apply Density.ext
-  rw [op_map, depolarizing_apply, ρ.trace_one, one_smul, Density.op_mix]
+  rw [depolarizing_eq_mix, mix_map, map_replacement, map_id]
 
 /-- Zero replacement probability gives the identity channel. -/
 theorem depolarizing_zero : depolarizing H hd 0 le_rfl zero_le_one = id H := by
@@ -175,22 +179,26 @@ theorem depolarizing_one :
   apply QuantumChannel.ext
   simp [toSuperoperator_depolarizing]
 
+/-- After `n` independent applications the trace distance decays geometrically. -/
+theorem traceDistance_iterate_depolarizing (ρ σ : Density H) (n : ℕ) :
+    ((depolarizing H hd p hp₀ hp₁).map^[n] ρ).traceDistance
+      ((depolarizing H hd p hp₀ hp₁).map^[n] σ) = (1 - p) ^ n * ρ.traceDistance σ := by
+  rw [depolarizing_eq_mix, traceDistance_iterate_mix_replacement,
+    Function.iterate_fixed (map_id ρ), Function.iterate_fixed (map_id σ)]
+
 /-- Depolarization scales every trace distance by exactly the survival probability. -/
 theorem traceDistance_depolarizing (ρ σ : Density H) :
     ((depolarizing H hd p hp₀ hp₁).map ρ).traceDistance
       ((depolarizing H hd p hp₀ hp₁).map σ) = (1 - p) * ρ.traceDistance σ := by
-  rw [map_depolarizing, map_depolarizing, Density.traceDistance, Density.op_mix,
-    Density.op_mix, add_sub_add_left_eq_sub, ← smul_sub, LinearMap.traceNorm_smul,
-    Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (sub_nonneg.mpr hp₁),
-    Density.traceDistance, mul_div_assoc]
+  simpa only [Function.iterate_one, pow_one] using
+    traceDistance_iterate_depolarizing hd p hp₀ hp₁ ρ σ 1
 
 /-- Every positive noise probability strictly contracts distinct inputs. -/
 theorem traceDistance_depolarizing_lt (hp : 0 < p) {ρ σ : Density H} (hne : ρ ≠ σ) :
     ((depolarizing H hd p hp₀ hp₁).map ρ).traceDistance
       ((depolarizing H hd p hp₀ hp₁).map σ) < ρ.traceDistance σ := by
-  rw [traceDistance_depolarizing]
-  exact mul_lt_of_lt_one_left (lt_of_le_of_ne (Density.traceDistance_nonneg ..)
-    (Ne.symm (mt (Density.traceDistance_eq_zero_iff ..).mp hne))) (sub_lt_self _ hp)
+  rw [depolarizing_eq_mix]
+  exact strictlyContractive_mix_replacement p hp₀ hp₁ _ _ hp hne
 
 /-- With a possibly entangled reference, replacement retains exactly its marginal. -/
 theorem map_depolarizing_tensor_id {K : Qudit} (ρ : Density (H ⊗ K)) :
@@ -207,25 +215,21 @@ theorem map_depolarizing_tensor_id {K : Qudit} (ρ : Density (H ⊗ K)) :
   exact congrArg (fun A => (p : ℂ) • A + ((1 - p : ℝ) : ℂ) • ρ.op)
     (replacement_tensor_apply _ (id K) ρ.op)
 
-/-- After `n` independent applications the trace distance decays geometrically. -/
-theorem traceDistance_iterate_depolarizing (ρ σ : Density H) (n : ℕ) :
-    ((depolarizing H hd p hp₀ hp₁).map^[n] ρ).traceDistance
-      ((depolarizing H hd p hp₀ hp₁).map^[n] σ) = (1 - p) ^ n * ρ.traceDistance σ := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [Function.iterate_succ_apply', Function.iterate_succ_apply', traceDistance_depolarizing,
-      ih, pow_succ', mul_assoc]
-
 /-- At positive noise the maximally mixed state is the unique fixed point. -/
 theorem map_depolarizing_eq_self_iff (hp : 0 < p) (ρ : Density H) :
     (depolarizing H hd p hp₀ hp₁).map ρ = ρ ↔ ρ = Density.maximallyMixed H hd := by
   have hfix := (isRandomUnitary_depolarizing hd p hp₀ hp₁).isUnital.map_maximallyMixed hd
-  refine ⟨fun h => ?_, fun h => h.symm ▸ hfix⟩
-  by_contra hne
-  have hlt := traceDistance_depolarizing_lt hd p hp₀ hp₁ hp hne
-  rw [h, hfix] at hlt
-  exact lt_irrefl _ hlt
+  have hc : (depolarizing H hd p hp₀ hp₁).StrictlyContractive :=
+    fun _ _ => traceDistance_depolarizing_lt hd p hp₀ hp₁ hp
+  exact ⟨fun h => hc.eq_of_isFixedPoint h hfix, fun h => h.symm ▸ hfix⟩
+
+/-- Repeated positive depolarizing noise takes every input to the maximally mixed state. -/
+theorem tendsto_iterate_depolarizing (hp : 0 < p) (ρ : Density H) :
+    Filter.Tendsto (fun n => (depolarizing H hd p hp₀ hp₁).map^[n] ρ)
+      Filter.atTop (nhds (Density.maximallyMixed H hd)) := by
+  have hfix := (isRandomUnitary_depolarizing hd p hp₀ hp₁).isUnital.map_maximallyMixed hd
+  rw [depolarizing_eq_mix] at hfix ⊢
+  exact tendsto_iterate_mix_replacement p hp₀ hp₁ _ _ hp hfix ρ
 
 /-- No natural trace power increases under depolarization, including purity at `k = 2`. -/
 theorem trace_pow_depolarizing_le (ρ : Density H) (k : ℕ) :
@@ -238,20 +242,9 @@ theorem map_depolarizing_bloch (r : BlochBall) :
       BlochBall.density ⟨(1 - p) • r.val, by
         simpa [BlochBall.mix] using
           (BlochBall.mix p hp₀ hp₁ ⟨0, by simp⟩ r).property⟩ := by
-  let origin : BlochBall := ⟨0, by simp⟩
-  have he : Density.maximallyMixed Qubit (by simp [Qubit]) = origin.density := by
-    apply Density.ext
-    apply (LinearMap.toMatrixOrthonormal (ZBasis 2)).injective
-    change _ = origin.density.toMatrix _
-    rw [BlochBall.toMatrix_density, Density.op_maximallyMixed]
-    change LinearMap.toMatrix (ZBasis 2).toBasis (ZBasis 2).toBasis _ = _
-    rw [map_smul, LinearMap.toMatrix_one]
-    ext i j : 2
-    fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
-      norm_num [origin, BlochBall.matrix, Qubit, Matrix.one_apply, Complex.mul_re, Complex.mul_im]
-  rw [map_depolarizing, he, ← BlochBall.density_mix]
+  rw [map_depolarizing, ← BlochBall.density_zero, ← BlochBall.density_mix]
   congr 1
   apply Subtype.ext
-  simp [BlochBall.mix, origin]
+  simp [BlochBall.mix]
 
 end Qudit.QuantumChannel

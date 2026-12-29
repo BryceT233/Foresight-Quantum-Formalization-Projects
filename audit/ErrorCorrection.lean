@@ -3,6 +3,7 @@ Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserv
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
 -/
+import FQFP.CQM.Qudit.ErrorCorrection.Fidelity
 import FQFP.CQM.Qudit.ErrorCorrection.Projector
 import FQFP.CQM.Qudit.ErrorCorrection.Subsystem
 import FQFP.QuantumProgram.Examples.BitFlipRecovery
@@ -129,5 +130,76 @@ theorem bitFlipWithReference [Fintype ι] (F : ι → Operator (qubitMemory 3))
     let D := (QuantumChannel.partialTraceRight (qubitMemory 3) (std 4)).comp program.recordedChannel
     (D.tensor (QuantumChannel.id T)).map ((N.tensor (QuantumChannel.id T)).map data) = data :=
   corrects_span_withReference hf hs T ρ
+
+/-- Check the variance formula with the input on the left in both traces and
+test scalar action on the range without choosing a preferred Kraus family. -/
+theorem krausVariance [Fintype ι] (ρ : Density H) (Φ : QuantumChannel H H)
+    (E : ι → Operator H) (h : Φ.toSuperoperator = Superoperator.kraus E) :
+    (1 - ρ.entanglementFidelity Φ =
+      ∑ i, ((ρ.op * (star (E i) * E i)).trace.re - ‖(ρ.op * E i).trace‖ ^ 2)) ∧
+    (ρ.entanglementFidelity Φ = 1 ↔
+      ∀ i, ∃ z : ℂ, E i * ρ.op = z • ρ.op) := by
+  constructor
+  · rw [ρ.one_sub_entanglementFidelity_eq_sum_opVariance Φ E h]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp only [Density.opVariance, Density.expectation, Density.expectationComplex, Operator.trace]
+    rw [LinearMap.trace_mul_comm ℂ ρ.op, LinearMap.trace_mul_comm ℂ ρ.op]
+  rw [ρ.entanglementFidelity_eq_one_iff_kraus Φ E h]
+  refine forall_congr' fun i => exists_congr fun z => ⟨?_, ?_⟩
+  · exact fun hz => LinearMap.ext fun x => hz _ ⟨x, rfl⟩
+  · rintro he _ ⟨x, rfl⟩
+    exact LinearMap.congr_fun he x
+
+/-- A channel fixes every supported pure state exactly when it preserves the
+purification. Perfect recovery also passes to every smaller support. -/
+theorem perfectOnSupport (ρ : Density H) (Φ : QuantumChannel H H) :
+    (ρ.entanglementFidelity Φ = 1 ↔
+      ∀ σ : Density H, σ.IsPure → σ.AbsolutelyContinuous ρ → Φ.map σ = σ) ∧
+    (ρ.entanglementFidelity Φ = 1 →
+      ∀ σ : Density H, σ.AbsolutelyContinuous ρ → σ.entanglementFidelity Φ = 1) :=
+  ⟨ρ.entanglementFidelity_eq_one_iff_forall_pure Φ,
+    fun h _ => ρ.entanglementFidelity_eq_one_of_absolutelyContinuous Φ h⟩
+
+/-- One purification of a faithful logical input tests the entire recovered channel. -/
+theorem singleRecoveryTest {T : Qudit} (V : L ⟶ H) [IsIsometry V]
+    (D N : QuantumChannel H H) (ψ : UnitState (L ⊗ T))
+    (hψ : (Density.pure ψ).partialTraceRight.support = ⊤) :
+    let τ := ((QuantumChannel.ofIsometry V).tensor (.id T)).map (Density.pure ψ)
+    D.comp (N.comp (.ofIsometry V)) = .ofIsometry V ↔
+      (D.tensor (.id T)).map ((N.tensor (.id T)).map τ) = τ := by
+  intro τ
+  change D.Corrects V N ↔ _
+  rw [← QuantumChannel.map_comp, ← QuantumChannel.tensor_comp, QuantumChannel.id_comp,
+    QuantumChannel.corrects_iff_entanglementFidelity_eq_one V D N _
+    ((Density.isStrictlyPositive_iff_support_eq_top _).mpr hψ),
+    Density.entanglementFidelity_map V _ _ ψ rfl, ← Density.fidelity_eq_one_iff,
+    ← sq_eq_sq₀ (Density.fidelity_nonneg _ τ) zero_le_one, one_pow]
+
+/-- A single maximally entangled test bounds the loss of any joint logical input. -/
+theorem approximateRecoveryTest {T : Qudit} (V : L ⟶ H) [IsIsometry V]
+    (D N : QuantumChannel H H) (hd : Module.finrank ℂ L.state ≠ 0) (ω : Density (L ⊗ T)) :
+    let τ := ((QuantumChannel.ofIsometry V).tensor (.id T)).map ω
+    let ψ := (Density.maximallyMixed L hd).purify
+    let test := ((QuantumChannel.ofIsometry V).tensor (.id L)).map (Density.pure ψ)
+    1 - ((D.tensor (.id T)).map ((N.tensor (.id T)).map τ)).fidelity τ ^ 2 ≤
+      Module.finrank ℂ L.state *
+        (1 - (((D.comp N).tensor (.id L)).map test).fidelity test ^ 2) := by
+  have he := QuantumChannel.one_sub_fidelity_sq_recovery_le_finrank_mul V D N hd ω
+  dsimp only at he
+  rw [Density.entanglementFidelity_map V _ _ _ (Density.partialTraceRight_pure_purify _)] at he
+  exact he
+
+/-- Compare the projector criterion with existence of a perfect recovery on one test. -/
+theorem projectorRecoveryTest [Fintype ι] (V : L ⟶ H) [IsIsometry V]
+    (E : ι → Operator H) (hE : ∑ i, (E i).adjoint ∘ₗ E i = 1)
+    (ρ : Density L) (hρ : ρ.support = ⊤) :
+    let P := V.hom ∘ₗ V.hom.adjoint
+    (∃ α : Matrix ι ι ℂ, α.PosSemidef ∧
+      ∀ i j, P ∘ₗ (E i).adjoint ∘ₗ E j ∘ₗ P = α i j • P) ↔
+      ∃ D : QuantumChannel H H,
+        (ρ.map V).entanglementFidelity (D.comp (.ofKraus E hE)) = 1 :=
+  (knillLaflamme_iff_projector V E).symm.trans
+    (knillLaflamme_iff_exists_perfect_entanglementFidelity V E hE ρ
+      (ρ.isStrictlyPositive_iff_support_eq_top.mpr hρ))
 
 end FQFP.Audit

@@ -149,7 +149,8 @@ def extract(directory, roots, claims, comparisons, levels):
     (directory / "comparisons.txt").write_text("\n".join(checks), encoding="utf-8")
     # Compile the integrity script once here so Verify can call the same Lean signature
     # checker in the environment containing the independent audit statements.
-    for source in [ROOT / "scripts/Integrity.lean", *sorted(AUDIT.rglob("*.lean"))]:
+    scripts = [ROOT / "scripts/AxiomBatch.lean", ROOT / "scripts/Integrity.lean"]
+    for source in [*scripts, *sorted(AUDIT.rglob("*.lean"))]:
         path = source.relative_to(ROOT)
         target = directory / path.with_suffix(".olean")
         target.parent.mkdir(parents=True, exist_ok=True)

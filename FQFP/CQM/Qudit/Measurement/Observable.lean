@@ -18,6 +18,7 @@ module
 public import FQFP.CQM.Qudit.Measurement.CoarseGrain
 public import FQFP.CQM.Qudit.Measurement.Luders
 public import FQFP.CQM.Qudit.State.Composite.Basic
+public import FQFP.CQM.Qudit.State.OperatorVariance
 
 /-! # Observables and spectral measurements
 
@@ -201,9 +202,32 @@ theorem variance_eq_sum (ρ : Density H) :
     ← A.expectation_eq_sum, POVM.sum_probability]
   ring
 
+/-- For a self-adjoint operator the complex variance reduces to the outcome variance. -/
+theorem variance_eq_opVariance (ρ : Density H) : A.variance ρ = ρ.opVariance A.val := by
+  rw [variance, Density.opVariance, A.prop.star_eq, sq A.val, Complex.sq_norm,
+    Complex.normSq_apply, ρ.expectationComplex_im_eq_zero A.prop, zero_mul, add_zero,
+    sq (A.expectation ρ)]
+  rfl
+
+/-- Even a mixed state has zero variance exactly when its support is contained
+in a single eigenspace. The eigenvalue is the mean of the observable. -/
+theorem variance_eq_zero_iff (ρ : Density H) :
+    A.variance ρ = 0 ↔ ∀ x ∈ ρ.support, A.val x = (A.expectation ρ : ℂ) • x := by
+  rw [variance_eq_opVariance, Density.opVariance_eq_zero_iff]
+  refine ⟨?_, fun h => ⟨_, h⟩⟩
+  rintro ⟨z, hz⟩
+  have he : A.val * ρ.op = z • ρ.op := LinearMap.ext fun x => hz _ ⟨x, rfl⟩
+  have hm : ρ.expectationComplex A.val = z := by
+    rw [Density.expectationComplex, he, ρ.trace_smul_op]
+  have hreal : (A.expectation ρ : ℂ) = z := by
+    rw [← hm]
+    exact Complex.ext rfl (ρ.expectationComplex_im_eq_zero A.prop).symm
+  rw [hreal]
+  exact hz
+
 theorem variance_nonneg (ρ : Density H) : 0 ≤ A.variance ρ := by
-  rw [variance_eq_sum]
-  exact Finset.sum_nonneg fun _ _ => mul_nonneg (sq_nonneg _) (POVM.probability_nonneg ..)
+  rw [variance_eq_opVariance]
+  exact ρ.opVariance_nonneg A.val
 
 theorem stdDev_sq (ρ : Density H) : A.stdDev ρ ^ 2 = A.variance ρ :=
   Real.sq_sqrt (A.variance_nonneg ρ)

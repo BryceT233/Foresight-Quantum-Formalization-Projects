@@ -124,24 +124,7 @@ noncomputable def supportEffect (ρ : Density H) : Set.Icc (0 : Operator H) 1 :=
 /-- Every test accepting the null state with certainty dominates its support projection. -/
 lemma supportEffect_le_of_expectation_eq_one (ρ : Density H) (T : Set.Icc (0 : Operator H) 1)
     (h : ρ.expectation T = 1) : ρ.supportEffect ≤ T := by
-  let P : Operator H := ρ.support.starProjection.toLinearMap
-  have hP : P.adjoint = P := ρ.support.starProjection_isSymmetric.adjoint_eq
-  have hT := LinearMap.nonneg_iff_isPositive.mp T.property.1
-  have hTP : T.val * P = P := by
-    ext x
-    have hx := (ρ.expectation_eq_one_iff T.property.2).mp h (ρ.support.starProjection_apply_mem x)
-    exact (sub_eq_zero.mp (show P x - T.val (P x) = 0 from hx)).symm
-  have hPT : P * T.val = P := by
-    simpa only [Module.End.mul_eq_comp, LinearMap.adjoint_comp, hP, hT.adjoint_eq] using
-      congrArg LinearMap.adjoint hTP
-  have hPP : P * P = P :=
-    LinearMap.ext fun x => Submodule.starProjection_eq_self_iff.mpr
-      (ρ.support.starProjection_apply_mem x)
-  change (T.val - P).IsPositive
-  have hc := hT.conj_adjoint (1 - P)
-  change ((1 - P) * (T.val * (1 - P).adjoint)).IsPositive at hc
-  simpa only [map_sub, LinearMap.adjoint_one, hP, mul_sub, mul_one, hTP, sub_mul, one_mul,
-    hPT, hPP, sub_self, sub_zero] using hc
+  exact POVM.ofSubmodule_le_of_fixes T.property.1 ((ρ.expectation_eq_one_iff T.property.2).mp h)
 
 /-- At zero type I error the support projection is optimal for every alternative set. -/
 theorem optimalTypeIIError_zero (ρ : Density H) (S : Set (Density H)) :

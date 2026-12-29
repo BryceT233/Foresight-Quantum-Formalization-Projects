@@ -21,6 +21,57 @@ Use root fidelity F(ρ,σ) = ‖√ρ √σ‖₁. Write I(ρ,σ) for the infimu
 - Proof (concrete) [`provesAlbertiCorrected`](../audit/Alberti.lean#L42)
 - Library (concrete) [`fidelity_sq_eq_sInf`](../FQFP/CQM/Qudit/Error/Alberti.lean#L189)
 
+## The CHSH square in textbook order
+
+Nielsen and Chuang, Problem 2.3, equation (2.233). The settings Q, R and S, T are self-adjoint involutions on the two factors.
+
+**proved** — The square of Q⊗S + R⊗S + R⊗T − Q⊗T is 4I + [Q,R]⊗[S,T].
+
+- Proof (concrete) [`chshSquare`](../audit/CHSH.lean#L20)
+- Library (concrete) [`chsh_sq`](../FQFP/CQM/Qudit/Measurement/CHSH.lean#L88)
+
+## Tsirelson’s bound and necessary conditions for violation
+
+Nielsen and Chuang, Problem 2.3, equation (2.234). The input can be mixed and each party measures two sign observables.
+
+**proved** — The absolute CHSH expectation is at most 2√2. A value above 2 in absolute value requires entanglement and noncommuting settings on each side.
+
+- Proof (concrete) [`chshBounds`](../audit/CHSH.lean#L33)
+- Library (concrete) [`abs_expectation_chsh_le`](../FQFP/CQM/Qudit/Measurement/CHSH.lean#L107)
+- Library (concrete) [`abs_expectation_chsh_le_of_commute`](../FQFP/CQM/Qudit/Measurement/CHSH.lean#L164)
+- Library (concrete) [`isEntangled_of_lt_abs_expectation_chsh`](../FQFP/CQM/Qudit/Measurement/CHSH.lean#L158)
+
+## Winning probabilities from joint binary measurements
+
+The questions are independent uniform bits. Local sign measurements return a bit, with false representing +1. The outputs must differ only on the last question pair.
+
+**proved** — Summing the eight winning events gives at most (2 + √2)/4 for any shared state and at most 3/4 for every separable state.
+
+- Proof (concrete) [`chshGame`](../audit/CHSH.lean#L50)
+- Library (concrete) [`chshWinProbability_le`](../FQFP/CQM/Qudit/Measurement/CHSHGame.lean#L89)
+- Library (concrete) [`chshWinProbability_le_of_isSeparable`](../FQFP/CQM/Qudit/Measurement/CHSHGame.lean#L94)
+
+## A Bell strategy attaining Tsirelson’s bound
+
+Use the teleportation Bell pair with Z and X for Alice and (Z + X)/√2 and (Z − X)/√2 for Bob.
+
+**proved** — The CHSH expectation equals 2√2 and the winning probability equals (2 + √2)/4, strictly greater than 3/4.
+
+- Proof (physical) [`optimalBellStrategy`](../audit/CHSH.lean#L66)
+- Library (physical) [`expectation_bellCHSH`](../FQFP/CQM/Qudit/Measurement/BellCHSH.lean#L100)
+- Library (physical) [`bellCHSHWinProbability_bellDensity`](../FQFP/CQM/Qudit/Measurement/BellCHSH.lean#L147)
+
+## CHSH violation under one-sided depolarization
+
+Replace the Bell pair by the product of maximally mixed qubits with probability p. Keep the same four settings.
+
+**proved** — The expectation equals (1 − p)2√2. The winning probability exceeds 3/4 exactly for p < 1 − √2/2. This certifies entanglement in that interval.
+
+- Proof (concrete) [`noisyBellStrategy`](../audit/CHSH.lean#L75)
+- Library (concrete) [`expectation_bellCHSH_depolarizing`](../FQFP/CQM/Qudit/Measurement/BellCHSH.lean#L112)
+- Library (concrete) [`bellCHSHWinProbability_depolarizing_gt_iff`](../FQFP/CQM/Qudit/Measurement/BellCHSH.lean#L156)
+- Library (concrete) [`isEntangled_bellDensity_depolarizing`](../FQFP/CQM/Qudit/Measurement/BellCHSH.lean#L170)
+
 ## Teleportation by local operations and classical communication
 
 Alice and Bob share one Bell pair before the protocol. Alice sends one of four classical labels to Bob.
@@ -162,7 +213,7 @@ Rates are in nats per use. The encoder prepares product states, and a joint meas
 
 **proved** — The supremum of rates with vanishing maximum decoding error equals the supremum of single-use Holevo information over finite input ensembles.
 
-- Proof (physical) [`productInputCapacity`](../audit/QuantumInformation.lean#L25)
+- Proof (physical) [`productInputCapacity`](../audit/QuantumInformation.lean#L32)
 - Library (physical) [`productStateCapacity_eq_holevoChi`](../FQFP/CQM/Qudit/Channel/Capacity/ProductStateCapacity.lean#L89)
 
 ## Reliable communication below the Holevo information
@@ -171,7 +222,7 @@ At length n the message count is ⌈exp(nR)⌉. Error is the maximum over messag
 
 **proved** — For a fixed finite input ensemble, every nonnegative rate R strictly below its output Holevo information is achievable.
 
-- Proof (physical) [`reliableProductInputs`](../audit/QuantumInformation.lean#L37)
+- Proof (physical) [`reliableProductInputs`](../audit/QuantumInformation.lean#L44)
 - Library (physical) [`achievesProductStateRate_of_lt_holevoChi`](../FQFP/CQM/Qudit/Channel/Capacity/ProductStateCapacity.lean#L79)
 
 ## Comparison of measurements on different systems
@@ -180,7 +231,7 @@ Total variation is half the sum of absolute differences. Trace distance uses hal
 
 **proved** — For finite outcomes, the distance of the two output distributions is bounded by the trace distance after mapping both states into one system, plus the two sums of effect errors divided by two.
 
-- Proof (concrete) [`measurementTotalVariation`](../audit/Measurement.lean#L43)
+- Proof (concrete) [`measurementTotalVariation`](../audit/Measurement.lean#L44)
 - Library (concrete) [`sum_abs_probability_sub_div_two_le_of_pullback`](../FQFP/CQM/Qudit/Error/MeasurementComparison.lean#L109)
 
 ## A normalized limit of measurement distributions
@@ -189,7 +240,7 @@ For sufficiently large n, compare level n to each subsequent system through a co
 
 **proved** — A single probability distribution is the pointwise limit. Eventually each outcome probability differs from its limit by at most the budget for that level.
 
-- Proof (concrete) [`measurementLimit`](../audit/Measurement.lean#L53)
+- Proof (concrete) [`measurementLimit`](../audit/Measurement.lean#L54)
 - Library (concrete) [`exists_probability_limit_of_pullback`](../FQFP/CQM/Qudit/Error/MeasurementComparison.lean#L159)
 
 ## Pulling a measurement back after qudit evolution
@@ -198,7 +249,7 @@ Both the qudit evolution and the embedding in the ambient Hilbert space are isom
 
 **proved** — Measuring the evolved qudit with the pulled-back measurement reproduces each ambient outcome probability under the composite isometry.
 
-- Proof (concrete) [`embeddedQuditReadout`](../audit/Measurement.lean#L33)
+- Proof (concrete) [`embeddedQuditReadout`](../audit/Measurement.lean#L34)
 - Library (concrete) [`probability_comapQudit`](../FQFP/CQM/NormalState/Finite.lean#L108)
 - Library (concrete) [`toNormalState_map`](../FQFP/CQM/NormalState/Finite.lean#L54)
 
@@ -208,9 +259,19 @@ Fix a normal state on a small complex Hilbert space and a positive tolerance. Us
 
 **proved** — There is a single embedded qudit state whose outcome distribution lies within the tolerance for every finite measurement on the ambient space.
 
-- Proof (concrete) [`finiteStateMeasurementApproximation`](../audit/Measurement.lean#L68)
+- Proof (concrete) [`finiteStateMeasurementApproximation`](../audit/Measurement.lean#L69)
 - Library (concrete) [`exists_qudit_approximation`](../FQFP/CQM/NormalState/Finite.lean#L136)
 - Library (physical) [`sum_abs_probability_sub_div_two_le_traceDistance`](../FQFP/CQM/NormalState/Measurement.lean#L154)
+
+## Zero spectral variance on mixed inputs
+
+Outcomes are the distinct eigenvalues, with probabilities from the spectral measurement.
+
+**proved** — The mean squared deviation is zero exactly when Aρ equals the mean times ρ. Degenerate eigenspaces are allowed.
+
+- Proof (concrete) [`zeroOutcomeVariance`](../audit/Measurement.lean#L171)
+- Library (concrete) [`variance_eq_sum`](../FQFP/CQM/Qudit/Measurement/Observable.lean#L195)
+- Library (concrete) [`variance_eq_zero_iff`](../FQFP/CQM/Qudit/Measurement/Observable.lean#L214)
 
 ## Trace distance for a commuting cutoff
 
@@ -218,7 +279,7 @@ Project onto a closed subspace with positive retained probability. The projectio
 
 **proved** — Half the trace norm of the difference from the normalized projected block equals the discarded probability.
 
-- Proof (concrete) [`commutingCutoffDistance`](../audit/Measurement.lean#L79)
+- Proof (concrete) [`commutingCutoffDistance`](../audit/Measurement.lean#L80)
 - Library (concrete) [`traceDistance_truncate_eq`](../FQFP/CQM/NormalState/Compression.lean#L146)
 
 ## Uniform approximation of discrete spectral dynamics
@@ -227,7 +288,7 @@ Fix a lower-bounded energy basis, a normal input state and a positive tolerance.
 
 **proved** — One finite subspace, a state on it and a family of isometries approximate the output distributions within the tolerance for every real time and every finite measurement.
 
-- Proof (concrete) [`uniformSpectralSimulation`](../audit/Measurement.lean#L90)
+- Proof (concrete) [`uniformSpectralSimulation`](../audit/Measurement.lean#L91)
 - Library (concrete) [`eventually_evolve_lt`](../FQFP/CQM/NormalState/Gibbs.lean#L162)
 - Library (physical) [`sum_abs_probability_sub_div_two_le_traceDistance`](../FQFP/CQM/NormalState/Measurement.lean#L154)
 
@@ -237,7 +298,7 @@ Use the number basis on ℓ² with positive gap Δ, inverse temperature β > 0 a
 
 **proved** — At every real time the evolved finite state has trace distance exp(−β Δ N) from the stationary infinite thermal state.
 
-- Proof (concrete) [`oscillatorThermalTail`](../audit/Measurement.lean#L106)
+- Proof (concrete) [`oscillatorThermalTail`](../audit/Measurement.lean#L107)
 - Library (concrete) [`traceDistance_simulated`](../FQFP/CQM/NormalState/Oscillator.lean#L88)
 
 ## Extending a qudit measurement by an isometry
@@ -246,7 +307,7 @@ Embed the qudit in a complex Hilbert space and give the orthogonal complement it
 
 **proved** — Every embedded state preserves the probabilities of all original outcomes and gives the extra outcome probability zero.
 
-- Proof (concrete) [`extendedQuditReadout`](../audit/Measurement.lean#L118)
+- Proof (concrete) [`extendedQuditReadout`](../audit/Measurement.lean#L119)
 - Library (concrete) [`probability_toNormalPOVM_extend_map`](../FQFP/CQM/NormalState/FiniteMeasurement.lean#L36)
 
 ## Postselection on a retained subspace
@@ -255,7 +316,7 @@ Extend a finite-outcome measurement on a closed subspace. The retained probabili
 
 **proved** — The extra outcome has probability 1 − p. At p = 0 every other outcome has probability zero. For p > 0 their conditional law equals the measurement law on the normalized compression.
 
-- Proof (concrete) [`cutoffReadout`](../audit/Measurement.lean#L129)
+- Proof (concrete) [`cutoffReadout`](../audit/Measurement.lean#L130)
 - Library (physical) [`probability_extend_subtype_none`](../FQFP/CQM/NormalState/MeasurementExtension.lean#L137)
 - Library (physical) [`sum_probability_extend_subtype_some`](../FQFP/CQM/NormalState/MeasurementExtension.lean#L144)
 - Library (physical) [`probability_extend_subtype_some_of_retained_eq_zero`](../FQFP/CQM/NormalState/MeasurementExtension.lean#L151)
@@ -267,7 +328,7 @@ On ℓ² take positive gap Δ, inverse temperature β > 0 and the first N > 0 le
 
 **proved** — At every real time, both the thermal failure probability and the total variation distance from the finite simulation equal exp(−β Δ N).
 
-- Proof (concrete) [`oscillatorMeasuredThermalTail`](../audit/Measurement.lean#L146)
+- Proof (concrete) [`oscillatorMeasuredThermalTail`](../audit/Measurement.lean#L147)
 - Library (concrete) [`probability_extend_none_thermal`](../FQFP/CQM/NormalState/OscillatorMeasurement.lean#L27)
 - Library (concrete) [`totalVariation_extend_simulated`](../FQFP/CQM/NormalState/OscillatorMeasurement.lean#L40)
 
@@ -277,7 +338,7 @@ Nine local Pauli settings give four joint outcomes each. The probabilities are e
 
 **proved** — Two channels with two-qubit outputs agree if every pure input gives identical output distributions for every setting.
 
-- Proof (physical) [`twoQubitOutputTomography`](../audit/Measurement.lean#L24)
+- Proof (physical) [`twoQubitOutputTomography`](../audit/Measurement.lean#L25)
 - Library (physical) [`channel_ext_readout`](../FQFP/QuantumProgram/Circuit/PauliString/Readout.lean#L135)
 
 ## Finite process tomography on qubit registers
@@ -286,7 +347,7 @@ Use exact joint probabilities for 3^n local Pauli settings. This counts experime
 
 **proved** — A single family of 4^m pure preparations distinguishes every pair of channels from m to n qubits, including empty registers.
 
-- Proof (physical) [`finiteProcessTomography`](../audit/Measurement.lean#L159)
+- Proof (physical) [`finiteProcessTomography`](../audit/Measurement.lean#L160)
 - Library (physical) [`exists_process_tomography`](../FQFP/QuantumProgram/Circuit/PauliString/Readout.lean#L169)
 
 ## Conjugation on Pauli generators · Nielsen and Chuang, Exercise 10.38
@@ -355,13 +416,63 @@ Forget the outcome of a finite Lüders measurement by orthogonal projections. Us
 - Library (physical) [`majorize_map`](../FQFP/CQM/Qudit/Channel/MixedUnitary.lean#L175)
 - Library (physical) [`vonNeumannEntropy_le`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Unital.lean#L38)
 
+## Kraus variance and perfect entanglement fidelity
+
+The input is a density operator and the Kraus family represents a trace-preserving channel. The trace products put the input first.
+
+**proved** — One minus entanglement fidelity is the sum of Tr(ρ Eᵢ† Eᵢ) − |Tr(ρ Eᵢ)|². It vanishes exactly when each Eᵢρ is a scalar multiple of ρ.
+
+- Proof (concrete) [`krausVariance`](../audit/ErrorCorrection.lean#L136)
+- Library (concrete) [`one_sub_entanglementFidelity_eq_sum_opVariance`](../FQFP/CQM/Qudit/Error/KrausVariance.lean#L39)
+- Library (concrete) [`entanglementFidelity_eq_one_iff_kraus`](../FQFP/CQM/Qudit/Error/KrausVariance.lean#L49)
+
+## Perfect recovery on the support
+
+Support inclusion is expressed by absolute continuity. The channel acts on the signal only.
+
+**proved** — Entanglement fidelity is one exactly when every supported pure state is fixed. The same guarantee then holds for all inputs with smaller support.
+
+- Proof (physical) [`perfectOnSupport`](../audit/ErrorCorrection.lean#L155)
+- Library (physical) [`entanglementFidelity_eq_one_iff_forall_pure`](../FQFP/CQM/Qudit/Error/KrausVariance.lean#L86)
+- Library (physical) [`entanglementFidelity_eq_one_of_absolutelyContinuous`](../FQFP/CQM/Qudit/Error/KrausVariance.lean#L75)
+
+## One purified input certifies a recovery channel
+
+The encoding is isometric and the pure test has a full-support logical marginal. The reference is untouched.
+
+**proved** — Recovery after noise agrees with the encoder as a channel if and only if it restores the chosen encoded pure test state.
+
+- Proof (concrete) [`singleRecoveryTest`](../audit/ErrorCorrection.lean#L164)
+- Library (concrete) [`corrects_iff_entanglementFidelity_eq_one`](../FQFP/CQM/Qudit/ErrorCorrection/Fidelity.lean#L61)
+- Library (physical) [`entanglementFidelity_map`](../FQFP/CQM/Qudit/ErrorCorrection/Fidelity.lean#L32)
+
+## From one maximally entangled test to worst-case recovery loss
+
+Loss is one minus squared fidelity. The test purifies the maximally mixed logical state before encoding.
+
+**proved** — For every joint logical input and every reference the encoded loss after noise and recovery is at most the test loss times the logical dimension.
+
+- Proof (concrete) [`approximateRecoveryTest`](../audit/ErrorCorrection.lean#L179)
+- Library (concrete) [`one_sub_fidelity_sq_recovery_le_finrank_mul`](../FQFP/CQM/Qudit/ErrorCorrection/Fidelity.lean#L93)
+- Library (physical) [`entanglementFidelity_map`](../FQFP/CQM/Qudit/ErrorCorrection/Fidelity.lean#L32)
+
+## Code projector criterion for perfect performance on one input
+
+The noise Kraus family is trace preserving and the logical input has full support.
+
+**proved** — The Knill–Laflamme projector equations with a positive semidefinite coefficient matrix hold exactly when some recovery achieves unit entanglement fidelity on that encoded input.
+
+- Proof (concrete) [`projectorRecoveryTest`](../audit/ErrorCorrection.lean#L193)
+- Library (concrete) [`knillLaflamme_iff_projector`](../FQFP/CQM/Qudit/ErrorCorrection/Projector.lean#L56)
+- Library (concrete) [`knillLaflamme_iff_exists_perfect_entanglementFidelity`](../FQFP/CQM/Qudit/ErrorCorrection/Fidelity.lean#L105)
+
 ## Knill–Laflamme error correction
 
 The code projector P is the range projection of an isometric encoder. The noise has a finite trace-preserving Kraus family E.
 
 **proved** — There is a positive semidefinite matrix α with P Eᵢ† Eⱼ P = αᵢⱼ P exactly when a recovery channel restores the encoding as a channel on the logical system.
 
-- Proof (concrete) [`errorCorrectionCriterion`](../audit/ErrorCorrection.lean#L21)
+- Proof (concrete) [`errorCorrectionCriterion`](../audit/ErrorCorrection.lean#L22)
 - Library (concrete) [`knillLaflamme_iff_projector`](../FQFP/CQM/Qudit/ErrorCorrection/Projector.lean#L56)
 - Library (concrete) [`knillLaflamme_iff_exists_correcting_channel`](../FQFP/CQM/Qudit/ErrorCorrection/Channel.lean#L128)
 
@@ -371,7 +482,7 @@ Encode the logical and gauge systems together. The logical space is nonzero and 
 
 **proved** — A decoder recovers exactly the logical marginal for every joint input if and only if all compressed error products have the form I ⊗ Bᵢⱼ with Bᵢⱼ acting only on the gauge.
 
-- Proof (concrete) [`subsystemCriterion`](../audit/ErrorCorrection.lean#L32)
+- Proof (concrete) [`subsystemCriterion`](../audit/ErrorCorrection.lean#L33)
 - Library (concrete) [`subsystemKnillLaflamme_iff_exists_decoder`](../FQFP/CQM/Qudit/ErrorCorrection/Subsystem.lean#L225)
 
 ## Recovering a logical subsystem with a reference
@@ -380,7 +491,7 @@ Tensor the entire encoding, noise and decoding process with the identity on an a
 
 **proved** — A correct decoder returns precisely the input with the gauge traced out, including the correlations between the logical subsystem and the reference.
 
-- Proof (physical) [`subsystemWithReference`](../audit/ErrorCorrection.lean#L43)
+- Proof (physical) [`subsystemWithReference`](../audit/ErrorCorrection.lean#L44)
 - Library (physical) [`map_tensor_id`](../FQFP/CQM/Qudit/ErrorCorrection/Subsystem.lean#L42)
 
 ## Parallel correction of independent noise
@@ -389,7 +500,7 @@ Each code admits its own recovery for its noise channel. The joint noise channel
 
 **proved** — Tensoring the two recoveries restores the joint encoding as a channel, even on entangled logical inputs.
 
-- Proof (physical) [`parallelRecovery`](../audit/ErrorCorrection.lean#L54)
+- Proof (physical) [`parallelRecovery`](../audit/ErrorCorrection.lean#L55)
 - Library (physical) [`tensor`](../FQFP/CQM/Qudit/ErrorCorrection/Channel.lean#L64)
 
 ## A single recovery for the error span
@@ -398,7 +509,7 @@ The original error family satisfies the Knill–Laflamme equations. No normaliza
 
 **proved** — One channel corrects every trace-preserving noise process with a finite Kraus family drawn from the complex span of these errors.
 
-- Proof (concrete) [`commonRecovery`](../audit/ErrorCorrection.lean#L63)
+- Proof (concrete) [`commonRecovery`](../audit/ErrorCorrection.lean#L64)
 - Library (concrete) [`exists_correcting_channel_of_mem_span`](../FQFP/CQM/Qudit/ErrorCorrection/Channel.lean#L145)
 
 ## Linear recombination without trace preservation
@@ -407,7 +518,7 @@ Each product of a recovery branch and an error is scalar on the code. Allow any 
 
 **proved** — On all logical input operators, noise followed by the same recovery gives a single nonnegative multiple of the encoding. The factor may be zero.
 
-- Proof (concrete) [`unnormalizedCorrection`](../audit/ErrorCorrection.lean#L72)
+- Proof (concrete) [`unnormalizedCorrection`](../audit/ErrorCorrection.lean#L73)
 - Library (concrete) [`linearCombination`](../FQFP/CQM/Qudit/ErrorCorrection/Basic.lean#L73)
 - Library (concrete) [`exists_nonneg_smul`](../FQFP/CQM/Qudit/ErrorCorrection/Channel.lean#L102)
 
@@ -417,7 +528,7 @@ Measure a projective syndrome and apply its unitary correction. Assume that disc
 
 **proved** — The joint output is the product of the encoded state and a classical record whose distribution is independent of the logical input.
 
-- Proof (physical) [`syndromeIndependence`](../audit/ErrorCorrection.lean#L84)
+- Proof (physical) [`syndromeIndependence`](../audit/ErrorCorrection.lean#L85)
 - Library (physical) [`recorded_eq_tensor`](../FQFP/QuantumProgram/Circuit/Syndrome.lean#L61)
 
 ## Three-qubit repetition code
@@ -426,7 +537,7 @@ The encoder maps each logical basis state to the threefold repetition of its bit
 
 **proved** — The identity and the three single-site X operators satisfy the Knill–Laflamme conditions together.
 
-- Proof (concrete) [`repetitionCode`](../audit/ErrorCorrection.lean#L95)
+- Proof (concrete) [`repetitionCode`](../audit/ErrorCorrection.lean#L96)
 - Library (concrete) [`encode_basis`](../FQFP/QuantumProgram/Examples/BitFlipCode.lean#L40)
 - Library (concrete) [`error_zero`](../FQFP/QuantumProgram/Examples/BitFlipCode.lean#L52)
 - Library (concrete) [`error_succ`](../FQFP/QuantumProgram/Examples/BitFlipCode.lean#L55)
@@ -438,7 +549,7 @@ The checks are Pauli Z products on the adjacent pairs of sites.
 
 **proved** — The two checks commute and their simultaneous +1 eigenspace equals the image of the encoder.
 
-- Proof (concrete) [`bitFlipStabilizers`](../audit/ErrorCorrection.lean#L104)
+- Proof (concrete) [`bitFlipStabilizers`](../audit/ErrorCorrection.lean#L105)
 - Library (concrete) [`commute_stabilizer`](../FQFP/QuantumProgram/Examples/BitFlipStabilizer.lean#L49)
 - Library (concrete) [`mem_range_encode_iff`](../FQFP/QuantumProgram/Examples/BitFlipStabilizer.lean#L191)
 
@@ -448,7 +559,7 @@ Read the parity of the first pair and then of the second pair. Relabel the two b
 
 **proved** — The resulting instrument agrees with the recovery program's measurement, including the state change in every branch.
 
-- Proof (physical) [`bitFlipMeasurement`](../audit/ErrorCorrection.lean#L111)
+- Proof (physical) [`bitFlipMeasurement`](../audit/ErrorCorrection.lean#L112)
 - Library (physical) [`measure_eq_bind_parities`](../FQFP/QuantumProgram/Examples/BitFlipRecovery.lean#L38)
 
 ## Identifying each single bit flip
@@ -457,7 +568,7 @@ The error label is zero for no flip and one through three for a flip on a specif
 
 **proved** — The feedback program restores each encoded qubit state and records the error label with certainty.
 
-- Proof (physical) [`bitFlipRecord`](../audit/ErrorCorrection.lean#L117)
+- Proof (physical) [`bitFlipRecord`](../audit/ErrorCorrection.lean#L118)
 - Library (physical) [`recorded_flip`](../FQFP/QuantumProgram/Examples/BitFlipRecovery.lean#L60)
 
 ## Correcting coherent combinations with a reference
@@ -466,7 +577,7 @@ Each noise branch is in the complex span of the identity and the three single bi
 
 **proved** — After correction and discarding the syndrome, the joint state of the encoded qubit and any finite reference is restored exactly.
 
-- Proof (concrete) [`bitFlipWithReference`](../audit/ErrorCorrection.lean#L124)
+- Proof (concrete) [`bitFlipWithReference`](../audit/ErrorCorrection.lean#L125)
 - Library (concrete) [`corrects_span_withReference`](../FQFP/QuantumProgram/Examples/BitFlipRecovery.lean#L103)
 - Library (physical) [`map_tensor_id`](../FQFP/CQM/Qudit/ErrorCorrection/Channel.lean#L70)
 
@@ -553,7 +664,7 @@ Count native Toffoli instructions. The five wires hold three controls, the targe
 
 **proved** — Exactly four Toffoli instructions implement the specified circuit. On each basis input the target flips precisely when all controls are one. Every other bit is restored.
 
-- Proof (concrete) [`borrowedGateAction`](../audit/QuantumInformation.lean#L51)
+- Proof (concrete) [`borrowedGateAction`](../audit/QuantumInformation.lean#L58)
 - Library (physical) [`borrowedThreeControlledX_cost`](../FQFP/QuantumProgram/Circuit/CliffordT/BorrowedAncilla.lean#L63)
 - Library (physical) [`borrowedThreeControlledX_correct`](../FQFP/QuantumProgram/Circuit/CliffordT/BorrowedAncilla.lean#L69)
 
@@ -605,8 +716,290 @@ Equality is exact, including phase, for an arbitrary finite-dimensional referenc
 
 **proved** — Even on a joint input entangled with the reference, the four-gate circuit acts as the specified operation on the data and the identity elsewhere.
 
-- Proof (concrete) [`borrowedGateWithReference`](../audit/QuantumInformation.lean#L67)
+- Proof (concrete) [`borrowedGateWithReference`](../audit/QuantumInformation.lean#L74)
 - Library (concrete) [`withReference`](../FQFP/QuantumProgram/Logic/Register/BorrowedAncilla.lean#L52)
+
+## Stationary states · Nielsen and Chuang, Exercises 9.9 and 9.10
+
+The finite-dimensional state space is nonzero. Strict contraction compares distinct density states in trace distance without a prescribed rate.
+
+**proved** — Every channel from the system to itself has a stationary state. A strictly contractive channel has exactly one.
+
+- Proof (physical) [`channelFixedPoints`](../audit/QuantumInformation.lean#L347)
+- Library (physical) [`exists_fixedPoint`](../FQFP/CQM/Qudit/Channel/FixedPoint.lean#L75)
+- Library (physical) [`existsUnique_fixedPoint`](../FQFP/CQM/Qudit/Channel/FixedPoint.lean#L94)
+
+## Common stationary state of commuting channels
+
+The system has nonzero dimension. Channel actions commute pairwise on density states.
+
+**proved** — One density state is fixed by every channel in the family, even when the index set is infinite.
+
+- Proof (physical) [`commonStationaryState`](../audit/QuantumInformation.lean#L355)
+- Library (physical) [`exists_common_fixedPoint`](../FQFP/CQM/Qudit/Channel/FixedPoint.lean#L50)
+
+## Mixing with a fixed state · Nielsen and Chuang, Exercise 9.11
+
+Each step prepares τ with probability p in [0, 1] and otherwise applies Φ. The prepared state need not be stationary.
+
+**proved** — A channel realizes the mixture on every input. After n steps, the trace distance equals (1 − p)ⁿ times the distance after n applications of Φ alone. For p > 0 the channel strictly contracts distinct inputs and all iterates converge to its unique stationary state.
+
+- Proof (physical) [`replacementDynamics`](../audit/QuantumInformation.lean#L362)
+- Library (physical) [`mix_map`](../FQFP/CQM/Qudit/Channel/Mixing.lean#L60)
+- Library (physical) [`traceDistance_iterate_mix_replacement`](../FQFP/CQM/Qudit/Channel/Mixing.lean#L67)
+- Library (physical) [`strictlyContractive_mix_replacement`](../FQFP/CQM/Qudit/Channel/Mixing.lean#L98)
+- Library (physical) [`existsUnique_fixedPoint_mix_replacement`](../FQFP/CQM/Qudit/Channel/Mixing.lean#L106)
+- Library (physical) [`tendsto_iterate_mix_replacement`](../FQFP/CQM/Qudit/Channel/Mixing.lean#L113)
+
+## Stationary states of the bit-flip channel · Nielsen and Chuang, Exercise 9.13
+
+The qubit undergoes Pauli X with probability p and stays unchanged with probability 1 − p.
+
+**proved** — Trace distance never increases, and no choice of p gives strict contraction. At p = 0 every state is stationary. For 0 < p ≤ 1 exactly the states diagonal in the X eigenbasis are stationary.
+
+- Proof (concrete) [`bitFlipStationary`](../audit/QuantumInformation.lean#L382)
+- Library (physical) [`traceDistance_map_le`](../FQFP/CQM/Qudit/Error/Channel.lean#L124)
+- Library (physical) [`not_strictlyContractive_bitFlip`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L196)
+- Library (concrete) [`map_bitFlip_eq_self_iff`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L188)
+
+## Bit flips by unread measurement · Nielsen and Chuang, Exercise 10.2
+
+The flip probability satisfies 0 ≤ p ≤ 1/2, so 2p is a valid measurement probability.
+
+**proved** — The channel equals a mixture of the identity and the unread Lüders measurement of X, with measurement weight 2p. The two basis vectors have X eigenvalues +1 and −1 respectively.
+
+- Proof (concrete) [`bitFlipByUnreadMeasurement`](../audit/QuantumInformation.lean#L395)
+- Library (concrete) [`pauliX_xBasis`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L150)
+- Library (concrete) [`bitFlip_eq_mix_dephase`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L183)
+- Library (concrete) [`dephase_eq_luders`](../FQFP/CQM/Qudit/Channel/Process/Classical.lean#L102)
+
+## Repeated bit flips
+
+Each step flips with probability p in [0, 1]. The comparison state is the result of measuring X on the initial input and discarding the outcome.
+
+**proved** — After n steps the trace distance to the comparison state is |1 − 2p|ⁿ times the initial distance. The iterates converge to that state for 0 < p < 1. At p = 1 two steps restore the input.
+
+- Proof (concrete) [`bitFlipDynamics`](../audit/QuantumInformation.lean#L406)
+- Library (concrete) [`bitFlip_eq_phaseFlip`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L169)
+- Library (concrete) [`traceDistance_iterate_phaseFlip_dephase`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L124)
+- Library (concrete) [`tendsto_iterate_phaseFlip`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L133)
+- Library (concrete) [`involutive_phaseFlip_one`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L115)
+
+## Unambiguous pure-state discrimination · Nielsen and Chuang, Exercise 2.64
+
+Each input must sometimes be identified correctly. Wrong labels have probability zero and an inconclusive outcome is allowed.
+
+**proved** — A finite family admits such a measurement exactly when its state vectors are linearly independent. This includes the empty family.
+
+- Proof (concrete) [`pureDiscrimination`](../audit/QuantumInformation.lean#L621)
+- Library (concrete) [`exists_isUnambiguous_pure_iff`](../FQFP/CQM/Qudit/Measurement/Discrimination.lean#L126)
+
+## Unambiguous identification of mixed states
+
+The support is the range of the density operator. The competing subspace is the span of the other supports.
+
+**proved** — Identification with positive success on each label and no wrong outcomes is possible exactly when each support has a vector outside the competing subspace. The number of labels cannot exceed the dimension.
+
+- Proof (concrete) [`mixedDiscrimination`](../audit/QuantumInformation.lean#L630)
+- Library (concrete) [`exists_isUnambiguous_iff`](../FQFP/CQM/Qudit/Measurement/Discrimination.lean#L115)
+- Library (concrete) [`card_le_finrank`](../FQFP/CQM/Qudit/Measurement/Discrimination.lean#L138)
+
+## Success and failure bounds for unambiguous measurements
+
+F is root fidelity. Failure means the inconclusive outcome. Equal priors apply to the selected pair of labels.
+
+**proved** — For n labels the uniform detector retains at least 1/n of any feasible detector's success on each label. For any distinct pair the product of failure probabilities is at least F² and average success is at most 1 − F.
+
+- Proof (physical) [`discriminationBounds`](../audit/QuantumInformation.lean#L643)
+- Library (physical) [`success_le_card_mul_discrimination`](../FQFP/CQM/Qudit/Measurement/DiscriminationBound.lean#L57)
+- Library (physical) [`fidelity_sq_le_mul_inconclusive`](../FQFP/CQM/Qudit/Measurement/DiscriminationBound.lean#L89)
+- Library (physical) [`average_success_le_one_sub_fidelity`](../FQFP/CQM/Qudit/Measurement/DiscriminationBound.lean#L96)
+
+## Exact square-root measurement on the support of a mixture
+
+The finite ensemble may have zero priors. W is the inverse square root of the average state, extended by zero on its kernel.
+
+**proved** — The label effects are the prior-weighted densities conjugated by W. The average square root reverses this construction. An input yields a label with certainty exactly when its support lies in the support of the average state.
+
+- Proof (concrete) [`squareRootEffects`](../audit/QuantumInformation.lean#L667)
+- Library (concrete) [`invSqrt_mul_op_mul_invSqrt`](../FQFP/CQM/Qudit/State/Spectral/InverseSqrt.lean#L87)
+- Library (concrete) [`prettyGood_op_some`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoder.lean#L66)
+- Library (concrete) [`sqrt_mul_prettyGood_mul_sqrt`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoder.lean#L105)
+- Library (concrete) [`probability_prettyGood_none_eq_zero_iff`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoder.lean#L75)
+
+## Joint probabilities for pretty-good decoding
+
+The joint probability of input i and output j is the prior of i times the conditional probability of j given i.
+
+**proved** — The output on the mixture reproduces the prior. The joint matrix is symmetric and each squared entry is bounded by the product of the corresponding diagonal entries. Conditional success is at least the prior. On positive-prior inputs all errors are wrong labels.
+
+- Proof (physical) [`squareRootOutcomes`](../audit/QuantumInformation.lean#L681)
+- Library (physical) [`probability_prettyGood_mix`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoderBound.lean#L82)
+- Library (physical) [`prettyGood_detailedBalance`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoder.lean#L94)
+- Library (physical) [`prettyGood_confusion_sq_le`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoderBound.lean#L91)
+- Library (physical) [`weight_le_prettyGood_probability`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoderBound.lean#L118)
+- Library (physical) [`prettyGood_error_eq_sum`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoder.lean#L82)
+
+## Average performance of pretty-good decoding
+
+Each input has one distinct correct outcome. All other outcomes count as errors. Success is averaged with the ensemble priors.
+
+**proved** — Pretty-good success is at least the square of the success of any competing finite measurement. For any decoder with an optional inconclusive outcome, pretty-good error is at most twice its error.
+
+- Proof (physical) [`squareRootSuccess`](../audit/QuantumInformation.lean#L696)
+- Library (physical) [`success_sq_le_prettyGood`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoderBound.lean#L135)
+- Library (physical) [`prettyGood_error_le_twice`](../FQFP/CQM/Qudit/Measurement/EnsembleDecoderBound.lean#L152)
+
+## Copying mixtures · Nielsen and Chuang, Problem 12.4
+
+Use a common blank and any map preserving binary mixtures. D denotes trace distance with the factor 1/2.
+
+**proved** — If the map copies two distinct densities exactly, it fails on every proper mixture of them. The exact error is 2p(1 − p) D(ρ,σ)².
+
+- Proof (physical) [`affineCloning`](../audit/QuantumInformation.lean#L511)
+- Library (physical) [`mix_tensor`](../FQFP/CQM/Qudit/Channel/CloningError.lean#L45)
+- Library (physical) [`traceDistance_cloning_mix_of_map_mix`](../FQFP/CQM/Qudit/Channel/CloningError.lean#L74)
+
+## Broadcasting a binary mixture
+
+The input states have zero root fidelity. One channel works for all weights p in [0,1].
+
+**proved** — Each output marginal equals the input mixture. The trace distance from two independent copies is 2p(1 − p), reaching 1/2 at the midpoint.
+
+- Proof (physical) [`broadcastMixtures`](../audit/QuantumInformation.lean#L531)
+- Library (physical) [`exists_broadcasting_mixtures`](../FQFP/CQM/Qudit/Channel/CloningError.lean#L151)
+
+## A lower bound on worst-case cloning error
+
+The input dimension is at least two. Error is the joint trace distance to two independent copies of the input.
+
+**proved** — For any channel some input has error at least 1/4. The error on a mixture plus the weighted endpoint errors is at least 2p(1 − p) times the squared input trace distance.
+
+- Proof (concrete) [`approximateCloning`](../audit/QuantumInformation.lean#L539)
+- Library (concrete) [`exists_quarter_le_cloningError`](../FQFP/CQM/Qudit/Channel/CloningError.lean#L133)
+- Library (physical) [`le_cloningError_mix_add`](../FQFP/CQM/Qudit/Channel/CloningError.lean#L115)
+
+## Information gain and disturbance · Nielsen and Chuang, Proposition 12.18
+
+The first output is the signal and the second is the probe. Angles use root fidelity.
+
+**proved** — The increase in separation of product targets is bounded by the sum of output angle errors. For inputs with positive fidelity, unchanged signals in product outputs force identical probes. For pure inputs, preserving both signal marginals suffices.
+
+- Proof (physical) [`probeDisturbance`](../audit/QuantumInformation.lean#L550)
+- Library (physical) [`probe_angle_gap_le`](../FQFP/CQM/Qudit/Channel/InformationDisturbance.lean#L66)
+- Library (physical) [`probe_eq_of_map_tensor`](../FQFP/CQM/Qudit/Channel/InformationDisturbance.lean#L56)
+- Library (physical) [`partialTraceLeft_eq_of_undisturbed`](../FQFP/CQM/Qudit/Channel/InformationDisturbance.lean#L76)
+
+## Information in a measurement record
+
+The input states are pure with positive root fidelity. Disturbance is measured after discarding the outcome of a finite instrument.
+
+**proved** — If both signals are preserved, all outcome probabilities agree. Any outcome with unequal probabilities certifies disturbance of at least one signal.
+
+- Proof (physical) [`instrumentDisturbance`](../audit/QuantumInformation.lean#L562)
+- Library (physical) [`probability_eq_of_undisturbed`](../FQFP/CQM/Qudit/Channel/InformationDisturbance.lean#L92)
+- Library (physical) [`disturbed_of_probability_ne`](../FQFP/CQM/Qudit/Channel/InformationDisturbance.lean#L104)
+
+## A mixed input can leave a distinct probe record
+
+The signal and probe are qubits. The pair consists of a pure state and a mixed state with squared fidelity 1/2.
+
+**proved** — A channel preserves both signal marginals and leaves different probe states. For the mixed signal the joint output is at trace distance 1/2 from two independent copies.
+
+- Proof (physical) [`mixedProbeExample`](../audit/QuantumInformation.lean#L572)
+- Library (physical) [`exists_broadcasting_mixtures`](../FQFP/CQM/Qudit/Channel/CloningError.lean#L151)
+- Library (physical) [`partialTraceLeft_eq_of_undisturbed`](../FQFP/CQM/Qudit/Channel/InformationDisturbance.lean#L76)
+
+## Bures angle · Nielsen and Chuang, Exercises 9.17 and 9.18
+
+The angle in radians is the arccosine of root fidelity. Trace distance uses half the trace norm.
+
+**proved** — The angle is a metric bounded by π/2 and contracts under arbitrary channels. Trace distance is at most the sine of the angle and at least one minus its cosine.
+
+- Proof (physical) [`fidelityAngle`](../audit/QuantumInformation.lean#L455)
+- Library (physical) [`buresAngle_nonneg`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L48)
+- Library (physical) [`buresAngle_le_pi_div_two`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L52)
+- Library (physical) [`buresAngle_eq_zero_iff`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L61)
+- Library (physical) [`buresAngle_comm`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L71)
+- Library (physical) [`buresAngle_triangle`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L76)
+- Library (physical) [`buresAngle_map_le`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L140)
+- Library (physical) [`traceDistance_le_sin_buresAngle`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L92)
+- Library (physical) [`buresAngle_le_arccos_one_sub_traceDistance`](../FQFP/CQM/Qudit/Error/BuresAngle.lean#L98)
+
+## Worst-case angular error · Nielsen and Chuang, Exercise 9.22
+
+Take the supremum of output angles over a common input density on a nonempty state space.
+
+**proved** — A maximizing state exists. One minus the cosine of the maximum is the optimal root-fidelity error. The angular errors of two successive channel approximations add as an upper bound even when the systems change.
+
+- Proof (physical) [`angleChaining`](../audit/QuantumInformation.lean#L467)
+- Library (physical) [`isGreatest_angleError`](../FQFP/CQM/Qudit/Error/AngleError.lean#L51)
+- Library (physical) [`approximates_iff_one_sub_cos_angleError_le`](../FQFP/CQM/Qudit/Error/AngleError.lean#L68)
+- Library (physical) [`angleError_comp_le`](../FQFP/CQM/Qudit/Error/AngleError.lean#L86)
+
+## Composition of uniform root-fidelity guarantees
+
+The two steps have root fidelity at least 1 − ε and 1 − δ on every input to the respective step.
+
+**proved** — Composite fidelity is at least the cosine of the sum of the two error angles capped at π/2. This remains valid for large error budgets.
+
+- Proof (physical) [`composeFidelity`](../audit/QuantumInformation.lean#L479)
+- Library (physical) [`comp`](../FQFP/CQM/Qudit/Error/AngleError.lean#L112)
+
+## Angular and trace-distance bounds along a channel sequence
+
+The systems may change at each step and the two initial densities may differ.
+
+**proved** — The initial angle plus the sum of the step errors bounds the output angle for every finite length. Capping the sum including the initial angle at π/2 and taking the sine bounds output trace distance.
+
+- Proof (physical) [`angularTrajectory`](../audit/QuantumInformation.lean#L490)
+- Library (physical) [`buresAngle_trajectory_le`](../FQFP/CQM/Qudit/Error/AngleError.lean#L127)
+- Library (physical) [`traceDistance_trajectory_le_sin`](../FQFP/CQM/Qudit/Error/AngleError.lean#L139)
+
+## Angular error of amplitude damping with a reference
+
+Compare a two-level amplitude damping channel of decay probability γ with the identity in the given energy basis.
+
+**proved** — The worst-case angle is arccos √(1 − γ). Allowing entanglement with any untouched finite reference of positive dimension leaves this value unchanged.
+
+- Proof (concrete) [`dampingAngle`](../audit/QuantumInformation.lean#L499)
+- Library (concrete) [`angleError_amplitudeDamping`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L110)
+- Library (concrete) [`angleError_amplitudeDamping_tensor_id`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L116)
+
+## Purity and rank one · Nielsen and Chuang, Exercise 2.71
+
+Purity is the real part of the trace of the squared density operator.
+
+**proved** — In every finite dimension purity is at most one, with equality exactly for states represented by a unit vector.
+
+- Proof (physical) [`purityCriterion`](../audit/QuantumInformation.lean#L419)
+- Library (physical) [`purity_le_one`](../FQFP/CQM/Qudit/State/PurityCriterion.lean#L36)
+- Library (physical) [`purity_eq_one_iff_isPure`](../FQFP/CQM/Qudit/State/PurityCriterion.lean#L41)
+
+## Bloch ball geometry · Nielsen and Chuang, Exercise 2.72 and Eq. (9.20)
+
+Use the closed unit ball in three real dimensions. The lower off-diagonal entry is (x + iy)/2.
+
+**proved** — Each qubit density has unique coordinates. Purity is (1 + ‖r‖²)/2, pure states lie exactly on the sphere and trace distance is half the Euclidean separation.
+
+- Proof (concrete) [`blochGeometry`](../audit/QuantumInformation.lean#L424)
+- Library (concrete) [`density_blochVector`](../FQFP/CQM/Qudit/State/BlochCoordinates.lean#L61)
+- Library (concrete) [`blochVector_density`](../FQFP/CQM/Qudit/State/BlochCoordinates.lean#L75)
+- Library (concrete) [`purity_density`](../FQFP/CQM/Qudit/State/BlochCoordinates.lean#L88)
+- Library (concrete) [`isPure_density_iff`](../FQFP/CQM/Qudit/State/BlochCoordinates.lean#L95)
+- Library (concrete) [`traceDistance_eq_bloch`](../FQFP/CQM/Qudit/Error/Bloch.lean#L62)
+
+## Optimal trace-distance contraction for amplitude damping
+
+The computational basis is the energy basis. The decay probability γ ranges from zero to one inclusive.
+
+**proved** — The least uniform factor for all pairs of qubit states is √(1 − γ). For positive γ all distinct pairs get closer and every initial state converges to the ground state.
+
+- Proof (concrete) [`dampingContraction`](../audit/QuantumInformation.lean#L439)
+- Library (concrete) [`traceDistance_amplitudeDamping_le`](../FQFP/CQM/Qudit/Error/AmplitudeDampingDistance.lean#L40)
+- Library (concrete) [`exists_traceDistance_amplitudeDamping_eq`](../FQFP/CQM/Qudit/Error/AmplitudeDampingDistance.lean#L50)
+- Library (concrete) [`strictlyContractive_amplitudeDamping`](../FQFP/CQM/Qudit/Error/AmplitudeDampingDistance.lean#L74)
+- Library (concrete) [`tendsto_iterate_amplitudeDamping`](../FQFP/CQM/Qudit/Error/AmplitudeDampingDistance.lean#L81)
 
 ## Depolarizing noise · Nielsen and Chuang, Exercises 8.18, 8.19 and 9.12
 
@@ -614,12 +1007,12 @@ The replacement probability p lies in [0, 1]. In dimension d the replacement ter
 
 **proved** — One finite random unitary channel realizes the formula on all operators. For any joint input the replacement branch preserves the reference marginal and removes correlations. Trace distances on the noisy system scale by 1 − p and no natural trace power increases.
 
-- Proof (concrete) [`depolarizingNoise`](../audit/QuantumInformation.lean#L76)
-- Library (concrete) [`isRandomUnitary_depolarizing`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L130)
-- Library (concrete) [`depolarizing_apply`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L135)
-- Library (concrete) [`map_depolarizing_tensor_id`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L196)
-- Library (concrete) [`traceDistance_depolarizing`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L179)
-- Library (concrete) [`trace_pow_depolarizing_le`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L231)
+- Proof (concrete) [`depolarizingNoise`](../audit/QuantumInformation.lean#L83)
+- Library (concrete) [`isRandomUnitary_depolarizing`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L129)
+- Library (concrete) [`depolarizing_apply`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L134)
+- Library (concrete) [`map_depolarizing_tensor_id`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L204)
+- Library (concrete) [`traceDistance_depolarizing`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L190)
+- Library (concrete) [`trace_pow_depolarizing_le`](../FQFP/CQM/Qudit/Channel/Depolarizing.lean#L235)
 
 ## Amplitude damping and its environment · Nielsen and Chuang, Exercises 8.22 and 8.29
 
@@ -627,7 +1020,7 @@ The energy basis lists the ground level first. The excited level decays with pro
 
 **proved** — The ground population gains γ times the excited population and both coherences scale by √(1 − γ). The channel is unital exactly at zero, degradable exactly for γ ≤ 1/2 and antidegradable exactly for γ ≥ 1/2.
 
-- Proof (concrete) [`amplitudeDampingOrder`](../audit/QuantumInformation.lean#L96)
+- Proof (concrete) [`amplitudeDampingOrder`](../audit/QuantumInformation.lean#L103)
 - Library (concrete) [`toMatrix_amplitudeDamping`](../FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean#L73)
 - Library (concrete) [`isUnital_amplitudeDamping_iff`](../FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean#L114)
 - Library (concrete) [`isDegradable_amplitudeDamping_iff`](../FQFP/CQM/Qudit/Channel/AmplitudeDamping.lean#L228)
@@ -639,10 +1032,10 @@ Use root fidelity and a decay probability γ in [0, 1]. Only the two-level syste
 
 **proved** — The excited state attains the pure-input minimum √(1 − γ). The minimum over joint density states with any positive-dimensional finite reference is the same.
 
-- Proof (concrete) [`amplitudeDampingMinimum`](../audit/QuantumInformation.lean#L113)
-- Library (concrete) [`fidelity_amplitudeDamping_excited`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L114)
-- Library (concrete) [`le_fidelity_amplitudeDamping`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L98)
-- Library (concrete) [`isLeast_fidelity_amplitudeDamping_tensor_id`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L130)
+- Proof (concrete) [`amplitudeDampingMinimum`](../audit/QuantumInformation.lean#L120)
+- Library (concrete) [`fidelity_amplitudeDamping_excited`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L83)
+- Library (concrete) [`le_fidelity_amplitudeDamping`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L67)
+- Library (concrete) [`isLeast_fidelity_amplitudeDamping_tensor_id`](../FQFP/CQM/Qudit/Error/AmplitudeDamping.lean#L99)
 
 ## Loss detection in a dual-rail qubit · Nielsen and Chuang, Exercise 8.23
 
@@ -650,14 +1043,14 @@ Encode the logical basis as |01⟩ and |10⟩. The two rails undergo independent
 
 **refuted** — Using the coherent sum in Eq. (8.115) as a single loss operator fails to preserve trace on the code for every positive γ. Complete damping already contradicts the proposed channel equality.
 
-- Statement (concrete) [`dualRailOriginal`](../audit/QuantumInformation.lean#L134)
-- Proof (concrete) [`refutesDualRailOriginal`](../audit/QuantumInformation.lean#L145)
+- Statement (concrete) [`dualRailOriginal`](../audit/QuantumInformation.lean#L141)
+- Proof (concrete) [`refutesDualRailOriginal`](../audit/QuantumInformation.lean#L152)
 - Library (concrete) [`not_tracePreserving_combined_dualRailLoss`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L167)
 
 **corrected** — The vacuum test detects loss with probability γ and leaves the reference marginal intact. Acceptance preserves the entire encoded joint state with weight 1 − γ. No deterministic recovery corrects all logical states at positive γ.
 
-- Statement (concrete) [`dualRailCorrected`](../audit/QuantumInformation.lean#L154)
-- Proof (concrete) [`provesDualRailCorrected`](../audit/QuantumInformation.lean#L174)
+- Statement (concrete) [`dualRailCorrected`](../audit/QuantumInformation.lean#L161)
+- Proof (concrete) [`provesDualRailCorrected`](../audit/QuantumInformation.lean#L181)
 - Library (concrete) [`dualRail_basis`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L53)
 - Library (concrete) [`map_dualRailDamping_tensor_id`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L150)
 - Library (concrete) [`dualRailDetector_branch`](../FQFP/CQM/Qudit/ErrorCorrection/DualRail.lean#L217)
@@ -669,7 +1062,7 @@ The scattering probability is p in [0, 1]. The Z flip has probability (1 − √
 
 **proved** — A unitary change of Kraus labels relates the two families. Both implement the same unital channel, which preserves the diagonal and scales off-diagonal entries by √(1 − p).
 
-- Proof (concrete) [`phaseDampingRepresentations`](../audit/QuantumInformation.lean#L184)
+- Proof (concrete) [`phaseDampingRepresentations`](../audit/QuantumInformation.lean#L191)
 - Library (concrete) [`kraus_eq_of_isometry`](../FQFP/CQM/Qudit/Channel/KrausMixing.lean#L34)
 - Library (concrete) [`phaseDampingMixing_unitary`](../FQFP/CQM/Qudit/Channel/PhaseDamping.lean#L121)
 - Library (concrete) [`phaseDampingKraus_eq_mix`](../FQFP/CQM/Qudit/Channel/PhaseDamping.lean#L138)
@@ -682,14 +1075,14 @@ Rates are negative natural logarithms of the respective decay factors per unit s
 
 **refuted** — The printed upper bound Γ₂ ≤ Γ₁/2 fails for γ = p = 1/2.
 
-- Statement (physical) [`relaxationOriginal`](../audit/QuantumInformation.lean#L212)
-- Proof (physical) [`refutesRelaxationOriginal`](../audit/QuantumInformation.lean#L217)
+- Statement (physical) [`relaxationOriginal`](../audit/QuantumInformation.lean#L219)
+- Proof (physical) [`refutesRelaxationOriginal`](../audit/QuantumInformation.lean#L224)
 - Library (physical) [`half_longitudinalRate_lt`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L92)
 
 **corrected** — Γ₂ = Γ₁/2 + Γφ ≥ Γ₁/2, strictly for p > 0. For γ > 0 the reciprocal times satisfy T₂ ≤ 2 T₁.
 
-- Statement (physical) [`relaxationCorrected`](../audit/QuantumInformation.lean#L225)
-- Proof (physical) [`provesRelaxationCorrected`](../audit/QuantumInformation.lean#L233)
+- Statement (physical) [`relaxationCorrected`](../audit/QuantumInformation.lean#L232)
+- Proof (physical) [`provesRelaxationCorrected`](../audit/QuantumInformation.lean#L240)
 - Library (physical) [`transverseRate_eq`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L76)
 - Library (physical) [`half_longitudinalRate_le`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L85)
 - Library (physical) [`half_longitudinalRate_lt`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L92)
@@ -701,7 +1094,7 @@ The equilibrium state is the ground state. The longitudinal rate r, pure dephasi
 
 **proved** — A family of channels starts at the identity and composes by adding times. The excited population decays by exp(−rt) and both coherences decay by exp(−(r/2 + d)t).
 
-- Proof (concrete) [`relaxationDynamics`](../audit/QuantumInformation.lean#L238)
+- Proof (concrete) [`relaxationDynamics`](../audit/QuantumInformation.lean#L245)
 - Library (concrete) [`relaxation_zero`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L139)
 - Library (concrete) [`relaxation_add`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L143)
 - Library (concrete) [`toMatrix_relaxation`](../FQFP/CQM/Qudit/Channel/Relaxation.lean#L123)
@@ -712,7 +1105,7 @@ The shorter family supplies the columns of the mixing matrix. Both families may 
 
 **proved** — Two Kraus sums agree on all operators exactly when the larger family is an isometric mixing of the smaller. Input and output systems may differ.
 
-- Proof (concrete) [`krausFreedom`](../audit/QuantumInformation.lean#L250)
+- Proof (concrete) [`krausFreedom`](../audit/QuantumInformation.lean#L257)
 - Library (concrete) [`kraus_eq_iff_exists_isometry`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L179)
 
 ## Minimum number of Kraus operators
@@ -721,7 +1114,7 @@ Use the unnormalized Choi operator in any orthonormal input basis. An empty sum 
 
 **proved** — Every completely positive map has a linearly independent Kraus family of size equal to the Choi rank. No shorter family realizes the map on every operator.
 
-- Proof (concrete) [`leastKrausCount`](../audit/QuantumInformation.lean#L260)
+- Proof (concrete) [`leastKrausCount`](../audit/QuantumInformation.lean#L267)
 - Library (concrete) [`finrank_range_choi`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L91)
 - Library (concrete) [`exists_minimal_kraus`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L143)
 - Library (concrete) [`exists_kraus_iff`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L110)
@@ -732,9 +1125,90 @@ Dilations use an isometry followed by a right partial trace. The environment ran
 
 **proved** — The least environment dimension realizing a channel equals the rank of the Choi operator in any orthonormal input basis.
 
-- Proof (concrete) [`leastEnvironmentDimension`](../audit/QuantumInformation.lean#L276)
+- Proof (concrete) [`leastEnvironmentDimension`](../audit/QuantumInformation.lean#L283)
 - Library (concrete) [`finrank_range_choi`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L91)
 - Library (concrete) [`nonempty_dilation_iff`](../FQFP/CQM/Qudit/Channel/KrausRank.lean#L207)
+
+## Entanglement fidelity in one Kraus operator · Nielsen and Chuang, Problem 9.2
+
+Use squared fidelity with a purification and the complex trace tr(ρ Eᵢ). The choice of Kraus family may depend on ρ.
+
+**proved** — On any given finite set of Kraus labels, any selected label can carry the full fidelity. Every other trace vanishes and the action on all operators is unchanged.
+
+- Proof (concrete) [`krausFidelityConcentration`](../audit/QuantumInformation.lean#L706)
+- Library (concrete) [`exists_kraus_entanglementFidelity_eq`](../FQFP/CQM/Qudit/Error/EntanglementFidelity.lean#L135)
+
+## Average fidelity of a quantum source · Nielsen and Chuang, Exercise 9.23
+
+Average the squares of the root fidelities using the emission probabilities. The emitted states may be mixed.
+
+**proved** — Entanglement fidelity of the mixture bounds the average from below. The average is at most one, with equality exactly when every positive-probability state is recovered.
+
+- Proof (physical) [`ensembleFidelity`](../audit/QuantumInformation.lean#L721)
+- Library (physical) [`entanglementFidelity_le_averageFidelity`](../FQFP/CQM/Qudit/Error/EnsembleFidelity.lean#L92)
+- Library (physical) [`averageFidelity_le_one`](../FQFP/CQM/Qudit/Error/EnsembleFidelity.lean#L53)
+- Library (physical) [`averageFidelity_eq_one_iff`](../FQFP/CQM/Qudit/Error/EnsembleFidelity.lean#L57)
+
+## Perfect average fidelity with arbitrary entanglement fidelity
+
+Emit either of two orthogonal basis states with equal probability. Apply a phase flip in that basis with probability p.
+
+**proved** — Average squared fidelity stays at one for every p between zero and one. Entanglement fidelity of the mixture is exactly 1 − p, including both endpoints.
+
+- Proof (concrete) [`phaseFlipFidelityGap`](../audit/QuantumInformation.lean#L732)
+- Library (physical) [`averageFidelity_eq_one_iff`](../FQFP/CQM/Qudit/Error/EnsembleFidelity.lean#L57)
+- Library (concrete) [`map_phaseFlip_eq_self_iff`](../FQFP/CQM/Qudit/Channel/BitFlip.lean#L84)
+- Library (concrete) [`entanglementFidelity_eq_sum`](../FQFP/CQM/Qudit/Error/EntanglementFidelity.lean#L86)
+
+## Schumacher compression for every ensemble of a block density
+
+Source entropy is in nats. The memory budget for m uses is floor(m R) qubits. The error is one minus average squared fidelity.
+
+**proved** — If S(ρ) < R log 2, then for every positive tolerance and every sufficiently long block, one code meets the tolerance for all finite ensembles whose mixture is the tensor power of ρ.
+
+- Proof (concrete) [`ensembleCompression`](../audit/QuantumInformation.lean#L760)
+- Library (physical) [`reliablyCompressible_of_vonNeumannEntropy_lt`](../FQFP/CQM/Qudit/Channel/Compression.lean#L222)
+- Library (concrete) [`eventually_averageFidelity`](../FQFP/CQM/Qudit/Channel/Compression.lean#L189)
+
+## From pure states in the support to entanglement fidelity
+
+Loss is one minus squared fidelity. The input support is the range of its density operator.
+
+**proved** — If every pure state supported on the input has loss at most η, the entanglement infidelity and the loss of every extension of the input are at most 3η/2.
+
+- Proof (physical) [`subspaceFidelity`](../audit/QuantumInformation.lean#L774)
+- Library (physical) [`le_entanglementFidelity_of_forall_pure`](../FQFP/CQM/Qudit/Error/SubspaceFidelity.lean#L113)
+- Library (physical) [`le_fidelity_sq_tensor_id_of_forall_pure`](../FQFP/CQM/Qudit/Error/SubspaceFidelity.lean#L143)
+
+## Uniform identity approximation with a reference
+
+The approximation error ε uses root fidelity and satisfies ε ≤ 1. The square root of a negative lower bound is zero.
+
+**proved** — A guarantee of at least 1 − ε on every input gives root fidelity at least √(1 − 3(1 − (1 − ε)²)/2) on every joint input with an untouched reference.
+
+- Proof (physical) [`referenceFidelity`](../audit/QuantumInformation.lean#L788)
+- Library (physical) [`tensor_id_of_id`](../FQFP/CQM/Qudit/Error/SubspaceFidelity.lean#L158)
+
+## Exact entanglement fidelity and worst joint input for depolarization
+
+The channel replaces the signal by the maximally mixed state with probability p in dimension d > 0.
+
+**proved** — Entanglement fidelity equals 1 − p + p Tr(ρ²)/d. Joint squared fidelity is at least 1 − p + p/d² for any reference and attains that value with a reference of dimension d.
+
+- Proof (concrete) [`depolarizingFidelity`](../audit/QuantumInformation.lean#L798)
+- Library (concrete) [`entanglementFidelity_depolarizing`](../FQFP/CQM/Qudit/Error/Depolarizing.lean#L41)
+- Library (concrete) [`le_fidelity_sq_depolarizing_tensor_id`](../FQFP/CQM/Qudit/Error/Depolarizing.lean#L69)
+- Library (concrete) [`isLeast_fidelity_sq_depolarizing_tensor_id`](../FQFP/CQM/Qudit/Error/Depolarizing.lean#L84)
+
+## Sharpness of the subspace fidelity bound
+
+The signal is a single qubit and p is the replacement probability.
+
+**proved** — Every pure input loses p/2 in squared fidelity. The maximally mixed input has entanglement infidelity 3p/4, attaining the factor 3/2 for every positive p.
+
+- Proof (concrete) [`subspaceFidelitySharp`](../audit/QuantumInformation.lean#L812)
+- Library (concrete) [`fidelity_sq_depolarizing_pure`](../FQFP/CQM/Qudit/Error/Depolarizing.lean#L62)
+- Library (concrete) [`entanglementFidelity_depolarizing`](../FQFP/CQM/Qudit/Error/Depolarizing.lean#L41)
 
 ## Quantum Fano inequality · Nielsen and Chuang, Theorem 12.9
 
@@ -742,8 +1216,8 @@ Entropies are in nats. The entanglement fidelity F is the sum of squared moduli 
 
 **proved** — The environment entropy is at most h(F) + (1 − F) log(m − 1) for both m = d² and m = d rank(ρ). In dimension one the error probability vanishes.
 
-- Proof (concrete) [`quantumFano`](../audit/QuantumInformation.lean#L287)
-- Library (concrete) [`entanglementFidelity_eq_sum`](../FQFP/CQM/Qudit/Channel/Compression.lean#L90)
+- Proof (concrete) [`quantumFano`](../audit/QuantumInformation.lean#L294)
+- Library (concrete) [`entanglementFidelity_eq_sum`](../FQFP/CQM/Qudit/Error/EntanglementFidelity.lean#L86)
 - Library (physical) [`entropyExchange_eq`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Exchange.lean#L55)
 - Library (concrete) [`entropyExchange_le_binEntropy_add`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Fano.lean#L104)
 - Library (concrete) [`entropyExchange_le_binEntropy_add_of_rank`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Fano.lean#L113)
@@ -754,7 +1228,7 @@ Each channel and the composite may have independently chosen dilations. The seco
 
 **proved** — Each of the three environment entropies is at most the sum of the other two, even when the channels change dimension.
 
-- Proof (physical) [`exchangeTriangle`](../audit/QuantumInformation.lean#L301)
+- Proof (physical) [`exchangeTriangle`](../audit/QuantumInformation.lean#L308)
 - Library (physical) [`entropyExchange_eq`](../FQFP/CQM/Qudit/Entropy/VonNeumann/Exchange.lean#L55)
 - Library (physical) [`entropyExchange_triangle`](../FQFP/CQM/Qudit/Entropy/VonNeumann/ExchangeTriangle.lean#L58)
 
@@ -764,8 +1238,8 @@ F is the squared root fidelity of a purification after a round trip. Entropies u
 
 **proved** — Subtract twice the input-rank Fano bound from the input entropy to lower-bound coherent information. Dividing by log 2 gives a lower bound on the original channel's operational quantum capacity.
 
-- Proof (concrete) [`recoveryRate`](../audit/QuantumInformation.lean#L314)
-- Library (physical) [`entanglementFidelity_eq_of_purification`](../FQFP/CQM/Qudit/Channel/Compression.lean#L96)
+- Proof (concrete) [`recoveryRate`](../audit/QuantumInformation.lean#L321)
+- Library (physical) [`entanglementFidelity_eq_of_purification`](../FQFP/CQM/Qudit/Error/EntanglementFidelity.lean#L99)
 - Library (concrete) [`sub_coherentInfo_le_of_recovery`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L51)
 - Library (concrete) [`le_quantumCapacity_of_recovery_fidelity`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L60)
 
@@ -775,6 +1249,6 @@ Recovery restores the joint state with the input's purifying reference. No assum
 
 **proved** — The entropy increase from noise equals the recovery's entropy exchange on the noisy state. The original channel's coherent information equals the input entropy.
 
-- Proof (physical) [`perfectRecoveryEntropy`](../audit/QuantumInformation.lean#L329)
+- Proof (physical) [`perfectRecoveryEntropy`](../audit/QuantumInformation.lean#L336)
 - Library (physical) [`coherentInfo_eq_of_entanglementFidelity_eq_one`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L70)
 - Library (physical) [`entropy_balance_of_entanglementFidelity_eq_one`](../FQFP/CQM/Qudit/Channel/Capacity/Recovery.lean#L79)

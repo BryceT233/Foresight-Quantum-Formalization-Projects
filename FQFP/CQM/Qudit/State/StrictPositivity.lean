@@ -18,6 +18,7 @@ module
 public import FQFP.CQM.Qudit.State.Spectral.Tensor
 public import FQFP.CQM.Qudit.State.Support
 public import Mathlib.Algebra.Algebra.StrictPositivity
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
 
 /-!
 # Strictly positive density operators
@@ -91,6 +92,20 @@ theorem isStrictlyPositive_mix {ρ σ : Density H} (p : ℝ) (hp₀ : 0 ≤ p) (
   rcases hp₀.eq_or_lt with rfl | hp
   · simpa only [mix_zero] using hσ
   · exact isStrictlyPositive_mix_left σ hp hp₁ hρ
+
+/-- Each density operator is bounded by the identity in the positive operator order. -/
+theorem op_le_one (ρ : Density H) : ρ.op ≤ 1 := by
+  apply (CFC.le_one_iff (R := ℝ) (p := IsSelfAdjoint) ρ.op ρ.adjoint_op).mpr
+  rw [ρ.realSpectrum_eq_range_eigenvalue]
+  rintro x ⟨i, rfl⟩
+  exact ρ.eigenvalue_le_one i
+
+/-- The maximally mixed state dominates every input up to the dimension factor. -/
+theorem op_le_finrank_smul_maximallyMixed (ρ : Density H) (hd : Module.finrank ℂ H.state ≠ 0) :
+    ρ.op ≤ (Module.finrank ℂ H.state : ℝ) • (maximallyMixed H hd).op := by
+  rw [op_maximallyMixed, ← Complex.coe_smul, Complex.ofReal_natCast, smul_smul,
+    mul_inv_cancel₀ (Nat.cast_ne_zero.mpr hd), one_smul]
+  exact ρ.op_le_one
 
 /-- The maximally mixed state is strictly positive in every positive dimension. -/
 theorem isStrictlyPositive_maximallyMixed (H : Qudit) (hd : Module.finrank ℂ H.state ≠ 0) :

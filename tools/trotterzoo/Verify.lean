@@ -8,6 +8,7 @@ import Lean
 import scripts.Integrity
 import audit.Alberti
 import audit.Carleman
+import audit.CHSH
 import audit.CliffordCSS
 import audit.Entanglement
 import audit.ErrorCorrection
@@ -144,19 +145,19 @@ run_cmd do
   FQFPIntegrity.checkSignatures physical.toList
   for row in ← IO.FS.lines (dir / "comparisons.txt") do
     liftTermElabM (checkComparison row)
-  let allowed : NameSet := .ofList [``propext, ``Classical.choice, ``Quot.sound]
+  let mut axiomRoots := roots
   let mut checked : NameSet := {}
   let mut theorems := #[]
   for (n, ci) in env.constants do
     let some m := projectModule? env n | continue
     unless (`audit).isPrefixOf m do continue
     if let .axiomInfo _ := ci then throwError "Unexpected audit axiom {n}"
-    let bad := (← collectAxioms n).filter (!allowed.contains ·)
-    unless bad.isEmpty do throwError "Unexpected axioms for {n}: {bad.toList}"
+    axiomRoots := axiomRoots.push n
     -- Keep generated equations such as `sampledChannel.eq_1` out of the list of targets.
     if ci.isTheorem && n.getPrefix == `FQFP.Audit && !n.isInternal then
       checked := checked.insert m
       theorems := theorems.push (m.toString, n.toString)
+  let deps ← FQFPIntegrity.checkedAxioms axiomRoots
   for path in ← System.FilePath.walkDir "audit" do
     if path.extension == some "lean" then
       unless checked.contains (← moduleNameOfFileName path none) do
@@ -188,8 +189,7 @@ run_cmd do
       ("kind", toJson (declarationKind ci)), ("typeDeps", toJson (types.map toString)),
       ("valueDeps", toJson (values.map toString)), ("proofDeps", toJson (proofs.map toString))]
     if isRoot.contains n then
-      let axioms ← collectAxioms n
-      unless axioms.all allowed.contains do throwError "Unexpected axioms for {n}: {axioms}"
+      let some axioms := deps.find? n | throwError "Missing axiom audit for {n}"
       let some loc ← findDeclarationRanges? n | throwError "Missing source location for {n}"
       let signature ← liftTermElabM do
         return (← PrettyPrinter.ppSignature n).fmt.pretty

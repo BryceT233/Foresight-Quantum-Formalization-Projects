@@ -15,6 +15,7 @@ Authors: FQFP authors
 import FQFP
 import Lean
 import Mathlib.Analysis.CStarAlgebra.CStarMatrix
+import scripts.AxiomBatch
 
 /-! # Check public coverage, dependency boundaries and transitive axiom dependencies -/
 
@@ -265,19 +266,16 @@ run_cmd do
 
 end FQFPIntegrity
 
--- Use Lean's cached axiom dependencies, including those of imported opaque proofs.
+-- Collect all roots in one pass, including imported opaque proofs.
 run_cmd do
   let env ← getEnv
-  let allowed : NameSet := .ofList [``propext, ``Classical.choice, ``Quot.sound]
-  let mut count : Nat := 0
+  let mut names := #[]
   for (n, ci) in env.constants do
     let some idx := env.getModuleIdxFor? n | continue
     unless (`FQFP).isPrefixOf env.header.moduleNames[idx.toNat]! do continue
-    count := count + 1
+    names := names.push n
     if let .axiomInfo _ := ci then
       logError m!"{n} is a project axiom"
-    let bad := (← collectAxioms n).filter (!allowed.contains ·)
-    unless bad.isEmpty do
-      logError m!"{n} depends on {bad.toList}"
-  if count == 0 then throwError "No FQFP declarations loaded"
-  logInfo m!"Checked axiom dependencies of {count} FQFP declarations"
+  if names.isEmpty then throwError "No FQFP declarations loaded"
+  discard <| FQFPIntegrity.checkedAxioms names
+  logInfo m!"Checked axiom dependencies of {names.size} FQFP declarations"

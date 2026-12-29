@@ -23,9 +23,7 @@ module
 
 public import FQFP.CQM.Qudit.Channel.Capacity.TypicalTests
 public import FQFP.CQM.Qudit.Channel.KrausComposition
-public import FQFP.CQM.Qudit.Channel.Choi
-public import FQFP.CQM.Qudit.Error.Fidelity
-public import FQFP.CQM.Qudit.Channel.Composite
+public import FQFP.CQM.Qudit.Error.EnsembleFidelity
 public import FQFP.CQM.Qudit.Channel.MeasurePrepare
 import FQFP.CQM.Qudit.Measurement.Dimension
 import Mathlib.Analysis.InnerProductSpace.StarOrder
@@ -44,67 +42,17 @@ open scoped ComplexOrder Topology
 
 namespace Qudit
 
-variable {H K : Qudit} {ι : Type*} [Fintype ι]
+variable {H K : Qudit}
 
 namespace Density
-
-/-- Entanglement fidelity of a round trip, in the squared convention. -/
-def entanglementFidelity (ρ : Density H) (Φ : QuantumChannel H H) : ℝ :=
-  let τ := pure ρ.purify
-  (((Φ.tensor (.id H)).map τ).fidelity τ) ^ 2
-
-private lemma expectation_purify (ρ : Density H) (A : Operator H) :
-    ρ.expectationComplex A =
-      inner ℂ ρ.purify.val (Operator.tensorOneHom H H A ρ.purify.val) := by
-  have h := (pure ρ.purify).expectationComplex_partialTraceRight A
-  rw [partialTraceRight_pure_purify, expectationComplex_pure] at h
-  exact h
-
-private lemma fidelity_sq_map_purification_eq_sum (ρ : Density H) (Φ : QuantumChannel H H)
-    (ψ : UnitState (H ⊗ K)) (hψ : (pure ψ).partialTraceRight = ρ)
-    (f : ι → Operator H) (hf : Φ.toSuperoperator = Superoperator.kraus f) :
-    (((Φ.tensor (.id K)).map (pure ψ)).fidelity (pure ψ)) ^ 2 =
-      ∑ i, ‖ρ.expectationComplex (f i)‖ ^ 2 := by
-  rw [fidelity_pure_sq]
-  change ((Operator.outer ψ.val ψ.val *
-    Superoperator.tensor Φ.toSuperoperator (LinearMap.id : Superoperator K K)
-      (Operator.outer ψ.val ψ.val)).trace).re = _
-  rw [hf, Superoperator.kraus, Superoperator.tensor_sum_left, LinearMap.sum_apply,
-    Finset.mul_sum, Operator.trace, map_sum, Complex.re_sum]
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [← Superoperator.conjugate_id, ← Superoperator.conjugate_tensor,
-    Superoperator.conjugate_apply]
-  let T := Operator.tensorOneHom H K (f i)
-  change (Operator.outer ψ.val ψ.val * (T ∘ₗ Operator.outer ψ.val ψ.val ∘ₗ T.adjoint)).trace.re = _
-  rw [Operator.comp_outer_comp_adjoint]
-  let w := T ψ.val
-  change (Operator.outer ψ.val ψ.val * Operator.outer w w).trace.re = _
-  rw [Operator.trace_mul_outer, Operator.outer_apply, inner_smul_right,
-    ← inner_conj_symm, mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq, Complex.ofReal_re,
-    ← hψ, expectationComplex_partialTraceRight, expectationComplex_pure, norm_inner_symm]
-  rfl
-
-/-- The squared root fidelity on the reference equals the Kraus trace formula.
-In particular the sum is independent of the chosen Kraus representation. -/
-theorem entanglementFidelity_eq_sum (ρ : Density H) (Φ : QuantumChannel H H)
-    (f : ι → Operator H) (hf : Φ.toSuperoperator = Superoperator.kraus f) :
-    ρ.entanglementFidelity Φ = ∑ i, ‖ρ.expectationComplex (f i)‖ ^ 2 :=
-  fidelity_sq_map_purification_eq_sum ρ Φ ρ.purify ρ.partialTraceRight_pure_purify f hf
-
-/-- Any purification computes entanglement fidelity, even on a smaller reference. -/
-theorem entanglementFidelity_eq_of_purification (ρ : Density H) (Φ : QuantumChannel H H)
-    (ψ : UnitState (H ⊗ K)) (hψ : (pure ψ).partialTraceRight = ρ) :
-    ρ.entanglementFidelity Φ = (((Φ.tensor (.id K)).map (pure ψ)).fidelity (pure ψ)) ^ 2 := by
-  obtain ⟨_, f, hf, _⟩ := Φ.exists_kraus
-  rw [entanglementFidelity_eq_sum ρ Φ f hf, fidelity_sq_map_purification_eq_sum ρ Φ ψ hψ f hf]
 
 private lemma kraus_overlap_le (ρ : Density H) (A P : Operator H)
     (hp : IsStarProjection P) (ha : P * A = A) :
     ‖ρ.expectationComplex A‖ ^ 2 ≤ ρ.expectation P * ρ.expectation (star A * A) := by
   have h := norm_inner_le_norm (𝕜 := ℂ) (Operator.tensorOneHom H H P ρ.purify.val)
     (Operator.tensorOneHom H H A ρ.purify.val)
-  rw [Operator.inner_tensorOneHom, hp.isSelfAdjoint.star_eq, ha, ← expectation_purify] at h
+  rw [Operator.inner_tensorOneHom, hp.isSelfAdjoint.star_eq, ha,
+    ← expectationComplex_eq_inner_purify] at h
   simpa only [mul_pow, norm_tensorOneHom_sq, partialTraceRight_pure_purify,
     hp.isSelfAdjoint.star_eq, hp.isIdempotentElem.eq] using pow_le_pow_left₀ (norm_nonneg _) h 2
 
@@ -200,9 +148,7 @@ theorem exists_compression_of_projection (ρ : Density H) (P : Operator H)
     intro A
     simp only [Superoperator.kraus, LinearMap.comp_apply, LinearMap.sum_apply, map_sum,
       Superoperator.conjugate_comp]
-  rw [entanglementFidelity_eq_sum _ _ _ hf]
-  refine le_trans ?_ (Finset.single_le_sum (f := fun i => ‖ρ.expectationComplex (J.hom ∘ₗ e i)‖ ^ 2)
-    (fun _ _ => sq_nonneg _) (Finset.mem_univ none))
+  refine le_trans ?_ (ρ.norm_expectationComplex_sq_le_entanglementFidelity _ _ hf none)
   exact pow_le_pow_left₀ hpos.le (Complex.re_le_norm (ρ.expectationComplex P)) 2
 
 /-- Weight of any small projection, splitting the spectral sum at the typical set. -/
@@ -237,6 +183,22 @@ def ReliablyCompressible (ρ : Density H) (R : ℝ) : Prop :=
       (D : QuantumChannel K (Qudit.tensorCopies H (n + 1))),
       Module.finrank ℂ K.state ≤ 2 ^ ⌊(n + 1 : ℝ) * R⌋₊ ∧
         1 - ε ≤ (ρ.tensorCopies (n + 1)).entanglementFidelity (D.comp E)
+
+/-- A single code works for every finite ensemble with the specified block density.
+The encoder and decoder may depend on the block length but need no classical labels. -/
+theorem ReliablyCompressible.eventually_averageFidelity {ρ : Density H} {R : ℝ}
+    (h : ρ.ReliablyCompressible R) {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop,
+    ∃ (K : Qudit) (E : QuantumChannel (Qudit.tensorCopies H (n + 1)) K)
+      (D : QuantumChannel K (Qudit.tensorCopies H (n + 1))),
+      Module.finrank ℂ K.state ≤ 2 ^ ⌊(n + 1 : ℝ) * R⌋₊ ∧
+        ∀ {ι : Type*} [Fintype ι] (e : Ensemble (Qudit.tensorCopies H (n + 1)) ι),
+          e.mix = ρ.tensorCopies (n + 1) → 1 - ε ≤ e.averageFidelity (D.comp E).map := by
+  filter_upwards [h ε he] with n hn
+  obtain ⟨K, E, D, hk, hf⟩ := hn
+  refine ⟨K, E, D, hk, fun e hm => ?_⟩
+  rw [← hm] at hf
+  exact hf.trans (e.entanglementFidelity_le_averageFidelity _)
 
 private lemma typical_loss (ρ : Density H) {δ ε : ℝ} (hd : 0 < δ) (he : 0 < ε) :
     ∀ᶠ n : ℕ in atTop,

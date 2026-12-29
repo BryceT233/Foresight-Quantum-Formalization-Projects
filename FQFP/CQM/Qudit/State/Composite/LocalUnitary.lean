@@ -7,7 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.State.Composite.SchmidtRank
 public import FQFP.Analysis.InnerProductSpace.Orthonormal
-import TauCeti.Data.Fintype.Fiber
+import TauCeti.Data.Fintype.Fiber.Basic
 
 /-!
 # Local unitary equivalence of pure states

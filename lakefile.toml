@@ -12,12 +12,12 @@ maxSynthPendingDepth = 3
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.37.1"
+rev = "v4.38.0-rc2"
 
 [[require]]
 name = "TauCeti"
 git = "https://github.com/TauCetiProject/TauCeti"
-rev = "v4.37.0"
+rev = "main-2026-12-27"
 
 [[lean_lib]]
 name = "FQFP"

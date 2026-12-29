@@ -37,19 +37,22 @@ lemma weightSum_eq (m : ℕ) : weightSum m = 2 * (2 ^ m - 1) := by
   rw [h]
 
 lemma weightSum_pos {m : ℕ} (hm : 0 < m) : 0 < weightSum m := by
-  let i : Fin m := ⟨0, hm⟩
-  exact lt_of_lt_of_le (by dsimp [weight]; positivity : 0 < weight i)
-    (Finset.single_le_sum (f := fun j : Fin m => weight j)
-      (fun j _ => by unfold weight; positivity) (Finset.mem_univ i))
+  rw [weightSum_eq]
+  exact mul_pos zero_lt_two (sub_pos.mpr (one_lt_pow₀ one_lt_two hm.ne'))
 
 /-- Tolerance of step `j` in a trajectory stopped after `m` steps. -/
 def tolerance (m : ℕ) (E : ℝ) (j : ℕ) : ℝ := E * weight j / weightSum m
+
+/-- A positive budget at positive depth gives a positive tolerance at every index. -/
+lemma tolerance_pos {m : ℕ} (hm : 0 < m) {E : ℝ} (hE : 0 < E) (j : ℕ) :
+    0 < tolerance m E j :=
+  div_pos (mul_pos hE (by unfold weight; positivity)) (weightSum_pos hm)
 
 /-- Proportional tolerances restricted to the stages that are executed. -/
 def allocation (m : ℕ) (E : ℝ) (j : Fin m) : ℝ := tolerance m E j
 
 lemma allocation_pos {m : ℕ} {E : ℝ} (hE : 0 < E) (j : Fin m) : 0 < allocation m E j :=
-  div_pos (mul_pos hE (by unfold weight; positivity)) (weightSum_pos (Nat.zero_lt_of_lt j.isLt))
+  tolerance_pos (Nat.zero_lt_of_lt j.isLt) hE j
 
 lemma sum_allocation {m : ℕ} (hm : 0 < m) (E : ℝ) : ∑ j, allocation m E j = E := by
   simp only [allocation, tolerance, ← Finset.sum_div, ← Finset.mul_sum]
@@ -116,6 +119,23 @@ theorem rotations_allocation_le {m : ℕ} (hm : 0 < m) {E : ℝ} (hE : 0 < E) :
     (rotations (allocation m E) : ℝ) ≤ (Real.pi * (2 * (2 ^ m - 1))) ^ 2 / E + 2 * m := by
   simpa only [continuousRotations_allocation hm hE, weightSum_eq] using
     (rotations_bounds (allocation m E) (allocation_pos hE)).2
+
+/-- Doubling the total tolerance halves the rotation count up to one rotation per stage. -/
+theorem rotations_allocation_two_mul_le (m : ℕ) (E : ℝ) :
+    rotations (allocation m (2 * E)) ≤ rotations (allocation m E) / 2 + m := by
+  let draws (j : Fin m) := qDriftSteps (1 / 2) (Real.pi * weight j) (allocation m E j)
+  have hscale (j : Fin m) : allocation m (2 * E) j = 2 * allocation m E j := by
+    rw [allocation, allocation, tolerance, tolerance, mul_assoc, mul_div_assoc]
+  calc
+    _ ≤ ∑ j : Fin m, (draws j + 1) := by
+      apply Finset.sum_le_sum
+      intro j _
+      rw [hscale, qDriftSteps_two_mul]
+      unfold draws
+      lia
+    _ = _ := by
+      rw [rotations, ← Finset.mul_sum, Nat.mul_div_cancel_left _ zero_lt_two]
+      simp [Finset.sum_add_distrib, draws]
 
 /-- Minimum nonnegative integer bit count for a real lower bound on register size. -/
 def bitsForSize (x : ℝ) : ℕ := Nat.clog 2 ⌈x⌉₊

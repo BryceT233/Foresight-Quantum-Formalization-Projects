@@ -7,7 +7,7 @@ module
 
 public import FQFP.Analysis.InnerProductSpace.NuclearNorm
 public import FQFP.CQM.NormalState.Compression
-import TauCeti.Analysis.InnerProductSpace.Projection.Basic
+import TauCeti.Analysis.InnerProductSpace.Projection.Approximation
 public import FQFP.CQM.Qudit.Error.TraceDistance
 public import FQFP.CQM.Qudit.Measurement.Steering
 

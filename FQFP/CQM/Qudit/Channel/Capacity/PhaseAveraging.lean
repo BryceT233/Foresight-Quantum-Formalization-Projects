@@ -1,4 +1,17 @@
 /-
+Copyright (c) 2026 Axiomatic_AI. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Winston Yin, Frank Koppens
+-/
+
+/-
+Axiomatic-AI/AxQMLib @ 1bc3602193961227cad4f5fd3ae794fb584c05b6
+ToMathlib/Analysis/InnerProductSpace/EntanglementFidelityTwirl.lean
+  sum_char_twirl_normSq informs expect_norm_sq_phase_form. We use the existing
+  three-phase characters, adding a trivial character for the diagonal, and
+  allow vector-valued coefficients.
+
+Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: FQFP authors
@@ -110,6 +123,54 @@ theorem expect_norm_sq_phase_interference [DecidableEq ι] {V : Type*}
     (fun p : {p : ι × ι // p.1 ≠ p.2} => phaseDifference p.val.1 p.val.2)
     phaseDifference_injective (fun p => v p.val.1 p.val.2)
 
+private lemma sum_offDiag [DecidableEq ι] {V : Type*} [AddCommMonoid V] (f : ι → ι → V) :
+    ∑ p : {p : ι × ι // p.1 ≠ p.2}, f p.val.1 p.val.2 =
+      ∑ i, ∑ j ∈ Finset.univ.erase i, f i j := by
+  rw [← Finset.sum_subtype (Finset.univ.filter (fun p : ι × ι => p.1 ≠ p.2))
+    (by simp) (fun p => f p.1 p.2), Finset.sum_filter, Fintype.sum_prod_type]
+  simp only [← Finset.filter_ne, Finset.sum_filter]
+
+private lemma sum_eq_diag_add_offDiag [DecidableEq ι] {V : Type*} [AddCommMonoid V]
+    (f : ι → ι → V) :
+    ∑ i, ∑ j, f i j = (∑ i, f i i) +
+      ∑ p : {p : ι × ι // p.1 ≠ p.2}, f p.val.1 p.val.2 := by
+  rw [sum_offDiag, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun i _ =>
+    (Finset.add_sum_erase _ (f i) (Finset.mem_univ i)).symm
+
+/-- Mean squared norm of a quadratic phase sum. The diagonal terms share one
+character, while every ordered off-diagonal pair has a distinct character. -/
+theorem expect_norm_sq_phase_form [DecidableEq ι] {V : Type*} [NormedAddCommGroup V]
+    [InnerProductSpace ℂ V] (v : ι → ι → V) :
+    (𝔼 z : ι → ZMod 3, ‖∑ i, ∑ j, ZMod.stdAddChar (z i - z j) • v i j‖ ^ 2) =
+      ‖∑ i, v i i‖ ^ 2 + ∑ i, ∑ j ∈ Finset.univ.erase i, ‖v i j‖ ^ 2 := by
+  let P := {p : ι × ι // p.1 ≠ p.2}
+  let χ : Option P → AddChar (ι → ZMod 3) ℂ
+    | none => 0
+    | some p => phaseDifference p.val.1 p.val.2
+  have hn (p : P) : χ (some p) ≠ χ none := by
+    intro h
+    let z (i : ι) : ZMod 3 := if p.val.1 = i then 1 else 0
+    have hz : z p.val.1 - z p.val.2 = 0 := ZMod.injective_stdAddChar
+      ((congrArg (fun c : AddChar _ ℂ => c z) h).trans ZMod.stdAddChar.map_zero_eq_one.symm)
+    simp [z, p.property] at hz
+  have hi : Function.Injective χ := by
+    rintro (_ | p) (_ | q) h
+    · rfl
+    · exact (hn q h.symm).elim
+    · exact (hn p h).elim
+    · exact congrArg some (phaseDifference_injective (a₁ := p) (a₂ := q) h)
+  let w : Option P → V
+    | none => ∑ i, v i i
+    | some p => v p.val.1 p.val.2
+  have he := expect_norm_sq_character_sum χ hi w
+  simp only [Fintype.sum_option, χ, w, AddChar.zero_apply, one_smul] at he
+  have split (z : ι → ZMod 3) := sum_eq_diag_add_offDiag
+    (fun i j => ZMod.stdAddChar (z i - z j) • v i j)
+  simp_rw [split, sub_self, AddChar.map_zero_eq_one, one_smul]
+  rw [← sum_offDiag (fun i j => ‖v i j‖ ^ 2)]
+  exact he
+
 variable {B E : Qudit}
 
 /-- Coherent superposition of bipartite amplitudes with independent finite phases. -/
@@ -132,15 +193,8 @@ private lemma phaseAmplitude_gram_sub [DecidableEq ι] (f : ι → B.state →�
     simp only [RingHom.id_apply, mul_comm (conj _)]
     exact Finset.sum_comm
   rw [hgram, sub_eq_iff_eq_add]
-  have split := Fintype.sum_subtype_add_sum_subtype (fun p : ι × ι => p.1 ≠ p.2) term
-  rw [← split]
-  congr 1
-  let diag : ι ≃ {p : ι × ι // ¬ p.1 ≠ p.2} :=
-    ⟨fun i => ⟨(i, i), by simp⟩, fun p => p.val.1, fun _ => rfl, by
-      rintro ⟨⟨i,j⟩, hp⟩
-      exact Subtype.ext (Prod.ext rfl (not_not.mp hp))⟩
-  rw [← diag.sum_comp]
-  simp [diag, term]
+  rw [Fintype.sum_prod_type, sum_eq_diag_add_offDiag, add_comm]
+  simp [term]
 
 private lemma sum_sq_cross_gram (f : ι → B.state →ₗ[ℂ] E.state)
     (b : OrthonormalBasis (Fin (Module.finrank ℂ E.state)) ℂ E.state) :

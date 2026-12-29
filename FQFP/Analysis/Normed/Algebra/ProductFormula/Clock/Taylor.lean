@@ -65,8 +65,8 @@ theorem sweepStageAction_sub_taylor_isBigO (b : ℚ) (hb : b ≠ 0) (x : A)
     · unfold sweepTime
       fun_prop
     · exact hW.comp (by fun_prop : Continuous (fun p : ℝ × ℝ ↦ s + c * p.1 + (b : ℝ) * p.2))
-  obtain ⟨C, hC⟩ := ((isCompact_Icc (α := ℝ) (a := -1) (b := 1)).prod
-    (isCompact_Icc (α := ℝ) (a := -1) (b := 1))).exists_bound_of_continuousOn hf.continuousOn
+  have hI : IsCompact (Set.Icc (-1 : ℝ) 1) := isCompact_Icc
+  obtain ⟨C, hC⟩ := (hI.prod hI).exists_bound_of_continuousOn hf.continuousOn
   refine IsBigO.of_bound C ?_
   filter_upwards [Ioo_mem_nhds (show (-1 : ℝ) < 0 by norm_num) (show (0 : ℝ) < 1 by norm_num)]
     with h hh

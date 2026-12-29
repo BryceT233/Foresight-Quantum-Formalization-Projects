@@ -117,6 +117,15 @@ theorem stage_traceDistance_le (hK : ∀ i, ‖(K i).val‖ ≤ 1)
     (traceDistance_qDriftAverage_tensor_id_map_le C w hw
       (fun i => (norm_controlledHamiltonian_le (K i)).trans (hK i)) (-t) hε R ρ)
 
+/-- A common readout adds at most the trace-distance error to the ideal failure budget. -/
+theorem success_of_traceDistance_le {α : Type*} [Fintype α] (M : POVM H α) (good : Finset α)
+    {ρ σ : Density H} {p ε P : ℝ} (ht : ρ.traceDistance σ ≤ ε)
+    (hi : 1 - p ≤ ∑ y ∈ good, M.probability σ y) (hb : p + ε ≤ P) :
+    1 - P ≤ ∑ y ∈ good, M.probability ρ y := by
+  have h := M.sum_probability_le_add_traceDistance σ ρ good
+  rw [Density.traceDistance_comm] at h
+  linarith only [h, ht, hi, hb]
+
 /-- Success probability after replacing every ideal stage, with common control logic and readout. -/
 theorem success_of_stage_errors {S : ℕ → Qudit}
     (Φ Ψ : ∀ j, QuantumChannel (S j) (S (j + 1))) (ε : ℕ → ℝ)
@@ -128,9 +137,7 @@ theorem success_of_stage_errors {S : ℕ → Qudit}
     1 - P ≤ ∑ y ∈ good, M.probability (trajectory Φ ρ m) y := by
   have ht := traceDistance_trajectory_le Φ Ψ ε he ρ ρ m
   rw [Density.traceDistance_self, zero_add] at ht
-  have h := M.sum_probability_le_add_traceDistance (trajectory Ψ ρ m) (trajectory Φ ρ m) good
-  rw [Density.traceDistance_comm] at h
-  have hn := (Density.traceDistance_nonneg _ _).trans ht
-  linarith only [h, ht, hn, hi, hb]
+  apply success_of_traceDistance_le M good ht hi
+  linarith only [hb, (Density.traceDistance_nonneg _ _).trans ht]
 
 end QuantumProgram.PhaseEstimation

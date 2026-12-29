@@ -103,12 +103,8 @@ theorem exists_mix_mem (F : FreeStateSet H) (ρ : Density H) :
   have hpm : p ≤ m := calc
     p ≤ (m⁻¹)⁻¹ := inv_anti₀ (inv_pos.mpr hm) (le_add_of_nonneg_left zero_le_one)
     _ = m := inv_inv _
-  have hρ : ρ.op ≤ 1 := (CFC.le_one_iff (R := ℝ) (p := IsSelfAdjoint) ρ.op ρ.adjoint_op).mpr (by
-    rw [ρ.realSpectrum_eq_range_eigenvalue]
-    rintro x ⟨i, rfl⟩
-    exact ρ.eigenvalue_le_one i)
   have hdom : p • ρ.op ≤ σ.op := calc
-    _ ≤ p • (1 : Operator H) := smul_le_smul_of_nonneg_left hρ hp₀.le
+    _ ≤ p • (1 : Operator H) := smul_le_smul_of_nonneg_left ρ.op_le_one hp₀.le
     _ = algebraMap ℝ (Operator H) p := (Algebra.algebraMap_eq_smul_one p).symm
     _ ≤ σ.op := (algebraMap_le_iff_le_spectrum (p := IsSelfAdjoint) σ.adjoint_op).mpr fun x hx =>
       hpm.trans (csInf_le ⟨0, fun _ hy => by

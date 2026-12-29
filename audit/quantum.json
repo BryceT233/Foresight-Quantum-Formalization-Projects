@@ -21,6 +21,67 @@
       }
     }
   },
+  "chsh-square": {
+    "title": "The CHSH square in textbook order",
+    "status": "proved",
+    "convention": "Nielsen and Chuang, Problem 2.3, equation (2.233). The settings Q, R and S, T are self-adjoint involutions on the two factors.",
+    "scope": "The square of Q⊗S + R⊗S + R⊗T − Q⊗T is 4I + [Q,R]⊗[S,T].",
+    "witness": "FQFP.Audit.chshSquare",
+    "level": "concrete",
+    "library": {
+      "Qudit.Observable.chsh_sq": "concrete"
+    }
+  },
+  "chsh-bounds": {
+    "title": "Tsirelson’s bound and necessary conditions for violation",
+    "status": "proved",
+    "convention": "Nielsen and Chuang, Problem 2.3, equation (2.234). The input can be mixed and each party measures two sign observables.",
+    "scope": "The absolute CHSH expectation is at most 2√2. A value above 2 in absolute value requires entanglement and noncommuting settings on each side.",
+    "witness": "FQFP.Audit.chshBounds",
+    "level": "concrete",
+    "library": {
+      "Qudit.Observable.abs_expectation_chsh_le": "concrete",
+      "Qudit.Observable.abs_expectation_chsh_le_of_commute": "concrete",
+      "Qudit.Observable.isEntangled_of_lt_abs_expectation_chsh": "concrete"
+    }
+  },
+  "chsh-game": {
+    "title": "Winning probabilities from joint binary measurements",
+    "status": "proved",
+    "convention": "The questions are independent uniform bits. Local sign measurements return a bit, with false representing +1. The outputs must differ only on the last question pair.",
+    "scope": "Summing the eight winning events gives at most (2 + √2)/4 for any shared state and at most 3/4 for every separable state.",
+    "witness": "FQFP.Audit.chshGame",
+    "level": "concrete",
+    "library": {
+      "Qudit.Observable.chshWinProbability_le": "concrete",
+      "Qudit.Observable.chshWinProbability_le_of_isSeparable": "concrete"
+    }
+  },
+  "chsh-bell": {
+    "title": "A Bell strategy attaining Tsirelson’s bound",
+    "status": "proved",
+    "convention": "Use the teleportation Bell pair with Z and X for Alice and (Z + X)/√2 and (Z − X)/√2 for Bob.",
+    "scope": "The CHSH expectation equals 2√2 and the winning probability equals (2 + √2)/4, strictly greater than 3/4.",
+    "witness": "FQFP.Audit.optimalBellStrategy",
+    "level": "physical",
+    "library": {
+      "Qudit.Qubit.expectation_bellCHSH": "physical",
+      "Qudit.Qubit.bellCHSHWinProbability_bellDensity": "physical"
+    }
+  },
+  "chsh-noise": {
+    "title": "CHSH violation under one-sided depolarization",
+    "status": "proved",
+    "convention": "Replace the Bell pair by the product of maximally mixed qubits with probability p. Keep the same four settings.",
+    "scope": "The expectation equals (1 − p)2√2. The winning probability exceeds 3/4 exactly for p < 1 − √2/2. This certifies entanglement in that interval.",
+    "witness": "FQFP.Audit.noisyBellStrategy",
+    "level": "concrete",
+    "library": {
+      "Qudit.Qubit.expectation_bellCHSH_depolarizing": "concrete",
+      "Qudit.Qubit.bellCHSHWinProbability_depolarizing_gt_iff": "concrete",
+      "Qudit.Qubit.isEntangled_bellDensity_depolarizing": "concrete"
+    }
+  },
   "teleportation": {
     "title": "Teleportation by local operations and classical communication",
     "status": "proved",
@@ -252,6 +313,18 @@
       "NormalState.POVM.sum_abs_probability_sub_div_two_le_traceDistance": "physical"
     }
   },
+  "zero-outcome-variance": {
+    "title": "Zero spectral variance on mixed inputs",
+    "status": "proved",
+    "convention": "Outcomes are the distinct eigenvalues, with probabilities from the spectral measurement.",
+    "scope": "The mean squared deviation is zero exactly when Aρ equals the mean times ρ. Degenerate eigenspaces are allowed.",
+    "witness": "FQFP.Audit.zeroOutcomeVariance",
+    "level": "concrete",
+    "library": {
+      "Qudit.Observable.variance_eq_sum": "concrete",
+      "Qudit.Observable.variance_eq_zero_iff": "concrete"
+    }
+  },
   "commuting-cutoff": {
     "title": "Trace distance for a commuting cutoff",
     "status": "proved",
@@ -425,6 +498,66 @@
       "Qudit.POVM.isRandomUnitary_luders_toChannel": "physical",
       "Qudit.QuantumChannel.IsRandomUnitary.majorize_map": "physical",
       "Qudit.Density.Majorize.vonNeumannEntropy_le": "physical"
+    }
+  },
+  "kraus-variance": {
+    "title": "Kraus variance and perfect entanglement fidelity",
+    "status": "proved",
+    "convention": "The input is a density operator and the Kraus family represents a trace-preserving channel. The trace products put the input first.",
+    "scope": "One minus entanglement fidelity is the sum of Tr(ρ Eᵢ† Eᵢ) − |Tr(ρ Eᵢ)|². It vanishes exactly when each Eᵢρ is a scalar multiple of ρ.",
+    "witness": "FQFP.Audit.krausVariance",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.one_sub_entanglementFidelity_eq_sum_opVariance": "concrete",
+      "Qudit.Density.entanglementFidelity_eq_one_iff_kraus": "concrete"
+    }
+  },
+  "perfect-on-support": {
+    "title": "Perfect recovery on the support",
+    "status": "proved",
+    "convention": "Support inclusion is expressed by absolute continuity. The channel acts on the signal only.",
+    "scope": "Entanglement fidelity is one exactly when every supported pure state is fixed. The same guarantee then holds for all inputs with smaller support.",
+    "witness": "FQFP.Audit.perfectOnSupport",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.entanglementFidelity_eq_one_iff_forall_pure": "physical",
+      "Qudit.Density.entanglementFidelity_eq_one_of_absolutelyContinuous": "physical"
+    }
+  },
+  "single-recovery-test": {
+    "title": "One purified input certifies a recovery channel",
+    "status": "proved",
+    "convention": "The encoding is isometric and the pure test has a full-support logical marginal. The reference is untouched.",
+    "scope": "Recovery after noise agrees with the encoder as a channel if and only if it restores the chosen encoded pure test state.",
+    "witness": "FQFP.Audit.singleRecoveryTest",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.corrects_iff_entanglementFidelity_eq_one": "concrete",
+      "Qudit.Density.entanglementFidelity_map": "physical"
+    }
+  },
+  "approximate-recovery-test": {
+    "title": "From one maximally entangled test to worst-case recovery loss",
+    "status": "proved",
+    "convention": "Loss is one minus squared fidelity. The test purifies the maximally mixed logical state before encoding.",
+    "scope": "For every joint logical input and every reference the encoded loss after noise and recovery is at most the test loss times the logical dimension.",
+    "witness": "FQFP.Audit.approximateRecoveryTest",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.one_sub_fidelity_sq_recovery_le_finrank_mul": "concrete",
+      "Qudit.Density.entanglementFidelity_map": "physical"
+    }
+  },
+  "projector-recovery-test": {
+    "title": "Code projector criterion for perfect performance on one input",
+    "status": "proved",
+    "convention": "The noise Kraus family is trace preserving and the logical input has full support.",
+    "scope": "The Knill–Laflamme projector equations with a positive semidefinite coefficient matrix hold exactly when some recovery achieves unit entanglement fidelity on that encoded input.",
+    "witness": "FQFP.Audit.projectorRecoveryTest",
+    "level": "concrete",
+    "library": {
+      "Qudit.knillLaflamme_iff_projector": "concrete",
+      "Qudit.knillLaflamme_iff_exists_perfect_entanglementFidelity": "concrete"
     }
   },
   "error-correction": {
@@ -732,6 +865,340 @@
       "QuantumProgram.RealizesBorrowedSubroutine.withReference": "concrete"
     }
   },
+  "channel-fixed-points": {
+    "title": "Stationary states · Nielsen and Chuang, Exercises 9.9 and 9.10",
+    "status": "proved",
+    "convention": "The finite-dimensional state space is nonzero. Strict contraction compares distinct density states in trace distance without a prescribed rate.",
+    "scope": "Every channel from the system to itself has a stationary state. A strictly contractive channel has exactly one.",
+    "witness": "FQFP.Audit.channelFixedPoints",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.exists_fixedPoint": "physical",
+      "Qudit.QuantumChannel.StrictlyContractive.existsUnique_fixedPoint": "physical"
+    }
+  },
+  "common-stationary-state": {
+    "title": "Common stationary state of commuting channels",
+    "status": "proved",
+    "convention": "The system has nonzero dimension. Channel actions commute pairwise on density states.",
+    "scope": "One density state is fixed by every channel in the family, even when the index set is infinite.",
+    "witness": "FQFP.Audit.commonStationaryState",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.exists_common_fixedPoint": "physical"
+    }
+  },
+  "replacement-dynamics": {
+    "title": "Mixing with a fixed state · Nielsen and Chuang, Exercise 9.11",
+    "status": "proved",
+    "convention": "Each step prepares τ with probability p in [0, 1] and otherwise applies Φ. The prepared state need not be stationary.",
+    "scope": "A channel realizes the mixture on every input. After n steps, the trace distance equals (1 − p)ⁿ times the distance after n applications of Φ alone. For p > 0 the channel strictly contracts distinct inputs and all iterates converge to its unique stationary state.",
+    "witness": "FQFP.Audit.replacementDynamics",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.mix_map": "physical",
+      "Qudit.QuantumChannel.traceDistance_iterate_mix_replacement": "physical",
+      "Qudit.QuantumChannel.strictlyContractive_mix_replacement": "physical",
+      "Qudit.QuantumChannel.existsUnique_fixedPoint_mix_replacement": "physical",
+      "Qudit.QuantumChannel.tendsto_iterate_mix_replacement": "physical"
+    }
+  },
+  "bit-flip-stationary": {
+    "title": "Stationary states of the bit-flip channel · Nielsen and Chuang, Exercise 9.13",
+    "status": "proved",
+    "convention": "The qubit undergoes Pauli X with probability p and stays unchanged with probability 1 − p.",
+    "scope": "Trace distance never increases, and no choice of p gives strict contraction. At p = 0 every state is stationary. For 0 < p ≤ 1 exactly the states diagonal in the X eigenbasis are stationary.",
+    "witness": "FQFP.Audit.bitFlipStationary",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.traceDistance_map_le": "physical",
+      "Qudit.QuantumChannel.not_strictlyContractive_bitFlip": "physical",
+      "Qudit.QuantumChannel.map_bitFlip_eq_self_iff": "concrete"
+    }
+  },
+  "bit-flip-by-unread-measurement": {
+    "title": "Bit flips by unread measurement · Nielsen and Chuang, Exercise 10.2",
+    "status": "proved",
+    "convention": "The flip probability satisfies 0 ≤ p ≤ 1/2, so 2p is a valid measurement probability.",
+    "scope": "The channel equals a mixture of the identity and the unread Lüders measurement of X, with measurement weight 2p. The two basis vectors have X eigenvalues +1 and −1 respectively.",
+    "witness": "FQFP.Audit.bitFlipByUnreadMeasurement",
+    "level": "concrete",
+    "library": {
+      "Qudit.Qubit.pauliX_xBasis": "concrete",
+      "Qudit.QuantumChannel.bitFlip_eq_mix_dephase": "concrete",
+      "Qudit.QuantumChannel.dephase_eq_luders": "concrete"
+    }
+  },
+  "bit-flip-dynamics": {
+    "title": "Repeated bit flips",
+    "status": "proved",
+    "convention": "Each step flips with probability p in [0, 1]. The comparison state is the result of measuring X on the initial input and discarding the outcome.",
+    "scope": "After n steps the trace distance to the comparison state is |1 − 2p|ⁿ times the initial distance. The iterates converge to that state for 0 < p < 1. At p = 1 two steps restore the input.",
+    "witness": "FQFP.Audit.bitFlipDynamics",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.bitFlip_eq_phaseFlip": "concrete",
+      "Qudit.QuantumChannel.traceDistance_iterate_phaseFlip_dephase": "concrete",
+      "Qudit.QuantumChannel.tendsto_iterate_phaseFlip": "concrete",
+      "Qudit.QuantumChannel.involutive_phaseFlip_one": "concrete"
+    }
+  },
+  "pure-discrimination": {
+    "title": "Unambiguous pure-state discrimination · Nielsen and Chuang, Exercise 2.64",
+    "status": "proved",
+    "convention": "Each input must sometimes be identified correctly. Wrong labels have probability zero and an inconclusive outcome is allowed.",
+    "scope": "A finite family admits such a measurement exactly when its state vectors are linearly independent. This includes the empty family.",
+    "witness": "FQFP.Audit.pureDiscrimination",
+    "level": "concrete",
+    "library": {
+      "Qudit.POVM.exists_isUnambiguous_pure_iff": "concrete"
+    }
+  },
+  "mixed-discrimination": {
+    "title": "Unambiguous identification of mixed states",
+    "status": "proved",
+    "convention": "The support is the range of the density operator. The competing subspace is the span of the other supports.",
+    "scope": "Identification with positive success on each label and no wrong outcomes is possible exactly when each support has a vector outside the competing subspace. The number of labels cannot exceed the dimension.",
+    "witness": "FQFP.Audit.mixedDiscrimination",
+    "level": "concrete",
+    "library": {
+      "Qudit.POVM.exists_isUnambiguous_iff": "concrete",
+      "Qudit.POVM.IsUnambiguous.card_le_finrank": "concrete"
+    }
+  },
+  "discrimination-bounds": {
+    "title": "Success and failure bounds for unambiguous measurements",
+    "status": "proved",
+    "convention": "F is root fidelity. Failure means the inconclusive outcome. Equal priors apply to the selected pair of labels.",
+    "scope": "For n labels the uniform detector retains at least 1/n of any feasible detector's success on each label. For any distinct pair the product of failure probabilities is at least F² and average success is at most 1 − F.",
+    "witness": "FQFP.Audit.discriminationBounds",
+    "level": "physical",
+    "library": {
+      "Qudit.POVM.IsUnambiguous.success_le_card_mul_discrimination": "physical",
+      "Qudit.POVM.IsUnambiguous.fidelity_sq_le_mul_inconclusive": "physical",
+      "Qudit.POVM.IsUnambiguous.average_success_le_one_sub_fidelity": "physical"
+    }
+  },
+  "square-root-effects": {
+    "title": "Exact square-root measurement on the support of a mixture",
+    "status": "proved",
+    "convention": "The finite ensemble may have zero priors. W is the inverse square root of the average state, extended by zero on its kernel.",
+    "scope": "The label effects are the prior-weighted densities conjugated by W. The average square root reverses this construction. An input yields a label with certainty exactly when its support lies in the support of the average state.",
+    "witness": "FQFP.Audit.squareRootEffects",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.invSqrt_mul_op_mul_invSqrt": "concrete",
+      "Qudit.Ensemble.prettyGood_op_some": "concrete",
+      "Qudit.Ensemble.sqrt_mul_prettyGood_mul_sqrt": "concrete",
+      "Qudit.Ensemble.probability_prettyGood_none_eq_zero_iff": "concrete"
+    }
+  },
+  "square-root-outcomes": {
+    "title": "Joint probabilities for pretty-good decoding",
+    "status": "proved",
+    "convention": "The joint probability of input i and output j is the prior of i times the conditional probability of j given i.",
+    "scope": "The output on the mixture reproduces the prior. The joint matrix is symmetric and each squared entry is bounded by the product of the corresponding diagonal entries. Conditional success is at least the prior. On positive-prior inputs all errors are wrong labels.",
+    "witness": "FQFP.Audit.squareRootOutcomes",
+    "level": "physical",
+    "library": {
+      "Qudit.Ensemble.probability_prettyGood_mix": "physical",
+      "Qudit.Ensemble.prettyGood_detailedBalance": "physical",
+      "Qudit.Ensemble.prettyGood_confusion_sq_le": "physical",
+      "Qudit.Ensemble.weight_le_prettyGood_probability": "physical",
+      "Qudit.Ensemble.prettyGood_error_eq_sum": "physical"
+    }
+  },
+  "square-root-success": {
+    "title": "Average performance of pretty-good decoding",
+    "status": "proved",
+    "convention": "Each input has one distinct correct outcome. All other outcomes count as errors. Success is averaged with the ensemble priors.",
+    "scope": "Pretty-good success is at least the square of the success of any competing finite measurement. For any decoder with an optional inconclusive outcome, pretty-good error is at most twice its error.",
+    "witness": "FQFP.Audit.squareRootSuccess",
+    "level": "physical",
+    "library": {
+      "Qudit.Ensemble.success_sq_le_prettyGood": "physical",
+      "Qudit.Ensemble.prettyGood_error_le_twice": "physical"
+    }
+  },
+  "affine-cloning": {
+    "title": "Copying mixtures · Nielsen and Chuang, Problem 12.4",
+    "status": "proved",
+    "convention": "Use a common blank and any map preserving binary mixtures. D denotes trace distance with the factor 1/2.",
+    "scope": "If the map copies two distinct densities exactly, it fails on every proper mixture of them. The exact error is 2p(1 − p) D(ρ,σ)².",
+    "witness": "FQFP.Audit.affineCloning",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.mix_tensor": "physical",
+      "Qudit.Density.traceDistance_cloning_mix_of_map_mix": "physical"
+    }
+  },
+  "broadcast-mixtures": {
+    "title": "Broadcasting a binary mixture",
+    "status": "proved",
+    "convention": "The input states have zero root fidelity. One channel works for all weights p in [0,1].",
+    "scope": "Each output marginal equals the input mixture. The trace distance from two independent copies is 2p(1 − p), reaching 1/2 at the midpoint.",
+    "witness": "FQFP.Audit.broadcastMixtures",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.exists_broadcasting_mixtures": "physical"
+    }
+  },
+  "approximate-cloning": {
+    "title": "A lower bound on worst-case cloning error",
+    "status": "proved",
+    "convention": "The input dimension is at least two. Error is the joint trace distance to two independent copies of the input.",
+    "scope": "For any channel some input has error at least 1/4. The error on a mixture plus the weighted endpoint errors is at least 2p(1 − p) times the squared input trace distance.",
+    "witness": "FQFP.Audit.approximateCloning",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.exists_quarter_le_cloningError": "concrete",
+      "Qudit.QuantumChannel.le_cloningError_mix_add": "physical"
+    }
+  },
+  "probe-disturbance": {
+    "title": "Information gain and disturbance · Nielsen and Chuang, Proposition 12.18",
+    "status": "proved",
+    "convention": "The first output is the signal and the second is the probe. Angles use root fidelity.",
+    "scope": "The increase in separation of product targets is bounded by the sum of output angle errors. For inputs with positive fidelity, unchanged signals in product outputs force identical probes. For pure inputs, preserving both signal marginals suffices.",
+    "witness": "FQFP.Audit.probeDisturbance",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.probe_angle_gap_le": "physical",
+      "Qudit.QuantumChannel.probe_eq_of_map_tensor": "physical",
+      "Qudit.QuantumChannel.partialTraceLeft_eq_of_undisturbed": "physical"
+    }
+  },
+  "instrument-disturbance": {
+    "title": "Information in a measurement record",
+    "status": "proved",
+    "convention": "The input states are pure with positive root fidelity. Disturbance is measured after discarding the outcome of a finite instrument.",
+    "scope": "If both signals are preserved, all outcome probabilities agree. Any outcome with unequal probabilities certifies disturbance of at least one signal.",
+    "witness": "FQFP.Audit.instrumentDisturbance",
+    "level": "physical",
+    "library": {
+      "Qudit.Instrument.probability_eq_of_undisturbed": "physical",
+      "Qudit.Instrument.disturbed_of_probability_ne": "physical"
+    }
+  },
+  "mixed-probe-example": {
+    "title": "A mixed input can leave a distinct probe record",
+    "status": "proved",
+    "convention": "The signal and probe are qubits. The pair consists of a pure state and a mixed state with squared fidelity 1/2.",
+    "scope": "A channel preserves both signal marginals and leaves different probe states. For the mixed signal the joint output is at trace distance 1/2 from two independent copies.",
+    "witness": "FQFP.Audit.mixedProbeExample",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.exists_broadcasting_mixtures": "physical",
+      "Qudit.QuantumChannel.partialTraceLeft_eq_of_undisturbed": "physical"
+    }
+  },
+  "bures-angle": {
+    "title": "Bures angle · Nielsen and Chuang, Exercises 9.17 and 9.18",
+    "status": "proved",
+    "convention": "The angle in radians is the arccosine of root fidelity. Trace distance uses half the trace norm.",
+    "scope": "The angle is a metric bounded by π/2 and contracts under arbitrary channels. Trace distance is at most the sine of the angle and at least one minus its cosine.",
+    "witness": "FQFP.Audit.fidelityAngle",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.buresAngle_nonneg": "physical",
+      "Qudit.Density.buresAngle_le_pi_div_two": "physical",
+      "Qudit.Density.buresAngle_eq_zero_iff": "physical",
+      "Qudit.Density.buresAngle_comm": "physical",
+      "Qudit.Density.buresAngle_triangle": "physical",
+      "Qudit.QuantumChannel.buresAngle_map_le": "physical",
+      "Qudit.Density.traceDistance_le_sin_buresAngle": "physical",
+      "Qudit.Density.buresAngle_le_arccos_one_sub_traceDistance": "physical"
+    }
+  },
+  "angle-chaining": {
+    "title": "Worst-case angular error · Nielsen and Chuang, Exercise 9.22",
+    "status": "proved",
+    "convention": "Take the supremum of output angles over a common input density on a nonempty state space.",
+    "scope": "A maximizing state exists. One minus the cosine of the maximum is the optimal root-fidelity error. The angular errors of two successive channel approximations add as an upper bound even when the systems change.",
+    "witness": "FQFP.Audit.angleChaining",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.isGreatest_angleError": "physical",
+      "Qudit.QuantumChannel.approximates_iff_one_sub_cos_angleError_le": "physical",
+      "Qudit.QuantumChannel.angleError_comp_le": "physical"
+    }
+  },
+  "compose-fidelity": {
+    "title": "Composition of uniform root-fidelity guarantees",
+    "status": "proved",
+    "convention": "The two steps have root fidelity at least 1 − ε and 1 − δ on every input to the respective step.",
+    "scope": "Composite fidelity is at least the cosine of the sum of the two error angles capped at π/2. This remains valid for large error budgets.",
+    "witness": "FQFP.Audit.composeFidelity",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.Approximates.comp": "physical"
+    }
+  },
+  "angular-trajectory": {
+    "title": "Angular and trace-distance bounds along a channel sequence",
+    "status": "proved",
+    "convention": "The systems may change at each step and the two initial densities may differ.",
+    "scope": "The initial angle plus the sum of the step errors bounds the output angle for every finite length. Capping the sum including the initial angle at π/2 and taking the sine bounds output trace distance.",
+    "witness": "FQFP.Audit.angularTrajectory",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.buresAngle_trajectory_le": "physical",
+      "Qudit.QuantumChannel.traceDistance_trajectory_le_sin": "physical"
+    }
+  },
+  "damping-angle": {
+    "title": "Angular error of amplitude damping with a reference",
+    "status": "proved",
+    "convention": "Compare a two-level amplitude damping channel of decay probability γ with the identity in the given energy basis.",
+    "scope": "The worst-case angle is arccos √(1 − γ). Allowing entanglement with any untouched finite reference of positive dimension leaves this value unchanged.",
+    "witness": "FQFP.Audit.dampingAngle",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.angleError_amplitudeDamping": "concrete",
+      "Qudit.QuantumChannel.angleError_amplitudeDamping_tensor_id": "concrete"
+    }
+  },
+  "purity-criterion": {
+    "title": "Purity and rank one · Nielsen and Chuang, Exercise 2.71",
+    "status": "proved",
+    "convention": "Purity is the real part of the trace of the squared density operator.",
+    "scope": "In every finite dimension purity is at most one, with equality exactly for states represented by a unit vector.",
+    "witness": "FQFP.Audit.purityCriterion",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.purity_le_one": "physical",
+      "Qudit.Density.purity_eq_one_iff_isPure": "physical"
+    }
+  },
+  "bloch-geometry": {
+    "title": "Bloch ball geometry · Nielsen and Chuang, Exercise 2.72 and Eq. (9.20)",
+    "status": "proved",
+    "convention": "Use the closed unit ball in three real dimensions. The lower off-diagonal entry is (x + iy)/2.",
+    "scope": "Each qubit density has unique coordinates. Purity is (1 + ‖r‖²)/2, pure states lie exactly on the sphere and trace distance is half the Euclidean separation.",
+    "witness": "FQFP.Audit.blochGeometry",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.density_blochVector": "concrete",
+      "Qudit.BlochBall.blochVector_density": "concrete",
+      "Qudit.BlochBall.purity_density": "concrete",
+      "Qudit.BlochBall.isPure_density_iff": "concrete",
+      "Qudit.Density.traceDistance_eq_bloch": "concrete"
+    }
+  },
+  "damping-contraction": {
+    "title": "Optimal trace-distance contraction for amplitude damping",
+    "status": "proved",
+    "convention": "The computational basis is the energy basis. The decay probability γ ranges from zero to one inclusive.",
+    "scope": "The least uniform factor for all pairs of qubit states is √(1 − γ). For positive γ all distinct pairs get closer and every initial state converges to the ground state.",
+    "witness": "FQFP.Audit.dampingContraction",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.traceDistance_amplitudeDamping_le": "concrete",
+      "Qudit.QuantumChannel.exists_traceDistance_amplitudeDamping_eq": "concrete",
+      "Qudit.QuantumChannel.strictlyContractive_amplitudeDamping": "concrete",
+      "Qudit.QuantumChannel.tendsto_iterate_amplitudeDamping": "concrete"
+    }
+  },
   "depolarizing-noise": {
     "title": "Depolarizing noise · Nielsen and Chuang, Exercises 8.18, 8.19 and 9.12",
     "status": "proved",
@@ -886,6 +1353,103 @@
     "library": {
       "Qudit.Superoperator.IsCompletelyPositive.finrank_range_choi": "concrete",
       "Qudit.QuantumChannel.nonempty_dilation_iff": "concrete"
+    }
+  },
+  "kraus-fidelity-concentration": {
+    "title": "Entanglement fidelity in one Kraus operator · Nielsen and Chuang, Problem 9.2",
+    "status": "proved",
+    "convention": "Use squared fidelity with a purification and the complex trace tr(ρ Eᵢ). The choice of Kraus family may depend on ρ.",
+    "scope": "On any given finite set of Kraus labels, any selected label can carry the full fidelity. Every other trace vanishes and the action on all operators is unchanged.",
+    "witness": "FQFP.Audit.krausFidelityConcentration",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.exists_kraus_entanglementFidelity_eq": "concrete"
+    }
+  },
+  "ensemble-fidelity": {
+    "title": "Average fidelity of a quantum source · Nielsen and Chuang, Exercise 9.23",
+    "status": "proved",
+    "convention": "Average the squares of the root fidelities using the emission probabilities. The emitted states may be mixed.",
+    "scope": "Entanglement fidelity of the mixture bounds the average from below. The average is at most one, with equality exactly when every positive-probability state is recovered.",
+    "witness": "FQFP.Audit.ensembleFidelity",
+    "level": "physical",
+    "library": {
+      "Qudit.Ensemble.entanglementFidelity_le_averageFidelity": "physical",
+      "Qudit.Ensemble.averageFidelity_le_one": "physical",
+      "Qudit.Ensemble.averageFidelity_eq_one_iff": "physical"
+    }
+  },
+  "phase-flip-fidelity-gap": {
+    "title": "Perfect average fidelity with arbitrary entanglement fidelity",
+    "status": "proved",
+    "convention": "Emit either of two orthogonal basis states with equal probability. Apply a phase flip in that basis with probability p.",
+    "scope": "Average squared fidelity stays at one for every p between zero and one. Entanglement fidelity of the mixture is exactly 1 − p, including both endpoints.",
+    "witness": "FQFP.Audit.phaseFlipFidelityGap",
+    "level": "concrete",
+    "library": {
+      "Qudit.Ensemble.averageFidelity_eq_one_iff": "physical",
+      "Qudit.QuantumChannel.map_phaseFlip_eq_self_iff": "concrete",
+      "Qudit.Density.entanglementFidelity_eq_sum": "concrete"
+    }
+  },
+  "ensemble-compression": {
+    "title": "Schumacher compression for every ensemble of a block density",
+    "status": "proved",
+    "convention": "Source entropy is in nats. The memory budget for m uses is floor(m R) qubits. The error is one minus average squared fidelity.",
+    "scope": "If S(ρ) < R log 2, then for every positive tolerance and every sufficiently long block, one code meets the tolerance for all finite ensembles whose mixture is the tensor power of ρ.",
+    "witness": "FQFP.Audit.ensembleCompression",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.reliablyCompressible_of_vonNeumannEntropy_lt": "physical",
+      "Qudit.Density.ReliablyCompressible.eventually_averageFidelity": "concrete"
+    }
+  },
+  "subspace-fidelity": {
+    "title": "From pure states in the support to entanglement fidelity",
+    "status": "proved",
+    "convention": "Loss is one minus squared fidelity. The input support is the range of its density operator.",
+    "scope": "If every pure state supported on the input has loss at most η, the entanglement infidelity and the loss of every extension of the input are at most 3η/2.",
+    "witness": "FQFP.Audit.subspaceFidelity",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.le_entanglementFidelity_of_forall_pure": "physical",
+      "Qudit.Density.le_fidelity_sq_tensor_id_of_forall_pure": "physical"
+    }
+  },
+  "reference-fidelity": {
+    "title": "Uniform identity approximation with a reference",
+    "status": "proved",
+    "convention": "The approximation error ε uses root fidelity and satisfies ε ≤ 1. The square root of a negative lower bound is zero.",
+    "scope": "A guarantee of at least 1 − ε on every input gives root fidelity at least √(1 − 3(1 − (1 − ε)²)/2) on every joint input with an untouched reference.",
+    "witness": "FQFP.Audit.referenceFidelity",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.Approximates.tensor_id_of_id": "physical"
+    }
+  },
+  "depolarizing-fidelity": {
+    "title": "Exact entanglement fidelity and worst joint input for depolarization",
+    "status": "proved",
+    "convention": "The channel replaces the signal by the maximally mixed state with probability p in dimension d > 0.",
+    "scope": "Entanglement fidelity equals 1 − p + p Tr(ρ²)/d. Joint squared fidelity is at least 1 − p + p/d² for any reference and attains that value with a reference of dimension d.",
+    "witness": "FQFP.Audit.depolarizingFidelity",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.entanglementFidelity_depolarizing": "concrete",
+      "Qudit.QuantumChannel.le_fidelity_sq_depolarizing_tensor_id": "concrete",
+      "Qudit.QuantumChannel.isLeast_fidelity_sq_depolarizing_tensor_id": "concrete"
+    }
+  },
+  "subspace-fidelity-sharp": {
+    "title": "Sharpness of the subspace fidelity bound",
+    "status": "proved",
+    "convention": "The signal is a single qubit and p is the replacement probability.",
+    "scope": "Every pure input loses p/2 in squared fidelity. The maximally mixed input has entanglement infidelity 3p/4, attaining the factor 3/2 for every positive p.",
+    "witness": "FQFP.Audit.subspaceFidelitySharp",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.fidelity_sq_depolarizing_pure": "concrete",
+      "Qudit.QuantumChannel.entanglementFidelity_depolarizing": "concrete"
     }
   },
   "quantum-fano": {

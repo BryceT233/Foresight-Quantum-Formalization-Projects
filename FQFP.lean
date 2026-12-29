@@ -29,12 +29,14 @@ public import FQFP.Analysis.PDE.Carleman.Truncation
 
 public import FQFP.CQM.NormalState.FiniteMeasurement
 public import FQFP.CQM.NormalState.OscillatorMeasurement
+public import FQFP.CQM.Qudit.Channel.BitFlip
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductStateCapacity
 public import FQFP.CQM.Qudit.Channel.Capacity.PurityBound
 public import FQFP.CQM.Qudit.Channel.Capacity.Recovery
-public import FQFP.CQM.Qudit.Channel.Depolarizing
+public import FQFP.CQM.Qudit.Channel.CloningError
 public import FQFP.CQM.Qudit.Channel.EntanglementBreaking.MeasurePrepare
 public import FQFP.CQM.Qudit.Channel.Holevo.Attainment
+public import FQFP.CQM.Qudit.Channel.InformationDisturbance
 public import FQFP.CQM.Qudit.Channel.KrausRank
 public import FQFP.CQM.Qudit.Channel.NoBroadcasting
 public import FQFP.CQM.Qudit.Channel.NoCloning
@@ -50,13 +52,19 @@ public import FQFP.CQM.Qudit.Entropy.VonNeumann.Concavity
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.StrongSubadditivity
 public import FQFP.CQM.Qudit.Error.Alberti
 public import FQFP.CQM.Qudit.Error.AmplitudeDamping
+public import FQFP.CQM.Qudit.Error.AmplitudeDampingDistance
+public import FQFP.CQM.Qudit.Error.Depolarizing
 public import FQFP.CQM.Qudit.Error.SimulationCost
 public import FQFP.CQM.Qudit.ErrorCorrection.DualRail
+public import FQFP.CQM.Qudit.ErrorCorrection.Fidelity
 public import FQFP.CQM.Qudit.ErrorCorrection.Projector
 public import FQFP.CQM.Qudit.ErrorCorrection.Subsystem
 public import FQFP.CQM.Qudit.HilbCat
 public import FQFP.CQM.Qudit.Kernels
+public import FQFP.CQM.Qudit.Measurement.BellCHSH
 public import FQFP.CQM.Qudit.Measurement.Deferral
+public import FQFP.CQM.Qudit.Measurement.DiscriminationBound
+public import FQFP.CQM.Qudit.Measurement.EnsembleDecoderBound
 public import FQFP.CQM.Qudit.Measurement.HypothesisTesting.Continuity
 public import FQFP.CQM.Qudit.Measurement.Repeated
 public import FQFP.CQM.Qudit.ResourceTheory.Catalysis

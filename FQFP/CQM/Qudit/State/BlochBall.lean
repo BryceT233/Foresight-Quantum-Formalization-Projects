@@ -10,6 +10,8 @@ AxQM/Concrete/BlochMatrix.lean: the Pauli density matrix and its Gram positivity
 AxQM/Postulates/API/BlochState.lean: density of a Bloch vector.
 AxQM/Postulates/API/BlochStateMix.lean: affine mixtures of Bloch coordinates.
 AxQM/Postulates/API/BlochHSOverlap.lean: the trace overlap in Cartesian coordinates.
+AxQM/NC/Ch2/Exercise2_72.lean: blochState_zero_eq_maximallyMixed becomes density_zero,
+using the computational-basis calculation from FQFP's depolarizing channel.
 
 Modified by Shanghai Fuxi Quantum Technology Co., Ltd. in 2026
 Copyright (c) 2026 Shanghai Fuxi Quantum Technology Co., Ltd.. All rights reserved.
@@ -18,7 +20,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.State.Pure.BlochSphere
-public import FQFP.CQM.Qudit.State.Density
+public import FQFP.CQM.Qudit.State.Composite.Basic
 public import Mathlib.Analysis.Normed.Module.Convex
 
 /-!
@@ -75,6 +77,18 @@ def density (r : BlochBall) : Density Qubit :=
 /-- The computational coordinates of the constructed density. -/
 lemma toMatrix_density (r : BlochBall) : r.density.toMatrix (ZBasis 2) = r.matrix :=
   Density.toMatrix_ofMatrix ..
+
+/-- The center of the ball is the maximally mixed qubit. -/
+theorem density_zero : density ⟨0, by simp⟩ = Density.maximallyMixed Qubit (by simp [Qubit]) := by
+  apply Density.ext
+  apply (LinearMap.toMatrixOrthonormal (ZBasis 2)).injective
+  change (density ⟨0, by simp⟩).toMatrix _ = _
+  rw [toMatrix_density, Density.op_maximallyMixed]
+  change _ = LinearMap.toMatrix (ZBasis 2).toBasis (ZBasis 2).toBasis _
+  rw [map_smul, LinearMap.toMatrix_one]
+  ext i j : 2
+  fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
+    norm_num [matrix, Qubit, Matrix.one_apply, Complex.mul_re, Complex.mul_im]
 
 /-- Convex combinations stay in the Bloch ball. -/
 def mix (p : ℝ) (hp : 0 ≤ p) (hp' : p ≤ 1) (r s : BlochBall) : BlochBall :=

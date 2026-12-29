@@ -13,8 +13,14 @@ statement, its comparison or its status.
   from two scalar models. In the damped case it checks the solution, the
   geometric error, the sufficient order for a given tolerance and the exact
   range of uniform convergence.
+* [CHSH.lean](CHSH.lean) checks the commutator sign in Nielsen and Chuang's
+  setting order, Tsirelson's bound for mixed states and the conditions for
+  violation. It sums the eight winning events, checks attainment on the Bell
+  pair and verifies the noise threshold against an explicit mixture.
 * [Measurement.lean](Measurement.lean) checks total variation with the half
   trace norm and retains a uniform comparison budget in a normalized limit.
+  It compares zero spectral variance with the action of the observable
+  on the range of the density operator, including mixed states.
   It checks that local Pauli readouts distinguish channels with two-qubit
   outputs on all pure inputs. It also checks that one family of 4^m pure inputs
   suffices for arbitrary m-to-n qubit channels with exact local readout.
@@ -31,10 +37,41 @@ statement, its comparison or its status.
   in the product-state capacity theorem and checks achievability with the
   requested message counts and vanishing maximum error. It also checks the
   four-Toffoli circuit on basis vectors and on inputs with an entangled reference.
+  It checks existence of stationary states, uniqueness under strict contraction
+  and a common stationary state for commuting families. For a channel mixed
+  with replacement it checks the exact trace distance after any number of steps
+  and convergence for positive replacement probability.
+  For bit flips it checks the stationary states, failure of strict contraction
+  and the exact convergence rate. When the flip probability `p` is at most
+  `1/2`, it checks equivalence to an unread X measurement with probability `2p`.
+  It also checks that two deterministic flips restore every input.
   For depolarizing noise it checks the trace normalization on arbitrary operators,
   the joint output with a reference, trace distance and all natural trace powers.
+  It checks the purity criterion in arbitrary finite dimension and verifies
+  unique Bloch coordinates, purity and trace distance for qubits.
+  The Bures angle checks cover the metric laws, channel contractivity and
+  trace-distance bounds. They verify that a worst-case input exists and
+  compare composed root-fidelity guarantees with the angular error bound.
+  For sequences of changing systems they include the initial state error.
+  The discrimination checks express the no-error requirement directly in
+  outcome probabilities. They verify the pure and mixed existence criteria,
+  the dimension bound, a per-label guarantee for the randomized detector
+  and fidelity bounds on inconclusive outcomes and equal-prior success.
+  The square-root decoder checks cover singular mixtures, zero priors,
+  recovery of the weighted inputs from the effects, and symmetry of the
+  joint input-output probabilities. They compare average success with any
+  finite measurement using distinct correct outcomes.
+  The cloning checks cover affine maps with a common blank, the exact joint
+  error of broadcasting a binary mixture and a lower bound for approximate
+  cloning. The information gain checks distinguish product outputs for mixed
+  signals from unchanged marginals for pure signals. They also compare the
+  probabilities of every outcome of a finite instrument. A qubit example
+  shows why preserving the signal marginals alone no longer suffices when
+  one input is mixed.
   For amplitude damping it checks the energy-basis matrix, both degradation
-  thresholds and the minimum root fidelity with and without a reference.
+  thresholds, minimum root fidelity and maximum angle with and without a reference.
+  In the computational basis it also checks the least uniform trace-distance
+  factor and convergence to the ground state for positive damping.
   For the dual-rail code it refutes the single coherent loss operator in
   Exercise 8.23 and checks the joint output, both detection branches and the
   impossibility of deterministic exact recovery for positive loss.
@@ -45,6 +82,16 @@ statement, its comparison or its status.
   For general Kraus sums it checks the equivalence between equal action on all
   operators and isometric mixing. It compares the Choi rank in any input basis
   with the least Kraus count and the least Stinespring environment dimension.
+  For a fixed input it checks that any chosen Kraus label can carry the entire
+  entanglement fidelity without changing the map on operators. It compares
+  the average squared fidelity with the purification guarantee and checks
+  exact recovery on positive-weight labels. A phase flip separates perfect
+  average fidelity from perfect entanglement fidelity. Above the entropy rate the same
+  compression code must work for all ensembles of the block density.
+  The subspace checks compare pure-state losses on the support with the loss
+  for any extension of the input. They also check the conversion to root fidelity.
+  Depolarization gives an exact minimum over joint inputs and realizes the
+  factor of three halves on a qubit.
   The quantum Fano check uses a Kraus sum for fidelity and a separately chosen
   environment for entropy. It checks both dimension factors, the three exchange
   inequalities for successive channels, the recovery rate in qubits per use and
@@ -61,7 +108,10 @@ statement, its comparison or its status.
 * [ErrorCorrection.lean](ErrorCorrection.lean) compares compressed error products
   with exact recovery channels for subspaces and subsystems. It checks a common
   recovery for the error span, syndrome independence, the repetition encoder,
-  both parity checks and recovery with a reference.
+  both parity checks and recovery with a reference. It checks the Kraus
+  variance formula in input-first trace order and the support criterion for
+  perfect recovery. One full-support purified test must detect exact correction.
+  A maximally entangled test bounds the loss for every joint logical input.
 * [MultiControl.lean](MultiControl.lean) checks the exact length and gate set
   of the emitted instruction list, its action on each bit string and the return
   of one borrowed wire on arbitrary joint inputs.
@@ -83,9 +133,11 @@ the statement checks alone take one command.
 lake env python tools/trotterzoo/check.py
 ```
 
-The driver first compiles [Integrity.lean](../scripts/Integrity.lean), then the audit
-files in the same temporary directory. It checks all audit declarations for
-nonstandard axioms and traverses the proof terms. Adding an
+The driver compiles [AxiomBatch.lean](../scripts/AxiomBatch.lean),
+[Integrity.lean](../scripts/Integrity.lean) and the audit files in the same
+temporary directory. The library and audit checks each share Lean's dependency
+cache across declarations and reject unresolved dependencies. The driver checks
+all audit declarations for nonstandard axioms and traverses the proof terms. Adding an
 audit file also requires importing it in [Verify.lean](../tools/trotterzoo/Verify.lean).
 Name the audit theorems directly under `FQFP.Audit` for
 [release replay](../tools/kernel/README.md). Nested helper lemmas are checked

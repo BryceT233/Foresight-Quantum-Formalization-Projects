@@ -18,7 +18,7 @@ module
 public import FQFP.CQM.Qudit.State.Spectral.Basic
 import FQFP.CQM.Qudit.Scalar
 import FQFP.CQM.Qudit.State.TensorPower
-import TauCeti.Data.Fintype.Fiber
+import TauCeti.Data.Fintype.Fiber.Basic
 import Mathlib.LinearAlgebra.Eigenspace.Charpoly
 
 /-!

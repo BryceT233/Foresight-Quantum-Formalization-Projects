@@ -50,6 +50,15 @@ lemma qDriftSteps_pos {Λ t ε : ℝ} (ha : Λ * t ≠ 0) (hε : 0 < ε) :
 lemma le_qDriftSteps (Λ t ε : ℝ) : 2 * (Λ * t) ^ 2 / ε ≤ (qDriftSteps Λ t ε : ℝ) :=
   Nat.le_ceil _
 
+/-- Doubling the tolerance halves the integer draw count, rounding up for odd counts. -/
+lemma qDriftSteps_two_mul (Λ t ε : ℝ) :
+    qDriftSteps Λ t (2 * ε) = (qDriftSteps Λ t ε + 1) / 2 := by
+  refine eq_of_forall_ge_iff fun n => ?_
+  rw [qDriftSteps, Nat.ceil_le, div_mul_eq_div_div_swap, div_le_iff₀ zero_lt_two,
+    ← Nat.cast_ofNat (R := ℝ) (n := 2), ← Nat.cast_mul, ← Nat.ceil_le]
+  unfold qDriftSteps
+  lia
+
 /-- The chosen positive count meets the quadratic error budget. -/
 lemma qDriftSteps_error_le {Λ t ε : ℝ} (ha : Λ * t ≠ 0) (hε : 0 < ε) :
     2 * (Λ * t) ^ 2 / qDriftSteps Λ t ε ≤ ε := by

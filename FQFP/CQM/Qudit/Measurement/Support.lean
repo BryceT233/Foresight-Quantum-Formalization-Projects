@@ -48,6 +48,36 @@ lemma probability_ofSubmodule_eq_one_iff (S : Submodule ℂ H.state) (ρ : Densi
   rw [← ContinuousLinearMap.toLinearMap_one, ← ContinuousLinearMap.toLinearMap_sub,
     ← S.starProjection_orthogonal', Submodule.ker_starProjection, Submodule.orthogonal_orthogonal]
 
+/-- A positive operator fixing a subspace dominates the projection onto that subspace. -/
+lemma ofSubmodule_le_of_fixes {S : Submodule ℂ H.state} {T : Operator H}
+    (hT₀ : 0 ≤ T) (h : S ≤ LinearMap.ker (1 - T)) : (ofSubmodule S).op true ≤ T := by
+  let P : Operator H := S.starProjection.toLinearMap
+  have hP : P.adjoint = P := S.starProjection_isSymmetric.adjoint_eq
+  have hT := LinearMap.nonneg_iff_isPositive.mp hT₀
+  have hTP : T * P = P := by
+    ext x
+    have hx := h (S.starProjection_apply_mem x)
+    exact (sub_eq_zero.mp (show P x - T (P x) = 0 from hx)).symm
+  have hPT : P * T = P := by
+    simpa only [Module.End.mul_eq_comp, LinearMap.adjoint_comp, hP, hT.adjoint_eq] using
+      congrArg LinearMap.adjoint hTP
+  have hPP : P * P = P :=
+    LinearMap.ext fun x => Submodule.starProjection_eq_self_iff.mpr
+      (S.starProjection_apply_mem x)
+  change (T - P).IsPositive
+  have hc := hT.conj_adjoint (1 - P)
+  change ((1 - P) * (T * (1 - P).adjoint)).IsPositive at hc
+  simpa only [map_sub, LinearMap.adjoint_one, hP, mul_sub, mul_one, hTP, sub_mul, one_mul,
+    hPT, hPP, sub_self, sub_zero] using hc
+
+/-- An effect annihilating a subspace is bounded by the complementary projection. -/
+lemma le_ofSubmodule_orthogonal_of_le_ker {S : Submodule ℂ H.state} {T : Operator H}
+    (hT : T ≤ 1) (h : S ≤ LinearMap.ker T) : T ≤ (ofSubmodule Sᗮ).op true := by
+  change T ≤ Sᗮ.starProjection.toLinearMap
+  rw [S.starProjection_orthogonal', ContinuousLinearMap.toLinearMap_sub,
+    ContinuousLinearMap.toLinearMap_one, le_sub_iff_add_le, ← le_sub_iff_add_le']
+  exact ofSubmodule_le_of_fixes (sub_nonneg.mpr hT) (by rwa [sub_sub_cancel])
+
 /-- A binary measurement distinguishes two states perfectly exactly for orthogonal supports. -/
 theorem exists_probability_one_zero_iff (ρ σ : Density H) :
     (∃ M : POVM H Bool, M.probability ρ true = 1 ∧ M.probability σ true = 0) ↔

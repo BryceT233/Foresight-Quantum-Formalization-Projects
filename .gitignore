@@ -20,6 +20,7 @@ __pycache__/
 # Keep only scripts used by CI, including the Lake style linter.
 /scripts/*
 !/scripts/check.py
+!/scripts/AxiomBatch.lean
 !/scripts/Integrity.lean
 !/scripts/lint-style.lean
 !/scripts/nolints-style.txt

@@ -19,9 +19,8 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.AmplitudeDamping
-public import FQFP.CQM.Qudit.Channel.Capacity
 public import FQFP.CQM.Qudit.Channel.Compression
-public import FQFP.CQM.Qudit.Error.FidelityTensor
+public import FQFP.CQM.Qudit.Error.AngleError
 
 /-!
 # Worst-case fidelity of amplitude damping
@@ -38,36 +37,6 @@ open CategoryTheory MonoidalCategory
 namespace Qudit
 
 variable {H R : Qudit}
-
-namespace Density
-
-/-- Discarding the purifying system bounds entanglement fidelity by squared state fidelity. -/
-theorem entanglementFidelity_le_fidelity_sq (ρ : Density H) (Φ : QuantumChannel H H) :
-    ρ.entanglementFidelity Φ ≤ ((Φ.map ρ).fidelity ρ) ^ 2 := by
-  let τ := pure ρ.purify
-  have h := (QuantumChannel.partialTraceRight H H).fidelity_sq_le_map
-    ((Φ.tensor (.id H)).map τ) τ
-  rwa [QuantumChannel.map_partialTraceRight, QuantumChannel.map_partialTraceRight,
-    QuantumChannel.partialTraceRight_map_tensor, show τ.partialTraceRight = ρ from
-      ρ.partialTraceRight_pure_purify] at h
-
-/-- Leaving a reference untouched makes entanglement fidelity depend only on the input
-marginal of the system that went through the channel. -/
-theorem entanglementFidelity_tensor_id (ρ : Density (H ⊗ R)) (Φ : QuantumChannel H H) :
-    ρ.entanglementFidelity (Φ.tensor (.id R)) = ρ.partialTraceRight.entanglementFidelity Φ := by
-  obtain ⟨n, f, hf, _⟩ := Φ.exists_kraus
-  have ht : (Φ.tensor (.id R)).toSuperoperator =
-      Superoperator.kraus (fun i => Operator.tensor (f i) (1 : Operator R)) := by
-    change Superoperator.tensor Φ.toSuperoperator (LinearMap.id : Superoperator R R) = _
-    rw [hf, Superoperator.kraus, Superoperator.tensor_sum_left, Superoperator.kraus]
-    apply Finset.sum_congr rfl
-    intro i _
-    rw [← Superoperator.conjugate_id R, ← Superoperator.conjugate_tensor]
-    rfl
-  rw [entanglementFidelity_eq_sum _ _ _ ht, entanglementFidelity_eq_sum _ _ _ hf]
-  simp only [expectationComplex_partialTraceRight]
-
-end Density
 
 namespace QuantumChannel
 
@@ -90,9 +59,9 @@ theorem le_entanglementFidelity_amplitudeDamping (ρ : Density H) :
       Density.expectation_one, mul_one]
     exact le_add_of_nonneg_right (mul_nonneg (sub_nonneg.mpr hs)
       (ρ.expectation_nonneg (Operator.isPositive_outer _)))
-  rw [Density.entanglementFidelity_eq_sum _ _ (amplitudeDampingKraus b γ) rfl, Fin.sum_univ_two]
   exact (Real.sq_sqrt (sub_nonneg.mpr h₁)).symm.le.trans
-    ((pow_le_pow_left₀ (Real.sqrt_nonneg _) hle 2).trans (le_add_of_nonneg_right (sq_nonneg _)))
+    ((pow_le_pow_left₀ (Real.sqrt_nonneg _) hle 2).trans
+      (ρ.norm_expectationComplex_sq_le_entanglementFidelity _ (amplitudeDampingKraus b γ) rfl 0))
 
 /-- The survival amplitude bounds root fidelity on every density input. -/
 theorem le_fidelity_amplitudeDamping (ρ : Density H) :
@@ -136,6 +105,19 @@ theorem isLeast_fidelity_amplitudeDamping_tensor_id (hR : Module.finrank ℂ R.s
   · simp only [map_tensor, map_id, Density.fidelity_tensor_right, fidelity_amplitudeDamping_excited]
   · rintro _ ⟨ρ, rfl⟩
     exact le_fidelity_amplitudeDamping_tensor_id b γ h₀ h₁ ρ
+
+/-- The worst-case angle relative to the ideal identity is attained at the excited state. -/
+theorem angleError_amplitudeDamping :
+    (amplitudeDamping b γ h₀ h₁).angleError (id H) = Real.arccos (Real.sqrt (1 - γ)) := by
+  apply angleError_eq_arccos_of_isLeast
+  simpa only [map_id] using isLeast_fidelity_amplitudeDamping b γ h₀ h₁
+
+/-- The exact angular error is unchanged by any positive-dimensional untouched reference. -/
+theorem angleError_amplitudeDamping_tensor_id (hR : Module.finrank ℂ R.state ≠ 0) :
+    ((amplitudeDamping b γ h₀ h₁).tensor (id R)).angleError (id (H ⊗ R)) =
+      Real.arccos (Real.sqrt (1 - γ)) := by
+  apply angleError_eq_arccos_of_isLeast
+  simpa only [map_id] using isLeast_fidelity_amplitudeDamping_tensor_id b γ h₀ h₁ hR
 
 /-- The exact error budget for approximating the identity in worst-case root fidelity. -/
 theorem amplitudeDamping_approximates_id_iff (ε : ℝ) :
