@@ -256,6 +256,19 @@
       "Qudit.Density.exists_orthogonal_sub": "concrete"
     }
   },
+  "strict-entropy-concavity": {
+    "title": "Strict concavity of entropy · Nielsen and Chuang, Exercise 11.18",
+    "status": "proved",
+    "convention": "The ensemble may have zero weights and a singular average state.",
+    "scope": "The entropy of the average exceeds the average entropy exactly when two different states have positive weight.",
+    "witness": "FQFP.Audit.strictEntropyConcavity",
+    "level": "physical",
+    "library": {
+      "Qudit.Ensemble.holevoChi_pos_iff": "physical",
+      "Qudit.Ensemble.vonNeumannEntropy_mix_eq_sum_iff": "physical",
+      "Qudit.Ensemble.holevoChi_eq_zero_iff": "physical"
+    }
+  },
   "entropy-of-mixing": {
     "title": "Entropy of a mixture · Nielsen and Chuang, Theorem 11.10, Eq. (11.87)",
     "status": "proved",
@@ -267,6 +280,19 @@
       "Qudit.Ensemble.holevoChi_nonneg": "physical",
       "Qudit.Ensemble.vonNeumannEntropy_mix_le": "physical",
       "Qudit.Ensemble.holevoChi_eq_shannonEntropy_of_perfect": "physical"
+    }
+  },
+  "mixing-upper-endpoint": {
+    "title": "Equality in the entropy of mixing · Nielsen and Chuang, Theorem 11.10",
+    "status": "proved",
+    "convention": "The mixing gain is measured in nats. Fidelity is root fidelity. The square-root decoder includes an inconclusive outcome.",
+    "scope": "The gain equals the label entropy exactly when distinct positive-weight signals have zero pairwise fidelity, equivalently when the square-root decoder identifies every such signal with certainty.",
+    "witness": "FQFP.Audit.mixingUpperEndpoint",
+    "level": "physical",
+    "library": {
+      "Qudit.Ensemble.vonNeumannEntropy_mix_eq_iff_orthogonal": "concrete",
+      "Qudit.Density.fidelity_eq_zero_iff": "concrete",
+      "Qudit.Ensemble.holevoChi_eq_shannonEntropy_iff_prettyGood": "physical"
     }
   },
   "conditional-entropy-continuity": {
@@ -514,6 +540,40 @@
       "QuantumProgram.PauliString.exists_process_tomography": "physical"
     }
   },
+  "qubit-process-minimum": {
+    "title": "Four probes for qubit process tomography · Nielsen and Chuang, Exercise 8.33",
+    "status": "proved",
+    "convention": "Each input is a single qubit without a reference. Compare the full output states.",
+    "scope": "Any three mixed or pure inputs miss a pair of distinct channels. Four fixed pure inputs distinguish all qubit channels.",
+    "witness": "FQFP.Audit.qubitProcessMinimum",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.exists_ne_map_eq_of_card_lt": "concrete",
+      "Qudit.Density.exists_pure_determinesChannels": "concrete"
+    }
+  },
+  "incomplete-process-probes": {
+    "title": "When input states fail to distinguish channels",
+    "status": "proved",
+    "convention": "Take the complex linear span of the input density operators.",
+    "scope": "For output dimension at least two, a proper span is equivalent to indistinguishability of some distinct physical channels on the entire input family.",
+    "witness": "FQFP.Audit.incompleteProcessProbes",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.DeterminesChannels.iff_span": "concrete"
+    }
+  },
+  "insufficient-process-readout": {
+    "title": "Sharp input count with local Pauli readout",
+    "status": "proved",
+    "convention": "Use exact joint probabilities in every local setting. The count is for input preparations without a reference.",
+    "scope": "Every k-input experiment misses some pair of m-to-n qubit channels exactly when n is positive and k is below 4^m.",
+    "witness": "FQFP.Audit.insufficientProcessReadout",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.PauliString.exists_process_tomography_iff": "physical"
+    }
+  },
   "pauli-generators": {
     "title": "Conjugation on Pauli generators · Nielsen and Chuang, Exercise 10.38",
     "status": "refuted",
@@ -559,6 +619,28 @@
       "Qudit.Observable.jointInstrument_succ": "concrete"
     }
   },
+  "stabilizer-independence": {
+    "title": "Independence of stabilizer generators · Nielsen and Chuang, Proposition 10.3",
+    "status": "proved",
+    "convention": "Signed Pauli generators are involutions. Products include the identity and exclude minus identity.",
+    "scope": "Binary check rows are linearly independent exactly when no signed generator is a product of the others.",
+    "witness": "FQFP.Audit.stabilizerIndependence",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.independent_signedCheck_iff": "concrete"
+    }
+  },
+  "stabilizer-single-flip": {
+    "title": "Flipping one generator · Nielsen and Chuang, Proposition 10.4",
+    "status": "proved",
+    "convention": "Use Hermitian Pauli words with independent binary rows.",
+    "scope": "A single Pauli conjugation negates any chosen generator and preserves every other generator.",
+    "witness": "FQFP.Audit.stabilizerSingleFlip",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.exists_conjugate_checks": "concrete"
+    }
+  },
   "stabilizer-sector-dimension": {
     "title": "Stabilizer dimensions · Nielsen and Chuang, Proposition 10.5",
     "status": "proved",
@@ -571,6 +653,90 @@
       "QuantumProgram.PauliString.finrank_range_syndromeProjector_mul": "concrete"
     }
   },
+  "clifford-quadratic-synthesis": {
+    "title": "Quadratic Clifford synthesis · Nielsen and Chuang, Theorem 10.6",
+    "status": "proved",
+    "convention": "Conjugation by the unitary sends every Hermitian Pauli word to a signed Hermitian Pauli word.",
+    "scope": "Up to a scalar of norm one, at most 144 n² H, S and CNOT instructions suffice on the original n qubits.",
+    "witness": "FQFP.Audit.cliffordQuadraticSynthesis",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.IsPauliNormalizer.synthesis": "concrete"
+    }
+  },
+  "stabilizer-encoder": {
+    "title": "Encoding stabilizer generators · Nielsen and Chuang, Problem 10.3",
+    "status": "proved",
+    "convention": "Select m distinct wires and m commuting signed checks with independent binary rows on n qubits.",
+    "scope": "A circuit of at most 72 n m H, S and CNOT gates conjugates the designated Z generators to all target checks, including their signs. No standard form is required.",
+    "witness": "FQFP.Audit.stabilizerEncoder",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.exists_stabilizer_encoder": "concrete"
+    }
+  },
+  "stabilizer-scalar-criterion": {
+    "title": "Binary Knill–Laflamme criterion for stabilizer codes",
+    "status": "proved",
+    "convention": "The encoding has the signed sector as its image. Commuting checks may be redundant but cannot generate minus identity.",
+    "scope": "All pairwise error compressions are scalar exactly when equal syndromes imply that the binary difference belongs to the check span.",
+    "witness": "FQFP.Audit.stabilizerScalarCriterion",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.knillLaflamme_iff_syndrome": "concrete"
+    }
+  },
+  "stabilizer-recovery": {
+    "title": "Stabilizer recovery · Nielsen and Chuang, Theorem 10.8",
+    "status": "proved",
+    "convention": "Signed commuting checks exclude minus identity. Pauli errors with equal syndrome differ by a stabilizer up to phase.",
+    "scope": "There is a nonzero isometric encoding onto the joint eigenspace and one recovery for every channel with Kraus operators in the error span.",
+    "witness": "FQFP.Audit.stabilizerRecovery",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.PauliString.syndromeEncoding_comp_adjoint": "concrete",
+      "QuantumProgram.PauliString.exists_recovery_of_syndrome": "concrete",
+      "QuantumProgram.PauliString.syndromeProjector_ne_zero_iff": "concrete",
+      "QuantumProgram.PauliString.range_syndromeProjector": "concrete"
+    }
+  },
+  "unital-qubit-decomposition": {
+    "title": "Random unitary representation of unital qubit channels · Nielsen and Chuang, Problem 8.3",
+    "status": "proved",
+    "convention": "The system has complex dimension two. The channel fixes the identity operator.",
+    "scope": "A single finite distribution over unitaries realizes the channel by averaging conjugations on every input operator.",
+    "witness": "FQFP.Audit.unitalQubitDecomposition",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.isRandomUnitary_iff_isUnital_of_finrank_eq_two": "concrete",
+      "Qudit.QuantumChannel.toSuperoperator_randomUnitaryOfDistribution": "concrete"
+    }
+  },
+  "werner-holevo-odd": {
+    "title": "Odd-dimensional Werner–Holevo channels",
+    "status": "proved",
+    "convention": "The dimension n is odd and at least three. The transpose uses the specified orthonormal basis.",
+    "scope": "The map X ↦ (tr(X) I − Xᵀ)/(n − 1) is a unital quantum channel with no random unitary representation.",
+    "witness": "FQFP.Audit.oddWernerHolevo",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.toMatrix_wernerHolevo": "concrete",
+      "Qudit.QuantumChannel.isUnital_wernerHolevo": "concrete",
+      "Qudit.QuantumChannel.not_isRandomUnitary_wernerHolevo": "concrete"
+    }
+  },
+  "quantum-birkhoff-threshold": {
+    "title": "Dimension threshold for the quantum Birkhoff property · Nielsen and Chuang, Problem 8.3",
+    "status": "proved",
+    "convention": "Fix any finite system, including dimensions zero and one. The unitary mixture must implement the entire channel.",
+    "scope": "A unital channel that is not random unitary exists exactly when the system has dimension at least three.",
+    "witness": "FQFP.Audit.unitalCounterexampleIff",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.forall_isUnital_isRandomUnitary_iff": "concrete",
+      "Qudit.QuantumChannel.exists_isUnital_not_isRandomUnitary": "concrete"
+    }
+  },
   "unital-mixing": {
     "title": "Spectral mixing under unital channels",
     "status": "proved",
@@ -581,6 +747,30 @@
     "library": {
       "Qudit.QuantumChannel.IsUnital.majorize_map": "physical",
       "Qudit.QuantumChannel.IsUnital.vonNeumannEntropy_le_map": "physical"
+    }
+  },
+  "unital-entropy-equality": {
+    "title": "Equality under a unital channel",
+    "status": "proved",
+    "convention": "The unitary may depend on the input state.",
+    "scope": "A unital channel preserves the entropy of an input exactly when its output is a unitary image of that input.",
+    "witness": "FQFP.Audit.unitalEntropyEquality",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.IsUnital.vonNeumannEntropy_eq_iff": "physical",
+      "Qudit.Density.Majorize.vonNeumannEntropy_eq_iff": "physical"
+    }
+  },
+  "projective-entropy-gain": {
+    "title": "Strict entropy gain under measurement · Nielsen and Chuang, Theorem 11.9 and Exercise 11.20",
+    "status": "proved",
+    "convention": "The outcome of a finite projective measurement is discarded. Projection ranks are unrestricted.",
+    "scope": "The output entropy strictly exceeds the input entropy exactly when the unread measurement changes the state.",
+    "witness": "FQFP.Audit.projectiveEntropyGain",
+    "level": "physical",
+    "library": {
+      "Qudit.POVM.vonNeumannEntropy_le_luders_toChannel_map": "physical",
+      "Qudit.POVM.vonNeumannEntropy_luders_eq_iff": "physical"
     }
   },
   "projective-mixing": {
@@ -1116,6 +1306,33 @@
       "Qudit.Ensemble.prettyGood_error_le_twice": "physical"
     }
   },
+  "pure-copy-error": {
+    "title": "Discrimination of repeated pure signals",
+    "status": "proved",
+    "convention": "Draw one label and prepare n copies. Sum over ordered pairs of different labels, weighting each by the geometric mean of its priors.",
+    "scope": "The average error of the square-root measurement is bounded by the weighted sum of absolute inner products raised to 2n. This includes the empty block and zero priors.",
+    "witness": "FQFP.Audit.pureCopyError",
+    "level": "concrete",
+    "library": {
+      "Qudit.Ensemble.prettyGood_error_le_sum_affinity": "physical",
+      "Qudit.Density.affinity_pure_pure": "concrete",
+      "Qudit.Density.affinity_tensorCopies": "physical",
+      "Qudit.Ensemble.prettyGood_error_tensorCopies_le": "physical"
+    }
+  },
+  "reliable-copy-readout": {
+    "title": "Asymptotically reliable discrimination of mixed states",
+    "status": "proved",
+    "convention": "The finite set of labels and priors are fixed. The receiver can use a different joint measurement at each block size. Inconclusive outcomes count as errors.",
+    "scope": "Some sequence of measurements achieves success tending to one exactly when distinct positive-weight labels encode distinct states. The square-root decoder suffices.",
+    "witness": "FQFP.Audit.reliableCopyReadout",
+    "level": "physical",
+    "library": {
+      "Qudit.Ensemble.tendsto_successProbability_prettyGood_tensorCopies_iff": "physical",
+      "Qudit.Ensemble.min_weight_le_error_of_state_eq": "physical",
+      "Qudit.Ensemble.success_sq_le_prettyGood": "physical"
+    }
+  },
   "affine-cloning": {
     "title": "Copying mixtures · Nielsen and Chuang, Problem 12.4",
     "status": "proved",
@@ -1341,6 +1558,41 @@
       "Qudit.BlochBall.purity_density": "concrete",
       "Qudit.BlochBall.isPure_density_iff": "concrete",
       "Qudit.Density.traceDistance_eq_bloch": "concrete"
+    }
+  },
+  "diagonal-qubit-noise": {
+    "title": "Diagonal qubit noise · Nielsen and Chuang, Problem 8.3, diagonal case",
+    "status": "proved",
+    "convention": "The fixed Bloch axes are X, Y and Z. The three real scale factors can have either sign.",
+    "scope": "A channel scales all qubit densities by x, y and z along the respective axes exactly when |x + y| ≤ 1 + z and |x − y| ≤ 1 − z.",
+    "witness": "FQFP.Audit.diagonalQubitNoise",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.exists_hasBlochScale_iff": "concrete"
+    }
+  },
+  "pauli-reconstruction": {
+    "title": "Recovering the distribution of Pauli errors",
+    "status": "proved",
+    "convention": "The four labels are I, X, Y and Z in that order. Zero weights are allowed.",
+    "scope": "Every diagonal Bloch channel has a unique Pauli distribution. The four signed sums of the three scales, each offset by one and divided by four, recover its weights.",
+    "witness": "FQFP.Audit.pauliReconstruction",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.HasBlochScale.existsUnique_pauli": "concrete",
+      "Qudit.QuantumChannel.HasBlochScale.eq_pauli_iff": "concrete"
+    }
+  },
+  "qubit-isotropic-noise": {
+    "title": "Isotropic scaling and qubit depolarization",
+    "status": "proved",
+    "convention": "The replacement probability p lies in [0, 1]. The uniform Bloch scale is an independent real parameter.",
+    "scope": "Uniform scaling is physical exactly on [−1/3, 1]. Replacing the state by the maximally mixed qubit with probability p assigns probability p/4 to each of X, Y and Z.",
+    "witness": "FQFP.Audit.qubitIsotropicNoise",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.exists_hasBlochScale_const_iff": "concrete",
+      "Qudit.QuantumChannel.depolarizing_eq_pauli_iff": "concrete"
     }
   },
   "damping-contraction": {
@@ -1624,6 +1876,103 @@
       "Qudit.QuantumChannel.entropyExchange_le_binEntropy_add_of_rank": "concrete"
     }
   },
+  "binary-exchange": {
+    "title": "Entropy exchange under mixing · Nielsen and Chuang, Exercise 12.13",
+    "status": "proved",
+    "convention": "The first channel has probability p, including both endpoints. All three dilations may have different environments.",
+    "scope": "The entropy of the mixture's environment is at least the weighted mean of the two environment entropies for the same input.",
+    "witness": "FQFP.Audit.binaryExchange",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.Dilation.entropyExchange_eq": "physical",
+      "Qudit.QuantumChannel.le_entropyExchange_mix": "physical"
+    }
+  },
+  "finite-exchange": {
+    "title": "Entropy exchange for a finite channel distribution",
+    "status": "proved",
+    "convention": "The label is hidden and may have zero probability. Entropies are in nats.",
+    "scope": "Mixing commutes with adjoining a reference even on correlated inputs. The increase in exchange entropy over the branch average lies between zero and the Shannon entropy of the label.",
+    "witness": "FQFP.Audit.finiteExchange",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.mixtureOfDistribution_tensor": "physical",
+      "Qudit.QuantumChannel.mixtureOfDistribution_map": "physical",
+      "Qudit.QuantumChannel.sum_entropyExchange_le_mixture": "physical",
+      "Qudit.QuantumChannel.entropyExchange_mixture_le": "physical"
+    }
+  },
+  "exchange-upper-endpoint": {
+    "title": "Maximal entropy exchange gain and branch discrimination",
+    "status": "proved",
+    "convention": "The probe is any purification of the input. The measurement acts jointly on the output and the untouched reference.",
+    "scope": "Mixing channels increases entropy exchange over the weighted mean by the full label entropy exactly when the measurement can identify every positive-weight branch with certainty.",
+    "witness": "FQFP.Audit.exchangeUpperEndpoint",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.entropyExchange_mixture_eq_add_iff_perfect": "physical",
+      "Qudit.Ensemble.holevoChi_eq_shannonEntropy_iff_perfect": "physical"
+    }
+  },
+  "exchange-equality": {
+    "title": "Equality in concavity of entropy exchange",
+    "status": "proved",
+    "convention": "The input is the marginal of an arbitrary pure probe. The right reference is retained for comparison.",
+    "scope": "Exchange entropy equals the weighted mean exactly when all positive-weight channels produce the same joint output on the probe.",
+    "witness": "FQFP.Audit.exchangeEquality",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.entropyExchange_mixture_eq_iff": "physical"
+    }
+  },
+  "full-support-exchange": {
+    "title": "Channel identification and strict entropy exchange",
+    "status": "proved",
+    "convention": "The input marginal has full support. The reference dimension is unrestricted.",
+    "scope": "Two channels agree on the joint pure probe exactly when they are equal. Every interior mixture of distinct channels has exchange entropy strictly above the weighted mean.",
+    "witness": "FQFP.Audit.fullSupportExchange",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.ext_map_purification": "concrete",
+      "Qudit.QuantumChannel.entropyExchange_mixture_eq_iff_of_isStrictlyPositive": "concrete",
+      "Qudit.QuantumChannel.lt_entropyExchange_mix": "concrete"
+    }
+  },
+  "pure-reset-exchange": {
+    "title": "A pure probe can miss a qubit reset",
+    "status": "proved",
+    "convention": "The reset prepares the computational zero state, which is also the input.",
+    "scope": "Identity and reset are distinct channels. Each channel and every binary mixture of them have zero entropy exchange on this input.",
+    "witness": "FQFP.Audit.pureResetExchange",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.entropyExchange_pure": "physical",
+      "Qudit.QuantumChannel.mix_map": "physical"
+    }
+  },
+  "channel-choice-rate": {
+    "title": "Coherent information and capacity of a channel mixture",
+    "status": "proved",
+    "convention": "Every branch uses the same input. Information is in nats and capacity is in qubits per use.",
+    "scope": "Hiding the channel choice reduces coherent information by at most the label entropy. Subtracting that entropy from the branch average and dividing by log 2 gives a capacity lower bound.",
+    "witness": "FQFP.Audit.channelChoiceRate",
+    "level": "physical",
+    "library": {
+      "Qudit.QuantumChannel.coherentInfo_mixture_bounds": "physical",
+      "Qudit.QuantumChannel.le_quantumCapacity_mixture": "physical"
+    }
+  },
+  "random-unitary-rate": {
+    "title": "Capacity lower bound for random unitary channels",
+    "status": "proved",
+    "convention": "The input dimension is positive. The channel uses the given distribution over unitaries.",
+    "scope": "The base-two logarithm of the input dimension minus the Shannon entropy of the unitary choice in bits lower-bounds the capacity in qubits per use.",
+    "witness": "FQFP.Audit.randomUnitaryRate",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.le_quantumCapacity_randomUnitary": "concrete"
+    }
+  },
   "entropy-exchange-triangle": {
     "title": "Entropy exchange under composition · Nielsen and Chuang, Exercise 12.15",
     "status": "proved",
@@ -1647,6 +1996,378 @@
       "Qudit.Density.entanglementFidelity_eq_of_purification": "physical",
       "Qudit.QuantumChannel.sub_coherentInfo_le_of_recovery": "concrete",
       "Qudit.QuantumChannel.le_quantumCapacity_of_recovery_fidelity": "concrete"
+    }
+  },
+  "classical-source-coding": {
+    "title": "Fixed-length source coding · Nielsen and Chuang, Theorem 12.4",
+    "status": "proved",
+    "convention": "Draw n independent symbols from a finite law, allowing zeros. Use ⌊nR⌋ bits at a nonnegative rate R. Success means exact recovery of the whole block.",
+    "scope": "Above the entropy in bits some family of codes has success tending to one. Below it every family has success tending to zero. The boundary is excluded.",
+    "witness": "FQFP.Audit.sourceCoding",
+    "level": "physical",
+    "library": {
+      "Qudit.exists_reliable_sourceCode": "physical",
+      "Qudit.SourceCode.tendsto_successProbability_zero": "physical"
+    }
+  },
+  "classical-variable-length": {
+    "title": "Variable-length source coding · Nielsen and Chuang, Exercise 12.5",
+    "status": "proved",
+    "convention": "Count all output bits, including the flag. The encoder must distinguish every block, even those of probability zero.",
+    "scope": "At every rate R above entropy in bits, all sufficiently long blocks have an injective binary encoding of expected length at most nR.",
+    "witness": "FQFP.Audit.variableLengthCoding",
+    "level": "physical",
+    "library": {
+      "Qudit.eventually_exists_lossless_code": "physical"
+    }
+  },
+  "classical-channel-coding": {
+    "title": "Shannon’s noisy channel coding theorem · Nielsen and Chuang, Theorem 12.7",
+    "status": "proved",
+    "convention": "The finite input alphabet is nonempty. Use independent channel noise, ⌈2ⁿᴿ⌉ messages, a total decoder and the maximum conditional block error.",
+    "scope": "The supremum of rates with vanishing error equals the attained maximum of single-use mutual information in nats divided by log 2.",
+    "witness": "FQFP.Audit.channelCoding",
+    "level": "physical",
+    "library": {
+      "Qudit.MemorylessChannel.operationalCapacity_eq_capacity_div": "physical",
+      "Qudit.MemorylessChannel.exists_mutualInfo_eq_capacity": "physical",
+      "Qudit.MemorylessChannel.mutualInfo_le_capacity": "physical"
+    }
+  },
+  "classical-binary-rates": {
+    "title": "Binary erasures and flips · Nielsen and Chuang, Exercise 12.9",
+    "status": "proved",
+    "convention": "The erasure flag is distinct from both bits. The noise probability p ranges from zero to one. Binary entropy h uses natural logarithms.",
+    "scope": "The operational rates in bits per use are 1 − p for erasure and 1 − h(p) / log 2 for symmetric flips.",
+    "witness": "FQFP.Audit.binaryRates",
+    "level": "physical",
+    "library": {
+      "Qudit.MemorylessChannel.operationalCapacity_binaryErasure": "physical",
+      "Qudit.MemorylessChannel.operationalCapacity_binarySymmetric": "physical"
+    }
+  },
+  "classical-erasure-comparison": {
+    "title": "Is erasure always better than a flip? · Nielsen and Chuang, Exercise 12.9",
+    "status": "refuted",
+    "convention": "Compare operational capacities at the same noise probability p.",
+    "scope": "At p = 1 deterministic inversion transmits one bit per use and complete erasure transmits none. The unrestricted strict comparison fails.",
+    "statement": "FQFP.Audit.erasureComparison",
+    "witness": "FQFP.Audit.refutesErasureComparison",
+    "level": "physical",
+    "library": {
+      "Qudit.MemorylessChannel.operationalCapacity_erasure_lt_binarySymmetric_one": "physical"
+    },
+    "correction": {
+      "status": "corrected",
+      "scope": "For 0 < p ≤ 1/2, the binary erasure channel has strictly larger capacity than the binary symmetric channel.",
+      "statement": "FQFP.Audit.erasureComparisonRestricted",
+      "witness": "FQFP.Audit.provesErasureComparisonRestricted",
+      "level": "physical",
+      "library": {
+        "Qudit.MemorylessChannel.operationalCapacity_binarySymmetric_lt_erasure": "physical"
+      }
+    }
+  },
+  "classical-cascade": {
+    "title": "Channels in series · Nielsen and Chuang, Exercise 12.10",
+    "status": "proved",
+    "convention": "The second memoryless channel acts on the first channel’s output. Measure both rates per use of the cascade.",
+    "scope": "The operational capacity of the cascade is bounded by the smaller of the two individual capacities.",
+    "witness": "FQFP.Audit.channelCascade",
+    "level": "physical",
+    "library": {
+      "Qudit.MemorylessChannel.capacity_comp_le_min": "physical",
+      "Qudit.MemorylessChannel.operationalCapacity_eq_capacity_div": "physical"
+    }
+  },
+  "amplification": {
+    "title": "Amplitude amplification · Nielsen and Chuang, §6.1 and Problem 6.2",
+    "status": "proved",
+    "convention": "Start with a pure state and let p be its initial probability of passing a projective test. Negate the passing subspace before reflecting about the input.",
+    "scope": "After k calls the same test succeeds with probability sin²((2k + 1) arcsin √p), including p = 0 and p = 1.",
+    "witness": "FQFP.Audit.amplification",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.amplification_probability": "concrete"
+    }
+  },
+  "grover-upper": {
+    "title": "Grover search · Nielsen and Chuang, Exercise 6.4",
+    "status": "proved",
+    "convention": "Prepare the uniform state on N basis labels. The number M of marked labels is known and lies between 1 and N.",
+    "scope": "One count k ≤ (π/4)√(N/M) works for every M-element set. Measuring after k queries and diffusions finds a marked label with probability at least 1/2.",
+    "witness": "FQFP.Audit.groverUpper",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.grover_success": "concrete"
+    }
+  },
+  "grover-lower": {
+    "title": "Multi-target search lower bound · Nielsen and Chuang, Exercise 6.17",
+    "status": "proved",
+    "convention": "Use a phase oracle on N labels with the same initial pure state and unitary schedule for every M-element marked set. Measure in the search basis.",
+    "scope": "Success at least 1/2 on every such set requires at least (√(N/(2M)) − 1)/2 calls for 1 ≤ M ≤ N.",
+    "witness": "FQFP.Audit.groverLower",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.search_lower_bound": "concrete"
+    }
+  },
+  "continuous-search": {
+    "title": "Continuous-time search · Nielsen and Chuang, Exercise 6.11",
+    "status": "proved",
+    "convention": "Set ℏ = 1 and add the projector onto the uniform preparation to the projector onto all marked labels.",
+    "scope": "Starting from the uniform state with M > 0 solutions among N labels, evolution for time (π/2)√(N/M) gives total marked probability one.",
+    "witness": "FQFP.Audit.continuousSearch",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.continuous_search": "concrete"
+    }
+  },
+  "query-degree": {
+    "title": "Acceptance polynomials · Nielsen and Chuang, §6.7",
+    "status": "proved",
+    "convention": "Use k XOR queries with a finite workspace. The initial state, intervening gates and accepted set of basis outcomes are fixed for every Boolean input.",
+    "scope": "A single real multilinear polynomial of total degree at most 2k gives the acceptance probability on the entire Boolean cube.",
+    "witness": "FQFP.Audit.queryDegree",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.probability_polynomial": "concrete"
+    }
+  },
+  "query-or": {
+    "title": "Zero-error OR · Nielsen and Chuang, Exercise 6.20",
+    "status": "proved",
+    "convention": "Decode a fixed group of basis outcomes as zero. Its probability is zero whenever any input bit is set and greater than 1/2 on the all-zero input.",
+    "scope": "Every fixed-length XOR query algorithm meeting these conditions uses at least as many calls as there are input bits.",
+    "witness": "FQFP.Audit.zeroErrorOR",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.zeroError_or": "concrete"
+    }
+  },
+  "grover-rotation": {
+    "title": "Grover rotation · Nielsen and Chuang, §6.1",
+    "status": "proved",
+    "convention": "Normalize the unmarked and marked components of the preparation in that order. Both components are nonzero.",
+    "scope": "The two directions are orthonormal. The product of reflections rotates arbitrary complex coordinates by twice the arcsine of the marked norm.",
+    "witness": "FQFP.Audit.groverRotation",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.orthonormal_directions": "concrete",
+      "QuantumProgram.Query.rotation_matrix": "concrete"
+    }
+  },
+  "grover-average": {
+    "title": "Average-case search · Nielsen and Chuang, Exercises 6.16–6.17",
+    "status": "proved",
+    "convention": "Use the same preparation and gates for all M-element target sets, with 1 ≤ M ≤ N.",
+    "scope": "Mean success at least p over those sets requires at least (√(pN/M) − 1)/2 calls.",
+    "witness": "FQFP.Audit.groverAverage",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.search_lower_bound_of_average": "concrete"
+    }
+  },
+  "singleton-average": {
+    "title": "Average-case singleton search · Nielsen and Chuang, Exercise 6.16",
+    "status": "proved",
+    "convention": "Take a uniform prior over the N possible marked labels, with N ≥ 21.",
+    "scope": "If the sum of the N individual success probabilities is at least N/2, then at least √N/8 calls are necessary.",
+    "witness": "FQFP.Audit.singletonAverage",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.search_lower_bound_of_average": "concrete"
+    }
+  },
+  "continuous-target": {
+    "title": "Coherent continuous search · Nielsen and Chuang, Exercise 6.11",
+    "status": "proved",
+    "convention": "Use the rank-one target projector plus the projector onto the uniform preparation, with ℏ = 1.",
+    "scope": "At time (π/2)√(N/M) the density equals the pure state of the uniform solution vector, with amplitudes 1/√M on solutions and zero elsewhere.",
+    "witness": "FQFP.Audit.continuousTarget",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.solution_amplitude": "concrete",
+      "QuantumProgram.Query.continuousRun_eq_rankOne": "concrete",
+      "QuantumProgram.Query.continuous_solution": "concrete"
+    }
+  },
+  "direct-coupling": {
+    "title": "Direct coupling · Nielsen and Chuang, Exercise 6.12, part 1",
+    "status": "proved",
+    "convention": "Use two unit vectors with real overlap and the sum of the two cross terms as Hamiltonian.",
+    "scope": "Evolution for time π/2 transfers the initial density exactly to the target density. This is a physical time, with no simulation cost claim.",
+    "witness": "FQFP.Audit.directCoupling",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.coupling_transfer": "concrete"
+    }
+  },
+  "query-amplitude": {
+    "title": "Amplitude polynomials · Nielsen and Chuang, §6.7",
+    "status": "proved",
+    "convention": "Fix the basis label, preparation and gate schedule of a bit query algorithm with workspace.",
+    "scope": "A complex polynomial of total degree at most k gives the amplitude on every Boolean input after k calls.",
+    "witness": "FQFP.Audit.queryAmplitude",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.complex_amplitude_polynomial": "concrete"
+    }
+  },
+  "matched-search": {
+    "title": "Exact search · Nielsen and Chuang, Exercise 6.10",
+    "status": "proved",
+    "convention": "For initial marked norm a > 0, each step evolves under the target projector and then the preparation projector, both for time t.",
+    "scope": "Some 0 < t ≤ π and positive integer k < π/(4a) + 1 give exactly the density of the normalized marked component after k steps.",
+    "witness": "FQFP.Audit.matchedSearch",
+    "level": "concrete",
+    "library": {
+      "QuantumProgram.Query.exact_search": "concrete"
+    }
+  },
+  "hermitian-mixing": {
+    "title": "Hermitian majorization · Nielsen and Chuang, Theorem 12.13",
+    "status": "proved",
+    "convention": "The matrices are Hermitian over a real or complex scalar field. Their eigenvalues may have either sign.",
+    "scope": "Equality of the spectral sums and all top-k inequalities characterize membership in the convex hull of the second matrix’s unitary orbit.",
+    "witness": "FQFP.Audit.hermitianMixing",
+    "level": "concrete",
+    "library": {
+      "Matrix.IsHermitian.majorize_iff_exists_sum_smul_unitary_conj": "concrete"
+    }
+  },
+  "conditional-subadditivity": {
+    "title": "Conditional entropy · Nielsen and Chuang, Theorem 11.16",
+    "status": "proved",
+    "convention": "Use S(A|B) = S(AB) − S(B) in nats. The marginal states may be singular.",
+    "scope": "Subadditivity holds in the first argument, in the conditioning argument and jointly for S(AB|CD) compared with S(A|C) + S(B|D).",
+    "witness": "FQFP.Audit.conditionalSubadditivity",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.conditionalEntropy_subadditive_first": "physical",
+      "Qudit.Density.conditionalEntropy_subadditive_second": "physical",
+      "Qudit.Density.conditionalEntropy_subadditive_joint": "physical"
+    }
+  },
+  "conditional-strong": {
+    "title": "Conditional strong subadditivity · Nielsen and Chuang, Problem 11.4(1)",
+    "status": "proved",
+    "convention": "Registers appear in order ABDC. All four entropies are conditioned on D.",
+    "scope": "S(ABC|D) + S(B|D) ≤ S(AB|D) + S(BC|D) for every joint state.",
+    "witness": "FQFP.Audit.conditionalStrongSubadditivity",
+    "level": "physical",
+    "library": {
+      "Qudit.Density.conditionalEntropy_strongSubadditivity": "physical"
+    }
+  },
+  "single-message": {
+    "title": "One-way LOCC reduction · Nielsen and Chuang, Proposition 12.14",
+    "status": "proved",
+    "convention": "The input and target are pure. Bob’s initial and final system agree. The finite protocol may change intermediate systems.",
+    "scope": "If the unread channel achieves the conversion, one measurement by Alice and a unitary on Bob’s side for each message succeed on every possible outcome.",
+    "witness": "FQFP.Audit.singleMessageConversion",
+    "level": "physical",
+    "library": {
+      "Qudit.LOCCProtocol.Transforms.oneWay": "physical"
+    }
+  },
+  "single-message-resolved": {
+    "title": "Resolved one-way LOCC · Nielsen and Chuang, Proposition 12.14",
+    "status": "proved",
+    "convention": "The input is pure. Each local measurement has one Kraus operator per outcome. Bob retains his system.",
+    "scope": "A deterministic conversion to any stated target admits a normalized family of measurement operators on Alice’s side and a unitary correction for each message.",
+    "witness": "FQFP.Audit.resolvedSingleMessage",
+    "level": "concrete",
+    "library": {
+      "Qudit.LOCCProtocol.Transforms.exists_oneWay_of_resolved": "concrete"
+    }
+  },
+  "local-replacement": {
+    "title": "Boundary of the one-way reduction for general instruments",
+    "status": "proved",
+    "convention": "Allow an unobserved Kraus choice in Bob’s local operation. The one-way correction is still unitary.",
+    "scope": "From a pure product, LOCC can replace Bob’s qubit by the maximally mixed state. No one-way protocol with unitary corrections achieves this deterministic target.",
+    "witness": "FQFP.Audit.localReplacementObstruction",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.loccConvertible_tensor": "physical",
+      "Qudit.Density.OneWayLOCC.majorize": "physical",
+      "Qudit.Density.Majorize.vonNeumannEntropy_le": "physical"
+    }
+  },
+  "teleportation-label": {
+    "title": "Teleportation with a merged message · Nielsen and Chuang, Problem 8.2",
+    "status": "proved",
+    "convention": "Alice reports a function of her private outcomes. The shared state may be mixed.",
+    "scope": "The probability times Bob’s conditional density equals the sum of the unnormalized outputs for that label. Only the total probability must be positive.",
+    "witness": "FQFP.Audit.teleportationLabel",
+    "level": "concrete",
+    "library": {
+      "Qudit.teleportationInduced_coarseGrain": "physical",
+      "Qudit.Instrument.probability_smul_conditional": "concrete",
+      "Qudit.Instrument.branch_coarseGrain": "concrete"
+    }
+  },
+  "teleportation-injective": {
+    "title": "Reversibility of a teleportation outcome · Nielsen and Chuang, equation (8.189)",
+    "status": "proved",
+    "convention": "Bob chooses one recovery channel per label before the input is quantified.",
+    "scope": "A recoverable outcome induces an injective normalized state map on the inputs for which that outcome is possible.",
+    "witness": "FQFP.Audit.teleportationInjective",
+    "level": "physical",
+    "library": {
+      "Qudit.TeleportationRecovers.injective": "physical"
+    }
+  },
+  "noisy-bell": {
+    "title": "Teleportation with an imperfect Bell pair · Nielsen and Chuang, Problem 8.2",
+    "status": "proved",
+    "convention": "Use root fidelity and the standard Bell measurement and corrections. Average over the corrected outcomes.",
+    "scope": "For every input qubit the output fidelity with that input is at least the shared state’s fidelity with the ideal Bell pair.",
+    "witness": "FQFP.Audit.noisyBellTeleportation",
+    "level": "physical",
+    "library": {
+      "QuantumProgram.teleportation_fidelity_of_resource": "physical",
+      "Qudit.fidelity_le_teleportationWithResource": "physical",
+      "Qudit.teleportationWithResource_eq_id": "physical"
+    }
+  },
+  "emission-flow": {
+    "title": "Amplitude-damping master equation · Nielsen and Chuang, Problem 8.1",
+    "status": "proved",
+    "convention": "Use the ground state as the first basis vector. The real-time extension acts on arbitrary complex two-by-two matrices.",
+    "scope": "The trajectory starts at the given matrix. Its derivative transfers excited population to the ground level at rate r and damps both coherences at rate r/2.",
+    "witness": "FQFP.Audit.spontaneousEmission",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.amplitudeDampingFlow_zero": "concrete",
+      "Qudit.QuantumChannel.hasDerivAt_amplitudeDampingFlow": "concrete",
+      "Qudit.QuantumChannel.amplitudeDampingGenerator_eq": "concrete"
+    }
+  },
+  "emission-kraus": {
+    "title": "Amplitude damping as a channel · Nielsen and Chuang, Problem 8.1",
+    "status": "proved",
+    "convention": "The rate and time are nonnegative. The decay probability is 1 − exp(−rt).",
+    "scope": "The two Kraus operators satisfy completeness and give the differential equation’s solution on every operator in the chosen orthonormal basis.",
+    "witness": "FQFP.Audit.spontaneousEmissionKraus",
+    "level": "concrete",
+    "library": {
+      "Qudit.QuantumChannel.amplitudeDampingKraus_normalized": "concrete",
+      "Qudit.QuantumChannel.toMatrix_amplitudeDamping_eq_flow": "concrete"
+    }
+  },
+  "typical-subspace": {
+    "title": "Typical subspaces · Nielsen and Chuang, Theorem 12.5",
+    "status": "proved",
+    "convention": "Use nats, block length N = n + 1 and positive width δ per copy. Rank means the dimension of the projector range.",
+    "scope": "Eventually the typical weight is at least 1 − ε and the rank lies between (1 − ε) exp(N(S − δ)) and exp(N(S + δ)). Every projection of rank at most exp(NR) has weight below ε for fixed R < S.",
+    "witness": "FQFP.Audit.typicalRankAndConverse",
+    "level": "concrete",
+    "library": {
+      "Qudit.Density.eventually_typicalSubspace_bounds": "concrete",
+      "Qudit.Density.eventually_expectation_projection_lt": "concrete"
     }
   },
   "perfect-recovery-entropy": {

@@ -20,7 +20,7 @@ public import Mathlib.Data.PNat.Basic
 public import FQFP.CQM.Qudit.Channel.Capacity.Blocking
 public import FQFP.CQM.Qudit.Channel.Degradation.Basic
 public import FQFP.CQM.Qudit.Channel.Dilation.Tensor
-public import FQFP.CQM.Qudit.Entropy.DataProcessing
+public import FQFP.CQM.Qudit.Entropy.VonNeumann.DataProcessing
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Exchange
 
 /-!
@@ -37,14 +37,7 @@ open CategoryTheory MonoidalCategory
 
 namespace Qudit.QuantumChannel
 
-variable {H K L M : Qudit}
-
-/-- Independent local channels cannot increase mutual information. -/
-theorem mutualInfo_map_tensor_le (Φ : QuantumChannel H K) (Ψ : QuantumChannel L M)
-    (ρ : Density (H ⊗ L)) : ((Φ.tensor Ψ).map ρ).mutualInfo ≤ ρ.mutualInfo := by
-  rw [← Density.relativeEntropyReal_tensor_marginals, ← ρ.relativeEntropyReal_tensor_marginals,
-    partialTraceRight_map_tensor, partialTraceLeft_map_tensor, ← map_tensor]
-  exact (Φ.tensor Ψ).relativeEntropyReal_map_le _ _ ρ.absolutelyContinuous_tensor_marginals
+variable {H K L : Qudit}
 
 /-- Reference-output mutual information adds the unchanged reference entropy to coherent
 information. -/

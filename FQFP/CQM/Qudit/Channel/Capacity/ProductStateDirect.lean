@@ -16,6 +16,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.Channel.Capacity.ProductState
+import FQFP.InformationTheory.CodingBounds
 
 /-! # From finite-block average error to achievable product-state rates
 
@@ -77,17 +78,6 @@ end ProductStateCode
 
 namespace QuantumChannel
 
-private lemma exp_message_bound {R : ℝ} (hR : 0 ≤ R) (S : ℝ) (n : ℕ) :
-    4 * (↑(2 * ⌈Real.exp (n * R)⌉₊ : ℕ) : ℝ) * Real.exp (-(n : ℝ) * S) ≤
-      16 * Real.exp (R - S) ^ n := by
-  have ht := Real.one_le_exp_iff.mpr (mul_nonneg (Nat.cast_nonneg n) hR)
-  have hc : (⌈Real.exp (n * R)⌉₊ : ℝ) ≤ 2 * Real.exp (n * R) := by
-    linarith [(Nat.ceil_lt_add_one (Real.exp_pos (n * R)).le).le]
-  rw [← Real.exp_natCast_mul, mul_sub, sub_eq_add_neg, ← neg_mul, Real.exp_add, ← mul_assoc]
-  apply mul_le_mul_of_nonneg_right _ (Real.exp_pos _).le
-  push_cast
-  linarith
-
 variable (Φ : QuantumChannel H K)
     (h : ∀ S : ℝ, 0 ≤ S → S < Φ.holevoChi → ∃ C : ℝ, ∀ n M : ℕ, 0 < n → 0 < M →
       ∃ c : ProductStateCode H K n (Fin M),
@@ -110,7 +100,9 @@ theorem achievesProductStateRate_of_averageError_bound
       obtain ⟨c, hc⟩ := hC n (2 * M) hn hd
       obtain ⟨d, hd'⟩ := c.exists_expurgated_fin Φ (M := M) (by simp)
       refine ⟨d, fun _ => hd'.trans (mul_le_mul_of_nonneg_left (hc.trans ?_) (by norm_num))⟩
-      exact add_le_add le_rfl (exp_message_bound hR S n)
+      apply add_le_add le_rfl
+      unfold M
+      linarith only [InformationTheory.exp_message_bound hR S n]
     · obtain rfl : n = 0 := by lia
       exact ⟨⟨fun _ => Fin.elim0, (POVM.ofSubmodule ⊥).coarseGrain (fun _ => none)⟩,
         fun h0 => (hn h0).elim⟩

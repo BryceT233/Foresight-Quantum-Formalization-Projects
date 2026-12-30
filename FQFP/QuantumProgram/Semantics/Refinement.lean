@@ -33,8 +33,6 @@ module
 public import FQFP.QuantumProgram.Semantics.Output.While
 public import FQFP.QuantumProgram.Semantics.Output.Process
 public import FQFP.QuantumProgram.Semantics.Precondition.Liberal
-import Mathlib.Analysis.Normed.Module.Normalize
-import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic
 
 /-!
 # Refinement of terminating quantum outputs
@@ -158,60 +156,32 @@ theorem command_refines_iff_validPar :
     (h (wlp q B.compl) B.compl (validPar_iff_le_wlp.mpr le_rfl))
   simpa only [wlp, Assertion.compl_compl] using Assertion.antitone_compl hl
 
-private theorem terminalOp_le_of_refines [DecidableEq Store] (h : q.Refines p)
-    (s : CQState Store H) (τ : Store) :
-    (Configuration.mk (some p) s).terminalOp τ ≤ (Configuration.mk (some q) s).terminalOp τ := by
-  let c : Configuration Store Cell H := ⟨some p, s⟩
-  let d : Configuration Store Cell H := ⟨some q, s⟩
-  apply LinearMap.le_def.mpr
-  refine ⟨(d.isPositive_terminalOp τ).isSymmetric.sub (c.isPositive_terminalOp τ).isSymmetric,
-    fun x => ?_⟩
-  by_cases hx : x = 0
-  · simp [hx]
-  let v : UnitState H := ⟨NormedSpace.normalize x,
-    inner_self_eq_one_of_norm_eq_one (NormedSpace.norm_normalize hx)⟩
-  let E : Assertion Store H := Assertion.pure v
-  have hm := wp_le_iff_postH_le.mp (h (E.mask (· = τ))) s
-  rw [Configuration.PostH_mask_singleton, Configuration.PostH_mask_singleton] at hm
-  have he := (ENNReal.ofReal_le_ofReal_iff (Complex.nonneg_iff.mp
-    ((E.isPositive τ).trace_mul_nonneg (d.isPositive_terminalOp τ))).1).mp hm
-  have htrace (A : Operator H) : ((Density.pure v).op * A).trace = inner ℂ v.val (A v.val) :=
-    (LinearMap.trace_mul_comm ℂ _ _).trans (Density.expectationComplex_pure v A)
-  change ((Density.pure v).op * c.terminalOp τ).trace.re ≤
-    ((Density.pure v).op * d.terminalOp τ).trace.re at he
-  simp only [htrace] at he
-  have hv : (‖x‖ : ℂ) • v.val = x := by
-    simpa only [Complex.coe_smul] using NormedSpace.norm_smul_normalize x
-  rw [inner_re_symm]
-  change 0 ≤ (inner ℂ x ((d.terminalOp τ - c.terminalOp τ) x)).re
-  rw [← hv, map_smul, inner_smul_left, inner_smul_right]
-  simp only [Complex.conj_ofReal, Complex.re_ofReal_mul]
-  apply mul_nonneg (norm_nonneg x) (mul_nonneg (norm_nonneg x) ?_)
-  rwa [LinearMap.sub_apply, inner_sub_right, Complex.sub_re, sub_nonneg]
-
 /-- Refinement is exactly the pointwise Löwner order of the terminal-output kernels. -/
 theorem command_refines_iff_outputBound_le [DecidableEq Store] :
     q.Refines p ↔ p.outputBound ≤ q.outputBound := by
-  refine ⟨terminalOp_le_of_refines, fun h B => wp_le_iff_postH_le.mpr fun s => ?_⟩
-  let c : Configuration Store Cell H := ⟨some p, s⟩
-  let d : Configuration Store Cell H := ⟨some q, s⟩
-  change c.PostH B.toPositive ≤ d.PostH B.toPositive
-  rw [c.PostH_eq_tsum_trace_mul_terminalOp B.isPositive,
-    d.PostH_eq_tsum_trace_mul_terminalOp B.isPositive]
-  exact tsum_le_tsum fun σ => ENNReal.ofReal_le_ofReal (Complex.re_le_re
-    ((B.isPositive σ).trace_mul_le_trace_mul_left (h s σ)))
+  have htest (s : CQState Store H) (τ : Store) :=
+    operator_le_iff_forall_effect ((Configuration.mk (some p) s).isPositive_terminalOp τ)
+      ((Configuration.mk (some q) s).isPositive_terminalOp τ)
+  constructor
+  · intro h s τ
+    apply (htest s τ).mpr
+    intro E
+    let B : Assertion Store H := fun _ => E
+    simpa only [Configuration.PostH_mask_singleton] using
+      wp_le_iff_postH_le.mp (h (B.mask (· = τ))) s
+  · intro h B
+    apply wp_le_iff_postH_le.mpr
+    intro s
+    rw [Configuration.PostH_eq_tsum_trace_mul_terminalOp _ B.isPositive,
+      Configuration.PostH_eq_tsum_trace_mul_terminalOp _ B.isPositive]
+    exact tsum_le_tsum fun τ => (htest s τ).mp (h s τ) (B τ)
 
 /-- Commands give the same weakest preconditions exactly when all terminal outputs agree. -/
 theorem wp_eq_iff_outputBound_eq [DecidableEq Store] :
     wp p = wp q ↔ p.outputBound = q.outputBound := by
-  constructor
-  · intro h
-    exact le_antisymm (command_refines_iff_outputBound_le.mp fun B => (congrFun h B).le)
-      (command_refines_iff_outputBound_le.mp fun B => (congrFun h B).ge)
-  · intro h
-    funext B
-    exact le_antisymm (command_refines_iff_outputBound_le.mpr h.le B)
-      (command_refines_iff_outputBound_le.mpr h.ge B)
+  rw [le_antisymm_iff, le_antisymm_iff (a := p.outputBound),
+    ← command_refines_iff_outputBound_le, ← command_refines_iff_outputBound_le]
+  rfl
 
 /-- Complete refinement compares successful processes in the completely positive order. -/
 def Command.CompletelyRefines [DecidableEq Store] (q p : Command Store Cell H) : Prop :=
@@ -258,12 +228,9 @@ theorem wp_eq_iff_outputProcess_eq [DecidableEq Store] :
   · intro h
     funext σ τ
     apply CPMap.ext
-    apply LinearMap.ext_on CStarAlgebra.span_nonneg
-    intro A hA
-    let s : CQState Store H := ⟨σ, A, LinearMap.nonneg_iff_isPositive.mp hA⟩
-    change (p.outputProcess s.store τ).toSuperoperator s.op =
-      (q.outputProcess s.store τ).toSuperoperator s.op
-    rw [p.outputProcess_apply, q.outputProcess_apply]
+    apply Command.outputProcess_eq_iff.mpr
+    rintro s rfl
+    rw [q.outputProcess_apply]
     exact congrArg (fun F : OutputBound Store H => F.val s τ) h
   · intro h
     apply Subtype.ext

@@ -59,7 +59,8 @@ variable (g : Fin m → Fin n → Fin 4) (b : Fin m → Bool)
 abbrev syndromeProjector : Operator (RegisterSpace n) :=
   Observable.jointProjector (fun i => observable (g i)) b
 
-private theorem syndromeProjector_succ (f : Fin (m + 1) → Fin n → Fin 4)
+/-- Split off the first binary check in a joint syndrome projector. -/
+theorem syndromeProjector_succ (f : Fin (m + 1) → Fin n → Fin 4)
     (c : Fin (m + 1) → Bool) :
     syndromeProjector f c = (2 : ℂ)⁻¹ • (syndromeProjector (Fin.tail f) (Fin.tail c) +
       (if c 0 then -1 else 1 : ℂ) •

@@ -9,6 +9,7 @@ public import FQFP.CQM.Qudit.State.OperatorNorm
 public import FQFP.QuantumProgram.Semantics.Approximation
 import FQFP.Algebra.BigOperators.Group.List.Fin
 import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
+import Mathlib.Analysis.Normed.Module.Normalize
 
 /-!
 # Quantum output at each terminal classical store
@@ -81,15 +82,23 @@ theorem terminalOp_terminal (s : CQState Store H) (τ : Store) :
     · exact (hn rfl).elim
     · simp [terminalOpAt, frontier_succ_terminal]
 
+/-- The output of a running command is the sum of its successors' outputs.
+Each occurrence in the successor list contributes separately. -/
+theorem terminalOp_eq_sum_next {p : Command Store Cell H} (s : CQState Store H) (τ : Store) :
+    (Configuration.mk (some p) s).terminalOp τ =
+      ((Configuration.mk (some p) s).next.map (·.terminalOp τ)).sum := by
+  let c := Configuration.mk (some p) s
+  rw [terminalOp, (c.hasSum_terminalOpAt τ).summable.tsum_eq_zero_add]
+  have hz : c.terminalOpAt 0 τ = 0 := by simp [c, terminalOpAt, frontier]
+  simp only [hz, zero_add, terminalOpAt_succ, ← List.ofFn_getElem_eq_map, List.sum_ofFn]
+  exact Summable.tsum_finsetSum fun i _ => (c.next[i].hasSum_terminalOpAt τ).summable
+
 /-- A running configuration with a single successor has the same output as that successor. -/
 theorem terminalOp_singleton {p : Command Store Cell H} {s : CQState Store H}
     {d : Configuration Store Cell H} (h : (Configuration.mk (some p) s).next = [d]) (τ : Store) :
     (Configuration.mk (some p) s).terminalOp τ = d.terminalOp τ := by
-  let c := Configuration.mk (some p) s
-  rw [terminalOp, (c.hasSum_terminalOpAt τ).summable.tsum_eq_zero_add]
-  have hz : c.terminalOpAt 0 τ = 0 := by simp [c, terminalOpAt, frontier]
-  rw [hz, zero_add]
-  exact tsum_congr fun n => by simp only [terminalOpAt, c, frontier_succ_of_next_eq_singleton h]
+  rw [terminalOp_eq_sum_next, h]
+  simp
 
 /-- Increasing finite horizons recover the output in operator norm. -/
 theorem tendsto_terminalOpUpTo (σ : Store) :
@@ -109,9 +118,7 @@ noncomputable def terminalState (σ : Store) : CQState Store H :=
 theorem ofReal_trace_mul_terminalOp (σ : Store) {A : Operator H} (hA : A.IsPositive) :
     ENNReal.ofReal (A * c.terminalOp σ).trace.re = ∑' n, c.terminalWeightAt n
       (fun s => if s.store = σ then ENNReal.ofReal (s.expectation A) else 0) := by
-  have h : HasSum (fun n => A * c.terminalOpAt n σ) (A * c.terminalOp σ) :=
-    (LinearMap.mulLeft ℂ A).toContinuousLinearMap.hasSum (c.hasSum_terminalOpAt σ)
-  rw [Operator.ofReal_trace_eq_tsum h (fun n =>
+  rw [Operator.ofReal_trace_eq_tsum ((c.hasSum_terminalOpAt σ).mul_left A) (fun n =>
     hA.re_trace_mul_nonneg (c.isPositive_terminalOpAt n σ))]
   exact tsum_congr fun n => c.ofReal_trace_mul_terminalOpAt n σ hA
 
@@ -184,3 +191,36 @@ theorem PostH_mask_singleton (B : Assertion Store H) (σ : Store) :
     simp [B.mask_of_neg (φ := (· = σ)) hτ, Operator.trace]
 
 end QuantumProgram.Configuration
+
+namespace QuantumProgram
+
+/-- Effects detect the Löwner order on unnormalized positive outputs, including zero outputs.
+The weights use the same extended nonnegative trace pairing as `Configuration.PostH`. -/
+theorem operator_le_iff_forall_effect {H : Qudit} {A B : Operator H}
+    (hA : A.IsPositive) (hB : B.IsPositive) :
+    A ≤ B ↔ ∀ E : Set.Icc (0 : Operator H) 1,
+      ENNReal.ofReal (E.val * A).trace.re ≤ ENNReal.ofReal (E.val * B).trace.re := by
+  refine ⟨fun h E => ENNReal.ofReal_le_ofReal (Complex.re_le_re
+    ((LinearMap.nonneg_iff_isPositive.mp E.property.1).trace_mul_le_trace_mul_left h)), fun h => ?_⟩
+  apply LinearMap.le_def.mpr
+  refine ⟨hB.isSymmetric.sub hA.isSymmetric, fun x => ?_⟩
+  by_cases hx : x = 0
+  · simp [hx]
+  let v : UnitState H := ⟨NormedSpace.normalize x,
+    inner_self_eq_one_of_norm_eq_one (NormedSpace.norm_normalize hx)⟩
+  have he : ((pureEffect v).val * A).trace.re ≤ ((pureEffect v).val * B).trace.re :=
+    (ENNReal.ofReal_le_ofReal_iff ((Density.pure v).positive.re_trace_mul_nonneg hB)).mp
+      (h (pureEffect v))
+  have htrace (T : Operator H) : ((pureEffect v).val * T).trace = inner ℂ v.val (T v.val) :=
+    (LinearMap.trace_mul_comm ℂ _ _).trans (Density.expectationComplex_pure v T)
+  simp only [htrace] at he
+  have hv : (‖x‖ : ℂ) • v.val = x := by
+    simpa only [Complex.coe_smul] using NormedSpace.norm_smul_normalize x
+  rw [inner_re_symm]
+  change 0 ≤ (inner ℂ x ((B - A) x)).re
+  rw [← hv, map_smul, inner_smul_left, inner_smul_right]
+  simp only [Complex.conj_ofReal, Complex.re_ofReal_mul]
+  apply mul_nonneg (norm_nonneg x) (mul_nonneg (norm_nonneg x) ?_)
+  rwa [LinearMap.sub_apply, inner_sub_right, Complex.sub_re, sub_nonneg]
+
+end QuantumProgram

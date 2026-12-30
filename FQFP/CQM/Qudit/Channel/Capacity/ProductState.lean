@@ -21,6 +21,7 @@ public import FQFP.CQM.Qudit.Measurement.CoarseGrain
 public import FQFP.CQM.Qudit.Channel.Holevo
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Subadditivity
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.Composite
+import FQFP.InformationTheory.CodingBounds
 import FQFP.CQM.Qudit.Measurement.Dimension
 import FQFP.CQM.Qudit.Measurement.Process
 
@@ -174,22 +175,8 @@ theorem exists_expurgated [Nonempty ι] :
   have ha : 0 ≤ c.averageError Φ :=
     div_nonneg (Finset.sum_nonneg fun i _ => c.error_nonneg Φ i) (by positivity)
   refine ⟨s, ?_, Real.iSup_le (fun i => ?_) (by positivity)⟩
-  · have hs : ∑ i, c.error Φ i = Fintype.card ι * c.averageError Φ := by
-      rw [averageError, mul_div_cancel₀ _ (by positivity : (Fintype.card ι : ℝ) ≠ 0)]
-    by_cases h : sᶜ = ∅
-    · have hcard := Finset.card_add_card_compl s
-      rw [h, Finset.card_empty] at hcard
-      lia
-    have hl : ∑ _i ∈ sᶜ, 2 * c.averageError Φ < ∑ i, c.error Φ i := by
-      apply lt_of_lt_of_le (Finset.sum_lt_sum_of_nonempty (Finset.ne_empty_iff_nonempty.mp h)
-        (fun i hi => show 2 * c.averageError Φ < c.error Φ i by simpa [s] using hi))
-      exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _) fun i _ _ =>
-        c.error_nonneg Φ i
-    rw [Finset.sum_const, nsmul_eq_mul, hs, ← mul_assoc] at hl
-    have ht : (sᶜ : Finset ι).card * 2 < Fintype.card ι := by
-      exact_mod_cast lt_of_mul_lt_mul_right hl ha
-    have := Finset.card_add_card_compl s
-    lia
+  · apply InformationTheory.card_le_twice_card_filter _ (c.error_nonneg Φ) ha
+    rw [averageError, mul_div_cancel₀ _ (by positivity : (Fintype.card ι : ℝ) ≠ 0)]
   · rw [error_restrict]
     exact (Finset.mem_filter.mp i.property).2
 

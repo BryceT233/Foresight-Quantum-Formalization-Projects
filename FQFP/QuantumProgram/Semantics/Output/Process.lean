@@ -7,8 +7,10 @@ module
 
 public import FQFP.QuantumProgram.Semantics.Output.Terminal
 public import FQFP.CQM.Qudit.Channel.Process.Semiadditive
+import FQFP.QuantumProgram.Semantics.Output.Seq
 import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
 import Mathlib.Analysis.Normed.Module.FiniteDimension
+import Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic
 
 /-!
 # Completely positive terminal semantics
@@ -115,6 +117,41 @@ theorem Command.outputProcess_apply (p : Command Store Cell H) (s : CQState Stor
   have h (n : ℕ) : terminalProcessAtCLM p s.store τ n s.op = c.terminalOpAt n τ :=
     apply_terminalProcessAt c n τ
   simpa only [ContinuousLinearMap.apply_apply, h] using c.hasSum_terminalOpAt τ
+
+/-- To identify a process on all operators, it suffices to check terminal outputs on
+positive inputs at the specified initial store. No normalization is required. -/
+theorem Command.outputProcess_eq_iff {p : Command Store Cell H} {σ τ : Store}
+    {F : Superoperator H H} :
+    (p.outputProcess σ τ).toSuperoperator = F ↔
+      ∀ s : CQState Store H, s.store = σ → (Configuration.mk (some p) s).terminalOp τ = F s.op := by
+  constructor
+  · intro h s hs
+    rw [← p.outputProcess_apply, hs, h]
+  · intro h
+    apply LinearMap.ext_on CStarAlgebra.span_nonneg
+    intro A hA
+    let s : CQState Store H := ⟨σ, A, LinearMap.nonneg_iff_isPositive.mp hA⟩
+    exact (p.outputProcess_apply s τ).trans (h s rfl)
+
+/-- If the first command returns only at `μ`, the sequential process is ordinary composition
+through that store. The first process may lose trace and the store type may be infinite. -/
+theorem Command.outputProcess_seq_of_single {p : Command Store Cell H} {σ μ : Store}
+    {F : Superoperator H H} (q : Command Store Cell H) (τ : Store)
+    (h : ∀ i, (p.outputProcess σ i).toSuperoperator = if i = μ then F else 0) :
+    ((p.seq q).outputProcess σ τ).toSuperoperator = (q.outputProcess μ τ).toSuperoperator ∘ₗ F := by
+  apply outputProcess_eq_iff.mpr
+  intro s hs
+  let c := Configuration.mk (some p) s
+  have handover (i : Store) : c.terminalOp i = (if i = μ then F else 0) s.op :=
+    outputProcess_eq_iff.mp (h i) s hs
+  rw [Configuration.terminalOp_seq]
+  simp_rw [← q.outputProcess_apply]
+  change (∑' i, (q.outputProcess i τ).toSuperoperator (c.terminalOp i)) = _
+  rw [tsum_eq_single μ]
+  · rw [handover, ite_eq_left rfl]
+    rfl
+  · intro i hi
+    rw [handover, ite_eq_right hi, LinearMap.zero_apply, map_zero]
 
 /-- Summing the successful processes over final stores consumes at most the initial trace. -/
 theorem Command.outputProcess_trace_le (p : Command Store Cell H) (s : CQState Store H) :

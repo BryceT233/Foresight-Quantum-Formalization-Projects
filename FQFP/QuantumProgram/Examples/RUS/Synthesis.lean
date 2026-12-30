@@ -18,7 +18,6 @@ module
 
 public import FQFP.QuantumProgram.Examples.RUS.PhaseInstrument
 import FQFP.QuantumProgram.Semantics.Cost.Comparison
-import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
 
 /-! # Measurement-assisted synthesis with H, S, CNOT and Toffoli
 
@@ -58,23 +57,22 @@ private theorem instruction_lossless (g : FixedPhase.Gate n) : Lossless (instruc
 theorem lossless (xs : List (FixedPhase.Gate n)) : Lossless (compile xs) := by
   exact Lossless.forList xs fun g _ => instruction_lossless g
 
-private theorem step_output (g : FixedPhase.Gate n) (s : CQState (Fin 2) (qubitMemory n))
-    (hs : s.store = 0) (i : Fin 2) :
-    (Configuration.mk (some (instruction g)) s).terminalOp i =
-      if i = 0 then (FixedPhase.act angle g).toChannel.toSuperoperator s.op else 0 := by
+private theorem step_output (g : FixedPhase.Gate n) (i : Fin 2) :
+    ((instruction g).outputProcess 0 i).toSuperoperator =
+      if i = 0 then (FixedPhase.act angle g).toChannel.toSuperoperator else 0 := by
   have hc (Φ : QuantumChannel (qubitMemory n) (qubitMemory n)) :
-      (Configuration.mk (Cell := Unit) (some (.channel fun _ => Φ)) s).terminalOp i =
-        if i = 0 then Φ.toSuperoperator s.op else 0 := by
+      ((Command.channel (Cell := Unit) (fun _ : Fin 2 => Φ)).outputProcess 0 i).toSuperoperator =
+        if i = 0 then Φ.toSuperoperator else 0 := by
+    apply Command.outputProcess_eq_iff.mpr
+    intro s hs
     rw [Configuration.terminalOp_singleton (d := ⟨none, s.map Φ⟩) rfl,
       Configuration.terminalOp_terminal]
     simp only [CQState.map, hs, eq_comm]
+    split <;> rfl
   rcases g with r | r | r
   · exact hc _
   · exact hc _
-  · rw [← Command.outputProcess_apply, hs]
-    change ((run (instrument r)).outputKernel.process 0 i).toSuperoperator s.op = _
-    rw [(implements r).run_output (by norm_num)]
-    split <;> rfl
+  · exact (implements r).run_output (by norm_num) 0 i
 
 /-- The output kernel of the compiled word agrees with the ideal channel at flag zero.
 There is no residual output in the retry store. -/
@@ -84,28 +82,16 @@ theorem output (xs : List (FixedPhase.Gate n)) (i : Fin 2) :
   induction xs with
   | nil =>
     rw [toChannel_program_nil]
-    apply LinearMap.ext_on CStarAlgebra.span_nonneg
-    intro A hA
-    let s : CQState (Fin 2) (qubitMemory n) := ⟨0, A, LinearMap.nonneg_iff_isPositive.mp hA⟩
-    change ((Command.skip : Command (Fin 2) Unit _).outputProcess s.store i).toSuperoperator
-      s.op = _
-    rw [Command.outputProcess_apply, Configuration.terminalOp_singleton (d := ⟨none, s⟩) rfl,
-      Configuration.terminalOp_terminal]
+    apply Command.outputProcess_eq_iff.mpr
+    intro s hs
+    rw [Configuration.terminalOp_singleton (d := ⟨none, s⟩) rfl,
+      Configuration.terminalOp_terminal, hs]
     fin_cases i <;> rfl
   | cons g xs ih =>
     rw [toChannel_program_cons]
-    apply LinearMap.ext_on CStarAlgebra.span_nonneg
-    intro A hA
-    let s : CQState (Fin 2) (qubitMemory n) := ⟨0, A, LinearMap.nonneg_iff_isPositive.mp hA⟩
-    let c := Configuration.mk (some (instruction g)) s
-    change (((instruction g).seq (compile xs)).outputProcess s.store i).toSuperoperator s.op = _
-    rw [Command.outputProcess_apply, Configuration.terminalOp_seq, tsum_fintype, Fin.sum_univ_two,
-      ← Command.outputProcess_apply, ← Command.outputProcess_apply]
-    change ((compile xs).outputKernel.process 0 i).toSuperoperator (c.terminalOp 0) +
-      ((compile xs).outputKernel.process 1 i).toSuperoperator (c.terminalOp 1) = _
-    unfold c
-    rw [step_output g s rfl, step_output g s rfl, ite_eq_left rfl,
-      ite_eq_right (by decide), map_zero, add_zero, ih]
+    refine (Command.outputProcess_seq_of_single (compile xs) i (step_output g)).trans ?_
+    change ((compile xs).outputKernel.process 0 i).toSuperoperator ∘ₗ _ = _
+    rw [ih]
     split <;> rfl
 
 /-- Every target channel of a unitary admits an almost surely terminating implementation

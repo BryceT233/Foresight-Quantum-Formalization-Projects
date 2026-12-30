@@ -6,7 +6,7 @@ Authors: FQFP authors
 module
 
 public import FQFP.CQM.Qudit.ResourceTheory.LOCCTranscript
-public import FQFP.CQM.Qudit.State.TensorPower
+public import FQFP.CQM.Qudit.Teleportation.Resource
 public import FQFP.QuantumProgram.Examples.Teleportation
 import FQFP.CQM.Qudit.Channel.Process.Tomography
 
@@ -127,6 +127,30 @@ theorem teleportationLOCC_transforms (ρ : Density Qubit) :
       _ • Superoperator.conjugate (λ_ Qubit).inv.hom ρ.op
   rw [← LinearMap.comp_apply, localTeleportationInstrument_branch, LinearMap.comp_apply,
     teleportationInstrument_branch, teleportationBranchMap_apply, map_smul]
+
+/-- The same correction works for every input when the resource is the ideal Bell pair. -/
+theorem bell_teleportation_recovers (i : Fin 4) :
+    TeleportationRecovers localBellMeasurement bellDensity i
+      (QuantumChannel.ofIsometry (corrections i)) := by
+  intro ρ hi
+  rw [probability_teleportationInduced] at hi
+  have h := (LOCCProtocol.oneWay_transforms_iff localBellMeasurement corrections _ _).mp
+    (teleportationLOCC_transforms ρ) i hi
+  have hm := congrArg Density.partialTraceLeft h
+  rw [QuantumChannel.partialTraceLeft_map_tensor, Density.partialTraceLeft_tensor] at hm
+  rw [conditional_teleportationInduced _ _ _ _ hi]
+  exact hm
+
+/-- With any noisy shared pair, the corrected output has at least the resource's
+root fidelity with the ideal pair. The bound is uniform over mixed input qubits. -/
+theorem teleportation_fidelity_of_resource (σ : Density (Qubit ⊗ Qubit)) (ρ : Density Qubit) :
+    σ.fidelity bellDensity ≤
+      ((teleportationWithResource localBellMeasurement σ
+        (fun i => QuantumChannel.ofIsometry (corrections i))).map ρ).fidelity ρ := by
+  have h := fidelity_le_teleportationWithResource localBellMeasurement σ
+    (fun i => QuantumChannel.ofIsometry (corrections i)) bellDensity ρ
+  rwa [teleportationWithResource_eq_id _ _ _ bell_teleportation_recovers,
+    QuantumChannel.map_id] at h
 
 /-- Both implementations give the same quantum channel after the transcript is forgotten.
 The unitor removes Alice's empty local system at the output. -/

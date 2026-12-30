@@ -36,7 +36,9 @@ namespace Qudit
 
 variable {L H : Qudit} {ι : Type*}
 
-private theorem compression_eq_iff (V : L ⟶ H) [IsIsometry V] (A : Operator H) (c : ℂ) :
+/-- An operator compresses to a scalar on the logical system exactly when its
+compression by the physical code projector is the same scalar times that projector. -/
+theorem compression_eq_iff (V : L ⟶ H) [IsIsometry V] (A : Operator H) (c : ℂ) :
     V.hom.adjoint ∘ₗ A ∘ₗ V.hom = c • LinearMap.id ↔
       let P := V.hom ∘ₗ V.hom.adjoint
       P ∘ₗ A ∘ₗ P = c • P := by

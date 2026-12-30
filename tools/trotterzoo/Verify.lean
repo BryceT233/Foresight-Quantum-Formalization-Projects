@@ -8,18 +8,28 @@ import Lean
 import scripts.Integrity
 import audit.Alberti
 import audit.Carleman
+import audit.ChannelMixture
 import audit.CHSH
+import audit.ClassicalCoding
 import audit.CliffordCSS
+import audit.CopyDiscrimination
 import audit.Entanglement
 import audit.EntropyContinuity
+import audit.EntropyEquality
 import audit.ErrorCorrection
 import audit.Helstrom
 import audit.Measurement
 import audit.MultiControl
 import audit.Pauli
+import audit.PauliChannel
+import audit.ProcessTomography
 import audit.ProductFormula
+import audit.QuantumBirkhoff
 import audit.QuantumInformation
+import audit.QuantumInformationBounds
+import audit.Query
 import audit.Simulation
+import audit.Stabilizer
 
 /-!
 # Evidence for the independent statement checks

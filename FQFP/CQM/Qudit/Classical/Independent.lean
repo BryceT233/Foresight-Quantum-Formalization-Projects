@@ -76,4 +76,41 @@ lemma sum_iid_sq (n : ℕ) (f : α → ℝ) (hf : ∑ a, p.weights a * f a = 0) 
   rw [Finset.sum_comm]
   simp [row]
 
+variable {M : ℕ}
+
+/-- Some sample bounds the total loss by the sum of the individual mean bounds. -/
+lemma exists_sum_le_of_mean_le (p : StdSimplex ℝ α) (f : α → Fin M → ℝ)
+    {r : ℝ} (hf : ∀ i, ∑ w, p.weights w * f w i ≤ r) :
+    ∃ w, ∑ i, f w i ≤ r * M := by
+  have := p.nonempty
+  obtain ⟨w, _, hw⟩ :=
+    Finset.exists_min_image Finset.univ (fun w => ∑ i, f w i) Finset.univ_nonempty
+  refine ⟨w, ?_⟩
+  calc
+    _ = ∑ v, p.weights v * ∑ i, f w i := by rw [← Finset.sum_mul, p.total_of_fintype, one_mul]
+    _ ≤ ∑ v, p.weights v * ∑ i, f v i :=
+      Finset.sum_le_sum fun v hv => mul_le_mul_of_nonneg_left (hw v hv) (p.nonneg v)
+    _ = ∑ i, ∑ v, p.weights v * f v i := by
+      simp only [Finset.mul_sum]
+      rw [Finset.sum_comm]
+    _ ≤ ∑ _i : Fin M, r := Finset.sum_le_sum fun i _ => hf i
+    _ = _ := by simp [mul_comm]
+
+/-- Expected interference from all other independent draws in a random codebook. -/
+lemma mean_competing_le (p : StdSimplex ℝ α) (g : α → α → ℝ)
+    {b : ℝ} (hb : 0 ≤ b) (hg : ∀ a, ∑ c, p.weights c * g a c ≤ b) (i : Fin M) :
+    ∑ w, (p.iid M).weights w * (∑ j ∈ Finset.univ.erase i, g (w j) (w i)) ≤ M * b := by
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine (Finset.sum_le_card_nsmul _ _ b ?_).trans ?_
+  · intro j hj
+    rw [p.sum_iid_pair j i (Finset.mem_erase.mp hj).1 g]
+    calc
+      _ ≤ ∑ a, p.weights a * b :=
+        Finset.sum_le_sum fun a _ => mul_le_mul_of_nonneg_left (hg a) (p.nonneg a)
+      _ = b := by rw [← Finset.sum_mul, p.total_of_fintype, one_mul]
+  · rw [nsmul_eq_mul]
+    apply mul_le_mul_of_nonneg_right _ hb
+    exact_mod_cast (Finset.card_erase_le.trans_eq (Fintype.card_fin M))
+
 end Convexity.StdSimplex

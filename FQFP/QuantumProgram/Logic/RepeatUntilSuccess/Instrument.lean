@@ -9,7 +9,6 @@ public import FQFP.QuantumProgram.Semantics.Output.While
 public import FQFP.QuantumProgram.Semantics.Output.Process
 public import FQFP.QuantumProgram.Semantics.Cost.Bounds
 public import FQFP.QuantumProgram.Semantics.Termination.Lossless
-import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
 
 /-! # Repeat a corrected instrument until success
 
@@ -56,16 +55,8 @@ theorem terminalOp_attempt (s : CQState (Fin 2) H) (i : Fin 2) :
     rw [Command.step_checkedGlobalMeasure, measurementSuccessors_of_injective _ _ _ _
       (Function.injective_of_subsingleton _)]
     rfl
-  change c.terminalOp i = _
-  rw [Configuration.terminalOp, tsum_eq_single 1]
-  · rw [show 1 = 0 + 1 from rfl, Configuration.terminalOpAt_succ, hn]
-    fin_cases i <;>
-      simp [Configuration.terminalOpAt, Configuration.frontier, out, measurementBranch]
-  · rintro (_ | _ | n) h
-    · simp [c, Configuration.terminalOpAt, Configuration.frontier]
-    · exact (h rfl).elim
-    · rw [Configuration.terminalOpAt_succ, hn]
-      simp [Configuration.terminalOpAt, Configuration.frontier_succ_terminal]
+  rw [Configuration.terminalOp_eq_sum_next, hn]
+  fin_cases i <;> simp [Configuration.terminalOp_terminal, out, measurementBranch]
 
 variable {q : ℝ} {Φ : QuantumChannel H H}
 
@@ -82,14 +73,14 @@ include h
 theorem Implements.output (hq : q < 1) (i : Fin 2) :
     ((loop M).outputKernel.process 1 i).toSuperoperator =
       if i = 0 then Φ.toSuperoperator else 0 := by
-  apply LinearMap.ext_on CStarAlgebra.span_nonneg
-  intro A hA
-  let s : CQState (Fin 2) H := ⟨1, A, LinearMap.nonneg_iff_isPositive.mp hA⟩
+  apply Command.outputProcess_eq_iff.mpr
+  intro s hs
   let c := Configuration.mk (some (attempt M)) s
   let F := ((loop M).outputProcess 1 i).toSuperoperator
-  have he : F A = (if i = 0 then M.branch 0 A else 0) + F (M.branch 1 A) := by
-    change ((loop M).outputProcess s.store i).toSuperoperator s.op = _
-    rw [Command.outputProcess_apply, loop, Configuration.terminalOp_whileDo, ite_eq_left (by rfl),
+  have hF : (Configuration.mk (some (loop M)) s).terminalOp i = F s.op := by
+    rw [← Command.outputProcess_apply, hs]
+  have he : F s.op = (if i = 0 then M.branch 0 s.op else 0) + F (M.branch 1 s.op) := by
+    rw [← hF, loop, Configuration.terminalOp_whileDo, hs, ite_eq_left (by rfl),
       tsum_fintype, Fin.sum_univ_two]
     apply congrArg₂ (· + ·)
     · rw [Configuration.terminalOp_whileDo,
@@ -102,22 +93,21 @@ theorem Implements.output (hq : q < 1) (i : Fin 2) :
     · rw [← Command.outputProcess_apply]
       change F (c.terminalOp 1) = _
       rw [terminalOp_attempt]
+  rw [hF]
   rw [h.1, h.2, map_smul] at he
   have hn : (1 : ℂ) - q ≠ 0 := by exact_mod_cast sub_ne_zero.mpr hq.ne'
   apply smul_right_injective _ hn
-  change ((1 : ℂ) - q) • F A = _
+  change ((1 : ℂ) - q) • F s.op = _
   rw [sub_smul, one_smul, sub_eq_iff_eq_add.mpr he]
-  split <;> simp_all only [Complex.ofReal_sub, Complex.ofReal_one, ↓reduceIte,
-    LinearMap.zero_apply, smul_zero]
+  split <;> simp only [Complex.ofReal_sub, Complex.ofReal_one, LinearMap.zero_apply, smul_zero]
 
 /-- No trace is lost by the unbounded loop, including on subnormalized inputs. -/
 theorem Implements.terminatingMass (hq : q < 1) (s : CQState (Fin 2) H) (hs : s.store = 1) :
     (Configuration.mk (some (loop M)) s).terminatingMass = s.mass := by
   rw [Configuration.terminatingMass_eq_tsum_trace_terminalOp, tsum_fintype, Fin.sum_univ_two]
   have he (i : Fin 2) : (Configuration.mk (some (loop M)) s).terminalOp i =
-      (if i = 0 then Φ.toSuperoperator else 0) s.op := by
-    rw [← Command.outputProcess_apply, hs, ← h.output hq]
-    rfl
+      (if i = 0 then Φ.toSuperoperator else 0) s.op :=
+    Command.outputProcess_eq_iff.mp (h.output hq i) s hs
   simp only [he, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte,
     LinearMap.zero_apply]
   rw [Φ.tracePreserving]
@@ -155,13 +145,10 @@ theorem Implements.expected (hq : 0 ≤ q) (s : CQState (Fin 2) H) (hs : s.store
 theorem Implements.run_output (hq : q < 1) (j i : Fin 2) :
     ((run M).outputKernel.process j i).toSuperoperator =
       if i = 0 then Φ.toSuperoperator else 0 := by
-  apply LinearMap.ext_on CStarAlgebra.span_nonneg
-  intro A hA
-  let s : CQState (Fin 2) H := ⟨j, A, LinearMap.nonneg_iff_isPositive.mp hA⟩
-  change ((run M).outputProcess s.store i).toSuperoperator s.op = _
-  rw [Command.outputProcess_apply, Configuration.terminalOp_singleton (next_run M s),
-    ← Command.outputProcess_apply, ← h.output hq]
-  rfl
+  apply Command.outputProcess_eq_iff.mpr
+  intro s _
+  rw [Configuration.terminalOp_singleton (next_run M s)]
+  exact Command.outputProcess_eq_iff.mp (h.output hq i) _ rfl
 
 /-- Resetting the flag makes the losslessness result independent of the initial store. -/
 theorem Implements.lossless (hq : q < 1) : Lossless (run M) := by

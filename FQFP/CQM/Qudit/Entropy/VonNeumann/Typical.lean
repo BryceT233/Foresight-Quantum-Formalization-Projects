@@ -163,23 +163,24 @@ theorem isStarProjection_typicalProjection (ρ : Density H) (w : ℝ) :
     ρ.typicalProjection w (ρ.eigenbasis i)
   by_cases hi : i ∈ ρ.typicalIndices w <;> simp [typicalProjection_apply_eigenbasis, hi]
 
+/-- The trace counts the selected eigenvectors with multiplicity. -/
+lemma re_trace_typicalProjection (ρ : Density H) (d : ℝ) :
+    (ρ.typicalProjection d).trace.re = ((ρ.typicalIndices d).card : ℝ) := by
+  rw [Operator.trace, LinearMap.trace_eq_sum_inner _ ρ.eigenbasis, Complex.re_sum]
+  simp [typicalProjection_apply_eigenbasis, apply_ite]
+
+/-- The rank counts typical eigenvectors, including repeated eigenvalues. -/
+lemma finrank_range_typicalProjection (ρ : Density H) (w : ℝ) :
+    Module.finrank ℂ (LinearMap.range (ρ.typicalProjection w)) = (ρ.typicalIndices w).card := by
+  have ht := ρ.re_trace_typicalProjection w
+  rw [Operator.trace, (LinearMap.IsIdempotentElem.isProj_range _
+    (ρ.isStarProjection_typicalProjection w).isIdempotentElem).trace, Complex.natCast_re] at ht
+  exact_mod_cast ht
+
 /-- The dimension of the physical typical register is bounded by its spectral count. -/
 lemma finrank_range_typicalProjection_le (ρ : Density H) (w : ℝ) :
-    Module.finrank ℂ (LinearMap.range (ρ.typicalProjection w)) ≤ (ρ.typicalIndices w).card := by
-  classical
-  let s := (ρ.typicalIndices w).image ρ.eigenbasis
-  have hr : LinearMap.range (ρ.typicalProjection w) ≤ Submodule.span ℂ (s : Set H.state) := by
-    rintro _ ⟨v, rfl⟩
-    rw [← ρ.eigenbasis.sum_repr' v, map_sum]
-    apply Submodule.sum_mem
-    intro i _
-    rw [map_smul, ρ.typicalProjection_apply_eigenbasis]
-    apply Submodule.smul_mem
-    split_ifs with hi
-    · exact Submodule.subset_span (Finset.mem_image_of_mem _ hi)
-    · exact Submodule.zero_mem _
-  exact (Submodule.finrank_mono hr).trans
-    ((finrank_span_finset_le_card (R := ℂ) s).trans Finset.card_image_le)
+    Module.finrank ℂ (LinearMap.range (ρ.typicalProjection w)) ≤ (ρ.typicalIndices w).card :=
+  (ρ.finrank_range_typicalProjection w).le
 
 /-- The trace of the squared compressed output uses only retained eigenvalues. -/
 lemma re_trace_sq_conjugate_typicalProjection (ρ : Density H) (w : ℝ) :

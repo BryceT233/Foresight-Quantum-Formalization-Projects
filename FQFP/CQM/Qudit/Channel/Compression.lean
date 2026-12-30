@@ -151,30 +151,6 @@ theorem exists_compression_of_projection (ρ : Density H) (P : Operator H)
   refine le_trans ?_ (ρ.norm_expectationComplex_sq_le_entanglementFidelity _ _ hf none)
   exact pow_le_pow_left₀ hpos.le (Complex.re_le_norm (ρ.expectationComplex P)) 2
 
-/-- Weight of any small projection, splitting the spectral sum at the typical set. -/
-theorem expectation_projection_le (ρ : Density H) (w : ℝ) (P : Operator H)
-    (hp : IsStarProjection P) :
-    ρ.expectation P ≤ 1 - ρ.expectation (ρ.typicalProjection w) +
-      Real.exp (-ρ.vonNeumannEntropy + w) * Module.finrank ℂ (LinearMap.range P) := by
-  have ht := ρ.expectation_compressed_le w hp.nonneg
-  have htr := (LinearMap.IsIdempotentElem.isProj_range P hp.isIdempotentElem).trace
-  rw [Operator.trace, htr, Complex.natCast_re] at ht
-  refine le_trans ?_ (add_le_add le_rfl ht)
-  rw [← ρ.expectation_one, ← expectation_sub, ← expectation_add]
-  rw [expectation_eq_sum_eigenvalue_mul_re_inner, expectation_eq_sum_eigenvalue_mul_re_inner]
-  apply Finset.sum_le_sum
-  intro i _
-  apply mul_le_mul_of_nonneg_left _ (ρ.eigenvalue_nonneg i)
-  simp only [LinearMap.add_apply, LinearMap.sub_apply, one_apply_eq_self, mul_apply_eq_comp,
-    LinearMap.star_eq_adjoint, inner_add_right, LinearMap.adjoint_inner_right,
-    typicalProjection_apply_eigenbasis]
-  split
-  · simp
-  · simp only [map_zero, inner_zero_left, add_zero, sub_zero]
-    have h := (LinearMap.nonneg_iff_isPositive.mp (sub_nonneg.mpr hp.le_one)).re_inner_nonneg_right
-      (ρ.eigenbasis i)
-    simpa [inner_sub_right, sub_nonneg] using h
-
 /-- At every accuracy, every sufficiently large positive block fits in the indicated
 number of qubits. The memory can have any dimension up to the qubit budget. -/
 def ReliablyCompressible (ρ : Density H) (R : ℝ) : Prop :=
@@ -199,19 +175,6 @@ theorem ReliablyCompressible.eventually_averageFidelity {ρ : Density H} {R : �
   refine ⟨K, E, D, hk, fun e hm => ?_⟩
   rw [← hm] at hf
   exact hf.trans (e.entanglementFidelity_le_averageFidelity _)
-
-private lemma typical_loss (ρ : Density H) {δ ε : ℝ} (hd : 0 < δ) (he : 0 < ε) :
-    ∀ᶠ n : ℕ in atTop,
-      let σ := ρ.tensorCopies (n + 1)
-      1 - σ.expectation (σ.typicalProjection ((n + 1 : ℝ) * δ)) < ε := by
-  have hm : Tendsto (fun n : ℕ => (n + 1 : ℝ)) atTop atTop :=
-    tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop
-  have hv : Tendsto (fun n : ℕ => ρ.entropyVariance / ((n + 1 : ℝ) * δ ^ 2)) atTop (𝓝 0) :=
-    tendsto_const_nhds.div_atTop ((tendsto_mul_const_atTop_of_pos (sq_pos_of_pos hd)).mpr hm)
-  filter_upwards [hv.eventually (gt_mem_nhds he)] with n hn
-  dsimp only
-  rw [expectation_typicalProjection]
-  exact (ρ.one_sub_typical_weight_tensorPower_le n hd).trans_lt hn
 
 private lemma qubit_dimension (k : ℕ) :
     ((2 ^ k : ℕ) : ℝ) = Real.exp (k * Real.log 2) := by
@@ -259,30 +222,15 @@ theorem eventually_entanglementFidelity_lt (ρ : Density H) {R : ℝ}
       (D : QuantumChannel K (Qudit.tensorCopies H (n + 1))),
       Module.finrank ℂ K.state ≤ 2 ^ ⌊(n + 1 : ℝ) * R⌋₊ →
         (ρ.tensorCopies (n + 1)).entanglementFidelity (D.comp E) < ε := by
-  let δ := (ρ.vonNeumannEntropy - R * Real.log 2) / 2
-  have hd : 0 < δ := by unfold δ; linarith
-  have hm : Tendsto (fun n : ℕ => (n + 1 : ℝ)) atTop atTop :=
-    tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop
-  have hx : Tendsto (fun n : ℕ => Real.exp ((n + 1 : ℝ) * -δ)) atTop (𝓝 0) :=
-    Real.tendsto_exp_atBot.comp ((tendsto_mul_const_atBot_of_neg (neg_neg_of_pos hd)).mpr hm)
-  filter_upwards [ρ.typical_loss hd (half_pos he),
-    hx.eventually (gt_mem_nhds (half_pos he))] with n hl hx'
+  filter_upwards [ρ.eventually_expectation_projection_lt hr (half_pos he)] with n hn
   intro K E D hk
-  let σ := ρ.tensorCopies (n + 1)
-  let w := (n + 1 : ℝ) * δ
-  refine lt_of_le_of_lt (σ.entanglementFidelity_le_of_subspaces E D
-    (b := 1 - σ.expectation (σ.typicalProjection w) + Real.exp ((n + 1 : ℝ) * -δ)) ?_) ?_
-  · intro P hp hdim
-    refine (σ.expectation_projection_le w P hp).trans (add_le_add le_rfl ?_)
-    refine (mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (hdim.trans hk))
-      (Real.exp_pos _).le).trans ?_
-    rw [qubit_dimension, ← Real.exp_add, Real.exp_le_exp, vonNeumannEntropy_tensorPower]
-    have h := mul_le_mul_of_nonneg_right
-      (Nat.floor_le (show 0 ≤ (n + 1 : ℝ) * R by positivity))
-      (Real.log_nonneg (by norm_num : 1 ≤ (2 : ℝ)))
-    unfold w δ
-    linarith
-  · exact (add_lt_add hl hx').trans_eq (add_halves ε)
+  have hdim : (Module.finrank ℂ K.state : ℝ) ≤ Real.exp ((n + 1 : ℝ) * (R * Real.log 2)) := by
+    refine (Nat.cast_le.mpr hk).trans ?_
+    rw [qubit_dimension, Real.exp_le_exp, ← mul_assoc]
+    exact mul_le_mul_of_nonneg_right (Nat.floor_le (by positivity)) (by positivity)
+  refine lt_of_le_of_lt ((ρ.tensorCopies (n + 1)).entanglementFidelity_le_of_subspaces E D
+    (b := ε / 2) ?_) (half_lt_self he)
+  exact fun P hp hP => (hn P hp ((Nat.cast_le.mpr hP).trans hdim)).le
 
 /-- Schumacher converse for nonnegative qubit rates. -/
 theorem not_reliablyCompressible_of_lt_vonNeumannEntropy (ρ : Density H) {R : ℝ}

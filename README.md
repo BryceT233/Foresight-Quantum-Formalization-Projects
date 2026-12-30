@@ -39,6 +39,78 @@ papers, and corresponding Lean declarations in FQFP.
 
 We adapted the basic quantum information interfaces in [`FQFP/CQM/Qudit`](https://github.com/BryceT233/Foresight-Quantum-Formalization-Projects/blob/master/FQFP/CQM/Qudit) from [Physlib’s `QuantumInfo` library](https://github.com/leanprover-community/physlib/tree/master/QuantumInfo). The core interfaces in [`FQFP/QuantumProgram`](https://github.com/BryceT233/Foresight-Quantum-Formalization-Projects/blob/master/FQFP/QuantumProgram) come from [`qedia/quantum-formal-verification`](https://github.com/qedia/quantum-formal-verification) and [Google DeepMind’s `formal-quantum-computation`](https://github.com/google-deepmind/formal-quantum-computation/tree/main). We also adapted results in quantum information and quantum algorithms from [AxQMLib](https://github.com/Axiomatic-AI/AxQMLib/tree/1bc3602193961227cad4f5fd3ae794fb584c05b6) to use FQFP’s existing definitions of states, channels, instruments and programs. Each adapted file identifies its sources and the corresponding upstream commit.
 
+## Quantum search and query complexity
+
+[Query](FQFP/QuantumProgram/Query) counts one call to a fixed oracle followed by an
+input-independent unitary per step. Preparation is included in the initial state.
+
+* [Amplitude amplification](FQFP/QuantumProgram/Query/Amplification.lean) works for any
+  pure input and target subspace. With initial success probability sin² θ, the two
+  reflections rotate by 2θ per query and give success sin²((2k + 1)θ) after k calls.
+* [Grover search](FQFP/QuantumProgram/Query/Grover.lean) assumes the number M of marked
+  labels is known, with 1 ≤ M ≤ N. At most (π/4)√(N/M) calls suffice for success at
+  least 1/2. The [hybrid argument](FQFP/QuantumProgram/Query/LowerBound.lean) shows
+  that even average success p over all M-element sets requires at least (√(pN/M) − 1)/2
+  calls in the same phase-oracle model.
+* [Continuous search](FQFP/QuantumProgram/Query/Continuous.lean) uses the sum of the
+  marked and initial projectors. For uniform preparation and M > 0, the exact evolution
+  reaches the uniform solution state up to phase at time (π/2)√(N/M), in units with ℏ = 1.
+  Replacing the marked projector by the rank-one projector onto that state gives the
+  same trajectory. Direct coupling transfers the state in time π/2 for real overlap.
+* [Exact search](FQFP/QuantumProgram/Query/Exact.lean) alternates two projector evolutions
+  of equal duration. Tuning that duration to the initial overlap gives exact success in
+  fewer than (π/4)√(N/M) + 1 pairs for uniform input. Physical times and pairs of
+  evolutions do not by themselves count calls to a fixed phase oracle.
+* [Bit queries](FQFP/QuantumProgram/Query/Polynomial.lean) use an XOR answer bit and a
+  finite workspace. Complex amplitudes have degree at most k and event probabilities have
+  multilinear degree at most 2k. A [zero-error certificate for OR = 0](FQFP/QuantumProgram/Query/ZeroError.lean)
+  requires at least N calls even when the algorithm may return an inconclusive outcome.
+
+## Quantum information theory
+
+* [Hermitian majorization](FQFP/Analysis/Matrix/HermitianMajorization.lean) characterizes
+  convex mixtures of unitary conjugates by the ordered eigenvalue sums. The matrices
+  can have negative eigenvalues and need no trace normalization.
+* [Conditional entropy](FQFP/CQM/Qudit/Entropy/VonNeumann/ConditionalSubadditivity.lean)
+  is subadditive in either argument and jointly. The proofs cover singular states.
+* [One-way LOCC](FQFP/CQM/Qudit/ResourceTheory/OneWay.lean) reduces deterministic
+  pure-state conversion to Alice measuring once and Bob applying a unitary selected
+  by her message. Bob keeps the same system. If each local measurement has one
+  operator per outcome, the reduction also supplies one operator per message
+  without assuming target purity. For general instruments and a pure input,
+  Bob’s marginal determines which mixed targets admit this one-way conversion.
+* [Teleportation](FQFP/CQM/Qudit/Teleportation/Resource.lean) accepts arbitrary shared
+  states. Alice may merge outcomes before announcing a label. A fixed recovery
+  channel for that label forces the conditional output to distinguish all
+  possible inputs. With the [standard Bell corrections](FQFP/QuantumProgram/Examples/TeleportationLOCC.lean),
+  the output’s root fidelity with the input is at least the shared pair’s root
+  fidelity with the ideal Bell pair.
+* [Amplitude damping](FQFP/CQM/Qudit/Channel/AmplitudeDampingMasterEquation.lean)
+  solves the spontaneous emission equation and identifies the forward solution
+  with the Kraus channel of decay probability 1 − exp(−rt).
+* [Typical subspaces](FQFP/CQM/Qudit/Entropy/VonNeumann/TypicalSubspace.lean)
+  have weight tending to one and matching exponential rank bounds. For any rate
+  R below entropy in nats, all projections of rank at most exp(NR) have uniformly
+  vanishing weight on N independent copies.
+
+See the [independent statements](audit/QuantumInformationBounds.lean) for the
+quantifiers and conventions used in these results.
+
+## Classical information theory
+
+The [classical modules](FQFP/CQM/Qudit/Classical) adapt the Shannon coding theorems
+from [AxQMLib](https://github.com/Axiomatic-AI/AxQMLib/tree/1bc3602193961227cad4f5fd3ae794fb584c05b6/ToMathlib/InformationTheory)
+to `Convexity.StdSimplex` and `Qudit.MemorylessChannel`. Entropies and mutual information
+are in nats. Operational rates are in bits per symbol or channel use.
+
+* [Source coding](FQFP/CQM/Qudit/Classical/SourceCoding.lean) gives reliable compression
+  above the entropy rate and a strong converse below it. A [tagged fallback](FQFP/CQM/Qudit/Classical/VariableLength.lean)
+  also gives zero-error compression with variable output length.
+* [Channel coding](FQFP/CQM/Qudit/Classical/ChannelCoding.lean) identifies the capacity
+  for vanishing maximum error with the maximum single-use mutual information divided
+  by `Real.log 2`. See [binary examples](FQFP/CQM/Qudit/Classical/BinaryChannels.lean)
+  and [data processing](FQFP/CQM/Qudit/Classical/DataProcessing.lean) for applications.
+
 ## Build and use
 
 Install [Elan](https://github.com/leanprover/elan), then clone and build FQFP.

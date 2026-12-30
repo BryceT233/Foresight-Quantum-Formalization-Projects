@@ -7,6 +7,7 @@ module
 
 public import FQFP.CQM.Qudit.Entropy.VonNeumann.ProductEnsemble
 public import FQFP.CQM.Qudit.Entropy.Holevo
+public import FQFP.CQM.Qudit.Entropy.VonNeumann.TypicalSubspace
 public import FQFP.CQM.Qudit.Measurement.PrettyGood
 import Mathlib.Analysis.InnerProductSpace.StarOrder
 
@@ -26,34 +27,6 @@ namespace Qudit
 variable {H : Qudit}
 
 namespace Density
-
-/-- On the typical subspace, a positive test costs at most its trace times
-the largest allowed eigenvalue of the state. -/
-public lemma expectation_compressed_le (ρ : Density H) (d : ℝ) {Q : Operator H}
-    (hQ : 0 ≤ Q) :
-    let P := ρ.typicalProjection d
-    ρ.expectation (star P * Q * P) ≤ Real.exp (-ρ.vonNeumannEntropy + d) * Q.trace.re := by
-  intro P
-  rw [expectation_eq_sum_eigenvalue_mul_re_inner, Operator.trace,
-    LinearMap.trace_eq_sum_inner _ ρ.eigenbasis, Complex.re_sum, Finset.mul_sum]
-  apply Finset.sum_le_sum
-  intro i _
-  have hn := (LinearMap.nonneg_iff_isPositive.mp hQ).re_inner_nonneg_right (ρ.eigenbasis i)
-  change ρ.eigenvalue i * (inner ℂ (ρ.eigenbasis i)
-    (P.adjoint (Q (P (ρ.eigenbasis i))))).re ≤ _
-  rw [LinearMap.adjoint_inner_right]
-  dsimp only [P]
-  rw [typicalProjection_apply_eigenbasis]
-  by_cases hi : i ∈ ρ.typicalIndices d
-  · rw [ite_eq_left hi]
-    exact mul_le_mul_of_nonneg_right (ρ.eigenvalue_le_of_mem_typicalIndices hi) hn
-  · rw [ite_eq_right hi, inner_zero_left, Complex.zero_re, mul_zero]
-    exact mul_nonneg (Real.exp_pos _).le hn
-
-lemma re_trace_typicalProjection (ρ : Density H) (d : ℝ) :
-    (ρ.typicalProjection d).trace.re = ((ρ.typicalIndices d).card : ℝ) := by
-  rw [Operator.trace, LinearMap.trace_eq_sum_inner _ ρ.eigenbasis, Complex.re_sum]
-  simp [typicalProjection_apply_eigenbasis, apply_ite]
 
 /-- A sequential test misses with probability bounded by the two individual losses. -/
 public lemma one_sub_expectation_compressed_le (ρ : Density H) {P Q : Operator H}

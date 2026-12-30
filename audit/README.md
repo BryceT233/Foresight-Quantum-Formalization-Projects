@@ -13,6 +13,11 @@ statement, its comparison or its status.
   from two scalar models. In the damped case it checks the solution, the
   geometric error, the sufficient order for a given tolerance and the exact
   range of uniform convergence.
+* [ChannelMixture.lean](ChannelMixture.lean) compares binary entropy exchange in
+  independent environments and checks finite channel mixing with a reference.
+  It bounds the gain in exchange entropy and the loss of coherent information
+  by the label entropy, then checks capacity bounds in qubits per use for
+  arbitrary mixtures and random unitary channels.
 * [CHSH.lean](CHSH.lean) checks the commutator sign in Nielsen and Chuang's
   setting order, Tsirelson's bound for mixed states and the conditions for
   violation. It sums the eight winning events, checks attainment on the Bell
@@ -26,6 +31,14 @@ statement, its comparison or its status.
   suffices for arbitrary m-to-n qubit channels with exact local readout.
   It checks that qudit evolution followed by compressed
   measurement reproduces the ambient distribution.
+* [Query.lean](Query.lean) checks the rotation matrix, amplitude amplification,
+  worst-case and average search bounds, equal-phase search, continuous transfer
+  to the uniform solution, direct coupling, amplitude and probability degrees,
+  and the zero-error bound for Boolean bit queries.
+* [ProcessTomography.lean](ProcessTomography.lean) checks that three qubit inputs
+  can miss distinct physical channels and four pure inputs suffice. It checks
+  the exact span criterion and the preparation count with local Pauli readout,
+  including the empty output register.
   It also checks the exact commuting cutoff formula and a single qudit
   approximation that works for every finite measurement of a normal state.
   The spectral simulation check uses one finite state and one family of
@@ -42,10 +55,31 @@ statement, its comparison or its status.
   The state difference check compares both orthogonal parts with half the
   trace norm. The mixing check allows zero-weight labels. The conditional
   entropy and mutual information bounds use only the left subsystem dimension.
+* [CopyDiscrimination.lean](CopyDiscrimination.lean) checks the finite-copy error
+  for pure signals in terms of absolute inner products. For mixed signals it
+  tests whether any sequence of joint measurements can achieve vanishing
+  average error when the sender repeats a single draw.
+* [EntropyEquality.lean](EntropyEquality.lean) tests strict entropy concavity on
+  positive-weight labels, the unitary orbit criterion for unital channels, and
+  disturbance by unread projective measurements. It compares maximal mixing
+  gain with zero pairwise fidelity and exact square-root decoding, and maximal
+  exchange gain with perfect branch discrimination. It checks exchange equality
+  on an arbitrary purification, full-support channel tomography, and a qubit
+  reset example where a pure input fails to distinguish two channels.
 * [Helstrom.lean](Helstrom.lean) checks attainment of trace distance over finite
   measurements. It compares binary success with the minimum weighted error on
   the optimal testing curve, including priors zero and one. For equal priors
   it checks both quantities directly in terms of trace distance.
+* [QuantumBirkhoff.lean](QuantumBirkhoff.lean) checks that a single unitary
+  mixture realizes a unital qubit channel on all operators. It checks the
+  Werner–Holevo formula in odd dimensions and the exact dimension threshold
+  for counterexamples, including even dimensions and the trivial systems.
+* [QuantumInformationBounds.lean](QuantumInformationBounds.lean) compares spectral
+  sums for general Hermitian matrices and checks the conditional entropy inequalities.
+  It checks the single-operator LOCC reduction separately from the mixed-target
+  obstruction for general instruments. It also checks merged teleportation labels,
+  recovery, noisy Bell pairs, the emission equation and its Kraus realization,
+  both typical rank bounds and the uniform small-subspace converse.
 * [QuantumInformation.lean](QuantumInformation.lean) expands the two suprema
   in the product-state capacity theorem and checks achievability with the
   requested message counts and vanishing maximum error. It also checks the
@@ -116,6 +150,13 @@ statement, its comparison or its status.
   the full classical record, including teleportation with a shared Bell pair.
   It checks spectral mixing, both directions of Nielsen's criterion with unequal
   local dimensions, the finite partial sum test and exact return of a catalyst.
+* [Stabilizer.lean](Stabilizer.lean) checks generator independence, single sign
+  flips, quadratic Clifford synthesis, encoding and recovery on signed sectors.
+* [ClassicalCoding.lean](ClassicalCoding.lean) checks exact recovery probabilities
+  for fixed-length compression, zero-error variable-length coding, the maximum-error
+  channel coding theorem and the capacity bound for cascades. It checks both binary
+  capacity formulas and separates the unrestricted erasure comparison from its
+  correction for positive crossover probabilities up to one half.
 * [CliffordCSS.lean](CliffordCSS.lean) checks both outcomes of signed Clifford
   channel comparison, including the global phase boundary. It checks adaptive
   sampling against branch traces, conditional stabilizers and row work. The four-qubit
@@ -133,6 +174,9 @@ statement, its comparison or its status.
   of one borrowed wire on arbitrary joint inputs.
 * [Alberti.lean](Alberti.lean) separates the printed fidelity formula from
   the corrected formula and checks each against its own evidence.
+* [PauliChannel.lean](PauliChannel.lean) checks exactly which diagonal Bloch
+  maps are channels, the unique probabilities in I, X, Y, Z order, the range
+  of isotropic scaling and the conversion from replacement probability.
 * [Pauli.lean](Pauli.lean) checks commuting and anticommuting sign measurements,
   relative phase accumulation, compiled readout error and gate counts,
   sequential joint readout and the dimension of every independent stabilizer sector,
